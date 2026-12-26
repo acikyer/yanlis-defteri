@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,8 +20,10 @@ import androidx.compose.ui.test.onLast
 import androidx.core.view.drawToBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.platform.io.PlatformTestStorageRegistry
+import com.yanlisdefteri.app.ui.components.LocalImageDispatcher
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import kotlinx.coroutines.Dispatchers
 import java.io.File
 
 /** Ekranı açık ve koyu temada `<ad>-light.png` ve `<ad>-dark.png` olarak yazar. */
@@ -32,7 +35,9 @@ fun ComposeContentTestRule.captureScreen(
     var dark by mutableStateOf(false)
     setContent {
         YanlisDefteriTheme(darkTheme = dark) {
-            Box(Modifier.fillMaxSize().background(AppTheme.colors.background)) { content() }
+            CompositionLocalProvider(LocalImageDispatcher provides Dispatchers.Unconfined) {
+                Box(Modifier.fillMaxSize().background(AppTheme.colors.background)) { content() }
+            }
         }
     }
     prepare()

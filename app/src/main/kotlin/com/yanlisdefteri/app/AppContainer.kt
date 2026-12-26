@@ -1,6 +1,10 @@
 package com.yanlisdefteri.app
 
 import android.content.Context
+import com.yanlisdefteri.app.scan.ScannedQuestions
+import com.yanlisdefteri.app.scan.scanDependencies
+import com.yanlisdefteri.app.ui.paper.PaperDependencies
+import com.yanlisdefteri.app.ui.paper.paperDependencies
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
 import kotlinx.coroutines.flow.Flow
@@ -16,4 +20,8 @@ class AppContainer(
     val data: DataContainer by lazy { DataContainer.create(appContext, clock) }
 
     val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
+
+    val paper: PaperDependencies by lazy { paperDependencies(data, appContext, clock, curriculum) }
+
+    val scannedQuestions: ScannedQuestions by lazy { scanDependencies(data, clock, curriculum) }
 }

@@ -45,6 +45,7 @@ fun AppNavHost(
                 source = notebookSource,
                 onOpenQuestion = { navController.openScreen(QuestionInfoRoute(it)) },
                 onMakeA4 = { navController.openScreen(A4Route(it)) },
+                onSendAsPdf = { navController.openScreen(PaperPreviewRoute(it)) },
                 clock = clock,
             )
             destinations(navController)
