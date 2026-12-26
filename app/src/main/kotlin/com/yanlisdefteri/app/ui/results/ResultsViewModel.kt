@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.results
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -24,6 +25,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
+private const val LOG_TAG = "Results"
 
 /** Sarı satırın altında gösterilen, defterdeki ilk eşin bilgisi. */
 data class DuplicateHint(
@@ -53,6 +55,7 @@ private data class Actions(
     val saved: Boolean = false,
     val busyPhotoIds: Set<Long> = emptySet(),
     val error: ResultsError? = null,
+    val savedIds: Set<Long> = emptySet(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -63,18 +66,32 @@ class ResultsViewModel(
     private val actions = MutableStateFlow(Actions())
     private val attempt = MutableStateFlow(0)
 
+    private var startedAttempt = -1
+
     private val load: StateFlow<Load> =
         attempt
-            .flatMapLatest {
+            .flatMapLatest { number ->
                 gateway
                     .observe()
                     .map { Load(snapshot = it) }
-                    .onStart { emit(Load()) }
-                    .catch { emit(Load(error = ResultsError.of(it))) }
+                    // Yeniden abonelikte liste silinip kaydırma başa dönmesin.
+                    .onStart {
+                        if (number != startedAttempt) {
+                            startedAttempt = number
+                            emit(Load())
+                        }
+                    }.catch { emit(Load(error = ResultsError.of(it))) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), Load())
 
+    // Akış güncellenene kadar kaydedilmiş taslaklar sayılmaz.
+    private val visible: Flow<Load> =
+        combine(load, actions.map { it.savedIds }.distinctUntilChanged()) { current, savedIds ->
+            val snapshot = current.snapshot
+            current.copy(snapshot = snapshot?.copy(drafts = snapshot.drafts.filterNot { it.id in savedIds }))
+        }
+
     private val hint: Flow<DuplicateHint?> =
-        load
+        visible
             .map { current ->
                 current.snapshot
                     ?.drafts
@@ -84,7 +101,7 @@ class ResultsViewModel(
             .flatMapLatest { id -> if (id == null) flowOf(null) else hintFor(id) }
 
     val state: StateFlow<ResultsUiState> =
-        combine(load, hint, actions) { current, duplicate, action ->
+        combine(visible, hint, actions) { current, duplicate, action ->
             ResultsUiState(
                 loading = current.snapshot == null && current.error == null,
                 loadError = current.error,
@@ -104,11 +121,12 @@ class ResultsViewModel(
 
     fun save(ids: List<Long>) {
         val current = actions.value
-        if (ids.isEmpty() || current.saving || current.saved) return
+        val fresh = ids.filterNot { it in current.savedIds }
+        if (fresh.isEmpty() || current.saving || current.saved) return
         actions.update { it.copy(saving = true, error = null) }
         perform(
-            block = { gateway.saveAll(ids) },
-            onSuccess = { it.copy(saving = false, saved = true) },
+            block = { gateway.saveAll(fresh) },
+            onSuccess = { it.copy(saving = false, saved = true, savedIds = it.savedIds + fresh) },
             onFailure = { it.copy(saving = false) },
         )
     }
@@ -149,7 +167,10 @@ class ResultsViewModel(
             .map { pair -> pair?.let { DuplicateHint(it.topicName, it.existingAddedOn) } }
             .onStart { emit(null) }
             // Alt satır isteğe bağlıdır; okunamazsa uyarının kendisi yine görünür.
-            .catch { emit(null) }
+            .catch { error ->
+                Log.w(LOG_TAG, "Aynı soru ipucu okunamadı: ${error.javaClass.simpleName}")
+                emit(null)
+            }
 
     companion object {
         fun factory(gateway: ResultsGateway): ViewModelProvider.Factory =

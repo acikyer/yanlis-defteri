@@ -70,10 +70,10 @@ private fun FailedRow(
                     color = AppTheme.colors.muted,
                 )
             }
-            if (inlineRetake) RetakeButton { actions.onRetake(photo.photoId) }
+            if (inlineRetake) RetakeButton(!busy) { actions.onRetake(photo.photoId) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            if (!inlineRetake) RetakeButton { actions.onRetake(photo.photoId) }
+            if (!inlineRetake) RetakeButton(!busy) { actions.onRetake(photo.photoId) }
             if (readable) {
                 LinkButton(stringResource(R.string.results_keep_anyway), !busy) { actions.onKeepAnyway(photo.photoId) }
                 LinkButton(stringResource(R.string.results_split), !busy) { actions.onSplit(photo.photoId) }
@@ -83,8 +83,11 @@ private fun FailedRow(
 }
 
 @Composable
-private fun RetakeButton(onClick: () -> Unit) {
-    AppButton(stringResource(R.string.results_retake), onClick, kind = ButtonKind.DANGER)
+private fun RetakeButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    AppButton(stringResource(R.string.results_retake), onClick, kind = ButtonKind.DANGER, enabled = enabled)
 }
 
 @Composable

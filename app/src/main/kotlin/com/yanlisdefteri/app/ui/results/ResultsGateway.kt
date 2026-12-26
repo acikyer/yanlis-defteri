@@ -41,6 +41,7 @@ data class DuplicatePair(
 interface ResultsGateway {
     fun observe(): Flow<ResultsSnapshot>
 
+    /** İdempotenttir: kaydedilmiş kimlik yeniden gelirse kopya oluşmaz. */
     suspend fun saveAll(ids: List<Long>)
 
     suspend fun keepAnyway(photoId: Long)
@@ -50,6 +51,6 @@ interface ResultsGateway {
     /** Sorunun `duplicateOf` işaretini kaldırır. */
     suspend fun keepBoth(questionId: Long)
 
-    /** Soru ya da defterdeki eşi yoksa `null`. */
+    /** Soru ya da eşi yoksa `null`; eş silinince sorunun `duplicateOf` işareti de temizlenir. */
     fun observeDuplicate(questionId: Long): Flow<DuplicatePair?>
 }

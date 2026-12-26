@@ -19,6 +19,11 @@ class FakeResultsGateway(
     var observeFailure: Exception? = null
     var gate: CompletableDeferred<Unit>? = null
 
+    /** Açıkken `saveAll` listeyi ancak `publishSaved` çağrılınca günceller. */
+    var delaySavedList = false
+    private val savedIds = mutableSetOf<Long>()
+    var duplicateFailure: Exception? = null
+
     override fun observe(): Flow<ResultsSnapshot> =
         flow {
             observeFailure?.let { throw it }
@@ -27,7 +32,12 @@ class FakeResultsGateway(
 
     override suspend fun saveAll(ids: List<Long>) {
         run("save $ids")
-        snapshot.update { current -> current.copy(drafts = current.drafts.filter { it.id !in ids }) }
+        savedIds += ids
+        if (!delaySavedList) publishSaved()
+    }
+
+    fun publishSaved() {
+        snapshot.update { current -> current.copy(drafts = current.drafts.filter { it.id !in savedIds }) }
     }
 
     override suspend fun keepAnyway(photoId: Long) {
@@ -55,7 +65,10 @@ class FakeResultsGateway(
     }
 
     override fun observeDuplicate(questionId: Long): Flow<DuplicatePair?> =
-        combine(pairs, MutableStateFlow(questionId)) { all, id -> all[id] }
+        combine(pairs, MutableStateFlow(questionId)) { all, id ->
+            duplicateFailure?.let { throw it }
+            all[id]
+        }
 
     private suspend fun run(call: String) {
         calls += call
