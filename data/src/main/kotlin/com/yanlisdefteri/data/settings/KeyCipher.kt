@@ -6,6 +6,7 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -21,9 +22,19 @@ interface KeyCipher {
 
 /** AES/GCM; çıktı "IV uzunluğu, IV, şifreli metin" baytlarının Base64 biçimidir. */
 class AesGcmKeyCipher(
+    private val discard: () -> Unit,
     private val key: () -> SecretKey,
 ) : KeyCipher {
-    override fun encrypt(plain: String): String {
+    override fun encrypt(plain: String): String =
+        try {
+            seal(plain)
+        } catch (ignored: UnrecoverableKeyException) {
+            // Okunamayan anahtar kaydı kalırsa bir daha hiç şifrelenemez.
+            discard()
+            seal(plain)
+        }
+
+    private fun seal(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val iv = cipher.iv
@@ -65,8 +76,11 @@ object AndroidKeystoreKey {
     private const val KEY_BITS = 256
 
     @Synchronized
+    fun delete() = keyStore().deleteEntry(ALIAS)
+
+    @Synchronized
     fun get(): SecretKey {
-        val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
+        val store = keyStore()
         val existing = store.getKey(ALIAS, null) as? SecretKey
         if (existing != null) return existing
         val purposes = KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
@@ -82,4 +96,6 @@ object AndroidKeystoreKey {
             generateKey()
         }
     }
+
+    private fun keyStore() = KeyStore.getInstance(PROVIDER).apply { load(null) }
 }

@@ -140,6 +140,41 @@ class BrokenBackupTest : DataTest() {
         }
 
     @Test
+    fun aVeryLongExtensionNeverLeavesAJournalBehind() =
+        runBlocking {
+            val source = open()
+            source.fill()
+            val entries = unzip(source.backup())
+            val old = entries.keys.first { it.startsWith("files/originals/") }
+            val long = "files/originals/a." + "a".repeat(120)
+            entries[long] = checkNotNull(entries.remove(old))
+            entries.rewrite("data.json") { it.replace(old.removePrefix("files/"), long.removePrefix("files/")) }
+            entries.rewrite("manifest.json") { it.replace(old, long) }
+            val target = open()
+            target.addQuestions()
+
+            val failure = runCatching { target.restore(zip(entries)) }.exceptionOrNull()
+
+            assertTrue(failure.toString(), failure == null || failure is BackupException)
+            assertFalse(target.filesRoot.resolve("restore-journal.json").exists())
+            target.reopen()
+            Unit
+        }
+
+    @Test
+    fun aJournalWithAnInvalidNameDoesNotBlockStartup() {
+        val journal = notebook.filesRoot.apply { mkdirs() }.resolve("restore-journal.json")
+        val path = "originals/a." + "a".repeat(200)
+        journal.writeText(
+            """{"token":7,"settings":{"model":"","preferences":{}},"added":["$path"],"removed":[]}""",
+        )
+
+        notebook.reopen()
+
+        assertFalse(journal.exists())
+    }
+
+    @Test
     fun inconsistentRecordsRollBackCompletely() =
         runBlocking {
             rejected(

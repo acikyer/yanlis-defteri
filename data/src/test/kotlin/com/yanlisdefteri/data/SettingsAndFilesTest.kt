@@ -5,6 +5,8 @@ import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.files.InsufficientSpaceException
 import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.settings.AesGcmKeyCipher
+import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
+import com.yanlisdefteri.data.settings.KeyCipher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -16,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.io.IOException
+import java.security.UnrecoverableKeyException
 import javax.crypto.KeyGenerator
 
 class SettingsAndFilesTest : DataTest() {
@@ -60,7 +63,7 @@ class SettingsAndFilesTest : DataTest() {
     @Test
     fun aesGcmRoundTripsAndRejectsDamagedText() {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        val cipher = AesGcmKeyCipher { key }
+        val cipher = AesGcmKeyCipher(discard = {}, key = { key })
         val encrypted = cipher.encrypt("anahtar-ğü")
 
         assertNotEquals(encrypted, cipher.encrypt("anahtar-ğü"))
@@ -69,7 +72,51 @@ class SettingsAndFilesTest : DataTest() {
         assertNull(cipher.decrypt("bozuk metin"))
         assertNull(cipher.decrypt(""))
         val other = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        assertNull(AesGcmKeyCipher { other }.decrypt(encrypted))
+        assertNull(AesGcmKeyCipher(discard = {}, key = { other }).decrypt(encrypted))
+    }
+
+    @Test
+    fun aBrokenKeystoreEntryIsReplacedOnceWhenEncrypting() {
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        var broken = true
+        var discarded = 0
+        val load = { if (broken) throw UnrecoverableKeyException() else key }
+        val cipher =
+            AesGcmKeyCipher(
+                discard = {
+                    discarded++
+                    broken = false
+                },
+                key = load,
+            )
+
+        assertNull(cipher.decrypt("AQID"))
+        assertEquals(0, discarded)
+        assertEquals("anahtar", cipher.decrypt(cipher.encrypt("anahtar")))
+        assertEquals(1, discarded)
+
+        var attempts = 0
+        val stillBroken =
+            AesGcmKeyCipher(discard = { attempts++ }, key = { throw UnrecoverableKeyException() })
+        assertThrows(UnrecoverableKeyException::class.java) { stillBroken.encrypt("anahtar") }
+        assertEquals(1, attempts)
+    }
+
+    @Test
+    fun theKeyIsEncryptedOffTheCallingThread() {
+        var encryptedOn: Thread? = null
+        val cipher =
+            object : KeyCipher by ReversingCipher {
+                override fun encrypt(plain: String): String {
+                    encryptedOn = Thread.currentThread()
+                    return ReversingCipher.encrypt(plain)
+                }
+            }
+        val repository = DataStoreSettingsRepository(notebook.preferences, cipher)
+
+        runBlocking { repository.setApiKey("gizli") }
+
+        assertNotEquals(Thread.currentThread(), checkNotNull(encryptedOn))
     }
 
     @Test
