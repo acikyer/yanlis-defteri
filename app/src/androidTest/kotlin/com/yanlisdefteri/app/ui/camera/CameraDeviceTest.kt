@@ -45,11 +45,11 @@ class CameraDeviceTest {
             override suspend fun add(
                 images: List<Uri>,
                 subject: Subject?,
-                replacesPhotoId: Long?,
+                replacesPhotoId: String?,
                 requestKey: String?,
             ): IntakeSummary {
                 received.add(File(requireNotNull(images.single().path)).readBytes())
-                return IntakeSummary(listOf(1L), 0)
+                return IntakeSummary(listOf("photo-1"), 0)
             }
         }
 

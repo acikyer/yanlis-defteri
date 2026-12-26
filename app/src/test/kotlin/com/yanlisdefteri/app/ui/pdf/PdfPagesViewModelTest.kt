@@ -278,4 +278,16 @@ class PdfPagesViewModelTest {
         model.submit()
         assertEquals(PdfFailure.NOT_PREPARED to PdfImport.Idle, model.state.value.failure to model.state.value.import)
     }
+
+    @Test
+    fun checkedIntakeFailureIsReportedAndLeavesNoFile() {
+        intake.failure = Exception("?")
+        val model = viewModel()
+        model.toggle(0)
+
+        model.submit()
+
+        assertEquals(PdfFailure.NOT_PREPARED to PdfImport.Idle, model.state.value.failure to model.state.value.import)
+        assertTrue(leftovers().isEmpty())
+    }
 }

@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.queue
 
+import com.yanlisdefteri.app.capture.QueueStep
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -52,7 +53,7 @@ class QueueRowsTest {
     }
 
     private fun queue(vararg statuses: QueueStatus) =
-        FakeQueue(statuses.mapIndexed { index, status -> queueItem(index + 1L, status) })
+        FakeQueue(statuses.mapIndexed { index, status -> queueItem("${index + 1}", status) })
 
     private fun row(text: String) {
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
@@ -86,7 +87,7 @@ class QueueRowsTest {
         compose.runOnIdle { queue.retryGate?.complete(Unit) }
         compose.onNodeWithText("Yeniden dene").assertIsEnabled()
 
-        assertEquals(listOf(1L), queue.retried)
+        assertEquals(listOf("1"), queue.retried)
     }
 
     @Test
@@ -98,5 +99,35 @@ class QueueRowsTest {
         compose.onNodeWithText("Yeniden dene").performClick()
 
         compose.onNodeWithText("Yeniden denenemedi. Biraz sonra bir daha dokun.").assertIsDisplayed()
+    }
+
+    @Test
+    fun processingRowNamesItsStep() {
+        val queue = queue(QueueStatus.PROCESSING)
+        show(queue)
+        val texts =
+            mapOf(
+                QueueStep.MEASURING to "Fotoğraf ölçülüyor",
+                QueueStep.ANALYZING to "Soru aranıyor",
+                QueueStep.CROPPING to "Kırpılıyor",
+                QueueStep.STRAIGHTENING to "Düzleştiriliyor, gölge alınıyor",
+                QueueStep.CHECKING to "Sonuç kontrol ediliyor",
+                QueueStep.SAVING to "Kaydediliyor",
+                null to "İşleniyor",
+            )
+        assertEquals(QueueStep.entries.toSet(), texts.keys.filterNotNull().toSet())
+
+        texts.forEach { (step, text) ->
+            queue.items.value = listOf(queueItem("1", QueueStatus.PROCESSING, step = step))
+
+            compose.onNodeWithText(text).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun stepIsIgnoredOutsideProcessing() {
+        show(FakeQueue(listOf(queueItem("1", QueueStatus.QUEUED, step = QueueStep.SAVING))))
+
+        compose.onNodeWithText("Sırada").assertIsDisplayed()
     }
 }

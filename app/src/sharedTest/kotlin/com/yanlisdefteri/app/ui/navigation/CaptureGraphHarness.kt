@@ -90,7 +90,7 @@ class CaptureGraphHarness(
     val camera = FakeCamera()
     val pdfReader = FakePdfReader()
     val inbox = SharedInbox(ShareIntentParser(context.packageName) { "WhatsApp" })
-    val labelled = mutableListOf<Long>()
+    val labelled = mutableListOf<String>()
     var resultsOpened = 0
     lateinit var navController: NavHostController
         private set

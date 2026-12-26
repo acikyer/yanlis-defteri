@@ -12,13 +12,16 @@ private const val NO_PHOTO = "x"
 private const val STALE_MS = 10 * 60 * 1000L
 
 // Sıra, anahtar ve yerine geçtiği fotoğraf süreç ölse de kaybolmasın diye dosya adındadır.
-private val NAME = Regex("""(\d+)_([0-9a-f-]{36})_(\d+|x)\.jpg""")
+private val NAME = Regex("""(\d+)_([0-9a-f-]{36})_([0-9A-Za-z-]{1,64})\.jpg""")
+
+// Kimlik dosya adına girer: yol ayracı ya da ayraç karakteri taşıyan kimlik kabul edilmez.
+private val PHOTO_ID = Regex("[0-9A-Za-z-]{1,64}")
 
 internal data class StoredShot(
     val file: File,
     val sequence: Long,
     val id: String,
-    val replacesPhotoId: Long?,
+    val replacesPhotoId: String?,
 )
 
 internal class OutboxStore(
@@ -27,9 +30,10 @@ internal class OutboxStore(
     private val writing: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var issued = 0L
 
-    /** Kameranın yazacağı geçici dosyayı ayırır; klasör açılamazsa null döner. */
-    fun reserve(replacesPhotoId: Long?): PendingShot? {
-        if (!directory.isDirectory && !directory.mkdirs()) return null
+    /** Kameranın yazacağı geçici dosyayı ayırır; klasör açılamazsa ya da kimlik dosya adına uymazsa null döner. */
+    fun reserve(replacesPhotoId: String?): PendingShot? {
+        val usable = directory.isDirectory || directory.mkdirs()
+        if (!usable || !isStorable(replacesPhotoId)) return null
         issued = maxOf(issued, stored().maxOfOrNull { it.sequence } ?: 0) + 1
         val id = UUID.randomUUID().toString()
         val name = String.format(Locale.ROOT, "%010d_%s_%s.jpg", issued, id, replacesPhotoId ?: NO_PHOTO)
@@ -50,6 +54,8 @@ internal class OutboxStore(
         shot.file.delete()
     }
 
+    private fun isStorable(photoId: String?): Boolean = photoId == null || (photoId != NO_PHOTO && PHOTO_ID.matches(photoId))
+
     fun scan(): List<StoredShot> {
         val oldest = System.currentTimeMillis() - STALE_MS
         directory
@@ -64,6 +70,6 @@ internal class OutboxStore(
 
     private fun parse(file: File): StoredShot? {
         val (sequence, id, photo) = NAME.matchEntire(file.name)?.destructured ?: return null
-        return StoredShot(file, sequence.toLong(), id, photo.toLongOrNull())
+        return StoredShot(file, sequence.toLong(), id, photo.takeIf { it != NO_PHOTO })
     }
 }

@@ -35,7 +35,7 @@ import com.yanlisdefteri.app.ui.theme.AppTheme
 fun OfflineQueueScreen(
     viewModel: OfflineQueueViewModel,
     onBack: () -> Unit,
-    onLabelManually: (Long) -> Unit,
+    onLabelManually: (String) -> Unit,
     onOpenCamera: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -46,7 +46,7 @@ fun OfflineQueueScreen(
 fun OfflineQueueContent(
     state: OfflineQueueUiState,
     onBack: () -> Unit,
-    onLabelManually: (Long) -> Unit,
+    onLabelManually: (String) -> Unit,
     onOpenCamera: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -140,8 +140,8 @@ private fun PendingCount(count: Int) {
 
 @Composable
 private fun OfflineActions(
-    questionId: Long?,
-    onLabelManually: (Long) -> Unit,
+    questionId: String?,
+    onLabelManually: (String) -> Unit,
     onOpenCamera: () -> Unit,
 ) {
     BottomActionBar {

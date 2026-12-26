@@ -1,13 +1,14 @@
 package com.yanlisdefteri.app.ui.share
 
-import android.database.SQLException
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import com.yanlisdefteri.app.capture.IntakeSummary
 import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.share.SharedContent
 import com.yanlisdefteri.app.share.SharedInbox
 import com.yanlisdefteri.core.model.Subject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 enum class ImportError { ALL_UNREADABLE, SAVE_FAILED }
 
@@ -67,17 +67,19 @@ class SharedPhotosViewModel(
         inbox.consume(content)
     }
 
+    @Suppress("TooGenericExceptionCaught") // Veritabanı ve depolama hataları her türden gelebilir; uygulama düşmemeli.
     private suspend fun import(
         uris: List<Uri>,
         subject: Subject?,
     ) {
         try {
             onImportResult(intake.add(uris, subject))
-        } catch (_: IOException) {
-            fail(ImportError.SAVE_FAILED)
         } catch (_: SecurityException) {
             fail(ImportError.ALL_UNREADABLE)
-        } catch (_: SQLException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("SharedPhotosViewModel", "Fotoğraflar kaydedilemedi: ${e.javaClass.simpleName}")
             fail(ImportError.SAVE_FAILED)
         }
     }

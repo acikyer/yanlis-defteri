@@ -25,7 +25,7 @@ data class QueueUiState(
     val online: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val askNotification: Boolean = false,
-    val retrying: Set<Long> = emptySet(),
+    val retrying: Set<String> = emptySet(),
     val retryFailed: Boolean = false,
     /** Çekilmiş ama sıraya yazılamamış fotoğraflar. */
     val unsavedCount: Int = 0,
@@ -41,7 +41,7 @@ data class QueueUiState(
 private data class Local(
     val notificationsEnabled: Boolean,
     val canAsk: Boolean,
-    val retrying: Set<Long> = emptySet(),
+    val retrying: Set<String> = emptySet(),
     val retryFailed: Boolean = false,
 )
 
@@ -63,7 +63,7 @@ class QueueViewModel(
             toState(items, online, current).copy(unsavedCount = unsaved.failed.size)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), QueueUiState())
 
-    fun onRetry(photoId: Long) {
+    fun onRetry(photoId: String) {
         if (photoId in local.value.retrying) return
         local.update { it.copy(retrying = it.retrying + photoId, retryFailed = false) }
         viewModelScope.launch {

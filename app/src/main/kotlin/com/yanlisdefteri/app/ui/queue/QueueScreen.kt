@@ -74,7 +74,7 @@ fun QueueContent(
     onAddPhotos: () -> Unit,
     onOpenResults: () -> Unit,
     onOpenOffline: () -> Unit,
-    onRetry: (Long) -> Unit,
+    onRetry: (String) -> Unit,
     modifier: Modifier = Modifier,
     unsaved: UnsavedActions = UnsavedActions(),
 ) {
@@ -129,7 +129,7 @@ private fun QueueList(
     onBack: () -> Unit,
     onOpenResults: () -> Unit,
     onOpenOffline: () -> Unit,
-    onRetry: (Long) -> Unit,
+    onRetry: (String) -> Unit,
     unsaved: UnsavedActions,
     modifier: Modifier,
 ) {

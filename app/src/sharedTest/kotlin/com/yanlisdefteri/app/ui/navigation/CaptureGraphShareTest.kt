@@ -107,7 +107,7 @@ class CaptureGraphShareTest {
     @Test
     fun queueOpensOfflineListAndItsButtonsWork() {
         graph.connectivity.online.value = false
-        graph.setQueue(queueItem(1, QueueStatus.LABEL_PENDING, questionId = 9))
+        graph.setQueue(queueItem("1", QueueStatus.LABEL_PENDING, questionId = "9"))
         graph.show()
         graph.go(QueueRoute)
 
@@ -117,7 +117,7 @@ class CaptureGraphShareTest {
         graph.doubleTap(compose.onNodeWithText("İnternet yok, 1 soru etiket bekliyor"))
         assertEquals(listOf(HOME, QUEUE, OFFLINE), graph.stack())
         compose.onNodeWithText("Elle etiketle").performClick()
-        assertEquals(listOf(9L), graph.labelled)
+        assertEquals(listOf("9"), graph.labelled)
 
         graph.doubleTap(compose.onNodeWithText("Soru çek"))
         assertEquals(listOf(HOME, QUEUE, OFFLINE, "CameraRoute"), graph.stack())

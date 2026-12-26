@@ -17,6 +17,12 @@
     <string name="queue_photo">Fotoğraf %1$d</string>
     <string name="queue_status_queued">Sırada</string>
     <string name="queue_status_processing">İşleniyor</string>
+    <string name="queue_step_measuring">Fotoğraf ölçülüyor</string>
+    <string name="queue_step_analyzing">Soru aranıyor</string>
+    <string name="queue_step_cropping">Kırpılıyor</string>
+    <string name="queue_step_straightening">Düzleştiriliyor, gölge alınıyor</string>
+    <string name="queue_step_checking">Sonuç kontrol ediliyor</string>
+    <string name="queue_step_saving">Kaydediliyor</string>
     <string name="queue_status_ready">Hazır</string>
     <string name="queue_status_label_pending">Kaydedildi, etiket bekliyor</string>
     <string name="queue_status_retake">Yeniden çekilmeli</string>

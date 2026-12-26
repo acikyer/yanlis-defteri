@@ -74,15 +74,15 @@ class CaptureGraphTest {
     fun retakeCarriesThePhotoIdAndReturnsToResults() {
         graph.show()
         graph.go(ResultsRoute)
-        graph.go(CameraRoute(retakePhotoId = 7))
-        assertEquals(7L, graph.navController.currentBackStackEntry?.toRoute<CameraRoute>()?.retakePhotoId)
+        graph.go(CameraRoute(retakePhotoId = "7"))
+        assertEquals("7", graph.navController.currentBackStackEntry?.toRoute<CameraRoute>()?.retakePhotoId)
         compose.onNodeWithText("Yeniden çek").assertIsDisplayed()
 
         shutter().performClick()
         compose.waitForIdle()
 
         assertEquals(listOf(HOME, RESULTS), graph.stack())
-        assertEquals(7L, graph.intake.calls.single().replacesPhotoId)
+        assertEquals("7", graph.intake.calls.single().replacesPhotoId)
     }
 
     @Test

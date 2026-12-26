@@ -54,9 +54,9 @@ class OfflineQueueScreenTest {
     }
 
     private fun pending(
-        id: Long,
+        id: String,
         time: String,
-        questionId: Long?,
+        questionId: String?,
     ) = queueItem(id, QueueStatus.LABEL_PENDING, addedAt = Instant.parse(time), questionId = questionId)
 
     @Test
@@ -64,9 +64,9 @@ class OfflineQueueScreenTest {
         show(
             FakeQueue(
                 listOf(
-                    queueItem(1, QueueStatus.READY),
-                    pending(2, "2026-12-26T13:10:00Z", 7),
-                    pending(3, "2026-12-25T13:11:00Z", 8),
+                    queueItem("1", QueueStatus.READY),
+                    pending("2", "2026-12-26T13:10:00Z", "7"),
+                    pending("3", "2026-12-25T13:11:00Z", "8"),
                 ),
             ),
         )
@@ -82,7 +82,7 @@ class OfflineQueueScreenTest {
 
     @Test
     fun buttonsReportFirstPendingQuestion() {
-        show(FakeQueue(listOf(pending(1, "2026-12-26T13:10:00Z", null), pending(2, "2026-12-26T13:12:00Z", 42))))
+        show(FakeQueue(listOf(pending("1", "2026-12-26T13:10:00Z", null), pending("2", "2026-12-26T13:12:00Z", "42"))))
 
         compose.onNodeWithText("Elle etiketle").performClick()
         compose.onNodeWithText("Soru çek").performClick()
@@ -93,7 +93,7 @@ class OfflineQueueScreenTest {
 
     @Test
     fun manualLabelIsDisabledWithoutQuestion() {
-        show(FakeQueue(listOf(pending(1, "2026-12-26T13:10:00Z", null))))
+        show(FakeQueue(listOf(pending("1", "2026-12-26T13:10:00Z", null))))
 
         compose.onNodeWithText("Elle etiketle").assertIsNotEnabled()
         compose.onNodeWithText("Soru çek").assertIsEnabled()
@@ -101,13 +101,13 @@ class OfflineQueueScreenTest {
 
     @Test
     fun comingOnlineChangesTitleAndEmptiesList() {
-        val queue = FakeQueue(listOf(pending(1, "2026-12-26T13:10:00Z", 1)))
+        val queue = FakeQueue(listOf(pending("1", "2026-12-26T13:10:00Z", "1")))
         show(queue)
 
         connectivity.online.value = true
         compose.onNodeWithText("İnternet geldi, etiketler doluyor").assertIsDisplayed()
 
-        queue.items.value = listOf(queueItem(1, QueueStatus.READY))
+        queue.items.value = listOf(queueItem("1", QueueStatus.READY))
         compose.onNodeWithText("Bekleyen soru yok").assertIsDisplayed()
         compose.onNodeWithText("Elle etiketle").assertIsNotEnabled()
     }
@@ -125,7 +125,7 @@ class OfflineQueueScreenTest {
     fun capturesPendingList() {
         val items =
             (1..4).map {
-                queueItem(it.toLong(), QueueStatus.LABEL_PENDING, drawnPhoto(it), questionId = it.toLong())
+                queueItem("$it", QueueStatus.LABEL_PENDING, drawnPhoto(it), questionId = "$it")
             }
 
         val files =

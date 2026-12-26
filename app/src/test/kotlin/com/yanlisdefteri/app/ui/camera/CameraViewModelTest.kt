@@ -199,7 +199,7 @@ class CameraViewModelTest {
     @Test
     fun retakeFailureUnlocksAndANewShotDropsTheOldFile() {
         intake.failure = IllegalStateException("db")
-        val viewModel = viewModel(CameraRoute(retakePhotoId = 3))
+        val viewModel = viewModel(CameraRoute(retakePhotoId = "3"))
         viewModel.shoot("a")
         assertFalse(viewModel.state.value.locked)
 
@@ -338,7 +338,7 @@ class CameraViewModelTest {
     @Test
     fun retakeRetrySucceedingFinishes() {
         intake.failure = IOException("disk")
-        val viewModel = viewModel(CameraRoute(retakePhotoId = 3))
+        val viewModel = viewModel(CameraRoute(retakePhotoId = "3"))
         viewModel.shoot("a")
         intake.failure = null
 
@@ -361,7 +361,7 @@ class CameraViewModelTest {
 
     @Test
     fun closeDuringARetakeShotStillReplacesThePhoto() {
-        val viewModel = viewModel(CameraRoute(retakePhotoId = 3))
+        val viewModel = viewModel(CameraRoute(retakePhotoId = "3"))
         val file = requireNotNull(viewModel.startCapture())
         viewModel.requestExit(CameraExit.CLOSE)
 
@@ -369,7 +369,7 @@ class CameraViewModelTest {
         viewModel.onPhotoSaved(file)
 
         assertEquals(CameraOutcome.Finished, viewModel.state.value.outcome)
-        assertEquals(3L, intake.calls.single().replacesPhotoId)
+        assertEquals("3", intake.calls.single().replacesPhotoId)
     }
 
     @Test

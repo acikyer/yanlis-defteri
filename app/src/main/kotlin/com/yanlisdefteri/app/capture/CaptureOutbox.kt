@@ -22,7 +22,7 @@ enum class IntakeFailure { STORAGE, UNREADABLE, ADD }
 /** [attempt] her başarısızlıkta artar; aynı çekimin yeni hatası eskisinden ayrılır. */
 data class FailedShot(
     val id: String,
-    val replacesPhotoId: Long?,
+    val replacesPhotoId: String?,
     val failure: IntakeFailure,
     val attempt: Int,
 )
@@ -67,7 +67,7 @@ class CaptureOutbox(
     private val mutableState = MutableStateFlow(OutboxState())
     val state: StateFlow<OutboxState> = mutableState.asStateFlow()
 
-    fun open(replacesPhotoId: Long?): PendingShot? = store.reserve(replacesPhotoId)
+    fun open(replacesPhotoId: String?): PendingShot? = store.reserve(replacesPhotoId)
 
     /** [beforeAdd] işi bitmeden dosya eklenmez ve silinmez. Dosya adlandırılamazsa false döner. */
     fun commit(
@@ -111,7 +111,7 @@ class CaptureOutbox(
     }
 
     // Yeni yeniden çekim, sırası gelmemiş ya da eklenememiş eskisinin yerine geçer.
-    private fun dropOlder(photoId: Long) {
+    private fun dropOlder(photoId: String) {
         val old = (waiting.map { it.shot } + failed.values.map { it.first }).filter { it.replacesPhotoId == photoId }
         waiting.removeAll { it.shot in old }
         old.forEach { failed.remove(it.id) }

@@ -5,5 +5,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CameraRoute(
     val singleShot: Boolean = false,
-    val retakePhotoId: Long? = null,
+    val retakePhotoId: String? = null,
 )

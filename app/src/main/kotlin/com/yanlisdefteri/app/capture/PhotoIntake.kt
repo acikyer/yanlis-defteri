@@ -4,7 +4,7 @@ import android.net.Uri
 import com.yanlisdefteri.core.model.Subject
 
 data class IntakeSummary(
-    val photoIds: List<Long>,
+    val photoIds: List<String>,
     val unreadableCount: Int,
 )
 
@@ -14,7 +14,7 @@ interface PhotoIntake {
     suspend fun add(
         images: List<Uri>,
         subject: Subject? = null,
-        replacesPhotoId: Long? = null,
+        replacesPhotoId: String? = null,
         requestKey: String? = null,
     ): IntakeSummary
 }

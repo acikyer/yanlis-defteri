@@ -71,7 +71,7 @@ class QueuePermissionAndCaptureTest {
     }
 
     private fun queue(vararg statuses: QueueStatus) =
-        FakeQueue(statuses.mapIndexed { index, status -> queueItem(index + 1L, status) })
+        FakeQueue(statuses.mapIndexed { index, status -> queueItem("${index + 1}", status) })
 
     @Test
     fun asksForNotificationsOnceWhilePhotosAreProcessing() {
@@ -80,7 +80,7 @@ class QueuePermissionAndCaptureTest {
         val queue = queue(QueueStatus.PROCESSING)
         show(queue)
         compose.waitForIdle()
-        queue.items.value = listOf(queueItem(1, QueueStatus.PROCESSING), queueItem(2, QueueStatus.QUEUED))
+        queue.items.value = listOf(queueItem("1", QueueStatus.PROCESSING), queueItem("2", QueueStatus.QUEUED))
         compose.waitForIdle()
 
         assertEquals(listOf<Any?>(Manifest.permission.POST_NOTIFICATIONS), launched)
@@ -108,7 +108,7 @@ class QueuePermissionAndCaptureTest {
                 QueueStatus.PROCESSING,
                 QueueStatus.QUEUED,
             )
-        val items = statuses.mapIndexed { index, status -> queueItem(index + 1L, status, drawnPhoto(index + 1)) }
+        val items = statuses.mapIndexed { index, status -> queueItem("${index + 1}", status, drawnPhoto(index + 1)) }
 
         val files =
             compose.captureScreen("queue-working") {
@@ -121,7 +121,7 @@ class QueuePermissionAndCaptureTest {
     @Test
     fun capturesFinishedOfflineQueue() {
         val items =
-            listOf(queueItem(1, QueueStatus.READY, drawnPhoto(1)), queueItem(2, QueueStatus.LABEL_PENDING, drawnPhoto(2)))
+            listOf(queueItem("1", QueueStatus.READY, drawnPhoto(1)), queueItem("2", QueueStatus.LABEL_PENDING, drawnPhoto(2)))
 
         val files =
             compose.captureScreen("queue-done") {

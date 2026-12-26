@@ -22,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -100,5 +101,18 @@ class SharedPhotosViewModelTest {
         viewModel.onImportHandled()
 
         assertNull(viewModel.state.value.finished)
+    }
+
+    @Test
+    fun anyOtherFailureIsReportedAndCanBeRetried() {
+        val viewModel = viewModel()
+        listOf(IOException("dolu"), IllegalStateException("db"), IllegalArgumentException(), Exception("?")).forEach {
+            intake.failure = it
+
+            viewModel.onImport()
+
+            assertEquals(ImportError.SAVE_FAILED, viewModel.state.value.error)
+            assertEquals(false, viewModel.state.value.importing)
+        }
     }
 }

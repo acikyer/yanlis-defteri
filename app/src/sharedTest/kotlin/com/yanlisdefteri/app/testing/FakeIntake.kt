@@ -13,7 +13,7 @@ class FakeIntake : PhotoIntake {
     data class Call(
         val images: List<Uri>,
         val subject: Subject?,
-        val replacesPhotoId: Long?,
+        val replacesPhotoId: String?,
         val contents: List<String>,
         val requestKey: String? = null,
     ) {
@@ -31,7 +31,7 @@ class FakeIntake : PhotoIntake {
     override suspend fun add(
         images: List<Uri>,
         subject: Subject?,
-        replacesPhotoId: Long?,
+        replacesPhotoId: String?,
         requestKey: String?,
     ): IntakeSummary {
         val contents =
@@ -42,6 +42,6 @@ class FakeIntake : PhotoIntake {
         gate?.await()
         failure?.let { throw it }
         val added = (images.size - unreadable).coerceAtLeast(0)
-        return IntakeSummary(List(added) { it + 1L }, unreadable)
+        return IntakeSummary(List(added) { "photo-${it + 1}" }, unreadable)
     }
 }

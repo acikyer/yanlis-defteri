@@ -47,7 +47,7 @@ class QueueScreenTest {
     }
 
     private fun queue(vararg statuses: QueueStatus) =
-        FakeQueue(statuses.mapIndexed { index, status -> queueItem(index + 1L, status) })
+        FakeQueue(statuses.mapIndexed { index, status -> queueItem("${index + 1}", status) })
 
     @Test
     fun countsFinishedPhotosWhileWorking() {
@@ -99,10 +99,10 @@ class QueueScreenTest {
         show(queue)
         compose.onNodeWithText("1 fotoğraf hazır.").assertIsDisplayed()
 
-        queue.items.value = listOf(queueItem(1, QueueStatus.RETAKE), queueItem(2, QueueStatus.FAILED))
+        queue.items.value = listOf(queueItem("1", QueueStatus.RETAKE), queueItem("2", QueueStatus.FAILED))
         compose.onNodeWithText("1 fotoğraf yeniden çekilmeli, 1 tanesi işlenemedi.").assertIsDisplayed()
 
-        queue.items.value = listOf(queueItem(2, QueueStatus.FAILED))
+        queue.items.value = listOf(queueItem("2", QueueStatus.FAILED))
         compose.onNodeWithText("1 fotoğraf işlenemedi.").assertIsDisplayed()
     }
 
@@ -137,7 +137,7 @@ class QueueScreenTest {
         connectivity.online.value = true
         compose.onNodeWithText("İnternet yok, 2 soru etiket bekliyor").assertDoesNotExist()
         connectivity.online.value = false
-        queue.items.value = listOf(queueItem(1, QueueStatus.READY))
+        queue.items.value = listOf(queueItem("1", QueueStatus.READY))
         compose.onNodeWithText("İnternet yok", substring = true).assertDoesNotExist()
     }
 }

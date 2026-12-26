@@ -23,7 +23,7 @@ data class OfflineQueueUiState(
     val now: Instant = Instant.EPOCH,
     val zone: ZoneId = ZoneId.of("UTC"),
 ) {
-    val firstQuestionId: Long? get() = pending.firstNotNullOfOrNull { it.questionId }
+    val firstQuestionId: String? get() = pending.firstNotNullOfOrNull { it.questionId }
 }
 
 class OfflineQueueViewModel(

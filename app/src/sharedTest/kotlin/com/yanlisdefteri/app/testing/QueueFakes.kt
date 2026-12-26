@@ -12,6 +12,7 @@ import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.capture.QueueItem
 import com.yanlisdefteri.app.capture.QueueStatus
+import com.yanlisdefteri.app.capture.QueueStep
 import com.yanlisdefteri.app.share.ShareIntentParser
 import com.yanlisdefteri.app.share.SharedContent
 import com.yanlisdefteri.app.share.SharedInbox
@@ -32,11 +33,11 @@ class FakeQueue(
     items: List<QueueItem> = emptyList(),
 ) : PhotoQueue {
     override val items = MutableStateFlow(items)
-    val retried = mutableListOf<Long>()
+    val retried = mutableListOf<String>()
     var retryGate: CompletableDeferred<Unit>? = null
     var retryError: Exception? = null
 
-    override suspend fun retry(photoId: Long) {
+    override suspend fun retry(photoId: String) {
         retried += photoId
         retryGate?.await()
         retryError?.let { throw it }
@@ -46,7 +47,7 @@ class FakeQueue(
 class SilentQueue : PhotoQueue {
     override val items: Flow<List<QueueItem>> = kotlinx.coroutines.flow.flow { kotlinx.coroutines.awaitCancellation() }
 
-    override suspend fun retry(photoId: Long) = Unit
+    override suspend fun retry(photoId: String) = Unit
 }
 
 class FakeConnectivity(
@@ -80,12 +81,13 @@ fun testOutbox(intake: PhotoIntake = FakeIntake()): CaptureOutbox {
 }
 
 fun queueItem(
-    id: Long,
+    id: String,
     status: QueueStatus,
     image: File? = null,
     addedAt: Instant = Instant.parse("2026-12-26T13:10:00Z"),
-    questionId: Long? = null,
-) = QueueItem(id, status, image, addedAt, questionId)
+    questionId: String? = null,
+    step: QueueStep? = null,
+) = QueueItem(id, status, image, addedAt, questionId, step)
 
 /** Kodla çizilmiş sahte soru fotoğrafı. */
 fun drawnPhoto(number: Int): File {

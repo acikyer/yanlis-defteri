@@ -35,7 +35,7 @@ class CaptureOutboxTest {
 
     private fun CaptureOutbox.shoot(
         content: String,
-        replaces: Long? = null,
+        replaces: String? = null,
     ) {
         val shot = requireNotNull(open(replaces))
         shot.file.writeText(content)
@@ -65,12 +65,12 @@ class CaptureOutboxTest {
         intake.failure = IOException("disk")
         val outbox = outbox()
 
-        outbox.shoot("a", replaces = 4)
+        outbox.shoot("a", replaces = "4")
 
         val failed =
             outbox.state.value.failed
                 .single()
-        assertEquals(IntakeFailure.STORAGE to 4L, failed.failure to failed.replacesPhotoId)
+        assertEquals(IntakeFailure.STORAGE to "4", failed.failure to failed.replacesPhotoId)
         assertEquals("a", files().single().readText())
     }
 
@@ -108,7 +108,7 @@ class CaptureOutboxTest {
     fun failedShotsSurviveProcessDeathWithOrderKeyAndReplacedId() {
         intake.failure = IOException("disk")
         val first = outbox()
-        first.shoot("a", replaces = 9)
+        first.shoot("a", replaces = "9")
         first.shoot("b")
         val keys = intake.calls.map { it.requestKey }
         intake.calls.clear()
@@ -118,7 +118,7 @@ class CaptureOutboxTest {
 
         assertEquals(listOf("a", "b"), intake.calls.map { it.bytes })
         assertEquals(keys, intake.calls.map { it.requestKey })
-        assertEquals(listOf<Long?>(9, null), intake.calls.map { it.replacesPhotoId })
+        assertEquals(listOf("9", null), intake.calls.map { it.replacesPhotoId })
         assertTrue(files().isEmpty())
     }
 
@@ -222,12 +222,12 @@ class CaptureOutboxTest {
     fun aNewRetakeShotDropsTheOlderOneForTheSamePhoto() {
         intake.failure = IOException("disk")
         val outbox = outbox()
-        outbox.shoot("eski", replaces = 3)
+        outbox.shoot("eski", replaces = "3")
         outbox.shoot("baska", replaces = null)
         intake.failure = null
         intake.calls.clear()
 
-        outbox.shoot("yeni", replaces = 3)
+        outbox.shoot("yeni", replaces = "3")
 
         assertEquals(listOf("yeni"), intake.calls.map { it.bytes })
         assertEquals(listOf("baska"), files().map { it.readText() })
@@ -239,5 +239,27 @@ class CaptureOutboxTest {
         val outbox = CaptureOutbox(unusable, intake, CoroutineScope(dispatcher), dispatcher, dispatcher)
 
         assertEquals(null, outbox.open(null))
+    }
+
+    @Test
+    fun uuidIdSurvivesProcessDeath() {
+        val id = "3f2b9c1e-7a44-4d0b-9f6e-0c1a2b3d4e5f"
+        intake.failure = IOException("disk")
+        outbox().shoot("a", replaces = id)
+        intake.calls.clear()
+        intake.failure = null
+
+        outbox().resume()
+
+        assertEquals(listOf(id), intake.calls.map { it.replacesPhotoId })
+        assertTrue(files().isEmpty())
+    }
+
+    @Test
+    fun idThatDoesNotFitAFileNameGivesNoShot() {
+        val outbox = outbox()
+
+        listOf("", "x", "a/b", "..", "a_b", "a b", "a".repeat(65)).forEach { assertEquals(it, null, outbox.open(it)) }
+        assertTrue(files().isEmpty())
     }
 }

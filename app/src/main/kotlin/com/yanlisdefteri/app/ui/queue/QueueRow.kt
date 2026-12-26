@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.capture.QueueItem
 import com.yanlisdefteri.app.capture.QueueStatus
+import com.yanlisdefteri.app.capture.QueueStep
 import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
@@ -73,7 +74,7 @@ internal fun QueueRow(
     PhotoRow(
         item = item,
         title = stringResource(R.string.queue_photo, number),
-        status = stringResource(item.status.label),
+        status = stringResource(item.statusLabel),
         modifier = rowModifier,
         statusColor = if (red) AppTheme.colors.danger else AppTheme.colors.muted,
     ) {
@@ -99,6 +100,21 @@ private fun StatusIcon(status: QueueStatus) {
         }
     Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp), tint = tint)
 }
+
+private val QueueItem.statusLabel: Int
+    get() =
+        step?.takeIf { status == QueueStatus.PROCESSING }?.label ?: status.label
+
+private val QueueStep.label: Int
+    get() =
+        when (this) {
+            QueueStep.MEASURING -> R.string.queue_step_measuring
+            QueueStep.ANALYZING -> R.string.queue_step_analyzing
+            QueueStep.CROPPING -> R.string.queue_step_cropping
+            QueueStep.STRAIGHTENING -> R.string.queue_step_straightening
+            QueueStep.CHECKING -> R.string.queue_step_checking
+            QueueStep.SAVING -> R.string.queue_step_saving
+        }
 
 private val QueueStatus.label: Int
     get() =

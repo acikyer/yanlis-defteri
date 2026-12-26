@@ -63,14 +63,14 @@ class CameraModesTest {
 
     @Test
     fun retakeReplacesTheOldPhotoAndFinishes() {
-        show(cameraViewModel(intake, CameraRoute(retakePhotoId = 7)))
+        show(cameraViewModel(intake, CameraRoute(retakePhotoId = "7")))
         compose.onNodeWithText("Yeniden çek").assertIsDisplayed()
         compose.onNodeWithText("Bitti").assertDoesNotExist()
 
         shutter().performClick()
         compose.waitForIdle()
 
-        assertEquals(listOf<Long?>(7), intake.calls.map { it.replacesPhotoId })
+        assertEquals(listOf<String?>("7"), intake.calls.map { it.replacesPhotoId })
         assertEquals(1, finished)
     }
 

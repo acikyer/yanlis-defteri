@@ -28,7 +28,7 @@ fun NavGraphBuilder.captureGraph(
     navController: NavController,
     dependencies: CaptureDependencies,
     onOpenResults: () -> Unit,
-    onLabelManually: (Long) -> Unit,
+    onLabelManually: (String) -> Unit,
 ) {
     composable<CameraRoute> { CameraDestination(it, navController, dependencies) }
     composable<GalleryRoute> { GalleryDestination(navController, dependencies) }
@@ -176,7 +176,7 @@ private fun QueueDestination(
 private fun OfflineQueueDestination(
     navController: NavController,
     dependencies: CaptureDependencies,
-    onLabelManually: (Long) -> Unit,
+    onLabelManually: (String) -> Unit,
 ) {
     val model = viewModel { OfflineQueueViewModel(dependencies.queue, dependencies.connectivity, dependencies.clock) }
     val goHome: () -> Unit = { navController.popBackStack<HomeRoute>(inclusive = false) }

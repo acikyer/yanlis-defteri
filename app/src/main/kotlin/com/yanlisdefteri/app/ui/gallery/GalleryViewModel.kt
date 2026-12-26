@@ -1,14 +1,15 @@
 package com.yanlisdefteri.app.ui.gallery
 
-import android.database.SQLException
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.gallery.MediaGallery
 import com.yanlisdefteri.app.gallery.SharpnessCheck
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +90,7 @@ class GalleryViewModel(
         select((state.value.selection + keys).distinct())
     }
 
+    @Suppress("TooGenericExceptionCaught") // Veritabanı ve depolama hataları her türden gelebilir; uygulama düşmemeli.
     fun submit() {
         val current = state.value
         if (current.importing || current.selection.isEmpty()) return
@@ -102,11 +104,10 @@ class GalleryViewModel(
                 } else {
                     mutableState.update { it.copy(finishedUnreadable = summary.unreadableCount) }
                 }
-            } catch (_: IOException) {
-                fail(GalleryFailure.NOT_SAVED)
-            } catch (_: SecurityException) {
-                fail(GalleryFailure.NOT_SAVED)
-            } catch (_: SQLException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("GalleryViewModel", "Fotoğraflar eklenemedi: ${e.javaClass.simpleName}")
                 fail(GalleryFailure.NOT_SAVED)
             }
         }

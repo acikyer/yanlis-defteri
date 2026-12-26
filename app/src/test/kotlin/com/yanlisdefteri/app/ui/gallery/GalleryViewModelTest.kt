@@ -268,4 +268,18 @@ class GalleryViewModelTest {
         assertEquals(null, model.state.value.failure)
         assertEquals(0, model.state.value.finishedUnreadable)
     }
+
+    @Test
+    fun anyOtherImportFailureIsShownInsteadOfCrashing() {
+        val model = granted()
+        model.toggle(1L)
+        listOf(IllegalStateException("db"), IllegalArgumentException(), Exception("?")).forEach {
+            intake.failure = it
+
+            model.submit()
+
+            assertEquals(GalleryFailure.NOT_SAVED, model.state.value.failure)
+            assertFalse(model.state.value.importing)
+        }
+    }
 }

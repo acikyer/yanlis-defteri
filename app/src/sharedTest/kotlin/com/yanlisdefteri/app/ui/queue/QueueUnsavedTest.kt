@@ -39,7 +39,7 @@ class QueueUnsavedTest {
         intake.failure = IOException("disk")
         val outbox = testOutbox(intake)
         compose.runOnUiThread {
-            listOf<Long?>(null, 5).forEach { replaces ->
+            listOf(null, "5").forEach { replaces ->
                 val shot = requireNotNull(outbox.open(replaces))
                 shot.file.writeText("a")
                 outbox.commit(shot)
@@ -68,13 +68,13 @@ class QueueUnsavedTest {
         compose.onNodeWithText("Yeniden dene").performClick()
         compose.waitForIdle()
 
-        assertEquals(listOf<Long?>(null, 5), intake.calls.map { it.replacesPhotoId })
+        assertEquals(listOf(null, "5"), intake.calls.map { it.replacesPhotoId })
         compose.onNodeWithText(TITLE).assertDoesNotExist()
     }
 
     @Test
     fun deletingAsksFirst() {
-        queue.items.value = listOf(queueItem(1, QueueStatus.READY))
+        queue.items.value = listOf(queueItem("1", QueueStatus.READY))
         val outbox = failing()
         show(outbox)
         val files = intake.calls.map { it.file }
@@ -95,7 +95,7 @@ class QueueUnsavedTest {
 
     @Test
     fun stripScreenshot() {
-        val items = listOf(queueItem(1, QueueStatus.READY), queueItem(2, QueueStatus.PROCESSING))
+        val items = listOf(queueItem("1", QueueStatus.READY), queueItem("2", QueueStatus.PROCESSING))
 
         compose.captureScreen("queue-unsaved") {
             QueueContent(QueueUiState(loading = false, items = items, unsavedCount = 2), {}, {}, {}, {}, {})
