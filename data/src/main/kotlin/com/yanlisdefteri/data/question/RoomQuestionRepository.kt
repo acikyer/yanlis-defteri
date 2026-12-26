@@ -47,23 +47,28 @@ internal class RoomQuestionRepository(
         store.transaction {
             val bookId = patch.bookId?.value
             if (bookId != null && store.db.books().get(bookId) == null) return@transaction false
+            val renames = patch.testName != null || patch.bookId != null
+            val edited = questionIds.toSet()
+            val otherNames = mutableMapOf<String?, List<String>>()
             for (id in questionIds) {
-                val row = questions.get(id) ?: continue
-                val patched = row.patched(patch)
-                val renames = patch.testName != null || patch.bookId != null
-                questions.update(if (renames) named(patched, questionIds) else patched)
+                val patched = (questions.get(id) ?: continue).patched(patch)
+                val name = patched.testName
+                if (!renames || name == null) {
+                    questions.update(patched)
+                } else {
+                    // SQLite değişken sınırı yüzünden hariç tutma sorguda yapılmaz.
+                    val others = otherNames.getOrPut(patched.bookId) { otherTestNames(patched.bookId, edited) }
+                    questions.update(patched.copy(testName = TestName.canonical(name, others)))
+                }
             }
             bookId?.let { store.db.books().touch(it, store.now()) }
             true
         }
 
-    private suspend fun named(
-        row: QuestionEntity,
-        editedIds: List<String>,
-    ): QuestionEntity {
-        val name = row.testName ?: return row
-        return row.copy(testName = TestName.canonical(name, lists.testNames(row.bookId, editedIds)))
-    }
+    private suspend fun otherTestNames(
+        bookId: String?,
+        edited: Set<String>,
+    ): List<String> = lists.testNames(bookId).filterNot { it.id in edited }.map { it.testName }
 
     override suspend fun replaceImage(
         questionId: String,

@@ -50,23 +50,20 @@ class DataPaperSettingsStore(
             val logo = settings.logo
             val kept = current?.takeIf { logo != null && logo == storedFile(it) }
             val added = logo?.takeIf { kept == null }?.let(::store)
-            val replaced = write(settings, kept ?: added, added)
-            replaced?.let { files.delete(listOf(it)) }
+            write(settings, kept ?: added, added)
             if (added != null) logo?.delete()
         }
     }
 
-    /** Ayarı tek işlemde yazar ve artık kullanılmayan eski logonun yolunu döner. */
+    /** Eski logo burada silinmez: süren bir yedek onu okuyor olabilir, sahipsiz dosya temizliği kaldırır. */
     private suspend fun write(
         settings: PaperSettings,
         logoPath: String?,
         added: String?,
-    ): String? {
-        var replaced: String? = null
+    ) {
         var written = false
         try {
             change { sheet ->
-                replaced = sheet.logoFile?.takeIf { it != logoPath && FileStore.isStorePath(it) }
                 sheet.copy(
                     title = settings.customTitle.orEmpty(),
                     logoFile = logoPath,
@@ -82,7 +79,6 @@ class DataPaperSettingsStore(
         } finally {
             if (!written) added?.let { files.delete(listOf(it)) }
         }
-        return replaced
     }
 
     override suspend fun setLayout(layout: SheetLayout) = change { it.copy(layout = layout) }

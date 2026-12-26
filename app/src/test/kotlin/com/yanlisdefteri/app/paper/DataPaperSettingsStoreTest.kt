@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
+import com.yanlisdefteri.app.testing.SyntheticQuestion
 import com.yanlisdefteri.app.testing.TestNotebook
 import com.yanlisdefteri.app.testing.syntheticImage
 import com.yanlisdefteri.app.testing.testDirectory
@@ -116,21 +117,34 @@ class DataPaperSettingsStoreTest {
         }
 
     @Test
-    fun replacedLogoIsDeletedOnlyAfterSave() =
+    fun replacedLogoWaitsForOrphanRemoval() =
         runBlocking {
+            notebook.save(listOf(SyntheticQuestion("Soru")))
             val store = open()
             store.save(PaperSettings(logo = store.import()))
             val first = store.stored()
-
-            val second = store.import(60, 60)
-            assertTrue(first.exists())
-            store.save(PaperSettings(logo = second))
-            assertFalse(first.exists())
+            store.save(PaperSettings(logo = store.import(60, 60)))
             val kept = store.stored()
+            assertTrue(first.exists())
+            listOf(first, kept).forEach { assertTrue(it.setLastModified(1_000L)) }
+
+            data.removeOrphanFiles()
+
+            assertFalse(first.exists())
+            assertTrue(kept.exists())
+        }
+
+    @Test
+    fun savingKeepsOrRemovesTheStoredLogo() =
+        runBlocking {
+            val store = open()
+            store.save(PaperSettings(logo = store.import()))
+            val kept = store.stored()
+
             store.save(PaperSettings(logo = kept, showDate = false))
             assertEquals(kept, store.stored())
             store.save(PaperSettings())
-            assertFalse(kept.exists())
+
             assertNull(preferences().logoFile)
         }
 
