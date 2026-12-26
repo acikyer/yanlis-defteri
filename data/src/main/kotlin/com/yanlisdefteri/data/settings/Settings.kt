@@ -23,6 +23,8 @@ data class SheetPreferences(
 
 private const val DEFAULT_REMINDER_MINUTES = 1080
 
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 /** Gizli olmayan ve yedeğe giren ayarlar. */
 @Serializable
 data class UserPreferences(
@@ -35,6 +37,7 @@ data class UserPreferences(
     val lastTestName: String? = null,
     /** Kullanıcının yüklediği konu listesi dosyası; null ise uygulamayla gelen liste. */
     val curriculumFile: String? = null,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 ) {
     internal val files: List<String> get() = listOfNotNull(sheet.logoFile, curriculumFile)
 }

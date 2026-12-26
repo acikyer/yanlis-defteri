@@ -46,6 +46,10 @@ abstract class AppDatabase : RoomDatabase() {
         fun open(
             context: Context,
             name: String = NAME,
-        ): AppDatabase = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name).build()
+        ): AppDatabase =
+            Room
+                .databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+                .openHelperFactory(CorruptionGuardFactory())
+                .build()
     }
 }

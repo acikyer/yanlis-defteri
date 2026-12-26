@@ -57,7 +57,7 @@ class QuestionRepositoryTest : DataTest() {
 
             val updated = row(first)
             assertEquals(book.id, updated.bookId)
-            assertEquals("62", updated.testName)
+            assertEquals("Test 62", updated.testName)
             assertEquals("t1", updated.topicId)
             assertEquals(7, updated.questionNo)
             assertEquals(Difficulty.HARD, updated.difficulty)
