@@ -118,12 +118,14 @@ private fun SolutionFailure(
 ) {
     ErrorText(error)
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AppButton(
-            text = stringResource(R.string.tagging_retry),
-            onClick = { onEvent(TaggingEvent.RetrySolution) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            kind = ButtonKind.OUTLINED,
-        )
+        if (error != TaggingError.PHOTO_MISSING) {
+            AppButton(
+                text = stringResource(R.string.tagging_retry),
+                onClick = { onEvent(TaggingEvent.RetrySolution) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                kind = ButtonKind.OUTLINED,
+            )
+        }
         AppButton(
             text = stringResource(R.string.tagging_cancel),
             onClick = { onEvent(TaggingEvent.DropSolution) },

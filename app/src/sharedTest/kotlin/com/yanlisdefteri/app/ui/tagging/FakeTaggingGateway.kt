@@ -69,6 +69,7 @@ class FakeTaggingGateway(
     var loadFails = false
     var writeFails = false
     var gate: CompletableDeferred<Unit>? = null
+    val missingFiles = mutableSetOf<String>()
 
     override fun observe(questionId: String): Flow<QuestionInfo?> =
         flow {
@@ -114,6 +115,10 @@ class FakeTaggingGateway(
     ) {
         write()
         attachError?.let { throw it }
+        if (source is SolutionSource.CameraFile && source.path in missingFiles) {
+            if (info.value?.solutionPath == null) throw MissingPhotoException()
+            return
+        }
         attached += source
         info.update { it?.copy(solutionPath = samplePhoto("solution-${attached.size}")) }
     }

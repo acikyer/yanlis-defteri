@@ -17,9 +17,18 @@ import com.yanlisdefteri.data.question.AiTags
 import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.question.QuestionImage
 import com.yanlisdefteri.data.queue.NewPhoto
+import com.yanlisdefteri.data.queue.PhotoQueueRepository
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -49,16 +58,20 @@ class DataResultsGatewayTest {
             override suspend fun retry(photoId: String) = queue.retry(photoId)
         }
 
-    private val gateway =
-        DataResultsGateway(
-            data.questions,
-            queue,
-            data.reviews,
-            data.files,
-            flowOf(CurriculumParser.bundled()),
-            resubmit,
-            clock,
-        )
+    private val gateway = gateway()
+
+    private fun gateway(
+        photoQueue: PhotoQueueRepository = queue,
+        resubmit: PhotoResubmit = this.resubmit,
+    ) = DataResultsGateway(
+        data.questions,
+        photoQueue,
+        data.reviews,
+        data.files,
+        flowOf(CurriculumParser.bundled()),
+        resubmit,
+        clock,
+    )
 
     private fun file(folder: StoreFolder) = data.files.write(folder, "jpg") { it.write(1) }
 
@@ -232,5 +245,60 @@ class DataResultsGatewayTest {
             gateway.discardDraft(draft)
             assertTrue(snapshot().drafts.isEmpty())
             assertNull(gateway.observeDuplicate(draft).first())
+        }
+
+    @Test
+    fun cancellingDuringDiscardStillRemovesTheWholeRetakeChain() =
+        runBlocking {
+            val old = retake(RetakeReason.Blurry)
+            val newer = enqueue(replaces = old)
+            checkNotNull(queue.claimNext())
+            queue.markRetake(newer, RetakeReason.Glare)
+            lateinit var job: Job
+            val cancelling =
+                object : PhotoQueueRepository by queue {
+                    override suspend fun discard(photoId: String): Boolean = queue.discard(photoId).also { job.cancel() }
+
+                    override fun observeProblems() =
+                        flow {
+                            currentCoroutineContext().ensureActive()
+                            emitAll(queue.observeProblems())
+                        }
+                }
+
+            job = launch(start = CoroutineStart.LAZY) { gateway(cancelling).discardPhoto(newer) }
+            job.join()
+
+            assertTrue(job.isCancelled)
+            assertTrue(queue.observeProblems().first().isEmpty())
+            assertTrue(snapshot().failed.isEmpty())
+        }
+
+    @Test
+    fun cancellingDoesNotSplitRequeueFromStartingTheWork() =
+        runBlocking {
+            val started = mutableListOf<String>()
+            lateinit var job: Job
+            val slow =
+                object : PhotoResubmit {
+                    override suspend fun forceKeep(photoId: String) = requeue("keep")
+
+                    override suspend fun retry(photoId: String) = requeue("retry")
+
+                    private suspend fun requeue(name: String): Boolean {
+                        job.cancel()
+                        yield()
+                        started += name
+                        return true
+                    }
+                }
+            val target = gateway(resubmit = slow)
+
+            job = launch(start = CoroutineStart.LAZY) { target.keepAnyway("a") }
+            job.join()
+            job = launch(start = CoroutineStart.LAZY) { target.retryPhoto("b") }
+            job.join()
+
+            assertEquals(listOf("keep", "retry"), started)
         }
 }

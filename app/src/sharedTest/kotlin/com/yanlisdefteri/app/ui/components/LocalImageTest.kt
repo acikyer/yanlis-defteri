@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.components
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -41,6 +42,29 @@ class LocalImageTest {
 
         assertEquals(120, bitmap.width)
         assertEquals(138, bitmap.height)
+    }
+
+    @Test
+    fun zoomableDecodeKeepsAtLeast2048OnTheLongEdge() {
+        val large = blank("genis", 3000, 2250)
+        val huge = blank("dev", 4032, 3024)
+        val small = blank("kucuk", 800, 600)
+
+        assertEquals(3000 to 2250, checkNotNull(decodeZoomableBitmap(large)).let { it.width to it.height })
+        assertEquals(2048 to 1536, checkNotNull(decodeZoomableBitmap(huge)).let { it.width to it.height })
+        assertEquals(800 to 600, checkNotNull(decodeZoomableBitmap(small)).let { it.width to it.height })
+        assertEquals(1500, checkNotNull(decodeSampledBitmap(large, 2048, 2048)).width)
+    }
+
+    private fun blank(
+        name: String,
+        width: Int,
+        height: Int,
+    ): String {
+        val file = File(cache, "$name.jpg")
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        return file.absolutePath
     }
 
     @Test

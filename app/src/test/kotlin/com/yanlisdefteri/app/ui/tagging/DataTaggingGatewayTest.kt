@@ -8,7 +8,10 @@ import com.yanlisdefteri.data.book.BookSave
 import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.db.TagState
 import com.yanlisdefteri.data.question.AiTags
+import com.yanlisdefteri.data.settings.SettingsRepository
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.Executors
 
 @RunWith(RobolectricTestRunner::class)
 class DataTaggingGatewayTest {
@@ -33,7 +37,10 @@ class DataTaggingGatewayTest {
             .first()
             .id
 
-    private suspend fun info(id: String) = checkNotNull(gateway.observe(id).first())
+    private suspend fun info(
+        id: String,
+        source: TaggingGateway = gateway,
+    ) = checkNotNull(source.observe(id).first())
 
     private suspend fun book(name: String): String = gateway.addBook(name, Subject.MATH)
 
@@ -177,4 +184,36 @@ class DataTaggingGatewayTest {
             assertNull(gateway.observe("yok").first())
             assertNotNull(gateway.books.first())
         }
+
+    @Test
+    fun aDraftTheUserSavedWithoutABookIsNoLongerNew() =
+        runBlocking {
+            val id = notebook.addQuestion()
+            assertTrue(info(id).isNew)
+
+            gateway.save(id, QuestionTags(), emptySet(), askTeacher = false)
+
+            assertFalse(info(id).isNew)
+            assertEquals(QuestionStatus.DRAFT, notebook.question(id).status)
+            // Uygulama yeniden açılınca işaret durur.
+            assertFalse(info(id, notebook.newGateway()).isNew)
+        }
+
+    @Test
+    fun openFlowsReadSettingsOffTheCallingThread() {
+        val readers = mutableSetOf<String>()
+        val settings =
+            object : SettingsRepository by data.settings {
+                override val settings = data.settings.settings.onEach { readers += Thread.currentThread().name }
+            }
+        Executors.newSingleThreadExecutor { Thread(it, "tagging-io") }.asCoroutineDispatcher().use { io ->
+            val offMain = notebook.newGateway(settings, io)
+            runBlocking {
+                offMain.books.first()
+                offMain.lastBookAndTest()
+            }
+        }
+
+        assertTrue(readers.isNotEmpty() && readers.all { it.startsWith("tagging-io") })
+    }
 }

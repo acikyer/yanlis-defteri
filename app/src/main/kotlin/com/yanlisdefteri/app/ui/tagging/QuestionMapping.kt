@@ -9,7 +9,10 @@ import com.yanlisdefteri.data.question.Change
 import com.yanlisdefteri.data.question.QuestionPatch
 import java.time.LocalDate
 
-internal fun QuestionEntity.toInfo(files: FileStore): QuestionInfo {
+internal fun QuestionEntity.toInfo(
+    files: FileStore,
+    savedByUser: Boolean,
+): QuestionInfo {
     val labelled = subject != null || topicId != null || kind != null || difficulty != null
     return QuestionInfo(
         imagePath = files.file(imageFile).path,
@@ -31,7 +34,7 @@ internal fun QuestionEntity.toInfo(files: FileStore): QuestionInfo {
         askTeacher = askTeacher,
         solutionPath = solutionFile?.let { files.file(it).path },
         lowQuality = lowQuality,
-        isNew = status == QuestionStatus.DRAFT && bookId == null && testName.isNullOrBlank(),
+        isNew = status == QuestionStatus.DRAFT && !savedByUser,
     )
 }
 

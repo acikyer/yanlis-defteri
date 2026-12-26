@@ -26,7 +26,7 @@ interface TaggingGateway {
         askTeacher: Boolean,
     )
 
-    /** Okunamayan Uri SecurityException ya da FileNotFoundException, bozuk görsel BrokenImageException atar. */
+    /** Okunamayan Uri Security/FileNotFoundException, bozuk görsel BrokenImage, kayıp kamera dosyası MissingPhotoException. */
     suspend fun attachSolution(
         questionId: String,
         source: SolutionSource,

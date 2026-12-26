@@ -13,6 +13,9 @@ import com.yanlisdefteri.data.question.AiTags
 import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.question.QuestionImage
 import com.yanlisdefteri.data.queue.NewPhoto
+import com.yanlisdefteri.data.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import java.time.Clock
 import java.time.Instant
@@ -36,15 +39,21 @@ class TaggingNotebook {
     val context: Context = ApplicationProvider.getApplicationContext()
     val data = DataContainer.create(context, TickingClock())
     val curriculum = CurriculumParser.bundled()
-    val gateway =
-        DataTaggingGateway(
-            data.questions,
-            data.books,
-            data.settings,
-            data.files,
-            context.contentResolver,
-            flowOf(curriculum),
-        )
+    val gateway = newGateway()
+
+    fun newGateway(
+        settings: SettingsRepository = data.settings,
+        io: CoroutineDispatcher = Dispatchers.IO,
+    ) = DataTaggingGateway(
+        data.questions,
+        data.books,
+        settings,
+        data.files,
+        context.contentResolver,
+        flowOf(curriculum),
+        context.getSharedPreferences("saved_drafts", Context.MODE_PRIVATE),
+        io,
+    )
 
     private fun file(folder: StoreFolder): String =
         data.files.write(folder, "jpg") {

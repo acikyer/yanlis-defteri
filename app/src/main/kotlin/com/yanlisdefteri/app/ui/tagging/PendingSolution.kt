@@ -29,6 +29,7 @@ internal fun SavedStateHandle.pendingSolution(): SolutionSource? {
 internal fun SolutionSource.failure(cause: Exception): TaggingError {
     val unreadable = cause is SecurityException || cause is FileNotFoundException
     return when {
+        cause is MissingPhotoException -> TaggingError.PHOTO_MISSING
         cause is BrokenImageException -> TaggingError.BROKEN_PHOTO
         cause is InsufficientSpaceException -> TaggingError.NO_SPACE
         this is SolutionSource.Gallery && unreadable -> TaggingError.GALLERY

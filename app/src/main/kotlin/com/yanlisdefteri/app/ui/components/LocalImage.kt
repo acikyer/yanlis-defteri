@@ -42,6 +42,8 @@ const val LOCAL_IMAGE_MISSING_TAG = "local-image-missing"
 
 private const val MAX_DECODED_PIXELS = 4_000_000L
 private const val HALF_TURN = 180
+private const val ZOOM_LONG_EDGE = 2048
+private const val ZOOM_MAX_PIXELS = 9_000_000L
 
 /** Testler eşzamanlı çözebilsin diye değiştirilebilir. */
 val LocalImageContext = staticCompositionLocalOf<CoroutineContext> { Dispatchers.IO }
@@ -113,24 +115,50 @@ fun decodeSampledBitmap(
     path: String,
     targetWidth: Int,
     targetHeight: Int,
+): Bitmap? =
+    decodeOriented(path) { width, height, sideways ->
+        BitmapFactory.Options().apply {
+            inSampleSize =
+                sampleSize(
+                    width = width,
+                    height = height,
+                    targetWidth = if (sideways) targetHeight else targetWidth,
+                    targetHeight = if (sideways) targetWidth else targetHeight,
+                )
+        }
+    }
+
+/** Yakınlaştırılacak görsel: kaynak yetiyorsa uzun kenarı en az 2048 kalır. */
+fun decodeZoomableBitmap(path: String): Bitmap? = decodeOriented(path) { width, height, _ -> zoomOptions(width, height) }
+
+private fun zoomOptions(
+    width: Int,
+    height: Int,
+): BitmapFactory.Options {
+    val longest = maxOf(width, height)
+    var sample = 1
+    while (longest / (sample * 2) >= ZOOM_LONG_EDGE) sample *= 2
+    return BitmapFactory.Options().apply {
+        inSampleSize = sample
+        // Yarıya indirilemeyen büyük görsel bellek için tam 2048'e ölçeklenir.
+        if ((width / sample).toLong() * (height / sample) > ZOOM_MAX_PIXELS) {
+            inDensity = longest / sample
+            inTargetDensity = ZOOM_LONG_EDGE
+        }
+    }
+}
+
+private fun decodeOriented(
+    path: String,
+    options: (width: Int, height: Int, sideways: Boolean) -> BitmapFactory.Options,
 ): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(path, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val exif = readExif(path)
     val degrees = exif?.rotationDegrees ?: 0
-    val sideways = degrees % HALF_TURN != 0
-    val options =
-        BitmapFactory.Options().apply {
-            inSampleSize =
-                sampleSize(
-                    width = bounds.outWidth,
-                    height = bounds.outHeight,
-                    targetWidth = if (sideways) targetHeight else targetWidth,
-                    targetHeight = if (sideways) targetWidth else targetHeight,
-                )
-        }
-    return BitmapFactory.decodeFile(path, options)?.oriented(degrees, exif?.isFlipped == true)
+    val chosen = options(bounds.outWidth, bounds.outHeight, degrees % HALF_TURN != 0)
+    return BitmapFactory.decodeFile(path, chosen)?.oriented(degrees, exif?.isFlipped == true)
 }
 
 // EXIF sırası: önce yatay ayna, sonra saat yönünde döndürme.

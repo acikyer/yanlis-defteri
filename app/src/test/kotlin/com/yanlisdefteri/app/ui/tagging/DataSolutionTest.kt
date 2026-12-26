@@ -2,6 +2,9 @@ package com.yanlisdefteri.app.ui.tagging
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.flow.first
@@ -114,5 +117,73 @@ class DataSolutionTest {
 
             assertTrue(storedSolutions().isEmpty())
             assertTrue(capture.exists())
+        }
+
+    @Test
+    fun missingCameraFileIsIgnoredOnlyWhenTheQuestionAlreadyHasASolution() =
+        runBlocking {
+            val id = notebook.addQuestion()
+            val capture = photo("tek", 300, 200)
+            val source = SolutionSource.CameraFile(capture.path)
+            gateway.attachSolution(id, source)
+            val first = solution(id)
+
+            gateway.attachSolution(id, source)
+
+            assertEquals(first, solution(id))
+            gateway.removeSolution(id)
+            assertThrows(MissingPhotoException::class.java) { runBlocking { gateway.attachSolution(id, source) } }
+            Unit
+        }
+
+    @Test
+    fun exifTurnsAndMirrorsAreAppliedToTheStoredSolution() {
+        // Sol üst, sağ üst, sol alt, sağ alt köşelerde beklenen renkler.
+        val expected =
+            mapOf(
+                ExifInterface.ORIENTATION_ROTATE_90 to "BRYG",
+                ExifInterface.ORIENTATION_ROTATE_270 to "GYRB",
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL to "GRYB",
+                ExifInterface.ORIENTATION_TRANSPOSE to "RBGY",
+                ExifInterface.ORIENTATION_TRANSVERSE to "YGBR",
+            )
+
+        expected.forEach { (orientation, corners) ->
+            val source = SolutionSource.CameraFile(quadrants(orientation).path)
+
+            val bitmap = readSolutionImage(source, notebook.context.contentResolver)
+
+            assertEquals("yön $orientation", corners, corners(bitmap))
+        }
+    }
+
+    private fun quadrants(orientation: Int): File {
+        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW).forEachIndexed { index, color ->
+            val left = (index % 2) * 32f
+            val top = (index / 2) * 32f
+            canvas.drawRect(left, top, left + 32f, top + 32f, Paint().apply { this.color = color })
+        }
+        val file = File(notebook.context.cacheDir, "yon$orientation.jpg")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it) }
+        ExifInterface(file).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
+            saveAttributes()
+        }
+        return file
+    }
+
+    private fun corners(bitmap: Bitmap): String =
+        listOf(16 to 16, 48 to 16, 16 to 48, 48 to 48).joinToString("") { (x, y) ->
+            val pixel = bitmap.getPixel(x, y)
+            val red = Color.red(pixel) > 128
+            val green = Color.green(pixel) > 128
+            when {
+                red && green -> "Y"
+                red -> "R"
+                green -> "G"
+                else -> "B"
+            }
         }
 }
