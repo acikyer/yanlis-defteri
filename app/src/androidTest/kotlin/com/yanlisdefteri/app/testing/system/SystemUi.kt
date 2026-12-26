@@ -1,11 +1,13 @@
 package com.yanlisdefteri.app.testing.system
 
+import android.os.SystemClock
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
 
 private const val TIMEOUT = 5_000L
+private const val POLL = 200L
 
 private fun tap(
     selector: BySelector,
@@ -32,9 +34,18 @@ object PermissionDialog {
 
 /** Sistemin paylaşma penceresi. */
 object ShareSheet {
-    private val owners = Pattern.compile("android|com\\.android\\.intentresolver")
+    // Sistem hata penceresi de "android" paketindendir; öndeki etkinliğin paylaşma ekranı olduğu aranır.
+    private val chooserInFront = Regex("ResumedActivity.*ChooserActivity")
 
-    fun isShown(): Boolean = device.wait(Until.hasObject(By.pkg(owners).depth(0)), TIMEOUT)
+    fun isShown(): Boolean {
+        val deadline = SystemClock.uptimeMillis() + TIMEOUT
+        while (!chooserInFront.containsMatchIn(shell("dumpsys activity activities"))) {
+            if (SystemClock.uptimeMillis() >= deadline) return false
+            SystemClock.sleep(POLL)
+        }
+        device.waitForIdle()
+        return true
+    }
 
     fun dismiss() {
         check(device.pressBack()) { "Paylaşma penceresi kapatılamadı" }

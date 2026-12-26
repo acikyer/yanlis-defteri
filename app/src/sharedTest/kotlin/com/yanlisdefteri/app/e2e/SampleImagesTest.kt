@@ -45,11 +45,21 @@ class SampleImagesTest {
 
     private fun inkPixels(page: SamplePage): Int {
         val bitmap = SampleImages.bitmap(page)
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        // Telefonda 12 milyon pikselin tek tek parlaklığı yarım dakika sürer; ızgara örneklemi oranı korur.
+        val row = IntArray(bitmap.width)
+        var ink = 0
+        for (y in 0 until bitmap.height step SAMPLE_STEP) {
+            bitmap.getPixels(row, 0, row.size, 0, y, row.size, 1)
+            for (x in row.indices step SAMPLE_STEP) {
+                if (luma(row[x]) < INK_LUMA) ink++
+            }
+        }
         bitmap.recycle()
-        return pixels.count { Color.luminance(it) < INK_LUMINANCE }
+        return ink
     }
+
+    private fun luma(color: Int): Int =
+        (Color.red(color) * RED_WEIGHT + Color.green(color) * GREEN_WEIGHT + Color.blue(color) * BLUE_WEIGHT) / WEIGHT_SUM
 
     @Test
     fun handCoversPartOfTheWriting() {
@@ -75,7 +85,12 @@ class SampleImagesTest {
     }
 
     private companion object {
-        const val INK_LUMINANCE = 0.1f
+        const val SAMPLE_STEP = 4
+        const val INK_LUMA = 90
+        const val RED_WEIGHT = 299
+        const val GREEN_WEIGHT = 587
+        const val BLUE_WEIGHT = 114
+        const val WEIGHT_SUM = 1_000
         const val MOST_INK = 0.7f
     }
 }

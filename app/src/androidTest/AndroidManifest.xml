@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- İzin penceresi yardımcısının denemesi için; yalnız test paketine aittir, uygulamaya geçmez. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
     <application>
+        <!-- OkHttp bu sağlayıcıyı ekler ama sınıfı yalnız uygulama APK'sında; kalırsa test süreci açılışta çöker. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:node="remove" />
         <activity
             android:name="com.yanlisdefteri.app.testing.host.PermissionHostActivity"
             android:exported="true" />
