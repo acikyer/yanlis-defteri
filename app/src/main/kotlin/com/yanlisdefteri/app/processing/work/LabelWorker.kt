@@ -18,7 +18,7 @@ class LabelWorker(
     @Suppress("TooGenericExceptionCaught")
     override suspend fun doWork(): Result =
         try {
-            val outcome = dependencies.labelLock.withLock { dependencies.labelRunner.run() }
+            val outcome = dependencies.locks.label.withLock { dependencies.labelRunner.run() }
             if (outcome == LabelRunResult.RETRY_LATER) Result.retry() else Result.success()
         } catch (e: Exception) {
             ensureActiveOrCleanUp()

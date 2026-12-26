@@ -1,10 +1,13 @@
 package com.yanlisdefteri.app.processing
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.core.ai.PhotoAnalysis
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.db.QuestionEntity
 import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.db.TagState
+import com.yanlisdefteri.data.files.StoreFolder
+import com.yanlisdefteri.data.question.QuestionImage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -21,11 +24,49 @@ class LabelRunnerTest {
     private val vision = harness.vision
     private val asked = mutableListOf<String>()
     private var image: (QuestionEntity) -> ByteArray? = { byteArrayOf(1) }
-    private val runner =
-        LabelRunner(harness.data.questions, vision) {
+    private val cursor = MemoryLabelCursor()
+    private val runner = newRunner()
+
+    private fun newRunner() =
+        LabelRunner(harness.data.questions, vision, cursor) {
             asked += it.id
             image(it)
         }
+
+    private fun storedImage(question: QuestionEntity) =
+        harness.data.files
+            .file(question.imageFile)
+            .takeIf { it.isFile }
+            ?.readBytes()
+
+    private suspend fun replaceImage(id: String) {
+        val files = harness.data.files
+        val question = checkNotNull(harness.data.questions.get(id))
+        val image =
+            QuestionImage(
+                recipe = question.recipe,
+                imageFile = files.write(StoreFolder.QUESTIONS, "png") { it.write(2) },
+                thumbFile = files.write(StoreFolder.THUMBS, "jpg") { it.write(2) },
+                widthPx = 100,
+                heightPx = 50,
+                textHeightPx = 20.0,
+                sourceDpi = 200,
+                hasColor = false,
+                lowQuality = false,
+                contentHash = question.contentHash,
+            )
+        check(harness.data.questions.replaceImage(id, image))
+    }
+
+    /** Görselin ilk baytı sorunun sırasıdır; [broken] sıradakiler hep [outcome] döner. */
+    private fun breakQuestions(
+        ids: List<String>,
+        broken: Set<Int>,
+        outcome: VisionOutcome<PhotoAnalysis>,
+    ) {
+        image = { byteArrayOf(ids.indexOf(it.id).toByte()) }
+        vision.byImage = { bytes -> outcome.takeIf { bytes[0].toInt() in broken } }
+    }
 
     private suspend fun pending(count: Int): List<String> {
         vision.fallback = VisionOutcome.Offline
@@ -80,21 +121,22 @@ class LabelRunnerTest {
     @Test
     fun networkFailureEndsTheRunForRetryAndRejectionStopsIt() =
         runBlocking<Unit> {
-            pending(2)
+            pending(3)
             val expected =
                 mapOf(
-                    VisionOutcome.Offline to LabelRunResult.RETRY_LATER,
-                    VisionOutcome.Temporary to LabelRunResult.RETRY_LATER,
-                    VisionOutcome.Rejected to LabelRunResult.STOPPED,
-                    VisionOutcome.NotConfigured to LabelRunResult.STOPPED,
+                    VisionOutcome.Offline to (LabelRunResult.RETRY_LATER to 1),
+                    VisionOutcome.Temporary to (LabelRunResult.RETRY_LATER to 2),
+                    VisionOutcome.Refused to (LabelRunResult.STOPPED to 2),
+                    VisionOutcome.Rejected to (LabelRunResult.STOPPED to 1),
+                    VisionOutcome.NotConfigured to (LabelRunResult.STOPPED to 1),
                 )
             expected.forEach { (outcome, result) ->
                 asked.clear()
                 vision.fallback = outcome
 
-                assertEquals(result, runner.run())
-                assertEquals(1, asked.size)
-                assertEquals(List(2) { TagState.PENDING }, states())
+                assertEquals("$outcome", result.first, runner.run())
+                assertEquals("$outcome", result.second, asked.size)
+                assertEquals(List(3) { TagState.PENDING }, states())
             }
         }
 
@@ -171,4 +213,135 @@ class LabelRunnerTest {
                     .size,
             )
         }
+
+    @Test
+    fun imageReplacedDuringTheRunIsReadAgain() =
+        runBlocking<Unit> {
+            val (_, second) = pending(2)
+            image = ::storedImage
+            var replaced = false
+            vision.onAnalyze = {
+                if (!replaced) {
+                    replaced = true
+                    replaceImage(second)
+                }
+            }
+
+            runner.run()
+
+            assertEquals(listOf(TagState.DONE, TagState.DONE), states())
+        }
+
+    @Test
+    fun fileReplacedBetweenReadingTheRecordAndTheFileIsRetried() =
+        runBlocking<Unit> {
+            val id = pending(1).single()
+            var reads = 0
+            image = {
+                if (reads++ == 0) {
+                    runBlocking { replaceImage(id) }
+                    null
+                } else {
+                    storedImage(it)
+                }
+            }
+
+            runner.run()
+
+            assertEquals(listOf(TagState.DONE), states())
+        }
+
+    @Test
+    fun questionDeletedOrLabelledDuringTheRunIsSkipped() =
+        runBlocking<Unit> {
+            val (first, deleted, labelled) = pending(3)
+            vision.onAnalyze = {
+                harness.data.questions.delete(listOf(deleted))
+                harness.data.questions.setTagState(labelled, TagState.OFF)
+            }
+
+            assertEquals(LabelRunResult.COMPLETED, runner.run())
+
+            assertEquals(listOf(first), asked)
+            assertEquals(listOf(TagState.DONE, TagState.OFF), states())
+        }
+
+    @Test
+    fun loneRefusalStaysPendingWithoutRetryAndIsAskedNextTime() =
+        runBlocking<Unit> {
+            val ids = pending(3)
+            breakQuestions(ids, setOf(1), VisionOutcome.Refused)
+
+            assertEquals(LabelRunResult.COMPLETED, runner.run())
+            assertEquals(listOf(TagState.DONE, TagState.PENDING, TagState.DONE), states())
+
+            vision.byImage = { null }
+            runner.run()
+
+            assertEquals(List(3) { TagState.DONE }, states())
+        }
+
+    @Test
+    fun scatteredTemporaryFailuresAreSkippedAndAskForRetry() =
+        runBlocking<Unit> {
+            val ids = pending(4)
+            breakQuestions(ids, setOf(0, 2), VisionOutcome.Temporary)
+
+            assertEquals(LabelRunResult.RETRY_LATER, runner.run())
+
+            assertEquals(
+                listOf(TagState.PENDING, TagState.DONE, TagState.PENDING, TagState.DONE),
+                states(),
+            )
+        }
+
+    @Test
+    fun skippedTemporaryFailureStillAsksForRetryWhenRefusalsStopTheRun() =
+        runBlocking<Unit> {
+            val ids = pending(3)
+            image = { byteArrayOf(ids.indexOf(it.id).toByte()) }
+            vision.byImage = { if (it[0].toInt() == 0) VisionOutcome.Temporary else VisionOutcome.Refused }
+
+            assertEquals(LabelRunResult.RETRY_LATER, runner.run())
+        }
+
+    @Test
+    fun twoPermanentlyBrokenQuestionsDoNotBlockTheOnesBehind() =
+        runBlocking<Unit> {
+            listOf(VisionOutcome.Temporary, VisionOutcome.Refused).forEach { outcome ->
+                cursor.lastSkippedId = null
+                harness.data.questions.delete(
+                    harness.data.questions
+                        .observePendingTags()
+                        .first()
+                        .map { it.id },
+                )
+                vision.byImage = { null }
+                val ids = pending(4).takeLast(4)
+                breakQuestions(ids, setOf(0, 1), outcome)
+
+                runner.run()
+                newRunner().run()
+
+                val states =
+                    ids.map {
+                        harness.data.questions
+                            .get(it)
+                            ?.tagState
+                    }
+                assertEquals(
+                    "$outcome",
+                    listOf(TagState.PENDING, TagState.PENDING, TagState.DONE, TagState.DONE),
+                    states,
+                )
+            }
+        }
+
+    @Test
+    fun cursorSurvivesANewInstance() {
+        val context = harness.application
+        PreferencesLabelCursor(context).lastSkippedId = "soru"
+
+        assertEquals("soru", PreferencesLabelCursor(context).lastSkippedId)
+    }
 }

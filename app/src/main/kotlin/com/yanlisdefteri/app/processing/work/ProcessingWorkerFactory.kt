@@ -9,7 +9,6 @@ import com.yanlisdefteri.app.processing.QueueRunner
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import com.yanlisdefteri.data.question.QuestionRepository
 import com.yanlisdefteri.data.queue.BatchStatus
-import kotlinx.coroutines.sync.Mutex
 
 data class WorkerDependencies(
     val batches: BatchStatus,
@@ -18,11 +17,9 @@ data class WorkerDependencies(
     val labelRunner: LabelRunner,
     val notifications: ProcessingNotifications,
     val scheduler: ProcessingScheduler,
-) {
     // Durdurulan işin iptale yanıt vermeyen çağrısı sürerken yenisi aynı kayıtları almasın.
-    val processingLock = Mutex()
-    val labelLock = Mutex()
-}
+    val locks: WorkerLocks,
+)
 
 /** Bağımlılıklar ilk işte kurulur; zamanlayıcı WorkManager hazır olmadan oluşturulamaz. */
 class ProcessingWorkerFactory(

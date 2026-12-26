@@ -3,7 +3,7 @@ package com.yanlisdefteri.app.processing
 import com.yanlisdefteri.core.ai.PhotoAnalysis
 import com.yanlisdefteri.data.db.QuestionEntity
 import com.yanlisdefteri.data.db.TagState
-import com.yanlisdefteri.data.question.TagQueue
+import com.yanlisdefteri.data.question.QuestionRepository
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -13,18 +13,57 @@ import java.util.logging.Logger
 
 enum class LabelRunResult { COMPLETED, RETRY_LATER, STOPPED }
 
-private enum class Step { NEXT, OFFLINE, STOPPED }
+private const val MAX_FAILURES_IN_A_ROW = 2
+
+private enum class Step { NEXT, OFFLINE, BUSY, REFUSED, STOPPED }
+
+/** Son atlanan soru; sonraki koşu ondan sonrasından başlar ki bozuk sorular sırayı tıkamasın. */
+interface LabelCursor {
+    var lastSkippedId: String?
+}
+
+private class Streak {
+    var temporary = 0
+    var refused = 0
+    var postponed = false
+
+    fun clear() {
+        temporary = 0
+        refused = 0
+    }
+
+    fun temporaryFailure(): Step {
+        refused = 0
+        postponed = true
+        return if (++temporary >= MAX_FAILURES_IN_A_ROW) Step.BUSY else Step.NEXT
+    }
+
+    fun refusal(): Step {
+        temporary = 0
+        return if (++refused >= MAX_FAILURES_IN_A_ROW) Step.REFUSED else Step.NEXT
+    }
+
+    fun result(stop: Step?): LabelRunResult =
+        when {
+            stop == Step.STOPPED -> LabelRunResult.STOPPED
+            stop == Step.OFFLINE || postponed -> LabelRunResult.RETRY_LATER
+            stop == Step.REFUSED -> LabelRunResult.STOPPED
+            else -> LabelRunResult.COMPLETED
+        }
+}
 
 /** Etiket bekleyen soruları sırayla etiketler; [image] dosya yoksa null döner. */
 class LabelRunner(
-    private val queue: TagQueue,
+    private val questions: QuestionRepository,
     private val vision: VisionAssistant,
+    private val cursor: LabelCursor,
     private val image: suspend (QuestionEntity) -> ByteArray?,
 ) {
     private val logger = Logger.getLogger(LabelRunner::class.java.name)
 
     suspend fun run(): LabelRunResult {
         val tried = mutableSetOf<String>()
+        val streak = Streak()
         var stop: Step? = null
         var waiting = untried(tried)
         while (stop == null && waiting.isNotEmpty()) {
@@ -32,31 +71,59 @@ class LabelRunner(
                 waiting
                     .asFlow()
                     .map {
-                        tried += it.id
-                        label(it)
+                        tried += it
+                        label(it, streak)
                     }.firstOrNull { it != Step.NEXT }
             waiting = untried(tried)
         }
-        return when (stop) {
-            Step.OFFLINE -> LabelRunResult.RETRY_LATER
-            Step.STOPPED -> LabelRunResult.STOPPED
-            else -> LabelRunResult.COMPLETED
-        }
+        return streak.result(stop)
     }
 
-    private suspend fun untried(tried: Set<String>) = queue.observePendingTags().first().filterNot { it.id in tried }
+    private suspend fun untried(tried: Set<String>): List<String> {
+        val ids = questions.observePendingTags().first().map { it.id }
+        val start = ids.indexOf(cursor.lastSkippedId) + 1
+        return (ids.drop(start) + ids.take(start)).filterNot { it in tried }
+    }
+
+    // Liste eskiyebilir; analizden önce kayıt yeniden okunur.
+    private suspend fun pending(id: String) = questions.get(id)?.takeIf { it.tagState == TagState.PENDING }
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun label(question: QuestionEntity): Step =
+    private suspend fun label(
+        id: String,
+        streak: Streak,
+    ): Step =
         try {
-            val jpeg = image(question)
-            if (jpeg == null) giveUp(question) else apply(question, ask(jpeg))
+            pending(id)?.let { read(it, streak) } ?: Step.NEXT
         } catch (e: Exception) {
             ensureActiveOrCleanUp()
-            skip(question, e)
+            skip(id, e)
         } catch (e: OutOfMemoryError) {
-            skip(question, e)
+            skip(id, e)
         }
+
+    private suspend fun read(
+        listed: QuestionEntity,
+        streak: Streak,
+    ): Step {
+        var question: QuestionEntity? = listed
+        var jpeg: ByteArray? = null
+        var lost = false
+        while (question != null && jpeg == null && !lost) {
+            jpeg = image(question)
+            if (jpeg == null) {
+                val fresh = pending(question.id)
+                // Dosya yoksa ve kayıt hâlâ onu gösteriyorsa görsel kayıptır.
+                lost = fresh?.imageFile == question.imageFile
+                question = fresh
+            }
+        }
+        return when {
+            question == null -> Step.NEXT
+            jpeg == null -> giveUp(question)
+            else -> apply(question, ask(jpeg), streak)
+        }
+    }
 
     private suspend fun ask(jpeg: ByteArray): VisionOutcome<PhotoAnalysis> {
         val outcome = vision.analyze(jpeg)
@@ -66,24 +133,37 @@ class LabelRunner(
     private suspend fun apply(
         question: QuestionEntity,
         outcome: VisionOutcome<PhotoAnalysis>,
+        streak: Streak,
     ): Step =
         when (outcome) {
             is VisionOutcome.Success -> {
+                streak.clear()
                 val found = outcome.value.questions.let { all -> all.firstOrNull { it.main } ?: all.firstOrNull() }
                 if (found == null) {
                     giveUp(question)
                 } else {
-                    queue.applyAiTags(question.id, found.toTags())
+                    questions.applyAiTags(question.id, found.toTags())
                     Step.NEXT
                 }
             }
 
             VisionOutcome.Unreadable -> {
+                streak.clear()
                 giveUp(question)
             }
 
-            VisionOutcome.Offline, VisionOutcome.Temporary -> {
+            VisionOutcome.Offline -> {
                 Step.OFFLINE
+            }
+
+            VisionOutcome.Temporary -> {
+                cursor.lastSkippedId = question.id
+                streak.temporaryFailure()
+            }
+
+            VisionOutcome.Refused -> {
+                cursor.lastSkippedId = question.id
+                streak.refusal()
             }
 
             VisionOutcome.Rejected, VisionOutcome.NotConfigured -> {
@@ -92,16 +172,16 @@ class LabelRunner(
         }
 
     private suspend fun giveUp(question: QuestionEntity): Step {
-        queue.setTagState(question.id, TagState.FAILED)
+        questions.setTagState(question.id, TagState.FAILED)
         return Step.NEXT
     }
 
     // Hatalı soru PENDING kalır ve sonraki kurulumda denenir; sonsuz yeniden deneme üretmez.
     private fun skip(
-        question: QuestionEntity,
+        id: String,
         cause: Throwable,
     ): Step {
-        logger.log(Level.WARNING, "Soru ${question.id} etiketlenemedi", cause)
+        logger.log(Level.WARNING, "Soru $id etiketlenemedi", cause)
         return Step.NEXT
     }
 }

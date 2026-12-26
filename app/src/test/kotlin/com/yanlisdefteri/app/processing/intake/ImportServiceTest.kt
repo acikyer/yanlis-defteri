@@ -12,8 +12,6 @@ import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.files.InsufficientSpaceException
-import com.yanlisdefteri.data.queue.NewPhoto
-import com.yanlisdefteri.data.queue.PhotoIntake
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -37,26 +35,6 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.Executors
-
-/** Gerçek alımın önüne zamanlama ve hata kancaları koyar. */
-private class HookedIntake(
-    private val real: PhotoIntake,
-) : PhotoIntake by real {
-    val enqueued = mutableListOf<List<NewPhoto>>()
-    var onEnqueue: suspend () -> Unit = {}
-    var onRequeue: suspend () -> Unit = {}
-
-    override suspend fun enqueue(photos: List<NewPhoto>): List<String> {
-        onEnqueue()
-        enqueued += photos
-        return real.enqueue(photos)
-    }
-
-    override suspend fun retry(photoId: String): Boolean {
-        onRequeue()
-        return real.retry(photoId)
-    }
-}
 
 @RunWith(AndroidJUnit4::class)
 class ImportServiceTest {
@@ -315,6 +293,9 @@ class ImportServiceTest {
             assertFalse(service.reprocess("yok", null))
             assertEquals(0, startedRuns())
 
+            // Başlayan iş ilk fotoğrafta tutulur; sıradaki kayıt QUEUED kalır.
+            val held = CompletableDeferred<Unit>()
+            environment.editor.beforeRender = { _, _ -> held.await() }
             val (retake, failed) = harness.add(2)
             harness.queue.claimNext()
             harness.queue.markRetake(retake, RetakeReason.Blurry)
@@ -332,6 +313,7 @@ class ImportServiceTest {
             assertTrue(service.reprocess(failed, region))
             assertEquals(region, harness.photo(failed).regions)
             assertEquals(3, startedRuns())
+            held.complete(Unit)
         }
 
     @Test
@@ -358,5 +340,25 @@ class ImportServiceTest {
             assertEquals(1, startedRuns())
             val batch = harness.queue.observeCurrent().first()
             assertEquals(null, batch?.finishedAt)
+        }
+
+    @Test
+    fun runtimeFailuresOfTheSourceAreCountedAndTheRestContinue() =
+        runBlocking<Unit> {
+            Robolectric.buildContentProvider(ThrowingTypeProvider::class.java).create("test.type")
+            val type = Uri.parse("content://test.type/image")
+            shadowOf(resolver).registerInputStreamSupplier(type) { ByteArrayInputStream(imageBytes(3)) }
+            val broken =
+                listOf(
+                    type,
+                    register("open") { throw IllegalArgumentException("sağlayıcı") },
+                    register("read") { ObservedStream(imageBytes(9)) { throw IllegalStateException("sağlayıcı") } },
+                )
+
+            val summary = import(broken + registerImage(1))
+
+            assertEquals(1, summary.photoIds.size)
+            assertEquals(broken.size, summary.unreadableCount)
+            assertEquals(1, files().size)
         }
 }

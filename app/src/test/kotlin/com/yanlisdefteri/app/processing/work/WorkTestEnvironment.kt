@@ -10,6 +10,7 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.yanlisdefteri.app.processing.Harness
 import com.yanlisdefteri.app.processing.LabelRunner
+import com.yanlisdefteri.app.processing.MemoryLabelCursor
 import com.yanlisdefteri.app.processing.QueueRunner
 import com.yanlisdefteri.app.processing.VisionOutcome
 import com.yanlisdefteri.app.processing.analysis
@@ -27,6 +28,7 @@ class WorkTestEnvironment(
     val vision = harness.vision
     val queue = harness.queue
     val notificationManager: NotificationManager = application.getSystemService(NotificationManager::class.java)
+    val locks = WorkerLocks()
     var labelImage: suspend () -> ByteArray? = { byteArrayOf(1) }
 
     private val lazyDependencies =
@@ -35,9 +37,10 @@ class WorkTestEnvironment(
                 batches = queue,
                 questions = harness.data.questions,
                 queueRunner = QueueRunner(harness.steps()),
-                labelRunner = LabelRunner(harness.data.questions, vision) { labelImage() },
+                labelRunner = LabelRunner(harness.data.questions, vision, MemoryLabelCursor()) { labelImage() },
                 notifications = ProcessingNotifications(application),
                 scheduler = ProcessingScheduler({ workManager }, queue, harness.data.questions),
+                locks = locks,
             )
         }
     val factory = ProcessingWorkerFactory(lazyDependencies)

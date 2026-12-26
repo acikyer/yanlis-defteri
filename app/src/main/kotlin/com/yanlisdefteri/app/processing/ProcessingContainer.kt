@@ -9,8 +9,11 @@ import com.yanlisdefteri.app.processing.intake.ImportService
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import com.yanlisdefteri.app.processing.vision.AiVisionAssistant
 import com.yanlisdefteri.app.processing.vision.CurriculumSource
+import com.yanlisdefteri.app.processing.work.ProcessingGate
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler
+import com.yanlisdefteri.app.processing.work.SchedulerProcessingGate
 import com.yanlisdefteri.app.processing.work.WorkerDependencies
+import com.yanlisdefteri.app.processing.work.WorkerLocks
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +25,8 @@ class ProcessingContainer(
     private val imaging: () -> ImagingEngine,
     private val allowInsecureLocalhost: Boolean,
 ) {
+    private val locks = WorkerLocks()
+
     val editor: PhotoEditor by lazy { ImagingPhotoEditor(imaging(), data.files, Dispatchers.Default) }
 
     val vision: VisionAssistant by lazy {
@@ -32,6 +37,8 @@ class ProcessingContainer(
     val scheduler: ProcessingScheduler by lazy {
         ProcessingScheduler({ WorkManager.getInstance(context) }, data.photoQueue, data.questions)
     }
+
+    val gate: ProcessingGate by lazy { SchedulerProcessingGate(scheduler, locks) }
 
     val importService: ImportService by lazy {
         ImportService(context.contentResolver, data.files, data.photoQueue, scheduler, Dispatchers.IO)
@@ -48,9 +55,16 @@ class ProcessingContainer(
             batches = data.photoQueue,
             questions = data.questions,
             queueRunner = QueueRunner(steps),
-            labelRunner = LabelRunner(data.questions, vision, QuestionJpegReader(data.files)::read),
+            labelRunner =
+                LabelRunner(
+                    data.questions,
+                    vision,
+                    PreferencesLabelCursor(context),
+                    QuestionJpegReader(data.files)::read,
+                ),
             notifications = notifications,
             scheduler = scheduler,
+            locks = locks,
         )
     }
 }
