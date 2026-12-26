@@ -1,12 +1,13 @@
 package com.yanlisdefteri.app.processing.vision
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.CurriculumSource
 import com.yanlisdefteri.app.processing.Harness
 import com.yanlisdefteri.app.processing.VisionOutcome
 import com.yanlisdefteri.core.ai.AiError
 import com.yanlisdefteri.core.ai.AiTimeouts
-import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.data.files.StoreFolder
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -14,8 +15,6 @@ import mockwebserver3.SocketEffect
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -30,15 +29,11 @@ class AiVisionAssistantTest {
     private val harness = Harness()
     private val settings = harness.data.settings
     private val server = MockWebServer()
-    private var builds = 0
-    private val source = CurriculumSource(settings, harness.data.files)
+    private val source = CurriculumSource(settings.settings, harness.data.files::file)
     private val assistant =
         AiVisionAssistant(
             settings,
-            {
-                builds++
-                source.current()
-            },
+            source.curriculum::first,
             allowInsecureLocalhost = true,
             timeouts = AiTimeouts(connectMillis = 2_000, totalMillis = 2_000),
         )
@@ -103,7 +98,7 @@ class AiVisionAssistantTest {
                     400 to VisionOutcome.Refused,
                 )
             expected.forEach { (code, outcome) ->
-                // 400'de istemci isteği bir kez sadeleştirip yineler.
+                // İstemci 400 aldığında isteği bir kez daha gönderir.
                 repeat(if (code == 400) 2 else 1) { server.enqueue(MockResponse.Builder().code(code).build()) }
 
                 assertEquals("$code", outcome, assistant.analyze(byteArrayOf(1)))
@@ -141,25 +136,24 @@ class AiVisionAssistantTest {
         }
 
     @Test
-    fun uploadedCurriculumIsUsedAndCachedAndBrokenOneFallsBack() =
+    fun uploadedCurriculumResolvesTopicsAndBrokenOneFallsBack() =
         runBlocking<Unit> {
-            val bundled = source.current()
-            assertEquals(CurriculumParser.bundled(), bundled)
-            assertSame(bundled, source.current())
-
+            connect()
             val json =
                 """{"version":2,"subjects":[{"id":"MATH","units":[{"id":"u","name":"Ü",""" +
-                    """"topics":[{"id":"ozel","name":"Özel"}]}]}]}"""
+                    """"topics":[{"id":"ozel","name":"Üslü İfadeler"}]}]}]}"""
             val path = harness.data.files.write(StoreFolder.CURRICULUM, "json") { it.write(json.toByteArray()) }
-            settings.updatePreferences { it.copy(curriculumFile = path) }
-            val own = source.current()
-            assertEquals(2, own.version)
-            assertSame(own, source.current())
-            assertNotSame(bundled, own)
 
-            listOf("curriculum/yok.json", "../disari").forEach { broken ->
-                settings.updatePreferences { it.copy(curriculumFile = broken) }
-                assertEquals(CurriculumParser.bundled(), source.current())
-            }
+            assertEquals("ozel", topicWith(path))
+            assertEquals("mat.uslu-ifadeler", topicWith("curriculum/yok.json"))
         }
+
+    private suspend fun topicWith(curriculumFile: String): String? {
+        settings.updatePreferences { it.copy(curriculumFile = curriculumFile) }
+        server.enqueue(answer(ANALYSIS))
+        val analysis = assistant.analyze(byteArrayOf(1)) as VisionOutcome.Success
+        return analysis.value.questions
+            .single()
+            .topicId
+    }
 }

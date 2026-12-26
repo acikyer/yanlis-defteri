@@ -101,6 +101,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)
+    implementation(libs.coroutines.core)
     implementation(libs.serialization.core)
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)

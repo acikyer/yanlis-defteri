@@ -187,6 +187,24 @@ class ImportServiceTest {
     }
 
     @Test
+    fun repeatedRequestReturnsTheFirstIdsAndLeavesNoOrphanFile() =
+        runBlocking<Unit> {
+            val images = listOf(registerImage(1), registerImage(2))
+            val first = service.importImages(images, null, PhotoSource.SHARE, requestKey = "istek")
+            val kept = files()
+
+            val again = service.importImages(images + nullStreamUri(), null, PhotoSource.SHARE, requestKey = "istek")
+            val unreadable = service.importImages(listOf(nullStreamUri()), null, PhotoSource.SHARE, requestKey = "istek")
+
+            assertEquals(ImportSummary(first.photoIds, unreadableCount = 1), again)
+            assertEquals(ImportSummary(first.photoIds, unreadableCount = 0), unreadable)
+            assertEquals(2, kept.size)
+            assertEquals(kept, files())
+            assertArrayEquals(imageBytes(1), stored(harness.photo(first.photoIds[0]).originalFile))
+            assertEquals(3, startedRuns())
+        }
+
+    @Test
     fun nothingReadableQueuesAndStartsNothing() =
         runBlocking<Unit> {
             val summary = import(listOf(nullStreamUri()), replaces = "eski")

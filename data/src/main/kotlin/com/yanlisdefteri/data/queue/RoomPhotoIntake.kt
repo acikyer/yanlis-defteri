@@ -13,29 +13,53 @@ internal class RoomPhotoIntake(
 ) : PhotoIntake {
     private val photos = store.db.photos()
 
-    override suspend fun enqueue(photos: List<NewPhoto>): List<String> {
-        if (photos.isEmpty()) return emptyList()
+    override suspend fun enqueue(
+        photos: List<NewPhoto>,
+        requestKey: String?,
+    ): List<String> {
+        if (photos.isEmpty() && requestKey == null) return emptyList()
         photos.forEach { store.files.file(it.originalFile) }
         return store.transaction {
-            val batchId = store.openBatch()
-            val last = this.photos.lastPosition()
-            val rows =
-                photos.mapIndexed { index, new ->
-                    PhotoEntity(
-                        id = UUID.randomUUID().toString(),
-                        batchId = batchId,
-                        position = last + index + 1,
-                        source = new.source,
-                        originalFile = new.originalFile,
-                        importedAt = store.now(),
-                        subjectHint = new.subjectHint,
-                        regions = new.regions,
-                        replacesPhotoId = new.replacesPhotoId,
-                    )
-                }
-            this.photos.insert(rows)
-            rows.map { it.id }
+            val earlier = requestKey?.let { stored(it) }.orEmpty()
+            if (earlier.isEmpty() && photos.isNotEmpty()) insert(photos, requestKey) else earlier
         }
+    }
+
+    override suspend fun deleteUnreferenced(files: List<String>) {
+        val unused = store.transaction { files - referenced() }
+        store.deleteFiles(unused)
+    }
+
+    private suspend fun referenced(): Set<String> {
+        val archive = store.db.archive()
+        return archive.referencedFiles().toSet()
+    }
+
+    private suspend fun stored(requestKey: String): List<String> = photos.idsOfRequest(requestKey)
+
+    private suspend fun insert(
+        added: List<NewPhoto>,
+        requestKey: String?,
+    ): List<String> {
+        val batchId = store.openBatch()
+        val last = photos.lastPosition()
+        val rows =
+            added.mapIndexed { index, new ->
+                PhotoEntity(
+                    id = UUID.randomUUID().toString(),
+                    batchId = batchId,
+                    position = last + index + 1,
+                    source = new.source,
+                    originalFile = new.originalFile,
+                    importedAt = store.now(),
+                    subjectHint = new.subjectHint,
+                    regions = new.regions,
+                    replacesPhotoId = new.replacesPhotoId,
+                    requestKey = requestKey,
+                )
+            }
+        photos.insert(rows)
+        return rows.map { it.id }
     }
 
     override suspend fun retry(photoId: String): Boolean =

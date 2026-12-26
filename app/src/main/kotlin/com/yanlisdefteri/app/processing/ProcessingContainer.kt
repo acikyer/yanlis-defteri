@@ -8,31 +8,31 @@ import com.yanlisdefteri.app.processing.editor.QuestionJpegReader
 import com.yanlisdefteri.app.processing.intake.ImportService
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import com.yanlisdefteri.app.processing.vision.AiVisionAssistant
-import com.yanlisdefteri.app.processing.vision.CurriculumSource
 import com.yanlisdefteri.app.processing.work.ProcessingGate
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler
 import com.yanlisdefteri.app.processing.work.SchedulerProcessingGate
 import com.yanlisdefteri.app.processing.work.WorkerDependencies
 import com.yanlisdefteri.app.processing.work.WorkerLocks
+import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /** İşlem hattının elle kurulumu; [imaging] ilk kullanımda OpenCV'yi yükler. */
 class ProcessingContainer(
     private val context: Context,
     private val data: DataContainer,
     private val imaging: () -> ImagingEngine,
+    private val curriculum: Flow<Curriculum>,
     private val allowInsecureLocalhost: Boolean,
 ) {
     private val locks = WorkerLocks()
 
     val editor: PhotoEditor by lazy { ImagingPhotoEditor(imaging(), data.files, Dispatchers.Default) }
 
-    val vision: VisionAssistant by lazy {
-        val curriculum = CurriculumSource(data.settings, data.files)
-        AiVisionAssistant(data.settings, curriculum::current, allowInsecureLocalhost)
-    }
+    val vision: VisionAssistant by lazy { AiVisionAssistant(data.settings, curriculum::first, allowInsecureLocalhost) }
 
     val scheduler: ProcessingScheduler by lazy {
         ProcessingScheduler({ WorkManager.getInstance(context) }, data.photoQueue, data.questions)
@@ -64,6 +64,7 @@ class ProcessingContainer(
                 ),
             notifications = notifications,
             scheduler = scheduler,
+            removeOrphanFiles = data::removeOrphanFiles,
             locks = locks,
         )
     }
