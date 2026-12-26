@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- İzin penceresi yardımcısının denemesi için; yalnız test paketine aittir, uygulamaya geçmez. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <application>
+        <activity
+            android:name="com.yanlisdefteri.app.testing.host.PermissionHostActivity"
+            android:exported="true" />
+    </application>
+</manifest>

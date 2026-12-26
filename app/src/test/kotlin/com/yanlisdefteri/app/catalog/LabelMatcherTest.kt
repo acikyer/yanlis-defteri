@@ -56,6 +56,21 @@ class LabelMatcherTest {
     }
 
     @Test
+    fun everyPlaceholderExceptNumberNeedsValues() {
+        assertThrows(IllegalArgumentException::class.java) { LabelMatcher(rows("{konu} konusunda {n}. yanlış")) }
+        LabelMatcher(rows("{n} soru hazır"))
+    }
+
+    @Test
+    fun fragmentMatchesOnlyOptedInRows() {
+        val matcher = LabelMatcher(rows("Say"))
+        val labels = listOf("Say, alt yazı", "Say", "alt yazı")
+
+        assertNull(matcher.bestOf(labels))
+        assertEquals("AB-0", matcher.bestOf(labels, setOf("AB-0"))?.code)
+    }
+
+    @Test
     fun allowedValuesKeepUnknownLabelsOut() {
         val matcher = LabelMatcher(rows("{ders}", "{ders} {n}"), mapOf("ders" to setOf("Fen", "Fen Bilimleri")))
 

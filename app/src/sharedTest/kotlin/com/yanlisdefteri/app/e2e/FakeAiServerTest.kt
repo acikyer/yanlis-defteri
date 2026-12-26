@@ -5,6 +5,7 @@ import com.yanlisdefteri.app.testing.ai.AiMode
 import com.yanlisdefteri.app.testing.ai.AiReply
 import com.yanlisdefteri.app.testing.ai.FakeAiClient
 import com.yanlisdefteri.app.testing.ai.FakeAiServer
+import org.json.JSONException
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -43,6 +44,24 @@ class FakeAiServerTest {
 
         assertEquals(200, code)
         assertEquals("test-model", JSONObject(body).getJSONArray("data").getJSONObject(0).getString("id"))
+    }
+
+    @Test
+    fun malformedModeAlsoCorruptsTheModelList() {
+        server.enqueue(AiReply(AiMode.MALFORMED))
+
+        val (code, body) = client.call("/models", body = null)
+
+        assertEquals(200, code)
+        assertThrows(JSONException::class.java) { JSONObject(body) }
+    }
+
+    @Test
+    fun contentOnlyModeOnTheModelListFailsLoudly() {
+        val other = FakeAiServer(AiReply(AiMode.FENCED))
+
+        assertEquals(500, FakeAiClient(other).call("/models", body = null).first)
+        assertThrows(IllegalStateException::class.java) { other.close() }
     }
 
     @Test

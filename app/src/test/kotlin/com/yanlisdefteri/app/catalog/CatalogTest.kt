@@ -48,7 +48,7 @@ class CatalogTest {
         check(report.parentFile?.isDirectory == true || report.parentFile?.mkdirs() == true) { "Rapor klasörü açılamadı" }
         report.writeText(CoverageReport.render(rows, covered))
 
-        if (System.getProperty("catalogStrict").toBoolean()) {
+        if (CatalogStrict.parse(System.getProperty("catalogStrict"))) {
             val missing = rows.filter { it.code !in covered }.map { it.code }
             assertTrue("Testsiz ${missing.size} kod: ${missing.joinToString()}", missing.isEmpty())
         }

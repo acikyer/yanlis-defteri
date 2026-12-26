@@ -8,9 +8,10 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 
-/** Kaydırılan ve tembel listeleri sonuna kadar gezerek dokunulabilir öğeleri gösterir. */
+/** Kaydırılan ve tembel listeleri (iç içe olanlar dahil) sonuna kadar gezerek dokunulabilir öğeleri gösterir. */
 internal class ScreenWalker(
     private val rule: ComposeTestRule,
 ) {
@@ -25,24 +26,32 @@ internal class ScreenWalker(
             Axis(SemanticsProperties.HorizontalScrollAxisRange, vertical = false),
         )
 
-    private val isScrollContainer =
-        SemanticsMatcher("kaydırılabilir") { node ->
-            node.config.contains(SemanticsActions.ScrollBy) && !node.config.contains(SemanticsActions.SetText)
-        }
-
     /** [visit] true dönerse gezinti durur ve kaydırma olduğu yerde kalır. */
     fun walk(visit: (List<SemanticsNode>) -> Boolean) {
         rule.waitForIdle()
-        val done = mutableSetOf<Int>()
-        var stopped = visit(interactive())
-        while (!stopped) {
-            val container = nodes(isScrollContainer).firstOrNull { it.id !in done } ?: break
-            done += container.id
-            stopped = axes.any { scrollThrough(container.id, it, visit) }
+        if (!visit(interactive())) walkContainers(null, mutableSetOf(), visit)
+    }
+
+    private fun walkContainers(
+        parent: Int?,
+        done: MutableSet<Int>,
+        visit: (List<SemanticsNode>) -> Boolean,
+    ): Boolean {
+        while (true) {
+            val next = nodes(isScrollContainer).firstOrNull { isPending(it, parent, done) } ?: return false
+            done += next.id
+            // Yarım görünen iç liste gezilmeden önce bütün olarak ekrana getirilir.
+            if (parent != null) bringIntoView(next.id)
+            if (axes.any { scrollThrough(next.id, it, done, visit) }) return true
         }
     }
 
-    private fun interactive(): List<SemanticsNode> = nodes(isInteractive)
+    private fun bringIntoView(id: Int) {
+        rule.onNode(hasId(id)).performScrollTo()
+        rule.waitForIdle()
+    }
+
+    private fun interactive(): List<SemanticsNode> = nodes(isInteractive).filter { it.layoutInfo.isPlaced }
 
     private fun nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
         rule.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false)
@@ -57,23 +66,25 @@ internal class ScreenWalker(
     private fun scrollThrough(
         id: Int,
         axis: Axis,
+        done: MutableSet<Int>,
         visit: (List<SemanticsNode>) -> Boolean,
     ): Boolean {
-        if (offset(id, axis) == null) return false
-        scroll(id, axis, -FAR)
+        var moved = offset(id, axis) != null
+        if (moved) scroll(id, axis, -FAR)
         var steps = 0
-        var moved = true
         var stopped = false
         while (moved && !stopped) {
             check(steps++ < MAX_STEPS) { "Liste $MAX_STEPS adımda bitmedi; sonsuz liste olabilir" }
-            stopped = visit(interactive())
-            moved = !stopped && step(id, axis)
+            val before = offset(id, axis)
+            stopped = visit(interactive()) || walkContainers(id, done, visit)
+            // Gezinti sırasında liste kaydıysa yeni görünenler adım atmadan okunur.
+            moved = !stopped && container(id) != null && (offset(id, axis) != before || step(id, axis))
         }
-        if (!stopped) scroll(id, axis, -FAR)
+        if (!stopped && offset(id, axis) != null) scroll(id, axis, -FAR)
         return stopped
     }
 
-    /** Bir sayfaya yakın ilerler; liste sondaysa false döner. */
+    /** Yarım sayfa ilerler; liste sondaysa false döner. */
     private fun step(
         id: Int,
         axis: Axis,
@@ -98,7 +109,16 @@ internal class ScreenWalker(
 
     private companion object {
         const val FAR = 1_000_000f
-        const val STEP = 0.7f
+        const val STEP = 0.5f
         const val MAX_STEPS = 200
     }
+}
+
+private fun isPending(
+    node: SemanticsNode,
+    parent: Int?,
+    done: Set<Int>,
+): Boolean {
+    if (node.id in done || !node.layoutInfo.isPlaced) return false
+    return node.scrollParent?.id == parent && (parent == null || !node.boundsInRoot.isEmpty)
 }

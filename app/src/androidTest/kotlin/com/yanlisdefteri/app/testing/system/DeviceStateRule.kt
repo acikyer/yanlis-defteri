@@ -24,9 +24,12 @@ class DeviceStateRule : ExternalResource() {
     }
 
     fun rotateLeft() {
+        val auto = shell("settings get system accelerometer_rotation").trim()
+        val rotation = shell("settings get system user_rotation").trim()
         restores.addFirst {
             device.setOrientationNatural()
-            device.unfreezeRotation()
+            restoreSetting("user_rotation", rotation)
+            restoreSetting("accelerometer_rotation", auto)
         }
         device.setOrientationLeft()
         device.waitForIdle()
@@ -41,10 +44,7 @@ class DeviceStateRule : ExternalResource() {
 
     fun fontScale(scale: Float = 2.0f) {
         val before = shell("settings get system font_scale").trim()
-        restores.addFirst {
-            val command = if (before == "null") "delete system font_scale" else "put system font_scale $before"
-            shell("settings $command")
-        }
+        restores.addFirst { restoreSetting("font_scale", before) }
         shell("settings put system font_scale $scale")
         device.waitForIdle()
     }
@@ -57,6 +57,13 @@ class DeviceStateRule : ExternalResource() {
         } finally {
             after()
         }
+    }
+
+    private fun restoreSetting(
+        name: String,
+        value: String,
+    ) {
+        shell("settings " + if (value == "null") "delete system $name" else "put system $name $value")
     }
 
     private fun setAirplaneMode(on: Boolean) {

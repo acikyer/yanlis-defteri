@@ -63,6 +63,9 @@ android {
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
         versionName = providers.gradleProperty("versionName").orNull ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // İzinler ve uygulama verisi her testte sıfırlanır; çıktılar silinmesin diye test deposuna yazılır.
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
+        testInstrumentationRunnerArguments["useTestStorageService"] = "true"
     }
 
     signingConfigs {
@@ -103,6 +106,7 @@ android {
 
     testOptions {
         animationsDisabled = true
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
         unitTests {
             isIncludeAndroidResources = true
             all {
@@ -111,7 +115,10 @@ android {
                 it.systemProperty("catalogStrict", providers.gradleProperty("catalogStrict").getOrElse("false"))
                 // Kapsam testi bu dosyaları okur; değişince test yeniden koşmalı, rapor önbellekten de gelmeli.
                 it.inputs.dir(rootProject.file("docs/test")).withPathSensitivity(PathSensitivity.RELATIVE)
-                it.inputs.dir(file("src/androidTest")).withPathSensitivity(PathSensitivity.RELATIVE)
+                // Covers kaynakta kaldığı için kod değişikliği sınıf dosyasını değiştirmez.
+                listOf("src/androidTest", "src/sharedTest", "src/test").forEach { sources ->
+                    it.inputs.dir(file(sources)).withPathSensitivity(PathSensitivity.RELATIVE)
+                }
                 it.outputs.dir(layout.buildDirectory.dir("reports/catalog"))
             }
         }
@@ -155,4 +162,6 @@ dependencies {
     androidTestImplementation(libs.zxing.core)
     androidTestImplementation(libs.exifinterface)
     androidTestImplementation(project(":core"))
+    androidTestUtil(libs.androidx.test.orchestrator)
+    androidTestUtil(libs.androidx.test.services)
 }

@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.testing.ui
 
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performScrollTo
 import com.yanlisdefteri.app.testing.catalog.CatalogFiles
 import com.yanlisdefteri.app.testing.catalog.CatalogRow
 import com.yanlisdefteri.app.testing.catalog.LabelMatcher
@@ -13,11 +14,13 @@ data class AuditResult(
     val unseen: List<CatalogRow>,
 )
 
-/** [values], düğme listesindeki `{ders}` gibi yer tutucuların alabileceği değerlerdir. */
+/** [expected] görülmesi şart kodlardır (boş ekran geçmesin); [fragmentCodes] tek yazı parçasıyla eşleşebilenlerdir. */
 class ScreenAuditor(
     private val rule: ComposeTestRule,
     private val sections: List<String>,
+    private val expected: List<String>,
     private val values: Map<String, Set<String>> = emptyMap(),
+    private val fragmentCodes: Set<String> = emptySet(),
     private val catalog: List<CatalogRow> = CatalogFiles.buttons(),
 ) {
     private class Seen(
@@ -38,37 +41,61 @@ class ScreenAuditor(
     }
 
     fun audit(): AuditResult {
-        val missing = sections.filter { name -> catalog.none { it.section == name } }
-        require(sections.isNotEmpty() && missing.isEmpty()) { "Listede olmayan bölüm: $missing" }
-        val matcher = LabelMatcher(catalog.filter { it.section in sections }, values)
+        val rows = sectionRows()
+        val matcher = LabelMatcher(rows, values)
         val problems = mutableListOf<String>()
         val matched = mutableListOf<CatalogRow>()
         collect().forEach { element ->
-            val row = matcher.bestOf(element.labels)
+            val row = matcher.bestOf(element.labels, fragmentCodes)
             if (row != null) matched += row
             problems += problemsOf(element, row)
         }
+        val unseen = matcher.unseen(matched)
+        problems += unseen.filter { it.code in expected }.map { "- Beklenen görülmedi: ${it.code} '${it.label}'" }
         if (problems.isNotEmpty()) {
             val title = "Ekran denetimi ${sections.joinToString(" + ")}: ${problems.size} sorun"
             throw AssertionError(title + "\n" + problems.joinToString("\n"))
         }
-        return AuditResult(matched.distinct(), matcher.unseen(matched))
+        return AuditResult(matched.distinct(), unseen)
+    }
+
+    private fun sectionRows(): List<CatalogRow> {
+        val missing = sections.filter { name -> catalog.none { it.section == name } }
+        require(sections.isNotEmpty() && missing.isEmpty()) { "Listede olmayan bölüm: $missing" }
+        val rows = catalog.filter { it.section in sections }
+        val codes = rows.mapTo(mutableSetOf()) { it.code }
+        val unknown = (expected + fragmentCodes).filter { it !in codes }
+        require(unknown.isEmpty()) { "Bu bölümlerde olmayan kod: $unknown" }
+        return rows
     }
 
     private fun collect(): Collection<Seen> {
         val seen = linkedMapOf<Pair<Int, List<String>>, Seen>()
+        val brought = mutableSetOf<Int>()
+
+        fun observe(node: SemanticsNode): Seen {
+            val labels = node.labels()
+            return seen
+                .getOrPut(node.id to labels) {
+                    val bounds = node.boundsInRoot
+                    Seen(node.displayName, labels, "x=${bounds.left.roundToInt()} y=${bounds.top.roundToInt()}")
+                }.also { it.observe(node) }
+        }
         ScreenWalker(rule).walk { nodes ->
-            nodes.forEach { node ->
-                val labels = node.labels()
-                seen
-                    .getOrPut(node.id to labels) {
-                        val bounds = node.boundsInRoot
-                        Seen(node.displayName, labels, "x=${bounds.left.roundToInt()} y=${bounds.top.roundToInt()}")
-                    }.observe(node)
-            }
+            // Adımlar arasına denk gelen öğe, ekran dışı sayılmadan önce görünür yere kaydırılır.
+            val hidden = nodes.filter { !observe(it).shown && it.scrollParent != null && it.size.width > 0 && it.size.height > 0 }
+            hidden.map { it.id }.filter(brought::add).forEach { bringIntoView(it)?.let(::observe) }
             false
         }
         return seen.values
+    }
+
+    private fun bringIntoView(id: Int): SemanticsNode? {
+        val present = rule.onAllNodes(hasId(id))
+        if (present.fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()) return null
+        rule.onNode(hasId(id)).performScrollTo()
+        rule.waitForIdle()
+        return present.fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
     }
 
     private fun problemsOf(

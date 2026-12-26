@@ -26,7 +26,7 @@ class ScreenAuditorTest {
 
     private fun auditSample(content: @Composable () -> Unit): AuditResult {
         compose.setContent { content() }
-        return ScreenAuditor(compose, listOf("Örnek"), sampleValues, sampleCatalog).audit()
+        return ScreenAuditor(compose, listOf("Örnek"), emptyList(), sampleValues, catalog = sampleCatalog).audit()
     }
 
     private fun failureOf(content: @Composable () -> Unit): String =
@@ -73,7 +73,7 @@ class ScreenAuditorTest {
             }
         }
 
-        val result = ScreenAuditor(compose, listOf("Ortak alt menü")).audit()
+        val result = ScreenAuditor(compose, listOf("Ortak alt menü"), emptyList()).audit()
 
         assertEquals(listOf("GEZ-01", "GEZ-02", "GEZ-03", "GEZ-04", "GEZ-05"), result.matched.map { it.code }.sorted())
     }
@@ -95,7 +95,7 @@ class ScreenAuditorTest {
                     .CatalogRow("Örnek", it, it, "x")
             }
 
-        val result = ScreenAuditor(compose, listOf("Örnek"), catalog = rows).audit()
+        val result = ScreenAuditor(compose, listOf("Örnek"), emptyList(), catalog = rows).audit()
 
         assertEquals(emptyList<String>(), result.unseen.map { it.label })
     }
@@ -104,6 +104,6 @@ class ScreenAuditorTest {
     fun unknownSectionNameIsRejected() {
         compose.setContent { }
 
-        assertThrows(IllegalArgumentException::class.java) { ScreenAuditor(compose, listOf("Ana ekrn")).audit() }
+        assertThrows(IllegalArgumentException::class.java) { ScreenAuditor(compose, listOf("Ana ekrn"), emptyList()).audit() }
     }
 }

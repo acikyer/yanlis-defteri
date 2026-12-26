@@ -113,10 +113,11 @@ object SampleImages {
         paint.color = Color.rgb(205, 150, 120)
         paint.maskFilter = BlurMaskFilter(30f, BlurMaskFilter.Blur.NORMAL)
         val hand = Path()
-        hand.addOval(1500f, 900f, 2900f, 2300f, Path.Direction.CW)
-        hand.addRoundRect(1100f, 700f, 2000f, 960f, 130f, 130f, Path.Direction.CW)
-        hand.addRoundRect(950f, 1050f, 1900f, 1320f, 135f, 135f, Path.Direction.CW)
-        hand.addRoundRect(2200f, 1900f, 3200f, 3000f, 200f, 200f, Path.Direction.CW)
+        // El soru metni ile şıkların üstündedir; aksi halde örnek "kapatılmış" olmaz.
+        hand.addOval(500f, 450f, 1900f, 1700f, Path.Direction.CW)
+        hand.addRoundRect(200f, 280f, 1300f, 540f, 130f, 130f, Path.Direction.CW)
+        hand.addRoundRect(150f, 620f, 1200f, 890f, 135f, 135f, Path.Direction.CW)
+        hand.addRoundRect(1200f, 1300f, 2300f, 2600f, 200f, 200f, Path.Direction.CW)
         Canvas(bitmap).drawPath(hand, paint)
     }
 

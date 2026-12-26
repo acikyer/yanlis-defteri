@@ -58,7 +58,9 @@ class DeadButtonProbeTest {
     fun deadButtonAtTheEndOfLazyListIsFound() {
         val reset = compose.setResettableContent { LongList("Sonuncu") }
 
-        val message = assertThrows(AssertionError::class.java) { DeadButtonProbe(compose, reset).probe() }.message.orEmpty()
+        val probe = DeadButtonProbe(compose, reset, waitMillis = 100)
+
+        val message = assertThrows(AssertionError::class.java) { probe.probe() }.message.orEmpty()
 
         assertTrue(message, message.startsWith("1 sessiz düğme"))
         assertTrue(message, message.contains("'Sonuncu'"))

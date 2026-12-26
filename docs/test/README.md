@@ -22,6 +22,8 @@ fun backReturnsToHome() {
 }
 ```
 
+Yalnız `@Ignore` olmayan `@Test` işlevlerindeki (ve böyle test içeren sınıflardaki) kodlar sayılır.
+
 `@Covers` yalnız test o satırın beklenen sonucunu gerçekten doğruluyorsa yazılır. Kodlar düz yazı verilir (sabit ya da değişken okunmaz). Listede olmayan kod testi düşürür.
 
 ## ScreenAuditor: listede olmayan, adsız, küçük, ekran dışı öğe
@@ -30,13 +32,16 @@ fun backReturnsToHome() {
 ScreenAuditor(
     compose,
     sections = listOf("Ana ekran", "Ortak alt menü"),
+    expected = listOf("GEZ-01", "GEZ-05"),
     values = mapOf("konu" to topicNames),
 ).audit()
 ```
 
 - Bölüm adları `dugme-listesi.md` başlıklarıdır.
-- `values`, yer tutucuların alabileceği değerlerdir. `{ders}`, `{soru}`, `{konu}` gibi yalnız yer tutucudan oluşan satırlar her yazıya uyacağı için değer verilmeden denetim başlamaz. Ders için `Subject.entries` içindeki `displayName` ve `shortName` kullanılır. `{n}` kendiliğinden sayıdır.
-- Kaydırılan ve tembel listeler sonuna kadar gezilir.
+- `expected`, o durumda görülmesi şart olan kodlardır; boş ya da hâlâ yüklenen ekran böylece geçemez.
+- `values`, yer tutucuların alabileceği değerlerdir. Bölümdeki `{n}` dışındaki her yer tutucuya değer verilmeden denetim başlamaz. Ders için `Subject.entries` içindeki `displayName` ve `shortName` kullanılır. `{n}` kendiliğinden sayıdır.
+- Öğenin bütün adı (birden çok yazı varsa virgülle birleşik hali) listeyle eşleşmelidir. Başlık ve alt yazı taşıyan satırlarda tek parçayla eşleşme, kod kod `fragmentCodes = setOf("...")` ile açılır.
+- Kaydırılan ve tembel listeler, iç içe olanlar ve sonraki sayfalardakiler dahil sonuna kadar gezilir.
 - Dönen `unseen`, ekranın o durumunda görünmeyen satırlardır; beklenen satırlar testte ayrıca doğrulanır.
 - Dokunma alanı 48dp ölçülür: tıklanabilirde yerleşimde ayrılan yer ile dokunuş sınırının küçüğü, sürgü ve yazı alanında ayrılan yer.
 - Onay penceresinin düğmeleri listede yoksa pencere açıkken denetim düşer.
@@ -49,6 +54,9 @@ DeadButtonProbe(compose, open = reset, allowed = mapOf("Ana ekran" to "Açık se
 ```
 
 - `open` ekranı her seferinde ilk haline döndürür. Etkinlik testinde ekrana yeniden gitmek de olur.
+- Basmadan önce ekran aynı süre boyunca dokunulmadan izlenir. Kendiliğinden değişen öğeler (geri sayım, ilerleme) tepki sayılmaz; dokunmadan öğe eklenip siliniyorsa "ekran durağan değil" hatası verilir, `open` ekranı yüklenmiş halde bırakmalıdır.
+- Basılacak düğmesi olmayan ekran hatadır; bilerek boş ekran için `allowEmpty = true`.
+- `allowed` kalıbındaki `{n}` dışındaki yer tutucular `values` ile verilir; hiçbir düğmeye uymayan kalıp testi düşürür.
 - Değişiklik sayılanlar: görünen yazı, seçim, durum, odak, kaydırma, yerleşim, açılan pencere, gönderilen niyet, öndeki etkinlik ve uygulama.
 - Yalnız renk ya da çizim değişiyorsa ekran okuyucu da bunu göremez: öğeye `selected` ya da `stateDescription` eklenir.
 - `Toast`, pano ve titreşim görülmez; gerekirse nedeniyle `allowed` listesine yazılır.
@@ -77,6 +85,8 @@ Kipler: `OK`, `FENCED`, `MALFORMED`, `UNAUTHORIZED`, `RATE_LIMITED`, `SERVER_ERR
 ## Sistem yardımcıları (telefon)
 
 `PermissionDialog`, `ShareSheet`, `NotificationShade`, `IntentStubs` ve `DeviceStateRule` (uçak kipi, Wi-Fi, döndürme, koyu tema, yazı boyutu; test bitince eski haline döner).
+
+Cihaz testleri Test Orchestrator ile koşar; uygulama verisi ve izinler her testte sıfırlanır. CI'a çıkacak dosyalar test deposuna (`PlatformTestStorageRegistry`) yazılır, uygulama klasörü testler arasında silinir.
 
 ## Çalıştırma
 

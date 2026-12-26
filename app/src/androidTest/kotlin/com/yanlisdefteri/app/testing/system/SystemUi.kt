@@ -43,22 +43,25 @@ object ShareSheet {
 }
 
 object NotificationShade {
+    private const val PACKAGE = "com.android.systemui"
+
+    private fun notification(title: String) = By.pkg(PACKAGE).textContains(title)
+
     fun open() {
         check(device.openNotification()) { "Bildirim gölgesi açılamadı" }
+        check(device.wait(Until.hasObject(By.pkg(PACKAGE)), TIMEOUT)) { "Bildirim gölgesi görünmedi" }
         device.waitForIdle()
     }
 
-    fun has(title: String): Boolean = device.wait(Until.hasObject(By.textContains(title)), TIMEOUT)
+    fun has(title: String): Boolean = device.wait(Until.hasObject(notification(title)), TIMEOUT)
 
-    fun tap(title: String) = tap(By.textContains(title), "'$title' bildirimi")
+    fun tap(title: String) = tap(notification(title), "'$title' bildirimi")
 
-    /** Gölge açıkken "Tümünü temizle"ye basar; hiç bildirim yoksa düğme de yoktur. */
-    fun clear() {
-        device.wait(Until.findObject(By.res("com.android.systemui:id/dismiss_text")), TIMEOUT)?.click()
-        device.waitForIdle()
-    }
+    /** Gölge açıkken "Tümünü temizle"ye basar; düğme yoksa (gölge kapalı ya da bildirim yok) hata verir. */
+    fun clear() = tap(By.res(PACKAGE, "dismiss_text"), "Tümünü temizle düğmesi")
 
     fun close() {
         shell("cmd statusbar collapse")
+        device.waitForIdle()
     }
 }

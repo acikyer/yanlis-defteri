@@ -6,11 +6,7 @@ class LabelTemplate(
     private val values: Map<String, Set<String>> = emptyMap(),
 ) {
     private val placeholders = placeholderPattern.findAll(template).map { it.groupValues[1] }.toList()
-    private val literal = placeholderPattern.replace(template, "")
-
-    /** Hiç harf ya da rakam içermeyen etiket her yazıya uyar. */
-    val isPure: Boolean = placeholders.isNotEmpty() && literal.none { it.isLetterOrDigit() }
-    val literalLength: Int = literal.length
+    val literalLength: Int = placeholderPattern.replace(template, "").length
     val placeholderCount: Int = placeholders.size
 
     /** İzin verilen değeri verilmemiş yer tutucular; `{n}` kendiliğinden sayıdır. */
@@ -54,20 +50,25 @@ class LabelMatcher(
     private val templates = rows.map { it to LabelTemplate(it.label, values) }
 
     init {
-        val open = templates.filter { (_, template) -> template.isPure && template.unboundPlaceholders.isNotEmpty() }
+        val open = templates.filter { (_, template) -> template.unboundPlaceholders.isNotEmpty() }
         require(open.isEmpty()) {
-            "Bu etiketler her yazıya uyar, izin verilen değerler verilmeli: " +
+            "Bu etiketlerdeki yer tutucuların izin verilen değerleri verilmeli: " +
                 open.joinToString { (row, template) -> "${row.code} ${row.label} -> ${template.unboundPlaceholders}" }
         }
     }
 
     fun match(label: String): CatalogRow? = bestOf(listOf(label))
 
-    /** Bir öğenin birden çok okunabilir adı olabilir; hepsinin içinden en belirgin satır döner. */
-    fun bestOf(labels: List<String>): CatalogRow? =
+    /** [labels] önce bütün adı, sonra yazı parçalarını taşır; parça eşleşmesi yalnız [fragmentCodes] satırlarına açıktır. */
+    fun bestOf(
+        labels: List<String>,
+        fragmentCodes: Set<String> = emptySet(),
+    ): CatalogRow? =
         templates
-            .filter { (_, template) -> labels.any(template::matches) }
-            .sortedWith(compareBy({ -it.second.literalLength }, { it.second.placeholderCount }))
+            .filter { (row, template) ->
+                val readable = if (row.code in fragmentCodes) labels else labels.take(1)
+                readable.any(template::matches)
+            }.sortedWith(compareBy({ -it.second.literalLength }, { it.second.placeholderCount }))
             .firstOrNull()
             ?.first
 

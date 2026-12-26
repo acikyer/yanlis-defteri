@@ -35,6 +35,8 @@ private val visibleKeys =
         SemanticsProperties.TestTag,
     )
 
+internal const val NODE = "öğe "
+
 /** Kullanıcının fark edebileceği her şeyin parmak izi: ekran, açılan pencere, niyet ve öndeki uygulama. */
 internal class ScreenState(
     private val rule: ComposeTestRule,
@@ -50,24 +52,29 @@ internal class ScreenState(
         IntentMonitorRegistry.getInstance().removeIntentCallback(callback)
     }
 
-    fun fingerprint(): String =
-        buildString {
+    /** Anahtar "öğe <id>" ya da pencere dışı bir iz; değer o anki görünümüdür. */
+    fun snapshot(): Map<String, String> =
+        buildMap {
             rule.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).forEach { dump(it) }
-            appendLine("niyetler=$intents")
-            appendLine("etkinlikler=${resumedActivities()}")
+            put("niyetler", intents.toString())
+            put("etkinlikler", resumedActivities().toString())
             if (Build.FINGERPRINT != "robolectric") {
-                appendLine("paket=${UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).currentPackageName}")
+                put("paket", UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).currentPackageName.orEmpty())
             }
         }
 
-    private fun StringBuilder.dump(node: SemanticsNode) {
-        append(node.boundsInRoot)
-        visibleKeys.forEach { key -> node.config.getOrNull(key)?.let { append(' ').append(key.name).append('=').append(it) } }
-        node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { append(" dikey=").append(it.value()) }
-        node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)?.let { append(" yatay=").append(it.value()) }
-        appendLine()
+    private fun MutableMap<String, String>.dump(node: SemanticsNode) {
+        put("$NODE${node.id}", describe(node))
         node.children.forEach { dump(it) }
     }
+
+    private fun describe(node: SemanticsNode): String =
+        buildString {
+            append(node.boundsInRoot)
+            visibleKeys.forEach { key -> node.config.getOrNull(key)?.let { append(' ').append(key.name).append('=').append(it) } }
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { append(" dikey=").append(it.value()) }
+            node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)?.let { append(" yatay=").append(it.value()) }
+        }
 
     private fun resumedActivities(): List<String> {
         var names = emptyList<String>()

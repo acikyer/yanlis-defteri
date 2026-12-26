@@ -20,7 +20,9 @@ class HomeAuditTest {
     fun launchedHomeHasNoUnlistedElement() {
         compose.onNodeWithText("Defterin boş").assertIsDisplayed()
 
-        val result = ScreenAuditor(compose, listOf("Ana ekran")).audit()
+        val topics = mapOf("konu" to setOf("Üçgenler"))
+
+        val result = ScreenAuditor(compose, listOf("Ana ekran"), expected = emptyList(), values = topics).audit()
 
         // Ana ekrana düğme gelince bu satır kırılır; o ekranı yazan testini buraya bağlar.
         assertEquals(emptyList<String>(), result.matched.map { it.code })

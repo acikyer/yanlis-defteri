@@ -20,6 +20,14 @@ internal val isInteractive =
             config.contains(SemanticsActions.SetText)
     }
 
+internal val isScrollContainer =
+    SemanticsMatcher("kaydırılabilir") { node ->
+        node.config.contains(SemanticsActions.ScrollBy) && !node.config.contains(SemanticsActions.SetText)
+    }
+
+internal val SemanticsNode.scrollParent: SemanticsNode?
+    get() = generateSequence(parent) { it.parent }.firstOrNull { it.config.contains(SemanticsActions.ScrollBy) }
+
 internal fun hasId(id: Int) = SemanticsMatcher("id=$id") { it.id == id }
 
 internal val SemanticsNode.isEnabled: Boolean
