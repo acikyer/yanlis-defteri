@@ -33,9 +33,10 @@ class MutableClock(
 }
 
 /** Gerçek Room ve dosya deposu; Robolectric her teste ayrı uygulama klasörü verir. */
-class StoredNotebook {
-    val clock = MutableClock()
-    val data = DataContainer.create(ApplicationProvider.getApplicationContext(), clock)
+class StoredNotebook(
+    val clock: MutableClock = MutableClock(),
+    val data: DataContainer = DataContainer.create(ApplicationProvider.getApplicationContext(), clock),
+) {
     val curriculum = CurriculumSource(data.settings.settings, data.files::file).curriculum
 
     private fun file(folder: StoreFolder): String = data.files.write(folder, "jpg") { it.write(1) }

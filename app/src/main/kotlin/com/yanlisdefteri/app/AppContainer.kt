@@ -9,7 +9,7 @@ import java.time.Clock
 /** Elle bağımlılık kurulumu; uygulama ömrü boyunca tek örnek. */
 class AppContainer(
     context: Context,
-    val clock: Clock = Clock.systemDefaultZone(),
+    val clock: Clock = SystemZoneClock(),
 ) {
     val appContext: Context = context.applicationContext
 
