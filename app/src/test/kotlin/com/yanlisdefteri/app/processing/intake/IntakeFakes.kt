@@ -6,6 +6,7 @@ import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
+import com.yanlisdefteri.data.queue.Enqueued
 import com.yanlisdefteri.data.queue.NewPhoto
 import com.yanlisdefteri.data.queue.PhotoIntake
 import java.io.ByteArrayOutputStream
@@ -106,10 +107,15 @@ internal class HookedIntake(
     override suspend fun enqueue(
         photos: List<NewPhoto>,
         requestKey: String?,
-    ): List<String> {
+    ): List<String> = enqueueRequest(photos, requestKey).ids
+
+    override suspend fun enqueueRequest(
+        photos: List<NewPhoto>,
+        requestKey: String?,
+    ): Enqueued {
         onEnqueue()
         enqueued += photos
-        return real.enqueue(photos, requestKey)
+        return real.enqueueRequest(photos, requestKey)
     }
 
     override suspend fun retry(photoId: String): Boolean {

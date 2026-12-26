@@ -13,15 +13,19 @@ internal class RoomPhotoIntake(
 ) : PhotoIntake {
     private val photos = store.db.photos()
 
-    override suspend fun enqueue(
+    override suspend fun enqueueRequest(
         photos: List<NewPhoto>,
         requestKey: String?,
-    ): List<String> {
-        if (photos.isEmpty() && requestKey == null) return emptyList()
+    ): Enqueued {
+        if (photos.isEmpty() && requestKey == null) return Enqueued(emptyList(), added = false)
         photos.forEach { store.files.file(it.originalFile) }
         return store.transaction {
             val earlier = requestKey?.let { stored(it) }.orEmpty()
-            if (earlier.isEmpty() && photos.isNotEmpty()) insert(photos, requestKey) else earlier
+            if (earlier.isEmpty() && photos.isNotEmpty()) {
+                Enqueued(insert(photos, requestKey), added = true)
+            } else {
+                Enqueued(earlier, added = false)
+            }
         }
     }
 
