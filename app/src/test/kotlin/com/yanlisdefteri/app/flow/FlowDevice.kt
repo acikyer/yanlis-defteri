@@ -3,9 +3,12 @@ package com.yanlisdefteri.app.flow
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.work.Configuration
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.yanlisdefteri.app.YanlisDefteriApplication
+import com.yanlisdefteri.app.processing.work.ProcessingScheduler
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 
@@ -33,6 +36,16 @@ internal object FlowDevice {
         val bytes = file.readBytes()
         shadowOf(application.contentResolver).registerInputStreamSupplier(uri) { bytes.inputStream() }
         return uri
+    }
+
+    fun meetConstraints(application: YanlisDefteriApplication) {
+        val driver = checkNotNull(WorkManagerTestInitHelper.getTestDriver(application))
+        WorkManager
+            .getInstance(application)
+            .getWorkInfosForUniqueWork(ProcessingScheduler.LABEL_WORK)
+            .get()
+            .filter { it.state == WorkInfo.State.ENQUEUED }
+            .forEach { driver.setAllConstraintsMet(it.id) }
     }
 
     fun release() = Unit

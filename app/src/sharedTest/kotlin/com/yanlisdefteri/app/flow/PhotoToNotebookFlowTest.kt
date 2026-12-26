@@ -9,12 +9,15 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.core.edit.NormRect
+import com.yanlisdefteri.core.model.Difficulty
 import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.db.QuestionStatus
+import com.yanlisdefteri.data.db.TagState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
@@ -25,18 +28,19 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.atomic.AtomicInteger
 
 private const val TOPIC = "Üslü İfadeler"
 private const val TOPIC_ID = "mat.uslu-ifadeler"
 private const val OTHER_TOPIC = "Kareköklü İfadeler"
 private const val OTHER_TOPIC_ID = "mat.karekoklu-ifadeler"
 private const val TOLERANCE = 0.01
+private const val NO_TOPIC = "Konusuz soru"
 
 private const val ANALYSIS =
     """{"sorular":[{"ana":true,"no":1,"kutu":[0,0,1000,500],"tam":true,"ders":"Matematik","konu":"Üslü İfadeler",""" +
@@ -106,12 +110,16 @@ class PhotoToNotebookFlowTest {
             assertTrue(data.files.file(saved.imageFile).length() > 0)
         }
 
-    private fun FlowRobot.tagByHand() {
+    private fun FlowRobot.chooseTopic(topic: String) {
         tap(hasText("Ders") and hasClickAction())
         see("Ders ve konu")
         tap("Matematik")
-        tap(TOPIC)
+        tap(topic)
         tap("Tamam")
+    }
+
+    private fun FlowRobot.tagByHand() {
+        chooseTopic(TOPIC)
         tap(hasText("Kitap") and hasClickAction())
         see("Kitap ve test")
         tap("Yeni kitap ekle")
@@ -191,56 +199,53 @@ class PhotoToNotebookFlowTest {
 
     @Test
     fun userTopicSurvivesALaterAssistantAnswer() {
-        val analyses = AtomicInteger()
-        server(analyses).use { server ->
-            runBlocking { robot.data.settings.setConnection("http://127.0.0.1:${server.port}", "deneme-modeli") }
-            with(robot) {
-                importPage()
-                see("1 soru hazır")
-                val first = created().single()
-                assertEquals(Subject.MATH, first.subject)
-                assertEquals(TOPIC_ID, first.topicId)
+        with(robot) {
+            // 1 numaralı kapıda dinleyen yoktur; sorular etiket bekleyerek deftere girer.
+            connect(1)
+            importPage()
+            see("Sonuç yok")
+            tapDescription("Geri")
+            tap("Defter")
 
-                tapDescription("Soru 1, $TOPIC")
-                tap("Tamam")
-                see("Soru bilgisi")
-                see("Matematik")
-                see(TOPIC)
-                see("Orta")
-                tap(hasText("Konu") and hasClickAction())
-                tap(OTHER_TOPIC)
-                tap("Tamam")
-                tap("Kaydet")
+            val row = hasText(NO_TOPIC) and hasClickAction()
+            waitUntil { compose.onAllNodes(row).fetchSemanticsNodes().size == 2 }
+            compose.onAllNodes(row)[0].performClick()
+            see("Soru bilgisi")
+            chooseTopic(OTHER_TOPIC)
+            tap("Kaydet")
+            waitUntil { created().any { it.topicId == OTHER_TOPIC_ID } }
+            val mine = created().single { it.topicId == OTHER_TOPIC_ID }
+            val untouched = created().single { it.id != mine.id }
+            assertEquals(TagState.PENDING, mine.tagState)
+            assertNull(mine.difficulty)
 
-                waitFor(hasContentDescription("Soru 1, $OTHER_TOPIC"))
-                tapDescription("Soru 1, $OTHER_TOPIC")
-                tap("Kırp")
-                tap("Çerçeve ekle")
-                tap("2 soruyu ayrı ayrı kes")
-                waitUntil { analyses.get() == 2 && created().size == 2 }
-
-                val kept = question(first.id)
-                assertEquals(OTHER_TOPIC_ID, kept.topicId)
-                assertEquals(Subject.MATH, kept.subject)
-                assertEquals(first.difficulty, kept.difficulty)
-                waitFor(hasContentDescription("Soru 1, $OTHER_TOPIC"))
+            server().use { server ->
+                connect(server.port)
+                runLabeling()
+                waitUntil { created().all { it.tagState == TagState.DONE } }
             }
+
+            val labelled = question(mine.id)
+            assertEquals(Subject.MATH, labelled.subject)
+            assertEquals(OTHER_TOPIC_ID, labelled.topicId)
+            assertEquals(Difficulty.MEDIUM, labelled.difficulty)
+            assertEquals(TOPIC_ID, question(untouched.id).topicId)
+            see(OTHER_TOPIC)
         }
     }
 
-    private fun server(analyses: AtomicInteger): MockWebServer {
+    private fun FlowRobot.connect(port: Int) =
+        runBlocking { data.settings.setConnection("http://127.0.0.1:$port", "deneme-modeli") }
+
+    private fun server(): MockWebServer {
         val server = MockWebServer()
         server.dispatcher =
             object : Dispatcher() {
-                override fun dispatch(request: RecordedRequest): MockResponse {
-                    val check = request.body?.utf8()?.contains("telefonda düzeltilmiş") == true
-                    if (!check) analyses.incrementAndGet()
-                    val content = if (check) """{"tamam":true}""" else ANALYSIS
-                    return MockResponse
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    MockResponse
                         .Builder()
-                        .body("""{"choices":[{"message":{"content":${JSONObject.quote(content)}}}]}""")
+                        .body("""{"choices":[{"message":{"content":${JSONObject.quote(ANALYSIS)}}}]}""")
                         .build()
-                }
             }
         server.start()
         return server

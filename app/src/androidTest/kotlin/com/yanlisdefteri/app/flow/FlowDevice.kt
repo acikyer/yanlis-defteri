@@ -40,6 +40,10 @@ internal object FlowDevice {
         return uri
     }
 
+    // Gerçek WorkManager ağ kısıtını kendisi izler.
+    @Suppress("UnusedParameter")
+    fun meetConstraints(application: YanlisDefteriApplication) = Unit
+
     fun release() {
         inserted.forEach { (resolver, uri) -> resolver.delete(uri, null, null) }
         inserted.clear()

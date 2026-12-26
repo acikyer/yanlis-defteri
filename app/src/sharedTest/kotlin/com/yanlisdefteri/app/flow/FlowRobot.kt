@@ -4,12 +4,12 @@ import android.content.Intent
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkManager
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.YanlisDefteriApplication
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler
 import com.yanlisdefteri.data.db.QuestionEntity
 import com.yanlisdefteri.data.db.QuestionStatus
-import androidx.work.WorkManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
@@ -21,6 +21,7 @@ internal class FlowRobot(
     val data by lazy { application.container.data }
     private var scenario: ActivityScenario<MainActivity>? = null
     private val before = mutableSetOf<String>()
+    private val photosBefore = mutableSetOf<String>()
 
     fun setUp() =
         runBlocking {
@@ -28,24 +29,51 @@ internal class FlowRobot(
             FlowDevice.prepare(application)
             data.settings.setConnection("", "")
             before += stored().map { it.id }
+            photosBefore += photos()
             check(data.questions.observeByStatus(QuestionStatus.DRAFT).first().isEmpty()) { "Önceden taslak soru var" }
         }
 
-    fun tearDown() =
-        runBlocking {
+    fun tearDown() {
+        try {
             scenario?.close()
-            val work = WorkManager.getInstance(application)
-            work.cancelUniqueWork(ProcessingScheduler.PROCESSING_WORK).result.get()
-            work.cancelUniqueWork(ProcessingScheduler.LABEL_WORK).result.get()
-            data.questions.delete(created().map { it.id })
-            data.books
-                .observe()
-                .first()
-                .filter { it.name == BOOK_NAME }
-                .forEach { data.books.delete(it.id) }
-            data.settings.setConnection("", "")
-            FlowDevice.release()
+        } finally {
+            runBlocking { cleanUp() }
         }
+    }
+
+    private suspend fun cleanUp() {
+        // Kapı, süren işler bırakana kadar bekler; işlenmekte olan fotoğraf silinemez.
+        application.container.processing.gate.whilePaused {
+            data.questions.delete(created().map { it.id })
+            (photos() - photosBefore).forEach { data.photoQueue.discard(it) }
+        }
+        data.books
+            .observe()
+            .first()
+            .filter { it.name == BOOK_NAME }
+            .forEach { data.books.delete(it.id) }
+        data.settings.setConnection("", "")
+        FlowDevice.release()
+    }
+
+    /** Beklemedeki etiket işini hemen yeniden kurar ve koşturur. */
+    fun runLabeling() =
+        runBlocking {
+            WorkManager
+                .getInstance(application)
+                .cancelUniqueWork(ProcessingScheduler.LABEL_WORK)
+                .result
+                .get()
+            application.container.processing.scheduler
+                .startLabeling()
+            FlowDevice.meetConstraints(application)
+        }
+
+    private suspend fun photos(): Set<String> {
+        val queue = data.photoQueue
+        val current = queue.observeCurrent().first()?.let { queue.observePhotos(it.batchId).first() }
+        return (current.orEmpty() + queue.observeProblems().first()).map { it.id }.toSet()
+    }
 
     private suspend fun stored(): List<QuestionEntity> =
         QuestionStatus.entries.flatMap { data.questions.observeByStatus(it).first() }
