@@ -17,8 +17,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.testing.FakeNotebookSource
 import com.yanlisdefteri.app.testing.TODAY
+import com.yanlisdefteri.app.testing.testCurriculum
+import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -32,13 +33,12 @@ class BulkTeacherScreenTest {
     val compose = createComposeRule()
 
     private val all = drawnSamples()
-    private val topics = FakeNotebookSource().topics
     private var status by mutableStateOf(BulkStatus.IDLE)
     private val events = mutableListOf<String>()
     private var patch: TagPatch? = null
 
     @androidx.compose.runtime.Composable
-    private fun Bulk() = BulkTagScreen(all.take(3), all, topics, status, { patch = it }, { events.add("back") })
+    private fun Bulk() = BulkTagScreen(all.take(3), all, testCurriculum, status, { patch = it }, { events.add("back") })
 
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
 
@@ -113,11 +113,11 @@ class BulkTeacherScreenTest {
             onRetry = { events.add("retry") },
         )
 
-    private fun teacherState(undoId: Long? = null) = TeacherUiState.Ready(all.filter { it.askTeacher }, TODAY, undoId)
+    private fun teacherState(undoId: String? = null) = TeacherUiState.Ready(all.filter { it.askTeacher }, TODAY, undoId)
 
     @Test
     fun teacherRowsAndButtonsReportEvents() {
-        compose.show { TeacherListScreen(teacherState(undoId = 9), teacher) }
+        compose.show { TeacherListScreen(teacherState(undoId = "9"), teacher) }
         compose.onNodeWithText("2 soru bekliyor").assertIsDisplayed()
         compose.onNodeWithText("Fen, 23 Aralık").assertIsDisplayed()
 
@@ -147,16 +147,16 @@ class BulkTeacherScreenTest {
     }
 
     @Test
-    fun teacherScreenshots() = compose.capture("teacher") { TeacherListScreen(teacherState(undoId = 1), teacher) }
+    fun teacherScreenshots() = compose.capture("teacher") { TeacherListScreen(teacherState(undoId = "1"), teacher) }
 
     @Test
     fun aSecondAskedRestartsTheUndoBarTime() {
-        var undoId by mutableStateOf(1L)
+        var undoId by mutableStateOf("1")
         compose.mainClock.autoAdvance = false
         compose.show { TeacherListScreen(teacherState(undoId), teacher.copy(onDismissUndo = { events.add("gone") })) }
         compose.mainClock.advanceTimeBy(4_000)
 
-        compose.runOnIdle { undoId = 3L }
+        compose.runOnIdle { undoId = "3" }
         compose.waitForIdle()
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(4_000)

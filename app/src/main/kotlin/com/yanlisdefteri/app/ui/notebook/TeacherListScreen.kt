@@ -125,7 +125,7 @@ private fun TeacherRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(questionTitle(question), fontWeight = FontWeight.SemiBold, color = colors.ink)
                 Text(
-                    text = "${question.subject.shortName}, ${formatDay(question.addedOn, today)}",
+                    text = listOfNotNull(question.subject?.shortName, formatDay(question.addedOn, today)).joinToString(", "),
                     style = AppTheme.typography.bodyMedium,
                     color = colors.muted,
                 )

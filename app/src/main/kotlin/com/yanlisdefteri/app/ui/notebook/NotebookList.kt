@@ -24,6 +24,7 @@ import com.yanlisdefteri.app.ui.components.EmptyState
 import com.yanlisdefteri.app.ui.components.SegmentedControl
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.notebook.EntryFilter
 
 @Composable
 fun NotebookList(
@@ -42,7 +43,7 @@ fun NotebookList(
             ListControls(state, wide, onWideChange, actions)
         }
         if (state.visible.isEmpty()) {
-            item(key = "no-match") { NoMatch { actions.onSelectSubject(NotebookFilter()) } }
+            item(key = "no-match") { NoMatch { actions.onSelectSubject(EntryFilter()) } }
         }
         items(state.visible, key = { it.id }) { question ->
             val selected = question.id in state.selection
@@ -80,7 +81,7 @@ private fun SummaryLine(
 ) {
     FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
         val summary =
-            if (state.filter.isActive) filterSummary(state.filter, state.all, state.today, state.topics) else ""
+            if (state.filter.isActive) filterSummary(state.filter, state.all, state.today, state.curriculum) else ""
         Text(
             text = summary,
             style = AppTheme.typography.bodyMedium,
@@ -94,7 +95,7 @@ private fun SummaryLine(
             }
             // Boş sonuçta düğme ortadaki mesajın altındadır.
             if (state.filter.isActive && state.visible.isNotEmpty()) {
-                LinkButton(stringResource(R.string.notebook_clear_filter)) { actions.onSelectSubject(NotebookFilter()) }
+                LinkButton(stringResource(R.string.notebook_clear_filter)) { actions.onSelectSubject(EntryFilter()) }
             }
         }
     }

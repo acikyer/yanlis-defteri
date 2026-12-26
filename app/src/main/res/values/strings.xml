@@ -74,11 +74,6 @@
     <string name="notebook_updated">%1$d soru güncellendi</string>
     <string name="question_image_failed">Görsel açılamadı</string>
     <string name="question_image_more">Devamı</string>
-    <string name="reason_missing_knowledge">Bilgi eksiği</string>
-    <string name="reason_calculation">İşlem hatası</string>
-    <string name="reason_carelessness">Dikkatsizlik</string>
-    <string name="reason_misunderstanding">Yanlış anlama</string>
-    <string name="reason_time">Süre</string>
     <string name="filter_title">Süz</string>
     <string name="filter_clear">Temizle</string>
     <string name="filter_subject">Ders</string>

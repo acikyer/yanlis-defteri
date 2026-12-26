@@ -6,6 +6,7 @@ import com.yanlisdefteri.app.testing.FakeNotebookSource
 import com.yanlisdefteri.app.testing.TEST_CLOCK
 import com.yanlisdefteri.app.testing.TODAY
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.notebook.EntryFilter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,10 +56,10 @@ class NotebookViewModelTest {
             val ready = model(handle).ready()
 
             assertEquals(
-                NotebookFilter(topicIds = setOf("Basınç"), bookName = "Yeni nesil deneme", testName = "Deneme 3"),
+                EntryFilter(topicIds = setOf("Basınç"), book = "Yeni nesil deneme", test = "Deneme 3"),
                 ready.filter,
             )
-            assertEquals(listOf(3L), ready.visible.map { it.id })
+            assertEquals(listOf("3"), ready.visible.map { it.id })
             assertEquals(TODAY, ready.today)
         }
 
@@ -67,34 +68,34 @@ class NotebookViewModelTest {
         runTest {
             val handle = SavedStateHandle(mapOf("topicId" to "Basınç"))
             val first = model(handle)
-            first.setFilter(NotebookFilter(subject = Subject.MATH))
-            first.toggleSelection(2)
+            first.setFilter(EntryFilter(subject = Subject.MATH))
+            first.toggleSelection("2")
 
             val second = model(handle)
 
-            assertEquals(NotebookFilter(subject = Subject.MATH), second.ready().filter)
-            assertEquals(listOf(2L), second.ready().selection)
+            assertEquals(EntryFilter(subject = Subject.MATH), second.ready().filter)
+            assertEquals(listOf("2"), second.ready().selection)
         }
 
     @Test
     fun selectionKeepsOrderSurvivesFilterAndDropsDeletedIds() =
         runTest {
             val model = model()
-            model.toggleSelection(3)
-            model.toggleSelection(1)
-            model.setFilter(NotebookFilter(subject = Subject.MATH))
-            assertEquals(listOf(3L, 1L), model.ready().selection)
+            model.toggleSelection("3")
+            model.toggleSelection("1")
+            model.setFilter(EntryFilter(subject = Subject.MATH))
+            assertEquals(listOf("3", "1"), model.ready().selection)
 
             model.selectAll()
-            assertEquals(listOf(3L, 1L, 2L), model.ready().selection)
+            assertEquals(listOf("3", "1", "2"), model.ready().selection)
 
-            source.data.value = source.data.value.filter { it.id != 3L }
-            assertEquals(listOf(1L, 2L), model.ready().selection)
+            source.data.value = source.data.value.filter { it.id != "3" }
+            assertEquals(listOf("1", "2"), model.ready().selection)
 
-            model.toggleSelection(1)
-            assertEquals(listOf(2L), model.ready().selection)
+            model.toggleSelection("1")
+            assertEquals(listOf("2"), model.ready().selection)
             model.clearSelection()
-            assertEquals(emptyList<Long>(), model.ready().selection)
+            assertEquals(emptyList<String>(), model.ready().selection)
         }
 
     @Test
@@ -116,8 +117,8 @@ class NotebookViewModelTest {
             val gate = CompletableDeferred<Unit>()
             source.gate = gate
             val model = model()
-            model.toggleSelection(1)
-            model.toggleSelection(2)
+            model.toggleSelection("1")
+            model.toggleSelection("2")
             val patch = TagPatch(bookName = "Yeni")
 
             model.applyTags(patch)
@@ -127,10 +128,10 @@ class NotebookViewModelTest {
             assertEquals(BulkStatus.SAVING, model.bulk.value)
             gate.complete(Unit)
 
-            assertEquals(listOf(setOf(1L, 2L) to patch), source.applied)
+            assertEquals(listOf(setOf("1", "2") to patch), source.applied)
             assertEquals(BulkStatus.DONE, model.bulk.value)
             assertEquals(2, model.ready().updatedCount)
-            assertEquals(emptyList<Long>(), model.ready().selection)
+            assertEquals(emptyList<String>(), model.ready().selection)
             model.dismissNotice()
             assertEquals(null, model.ready().updatedCount)
         }
@@ -140,12 +141,12 @@ class NotebookViewModelTest {
         runTest {
             source.failWrites = true
             val model = model()
-            model.toggleSelection(1)
+            model.toggleSelection("1")
 
             model.applyTags(TagPatch(bookName = "Yeni"))
 
             assertEquals(BulkStatus.FAILED, model.bulk.value)
-            assertEquals(listOf(1L), model.ready().selection)
+            assertEquals(listOf("1"), model.ready().selection)
         }
 
     @Test
@@ -153,10 +154,10 @@ class NotebookViewModelTest {
         runTest {
             val model = model()
             model.applyTags(TagPatch(bookName = "Yeni"))
-            model.toggleSelection(1)
+            model.toggleSelection("1")
             model.applyTags(TagPatch())
 
-            assertEquals(emptyList<Pair<Set<Long>, TagPatch>>(), source.applied)
+            assertEquals(emptyList<Pair<Set<String>, TagPatch>>(), source.applied)
         }
 
     @Test
@@ -166,18 +167,18 @@ class NotebookViewModelTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
 
             fun ready() = model.state.value as TeacherUiState.Ready
-            assertEquals(listOf(1L, 3L), ready().questions.map { it.id })
+            assertEquals(listOf("1", "3"), ready().questions.map { it.id })
 
-            model.markAsked(1)
-            assertEquals(listOf(3L), ready().questions.map { it.id })
-            assertEquals(1L, ready().undoId)
+            model.markAsked("1")
+            assertEquals(listOf("3"), ready().questions.map { it.id })
+            assertEquals("1", ready().undoId)
 
             model.undo()
-            assertEquals(listOf(1L, 3L), ready().questions.map { it.id })
+            assertEquals(listOf("1", "3"), ready().questions.map { it.id })
             assertEquals(null, ready().undoId)
 
             source.failWrites = true
-            model.markAsked(1)
+            model.markAsked("1")
             assertEquals(true, ready().writeFailed)
             assertEquals(null, ready().undoId)
             model.dismissError()
@@ -190,13 +191,13 @@ class NotebookViewModelTest {
             val gate = CompletableDeferred<Unit>()
             source.gate = gate
             val model = model()
-            model.toggleSelection(1)
+            model.toggleSelection("1")
             model.applyTags(TagPatch(bookName = "Yeni"))
-            model.toggleSelection(3)
+            model.toggleSelection("3")
 
             gate.complete(Unit)
 
-            assertEquals(listOf(3L), model.ready().selection)
+            assertEquals(listOf("3"), model.ready().selection)
             assertEquals(1, model.ready().updatedCount)
         }
 

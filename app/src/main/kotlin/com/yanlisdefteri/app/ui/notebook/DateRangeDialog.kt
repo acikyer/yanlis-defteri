@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.core.notebook.DateFilter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -29,11 +30,11 @@ fun DateRangeDialog(
     onPick: (DateFilter) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val range = current as? DateFilter.Range
+    val range = current as? DateFilter.Custom
     val state =
         rememberDateRangePickerState(
-            initialSelectedStartDateMillis = range?.let { pickerMillis(it.start) },
-            initialSelectedEndDateMillis = range?.let { pickerMillis(it.end) },
+            initialSelectedStartDateMillis = range?.from?.let { pickerMillis(it) },
+            initialSelectedEndDateMillis = range?.to?.let { pickerMillis(it) },
         )
     val start = state.selectedStartDateMillis
     DatePickerDialog(
@@ -44,7 +45,7 @@ fun DateRangeDialog(
                 onClick = {
                     if (start != null) {
                         val first = pickerDay(start)
-                        onPick(DateFilter.Range(first, state.selectedEndDateMillis?.let(::pickerDay) ?: first))
+                        onPick(DateFilter.Custom(first, state.selectedEndDateMillis?.let(::pickerDay) ?: first))
                     }
                     onDismiss()
                 },

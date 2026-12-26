@@ -20,9 +20,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.testing.FakeNotebookSource
 import com.yanlisdefteri.app.testing.TODAY
+import com.yanlisdefteri.app.testing.testCurriculum
+import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.notebook.DateFilter
+import com.yanlisdefteri.core.notebook.EntryFilter
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +38,7 @@ class FilterSearchScreenTest {
     val compose = createComposeRule()
 
     private val all = drawnSamples()
-    private var filter by mutableStateOf(NotebookFilter())
+    private var filter by mutableStateOf(EntryFilter())
     private val events = mutableListOf<String>()
 
     private fun showFilter() =
@@ -60,7 +63,7 @@ class FilterSearchScreenTest {
         assertEquals(setOf(MistakeReason.CALCULATION, MistakeReason.CARELESSNESS), filter.reasons)
         click("1 soruyu göster")
         click("Temizle")
-        assertEquals(NotebookFilter(), filter)
+        assertEquals(EntryFilter(), filter)
         compose.onNodeWithContentDescription("Geri").performClick()
 
         assertEquals(listOf("apply", "back"), events)
@@ -83,8 +86,8 @@ class FilterSearchScreenTest {
 
     @Test
     fun datePickerAppliesTheChosenDaysWithoutShifting() {
-        val range = DateFilter.Range(TODAY.minusDays(3), TODAY.minusDays(1))
-        filter = NotebookFilter(date = range)
+        val range = DateFilter.Custom(TODAY.minusDays(3), TODAY.minusDays(1))
+        filter = EntryFilter(date = range)
         showFilter()
 
         scrollClick("Tarih seç")
@@ -110,18 +113,18 @@ class FilterSearchScreenTest {
 
         click("Kitap")
         click("Yeni nesil deneme")
-        assertEquals("Yeni nesil deneme", filter.bookName)
+        assertEquals("Yeni nesil deneme", filter.book)
         click("Test")
         compose.onNodeWithText("Test 62").assertDoesNotExist()
         click("Deneme 3")
-        assertEquals("Deneme 3", filter.testName)
+        assertEquals("Deneme 3", filter.test)
         compose.onNodeWithText("1 soruyu göster").assertIsDisplayed()
     }
 
     @Test
     fun filterScreenshots() {
         val reasons = setOf(MistakeReason.CALCULATION)
-        filter = NotebookFilter(Subject.MATH, setOf("Olasılık"), date = DateFilter.ThisMonth, reasons = reasons)
+        filter = EntryFilter(Subject.MATH, setOf("Olasılık"), date = DateFilter.ThisMonth, reasons = reasons)
         compose.capture("filter") { FilterScreen(filter, all, TODAY, {}, {}, {}) }
     }
 
@@ -131,7 +134,7 @@ class FilterSearchScreenTest {
 
     @Test
     fun searchFocusesFieldAndFindsByTurkishLetters() {
-        compose.show { SearchScreen(all, TODAY, { events.add("open $it") }, { events.add("back") }) }
+        compose.show { SearchScreen(all, testCurriculum, TODAY, { events.add("open $it") }, { events.add("back") }) }
         compose.onNode(hasSetTextAction()).assertIsFocused()
         compose.onNodeWithText("Ders, konu, kitap, test ya da hata nedeni yaz", substring = true).assertIsDisplayed()
 
@@ -148,16 +151,15 @@ class FilterSearchScreenTest {
     @Test
     fun searchScreenshots() {
         compose.capture("search") {
-            SearchScreen(all, TODAY, {}, {}, initialQuery = "deneme")
+            SearchScreen(all, testCurriculum, TODAY, {}, {}, initialQuery = "deneme")
         }
         compose.onNodeWithText("1 soru bulundu", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun selectedTopicWithoutQuestionsIsNamedAndListed() {
-        filter = NotebookFilter(topicIds = setOf("Üslü İfadeler"))
-        val topics = FakeNotebookSource().topics
-        compose.show { FilterScreen(filter, all, TODAY, { filter = it }, {}, {}, topics = topics) }
+        filter = EntryFilter(topicIds = setOf("Üslü İfadeler"))
+        compose.show { FilterScreen(filter, all, TODAY, { filter = it }, {}, {}, curriculum = testCurriculum) }
 
         compose.onNodeWithText("Üslü İfadeler").assertIsDisplayed()
         click("Konu")

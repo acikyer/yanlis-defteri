@@ -40,13 +40,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.curriculum.CurriculumUnit
+import com.yanlisdefteri.core.curriculum.SubjectCurriculum
+import com.yanlisdefteri.core.curriculum.Topic
+import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
-import java.io.File
+import com.yanlisdefteri.core.notebook.EntryFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")
@@ -88,10 +94,10 @@ class NotebookScreenTest {
         tap("Öğretmene sor listesi")
         click("Matematik 2")
         click("Tümü")
-        compose.onNodeWithText("Üçgenler").performClick()
-        compose.onNodeWithContentDescription("Üçgenler seç").assertIsOff().performClick()
+        compose.onNodeWithText("Olasılık").performClick()
+        compose.onNodeWithContentDescription("Olasılık seç").assertIsOff().performClick()
 
-        assertEquals(listOf("search", "filter", "teacher", "subject MATH", "subject null", "open 2", "toggle 2"), events)
+        assertEquals(listOf("search", "filter", "teacher", "subject MATH", "subject null", "open 1", "toggle 1"), events)
     }
 
     @Test
@@ -112,7 +118,7 @@ class NotebookScreenTest {
 
     @Test
     fun selectionBarReportsEveryAction() {
-        compose.show { NotebookScreen(readyState(selection = listOf(3L, 2L)), actions) }
+        compose.show { NotebookScreen(readyState(selection = listOf("3", "2")), actions) }
 
         compose.onNodeWithText("2 soru seçili").assertIsDisplayed()
         compose.onNodeWithContentDescription("Üçgenler seç").assertIsOn()
@@ -126,7 +132,7 @@ class NotebookScreenTest {
 
     @Test
     fun activeFilterShowsSummaryCountsAndClearButton() {
-        val filter = NotebookFilter(subject = Subject.MATH, reasons = setOf(MistakeReason.CALCULATION))
+        val filter = EntryFilter(subject = Subject.MATH, reasons = setOf(MistakeReason.CALCULATION))
         compose.show { NotebookScreen(readyState(filter = filter), actions) }
 
         compose.onNodeWithText("1 soru gösteriliyor, toplam 4").assertIsDisplayed()
@@ -151,7 +157,7 @@ class NotebookScreenTest {
         state = readyState(emptyList())
         compose.onNodeWithText("Defterin boş").assertIsDisplayed()
 
-        state = readyState(filter = NotebookFilter(subject = Subject.ENGLISH))
+        state = readyState(filter = EntryFilter(subject = Subject.ENGLISH))
         compose.onNodeWithText("Süzgece uyan soru yok").assertIsDisplayed()
         compose.onNodeWithContentDescription("Süz").assertIsEnabled()
         click("Süzmeyi temizle")
@@ -176,13 +182,13 @@ class NotebookScreenTest {
 
     @Test
     fun selectionAndFilter() {
-        val state = readyState(filter = NotebookFilter(subject = Subject.MATH), selection = listOf(1L, 2L))
+        val state = readyState(filter = EntryFilter(subject = Subject.MATH), selection = listOf("1", "2"))
         compose.capture("notebook-selection") { NotebookScreen(state, actions) }
     }
 
     @Test
     fun smallScreenWithLargeText() {
-        val state = readyState(selection = listOf(1L, 2L, 3L)).copy(updatedCount = 3)
+        val state = readyState(selection = listOf("1", "2", "3")).copy(updatedCount = 3)
         compose.capture("notebook-small") { SmallLargeText { NotebookScreen(state, actions) } }
     }
 
@@ -191,7 +197,7 @@ class NotebookScreenTest {
 
     @Test
     fun compactList() {
-        val all = drawnSamples() + com.yanlisdefteri.app.testing.question(9, "Kayıp görsel")
+        val all = drawnSamples() + com.yanlisdefteri.app.testing.question("9", "Kayıp görsel")
         compose.show { NotebookScreen(readyState(all), actions) }
         click("Sık liste")
         compose.onNodeWithContentDescription("Görsel açılamadı").assertIsDisplayed()
@@ -199,23 +205,24 @@ class NotebookScreenTest {
 
     @Test
     fun longImageIsCutWithHint() {
-        compose.show { NotebookScreen(readyState(drawnSamples().filter { it.id == 2L }), actions) }
+        compose.show { NotebookScreen(readyState(drawnSamples().filter { it.id == "2" }), actions) }
 
         compose.onNodeWithText("Devamı", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
     fun selectedTopicWithoutQuestionsStaysInTheSummary() {
-        val state = readyState(filter = NotebookFilter(topicIds = setOf("uslu")))
-        val topics = mapOf(Subject.MATH to listOf(NotebookTopic("uslu", "Üslü İfadeler")))
-        compose.show { NotebookScreen(state.copy(topics = topics), actions) }
+        val state = readyState(filter = EntryFilter(topicIds = setOf("uslu")))
+        val unit = CurriculumUnit("u", "u", listOf(Topic("uslu", "Üslü İfadeler")))
+        val curriculum = Curriculum(1, listOf(SubjectCurriculum(Subject.MATH, listOf(unit))))
+        compose.show { NotebookScreen(state.copy(curriculum = curriculum), actions) }
 
         compose.onNodeWithText("Üslü İfadeler").assertIsDisplayed()
     }
 
     @Test
     fun clearFilterSharesTheSummaryRow() {
-        compose.show { NotebookScreen(readyState(filter = NotebookFilter(subject = Subject.MATH)), actions) }
+        compose.show { NotebookScreen(readyState(filter = EntryFilter(subject = Subject.MATH)), actions) }
 
         val summary = compose.onNodeWithText("Matematik").getUnclippedBoundsInRoot()
         val clear = compose.onNodeWithText("Süzmeyi temizle").assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot()
@@ -226,7 +233,7 @@ class NotebookScreenTest {
 
     @Test
     fun selectionBarFitsOneRow() {
-        val state = readyState(selection = listOf(1L, 2L, 3L))
+        val state = readyState(selection = listOf("1", "2", "3"))
         compose.show { Box(Modifier.size(360.dp, 640.dp)) { NotebookScreen(state, actions) } }
 
         val close = compose.onNodeWithContentDescription("Kapat").getUnclippedBoundsInRoot()
@@ -249,7 +256,7 @@ class NotebookScreenTest {
         fontScale: Float,
         selected: Int,
     ) {
-        val state = readyState(selection = (1L..selected).toList())
+        val state = readyState(selection = (1..selected).map { "$it" })
         compose.capture(name) {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
@@ -268,14 +275,14 @@ class NotebookScreenTest {
 
     @Test
     fun selectAllIsDisabledWhenEverythingShownIsSelected() {
-        compose.show { NotebookScreen(readyState(selection = listOf(1L, 2L, 3L, 4L)), actions) }
+        compose.show { NotebookScreen(readyState(selection = listOf("1", "2", "3", "4")), actions) }
 
         compose.onNodeWithText("Tümünü seç").assertIsNotEnabled()
     }
 
     @Test
     fun summaryAndViewSwitchScrollAwayWithTheList() {
-        compose.show { NotebookScreen(readyState(filter = NotebookFilter(subject = Subject.MATH)), actions) }
+        compose.show { NotebookScreen(readyState(filter = EntryFilter(subject = Subject.MATH)), actions) }
 
         compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Sık liste"))).performScrollToIndex(2)
 

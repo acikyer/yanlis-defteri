@@ -28,7 +28,11 @@ import com.yanlisdefteri.app.ui.components.ChipGrid
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.components.ValueRow
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.notebook.DateFilter
+import com.yanlisdefteri.core.notebook.EntryFilter
 import java.time.LocalDate
 
 private const val LARGE_FONT = 1.2f
@@ -38,25 +42,25 @@ private enum class FilterSheet { NONE, TOPIC, BOOK, TEST, DATE }
 /** `filter` taslaktır; yalnız `onApply` ile deftere geçer. */
 @Composable
 fun FilterScreen(
-    filter: NotebookFilter,
+    filter: EntryFilter,
     questions: List<NotebookQuestion>,
     today: LocalDate,
-    onFilterChange: (NotebookFilter) -> Unit,
+    onFilterChange: (EntryFilter) -> Unit,
     onApply: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    topics: Map<Subject, List<NotebookTopic>> = emptyMap(),
+    curriculum: Curriculum = Curriculum(1, emptyList()),
 ) {
     var sheet by rememberSaveable { mutableStateOf(FilterSheet.NONE) }
     Column(modifier.fillMaxSize()) {
         TopHeader(title = stringResource(R.string.filter_title), onBack = onBack) {
-            TextButton(onClick = { onFilterChange(NotebookFilter()) }, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = { onFilterChange(EntryFilter()) }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.filter_clear), style = AppTheme.typography.titleSmall)
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
-            SubjectSection(filter.subject) { onFilterChange(filter.withSubject(it, questions, topics)) }
-            TopicBookTestRows(filter, questions, topics) { sheet = it }
+            SubjectSection(filter.subject) { onFilterChange(filter.withSubject(it, questions, curriculum)) }
+            TopicBookTestRows(filter, questions, curriculum) { sheet = it }
             DateSection(filter.date, today, onFilterChange = { onFilterChange(filter.copy(date = it)) }) {
                 sheet = FilterSheet.DATE
             }
@@ -65,7 +69,7 @@ fun FilterScreen(
                 onFilterChange(filter.copy(reasons = reasons))
             }
         }
-        val count = filter.apply(questions, today).size
+        val count = filter.matching(questions, today).size
         BottomActionBar {
             AppButton(
                 text = if (count == 0) stringResource(R.string.filter_show_none) else stringResource(R.string.filter_show, count),
@@ -78,7 +82,7 @@ fun FilterScreen(
     val close = { sheet = FilterSheet.NONE }
     when (sheet) {
         FilterSheet.NONE -> Unit
-        FilterSheet.TOPIC -> TopicSheet(filter, questions, topics, onFilterChange, close)
+        FilterSheet.TOPIC -> TopicSheet(filter, questions, curriculum, onFilterChange, close)
         FilterSheet.BOOK -> BookSheet(filter, questions, onFilterChange, close)
         FilterSheet.TEST -> TestSheet(filter, questions, onFilterChange, close)
         FilterSheet.DATE -> DateRangeDialog(filter.date, { onFilterChange(filter.copy(date = it)) }, close)
@@ -103,18 +107,18 @@ fun SubjectSection(
 
 @Composable
 private fun TopicBookTestRows(
-    filter: NotebookFilter,
+    filter: EntryFilter,
     questions: List<NotebookQuestion>,
-    catalog: Map<Subject, List<NotebookTopic>>,
+    curriculum: Curriculum,
     onOpen: (FilterSheet) -> Unit,
 ) {
     val any = stringResource(R.string.filter_any)
     val topics =
-        topicOptions(questions, null, catalog, filter.topicIds).filter { it.id in filter.topicIds }.joinToString { it.name }
+        topicOptions(questions, null, curriculum, filter.topicIds).filter { it.id in filter.topicIds }.joinToString { it.name }
     Column(Modifier.padding(top = 10.dp)) {
         ValueRow(stringResource(R.string.filter_topic), topics.ifEmpty { any }, { onOpen(FilterSheet.TOPIC) })
-        ValueRow(stringResource(R.string.filter_book), filter.bookName ?: any, { onOpen(FilterSheet.BOOK) })
-        ValueRow(stringResource(R.string.filter_test), filter.testName ?: any, { onOpen(FilterSheet.TEST) })
+        ValueRow(stringResource(R.string.filter_book), filter.book ?: any, { onOpen(FilterSheet.BOOK) })
+        ValueRow(stringResource(R.string.filter_test), filter.test ?: any, { onOpen(FilterSheet.TEST) })
     }
 }
 
@@ -130,9 +134,9 @@ private fun DateSection(
         listOf(DateFilter.ThisWeek, DateFilter.ThisMonth, DateFilter.All).forEach { option ->
             Chip(dateFilterLabel(option, today), date == option, { onFilterChange(option) })
         }
-        Chip(stringResource(R.string.filter_pick_date), date is DateFilter.Range, onPick)
+        Chip(stringResource(R.string.filter_pick_date), date is DateFilter.Custom, onPick)
     }
-    if (date is DateFilter.Range) {
+    if (date is DateFilter.Custom) {
         Text(dateFilterLabel(date, today), style = AppTheme.typography.bodyMedium, color = AppTheme.colors.muted)
     }
 }
@@ -153,7 +157,7 @@ fun ReasonChips(
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MistakeReason.entries.forEach { reason ->
-            Chip(stringResource(reason.labelRes), isSelected(reason), { onClick(reason) })
+            Chip(reason.displayName, isSelected(reason), { onClick(reason) })
         }
     }
 }

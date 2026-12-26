@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,13 +43,17 @@ import com.yanlisdefteri.app.ui.components.AppIconButton
 import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.notebook.SearchField
+import com.yanlisdefteri.core.text.TurkishText
 import java.time.LocalDate
 
 @Composable
 fun SearchScreen(
     questions: List<NotebookQuestion>,
+    curriculum: Curriculum,
     today: LocalDate,
-    onOpenQuestion: (Long) -> Unit,
+    onOpenQuestion: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialQuery: String = "",
@@ -59,14 +62,12 @@ fun SearchScreen(
         mutableStateOf(TextFieldValue(initialQuery, TextRange(initialQuery.length)))
     }
     val query = field.text
-    val resources = LocalResources.current
-    val reasonLabel = { reason: MistakeReason -> resources.getString(reason.labelRes) }
-    val results = remember(questions, query) { searchQuestions(questions, query, reasonLabel) }
+    val results = remember(questions, curriculum, query) { searchNotebook(questions, curriculum, query) }
     Column(modifier.fillMaxSize()) {
         SearchField(field, { field = it }, onBack)
         val info =
             when {
-                queryWords(query).isEmpty() -> stringResource(R.string.search_hint)
+                TurkishText.matchKey(query).isEmpty() -> stringResource(R.string.search_hint)
                 results.isEmpty() -> stringResource(R.string.search_none)
                 else -> stringResource(R.string.search_count, results.size)
             }
@@ -74,8 +75,8 @@ fun SearchScreen(
             item {
                 Text(info, style = AppTheme.typography.bodyMedium, color = AppTheme.colors.muted)
             }
-            items(results, key = { it.id }) { question ->
-                SearchHit(question, query, today, reasonLabel) { onOpenQuestion(question.id) }
+            items(results, key = { it.question.id }) { hit ->
+                SearchResult(hit, today) { onOpenQuestion(hit.question.id) }
             }
         }
     }
@@ -109,24 +110,13 @@ private fun SearchField(
 }
 
 @Composable
-private fun SearchHit(
-    question: NotebookQuestion,
-    query: String,
+private fun SearchResult(
+    hit: NotebookHit,
     today: LocalDate,
-    reasonLabel: (MistakeReason) -> String,
     onClick: () -> Unit,
 ) {
     val colors = AppTheme.colors
-    val matched = { text: String -> matchRanges(text, query).isNotEmpty() }
-    // Ders ve neden yalnız eşleştiğinde yazılır ki sonucun neden geldiği görülsün.
-    val details =
-        listOfNotNull(
-            question.subject.shortName.takeIf { matched(it) || matched(question.subject.displayName) },
-            question.bookName,
-            question.testName,
-            formatDay(question.addedOn, today),
-            question.reason?.let(reasonLabel)?.takeIf(matched),
-        ).joinToString(", ")
+    val question = hit.question
     Row(
         modifier =
             Modifier
@@ -139,8 +129,39 @@ private fun SearchHit(
     ) {
         Thumbnail(question.imagePath)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(highlighted(questionTitle(question), query), fontWeight = FontWeight.SemiBold, color = colors.ink)
-            Text(highlighted(details, query), style = AppTheme.typography.bodyMedium, color = colors.muted)
+            Text(
+                text = highlighted(questionTitle(question), hit.ranges(SearchField.TOPIC)),
+                fontWeight = FontWeight.SemiBold,
+                color = colors.ink,
+            )
+            Text(details(hit, today), style = AppTheme.typography.bodyMedium, color = colors.muted)
+        }
+    }
+}
+
+private fun NotebookHit.ranges(field: SearchField): List<IntRange> = matches.firstOrNull { it.field == field }?.ranges.orEmpty()
+
+/** Ders ve neden yalnız eşleştiğinde yazılır ki sonucun neden geldiği görülsün. */
+@Composable
+private fun details(
+    hit: NotebookHit,
+    today: LocalDate,
+): AnnotatedString {
+    val question = hit.question
+    val subject = hit.matches.firstOrNull { it.field == SearchField.SUBJECT }
+    val reason = hit.matches.firstOrNull { it.field == SearchField.REASON }
+    val parts =
+        listOfNotNull(
+            subject?.let { highlighted(it.text, it.ranges) },
+            question.bookName?.let { highlighted(it, hit.ranges(SearchField.BOOK)) },
+            question.testName?.let { highlighted(it, hit.ranges(SearchField.TEST)) },
+            AnnotatedString(formatDay(question.addedOn, today)),
+            reason?.let { highlighted(it.text, it.ranges) },
+        )
+    return buildAnnotatedString {
+        parts.forEachIndexed { index, part ->
+            if (index > 0) append(", ")
+            append(part)
         }
     }
 }
@@ -148,11 +169,11 @@ private fun SearchHit(
 @Composable
 private fun highlighted(
     text: String,
-    query: String,
+    ranges: List<IntRange>,
 ): AnnotatedString {
     val style = SpanStyle(background = AppTheme.colors.highlight, color = AppTheme.colors.onHighlight)
     return buildAnnotatedString {
         append(text)
-        matchRanges(text, query).forEach { addStyle(style, it.first, it.last + 1) }
+        ranges.forEach { addStyle(style, it.first, it.last + 1) }
     }
 }

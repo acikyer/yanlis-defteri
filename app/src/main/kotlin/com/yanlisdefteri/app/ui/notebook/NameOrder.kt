@@ -1,13 +1,13 @@
 package com.yanlisdefteri.app.ui.notebook
 
+import com.yanlisdefteri.core.text.TurkishText
 import java.math.BigInteger
-import java.text.Collator
 
 private val NAME_PARTS = Regex("\\d+|\\D+")
 
 /** Türkçe harf sırası; rakam dizileri sayı olarak karşılaştırılır. */
 internal fun turkishNameOrder(): Comparator<String> {
-    val collator = Collator.getInstance(TURKISH)
+    val collator = TurkishText.comparator()
     return Comparator { left, right ->
         val first = NAME_PARTS.findAll(left).map { it.value }.toList()
         val second = NAME_PARTS.findAll(right).map { it.value }.toList()
@@ -20,7 +20,7 @@ internal fun turkishNameOrder(): Comparator<String> {
 private fun compareParts(
     a: String,
     b: String,
-    collator: Collator,
+    collator: Comparator<String>,
 ): Int =
     if (a.first().isDigit() && b.first().isDigit()) {
         BigInteger(a).compareTo(BigInteger(b))

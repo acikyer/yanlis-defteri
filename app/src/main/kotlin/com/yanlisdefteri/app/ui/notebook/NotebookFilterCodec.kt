@@ -1,6 +1,9 @@
 package com.yanlisdefteri.app.ui.notebook
 
+import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.notebook.DateFilter
+import com.yanlisdefteri.core.notebook.EntryFilter
 import java.time.LocalDate
 
 private const val SUBJECT = "subject"
@@ -13,29 +16,29 @@ private const val WEEK = "week"
 private const val MONTH = "month"
 
 /** Dönme ve süreç ölümü için Bundle'a sığan düz liste. */
-fun NotebookFilter.encode(): ArrayList<String> {
+fun EntryFilter.encode(): ArrayList<String> {
     val entries = ArrayList<String>()
     subject?.let { entries.add("$SUBJECT=${it.name}") }
     topicIds.forEach { entries.add("$TOPIC=$it") }
-    bookName?.let { entries.add("$BOOK=$it") }
-    testName?.let { entries.add("$TEST=$it") }
+    book?.let { entries.add("$BOOK=$it") }
+    test?.let { entries.add("$TEST=$it") }
     reasons.forEach { entries.add("$REASON=${it.name}") }
-    when (date) {
+    when (val date = date) {
         DateFilter.All -> Unit
         DateFilter.ThisWeek -> entries.add("$DATE=$WEEK")
         DateFilter.ThisMonth -> entries.add("$DATE=$MONTH")
-        is DateFilter.Range -> entries.add("$DATE=${date.start}/${date.end}")
+        is DateFilter.Custom -> entries.add("$DATE=${date.from?.toString().orEmpty()}/${date.to?.toString().orEmpty()}")
     }
     return entries
 }
 
-fun decodeFilter(entries: List<String>): NotebookFilter {
+fun decodeFilter(entries: List<String>): EntryFilter {
     val values = entries.groupBy({ it.substringBefore('=') }, { it.substringAfter('=') })
-    return NotebookFilter(
+    return EntryFilter(
         subject = values[SUBJECT]?.first()?.let(Subject::valueOf),
         topicIds = values[TOPIC].orEmpty().toSet(),
-        bookName = values[BOOK]?.first(),
-        testName = values[TEST]?.first(),
+        book = values[BOOK]?.first(),
+        test = values[TEST]?.first(),
         date = decodeDate(values[DATE]?.first()),
         reasons = values[REASON].orEmpty().map(MistakeReason::valueOf).toSet(),
     )
@@ -46,5 +49,7 @@ private fun decodeDate(value: String?): DateFilter =
         null -> DateFilter.All
         WEEK -> DateFilter.ThisWeek
         MONTH -> DateFilter.ThisMonth
-        else -> DateFilter.Range(LocalDate.parse(value.substringBefore('/')), LocalDate.parse(value.substringAfter('/')))
+        else -> DateFilter.Custom(decodeDay(value.substringBefore('/')), decodeDay(value.substringAfter('/')))
     }
+
+private fun decodeDay(value: String): LocalDate? = value.ifEmpty { null }?.let(LocalDate::parse)

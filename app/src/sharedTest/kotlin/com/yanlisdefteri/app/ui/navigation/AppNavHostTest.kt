@@ -29,6 +29,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.FakeHomeSource
+import com.yanlisdefteri.app.testing.FakeNotebookSource
+import com.yanlisdefteri.app.testing.TEST_CLOCK
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.fullSummary
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
@@ -39,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@Suppress("TooManyFunctions")
 class AppNavHostTest {
     @get:Rule
     val compose = createComposeRule()
@@ -49,10 +52,10 @@ class AppNavHostTest {
     @Composable
     private fun App() {
         controller = rememberNavController()
-        AppNavHost(FakeHomeSource(fullSummary), navController = controller) {
-            composable<NotebookRoute> { Text("hedef:defter:${it.toRoute<NotebookRoute>().topicId}") }
+        AppNavHost(FakeHomeSource(fullSummary), FakeNotebookSource(), TEST_CLOCK, navController = controller) {
+            composable<QuestionInfoRoute> { Text("hedef:soru:${it.toRoute<QuestionInfoRoute>().questionId}") }
             composable<TopicsRoute> { Text("hedef:konular") }
-            composable<A4Route> { Text("hedef:a4") }
+            composable<A4Route> { Text("hedef:a4:${it.toRoute<A4Route>().questionIds}") }
             composable<GalleryRoute> { Text("hedef:galeri") }
             composable<CameraRoute> { Text("hedef:kamera") }
             composable<QrScanRoute> { Text("hedef:karekod") }
@@ -76,7 +79,7 @@ class AppNavHostTest {
         show()
         compose.tab("Ana ekran").assertIsSelected()
 
-        listOf("Defter" to "hedef:defter:null", "Konular" to "hedef:konular", "A4" to "hedef:a4").forEach { (label, target) ->
+        listOf("Defter" to "4 soru", "Konular" to "hedef:konular", "A4" to "hedef:a4:[]").forEach { (label, target) ->
             compose.tab(label).performClick()
             compose.onNodeWithText(target).assertIsDisplayed()
             compose.tab(label).assertIsSelected()
@@ -104,7 +107,7 @@ class AppNavHostTest {
     fun homeTabLeavesTopicOpenedFromHome() {
         show()
         compose.onNodeWithText("Olasılık konusunda bu ay 5. yanlış").performScrollTo().performClick()
-        compose.onNodeWithText("hedef:defter:probability").assertIsDisplayed()
+        compose.onNodeWithText("0 soru gösteriliyor, toplam 4").assertIsDisplayed()
         compose.tab("Defter").assertIsSelected()
 
         compose.tab("Ana ekran").performClick()
@@ -134,7 +137,7 @@ class AppNavHostTest {
         listOf(
             "10 fotoğraf işleniyor" to "hedef:sira",
             "8 soru hazır" to "hedef:sonuclar",
-            "A4 hazırla" to "hedef:a4",
+            "A4 hazırla" to "hedef:a4:[]",
             "Bugün tekrar edilecek" to "hedef:kart",
             "Süreli deneme" to "hedef:deneme",
         ).forEach { (label, target) ->
@@ -147,6 +150,21 @@ class AppNavHostTest {
             compose.onNodeWithText(target).assertIsDisplayed()
             back()
         }
+    }
+
+    @Test
+    fun notebookOpensQuestionInfoAndA4WithStringIds() {
+        show()
+        compose.tab("Defter").performClick()
+        compose.onNodeWithText("Sık liste").performClick()
+        compose.onNodeWithText("Basınç").performClick()
+        compose.onNodeWithText("hedef:soru:3").assertIsDisplayed()
+        back()
+
+        compose.onNodeWithContentDescription("Basınç seç").performClick()
+        compose.onNodeWithText("A4 yap").performClick()
+
+        compose.onNodeWithText("hedef:a4:[3]").assertIsDisplayed()
     }
 
     @Test

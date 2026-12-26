@@ -32,6 +32,7 @@ import com.yanlisdefteri.app.ui.components.EmptyState
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.notebook.EntryFilter
 
 @Composable
 fun NotebookScreen(
@@ -144,7 +145,7 @@ private fun NotebookContent(
 @Composable
 private fun SubjectChips(
     state: NotebookUiState.Ready,
-    onSelect: (NotebookFilter) -> Unit,
+    onSelect: (EntryFilter) -> Unit,
 ) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
         item { Spacer(Modifier.width(12.dp)) }
@@ -152,14 +153,14 @@ private fun SubjectChips(
             Chip(
                 text = stringResource(R.string.notebook_chip_all),
                 selected = !state.filter.isActive,
-                onClick = { onSelect(NotebookFilter()) },
+                onClick = { onSelect(EntryFilter()) },
             )
         }
         items(subjectCounts(state.all), key = { it.first }) { (subject, count) ->
             Chip(
                 text = stringResource(R.string.notebook_chip_subject, subject.shortName, count),
                 selected = state.filter.subject == subject,
-                onClick = { onSelect(NotebookFilter(subject = subject)) },
+                onClick = { onSelect(EntryFilter(subject = subject)) },
             )
         }
         item { Spacer(Modifier.width(12.dp)) }

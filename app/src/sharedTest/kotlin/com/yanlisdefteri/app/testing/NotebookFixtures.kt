@@ -5,17 +5,22 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.test.platform.app.InstrumentationRegistry
-import com.yanlisdefteri.app.ui.notebook.MistakeReason
 import com.yanlisdefteri.app.ui.notebook.NotebookQuestion
 import com.yanlisdefteri.app.ui.notebook.NotebookSource
-import com.yanlisdefteri.app.ui.notebook.NotebookTopic
 import com.yanlisdefteri.app.ui.notebook.TagPatch
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.curriculum.CurriculumUnit
+import com.yanlisdefteri.core.curriculum.SubjectCurriculum
+import com.yanlisdefteri.core.curriculum.Topic
+import com.yanlisdefteri.core.model.MistakeReason
+import com.yanlisdefteri.core.model.NotebookEntry
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
@@ -60,9 +65,9 @@ fun drawnQuestion(
 }
 
 fun question(
-    id: Long,
-    topic: String,
-    subject: Subject = Subject.MATH,
+    id: String,
+    topic: String?,
+    subject: Subject? = Subject.MATH,
     image: String = "/yok/$id.png",
     book: String? = "Soru bankası",
     test: String? = "Test 62",
@@ -72,29 +77,37 @@ fun question(
     learned: Boolean = false,
     askTeacher: Boolean = false,
 ) = NotebookQuestion(
-    id = id,
+    entry = NotebookEntry(id, addedOn, subject, topic, book.orEmpty(), test.orEmpty(), reason, learned),
     imagePath = image,
-    subject = subject,
-    topicId = topic,
     topicName = topic,
-    bookName = book,
-    testName = test,
-    reason = reason,
-    addedOn = addedOn,
     nextReviewOn = nextReviewOn,
-    learned = learned,
     askTeacher = askTeacher,
 )
 
-fun sampleQuestions(image: (Long) -> String = { "/yok/$it.png" }): List<NotebookQuestion> =
+private fun subjectTopics(
+    subject: Subject,
+    vararg names: String,
+) = SubjectCurriculum(subject, listOf(CurriculumUnit(subject.name, subject.name, names.map { Topic(it, it) })))
+
+val testCurriculum =
+    Curriculum(
+        1,
+        listOf(
+            subjectTopics(Subject.MATH, "Olasılık", "Üslü İfadeler", "Üçgenler"),
+            subjectTopics(Subject.SCIENCE, "Basınç"),
+            subjectTopics(Subject.TURKISH, "Paragraf"),
+        ),
+    )
+
+fun sampleQuestions(image: (String) -> String = { "/yok/$it.png" }): List<NotebookQuestion> =
     listOf(
-        question(1, "Olasılık", image = image(1), reason = MistakeReason.CALCULATION, askTeacher = true),
-        question(2, "Üçgenler", image = image(2), nextReviewOn = TODAY.plusDays(1)),
+        question("1", "Olasılık", image = image("1"), reason = MistakeReason.CALCULATION, askTeacher = true),
+        question("2", "Üçgenler", image = image("2"), nextReviewOn = TODAY.plusDays(1)),
         question(
-            3,
+            "3",
             "Basınç",
             Subject.SCIENCE,
-            image = image(3),
+            image = image("3"),
             book = "Yeni nesil deneme",
             test = "Deneme 3",
             reason = MistakeReason.CARELESSNESS,
@@ -102,14 +115,14 @@ fun sampleQuestions(image: (Long) -> String = { "/yok/$it.png" }): List<Notebook
             nextReviewOn = TODAY.plusDays(3),
             askTeacher = true,
         ),
-        question(4, "Paragraf", Subject.TURKISH, image = image(4), addedOn = TODAY.minusDays(40), learned = true),
+        question("4", "Paragraf", Subject.TURKISH, image = image("4"), addedOn = TODAY.minusDays(40), learned = true),
     )
 
 class FakeNotebookSource(
     initial: List<NotebookQuestion> = sampleQuestions(),
 ) : NotebookSource {
     val data = MutableStateFlow(initial)
-    val applied = mutableListOf<Pair<Set<Long>, TagPatch>>()
+    val applied = mutableListOf<Pair<Set<String>, TagPatch>>()
     var failReads = false
     var failWrites = false
 
@@ -126,14 +139,10 @@ class FakeNotebookSource(
             data.collect { emit(it) }
         }
 
-    override val topics =
-        mapOf(
-            Subject.MATH to listOf(NotebookTopic("Olasılık", "Olasılık"), NotebookTopic("Üslü İfadeler", "Üslü İfadeler")),
-            Subject.SCIENCE to listOf(NotebookTopic("Basınç", "Basınç")),
-        )
+    override val curriculum: Flow<Curriculum> = flowOf(testCurriculum)
 
     override suspend fun applyTags(
-        ids: Set<Long>,
+        ids: Set<String>,
         patch: TagPatch,
     ) {
         gate?.await()
@@ -145,21 +154,21 @@ class FakeNotebookSource(
                 val subject = patch.subject ?: question.subject
                 val kept = question.topicId.takeIf { subject == question.subject }
                 val topicId = patch.topicId ?: kept
-                val topicName = topics.values.flatten().firstOrNull { it.id == topicId }?.name
-                question.copy(
-                    subject = subject,
-                    topicId = topicId,
-                    topicName = topicName ?: question.topicName.takeIf { topicId == question.topicId },
-                    bookName = patch.bookName ?: question.bookName,
-                    testName = patch.testName ?: question.testName,
-                    reason = patch.reason ?: question.reason,
-                )
+                val entry =
+                    question.entry.copy(
+                        subject = subject,
+                        topicId = topicId,
+                        book = patch.bookName ?: question.entry.book,
+                        test = patch.testName ?: question.entry.test,
+                        mistakeReason = patch.reason ?: question.reason,
+                    )
+                question.copy(entry = entry, topicName = topicId?.let { testCurriculum.topic(it)?.topic?.name })
             }
         }
     }
 
     override suspend fun setAskTeacher(
-        id: Long,
+        id: String,
         ask: Boolean,
     ) {
         if (failWrites) throw IOException("yazma")

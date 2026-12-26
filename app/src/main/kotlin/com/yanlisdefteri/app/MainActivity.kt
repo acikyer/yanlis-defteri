@@ -4,25 +4,21 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.yanlisdefteri.app.ui.home.HomeSource
-import com.yanlisdefteri.app.ui.home.HomeSummary
+import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppNavHost
+import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
-import kotlinx.coroutines.flow.flowOf
-
-// Kayıt katmanı gelene kadar defterde hiçbir şey olamaz; boş özet bunun karşılığıdır.
-private val noStorageYet =
-    object : HomeSource {
-        override val summary = flowOf(HomeSummary(0, 0, null, 0, 0, 0, null))
-    }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val container = (application as YanlisDefteriApplication).container
+        val homeSource = DataHomeSource(container.data, container.curriculum, container.clock)
+        val notebookSource = DataNotebookSource(container.data, container.curriculum)
         setContent {
             YanlisDefteriTheme {
-                AppNavHost(noStorageYet)
+                AppNavHost(homeSource, notebookSource, container.clock)
             }
         }
     }
