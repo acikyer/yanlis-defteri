@@ -5,13 +5,16 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.test.platform.app.InstrumentationRegistry
+import com.yanlisdefteri.core.model.Difficulty
+import com.yanlisdefteri.core.model.QuestionKind
 import com.yanlisdefteri.core.model.Subject
+import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
-import java.io.File
 
 val MATH_TOPICS =
     listOf(
@@ -29,15 +32,15 @@ val SAMPLE_TAGS =
     QuestionTags(
         subject = Subject.MATH,
         topicId = "ucgen",
-        type = QuestionType.FIGURE,
+        type = QuestionKind.FIGURE,
         difficulty = Difficulty.MEDIUM,
-        bookId = 1,
+        bookId = "b1",
         test = "62",
         questionNumber = "7",
     )
 
 val SAMPLE_INFO =
-    QuestionInfo(tags = SAMPLE_TAGS, needsReview = setOf(TagField.DIFFICULTY), taggedByAi = true)
+    QuestionInfo(tags = SAMPLE_TAGS, needsReview = setOf(InfoField.DIFFICULTY), taggedByAi = true)
 
 class FakeTaggingGateway(
     initial: QuestionInfo? = SAMPLE_INFO,
@@ -46,16 +49,19 @@ class FakeTaggingGateway(
     private val bookList =
         MutableStateFlow(
             listOf(
-                BookOption(1, "Matematik soru bankası", Subject.MATH, lastUsed = true),
-                BookOption(2, "Yeni nesil deneme", Subject.MATH, lastUsed = false),
-                BookOption(3, "Işık fen soru bankası", Subject.SCIENCE, lastUsed = false),
+                BookOption("b1", "Matematik soru bankası", Subject.MATH, lastUsed = true),
+                BookOption("b2", "Yeni nesil deneme", Subject.MATH, lastUsed = false, colorIndex = 1),
+                BookOption("b3", "Işık fen soru bankası", Subject.SCIENCE, lastUsed = false, colorIndex = 2),
             ),
         )
     override val books: Flow<List<BookOption>> = bookList
 
-    var last: LastBookAndTest? = LastBookAndTest(2, "14")
+    override val topics: Flow<Map<Subject, List<TopicOption>>> =
+        flowOf(mapOf(Subject.MATH to MATH_TOPICS, Subject.SCIENCE to SCIENCE_TOPICS))
+
+    var last: LastBookAndTest? = LastBookAndTest("b2", "14")
     val saved = mutableListOf<Pair<QuestionTags, Boolean>>()
-    val savedFields = mutableListOf<Set<TagField>>()
+    val savedFields = mutableListOf<Set<InfoField>>()
     var attachError: Exception? = null
     val attached = mutableListOf<SolutionSource>()
     var removed = 0
@@ -64,25 +70,18 @@ class FakeTaggingGateway(
     var writeFails = false
     var gate: CompletableDeferred<Unit>? = null
 
-    override fun observe(questionId: Long): Flow<QuestionInfo?> =
+    override fun observe(questionId: String): Flow<QuestionInfo?> =
         flow {
             check(!loadFails) { "okunamadı" }
             info.collect { emit(it) }
         }
 
-    override fun topics(subject: Subject): List<TopicOption> =
-        when (subject) {
-            Subject.MATH -> MATH_TOPICS
-            Subject.SCIENCE -> SCIENCE_TOPICS
-            else -> emptyList()
-        }
-
     override suspend fun addBook(
         name: String,
         subject: Subject?,
-    ): Long {
+    ): String {
         write()
-        val id = bookList.value.size + 1L
+        val id = "b${bookList.value.size + 1}"
         bookList.update { it + BookOption(id, name, subject, lastUsed = false) }
         return id
     }
@@ -90,15 +89,15 @@ class FakeTaggingGateway(
     override suspend fun lastBookAndTest(): LastBookAndTest? = last
 
     override suspend fun save(
-        questionId: Long,
+        questionId: String,
         tags: QuestionTags,
-        touched: Set<TagField>,
+        touched: Set<InfoField>,
         askTeacher: Boolean,
     ) {
         write()
         saved += tags to askTeacher
         savedFields += touched
-        if (TagField.BOOK in touched || TagField.TEST in touched) last = LastBookAndTest(tags.bookId, tags.test)
+        if (InfoField.BOOK in touched || InfoField.TEST in touched) last = LastBookAndTest(tags.bookId, tags.test)
         info.update {
             it?.copy(
                 tags = TagEdits(touched, tags).applyTo(it.tags),
@@ -110,7 +109,7 @@ class FakeTaggingGateway(
     }
 
     override suspend fun attachSolution(
-        questionId: Long,
+        questionId: String,
         source: SolutionSource,
     ) {
         write()
@@ -119,13 +118,13 @@ class FakeTaggingGateway(
         info.update { it?.copy(solutionPath = samplePhoto("solution-${attached.size}")) }
     }
 
-    override suspend fun removeSolution(questionId: Long) {
+    override suspend fun removeSolution(questionId: String) {
         write()
         removed++
         info.update { it?.copy(solutionPath = null) }
     }
 
-    override suspend fun delete(questionId: Long) {
+    override suspend fun delete(questionId: String) {
         write()
         deleted++
         info.value = null

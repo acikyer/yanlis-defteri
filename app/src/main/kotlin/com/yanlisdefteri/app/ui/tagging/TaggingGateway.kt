@@ -6,33 +6,33 @@ import kotlinx.coroutines.flow.Flow
 interface TaggingGateway {
     val books: Flow<List<BookOption>>
 
-    /** Soru yoksa null yayınlar. */
-    fun observe(questionId: Long): Flow<QuestionInfo?>
+    val topics: Flow<Map<Subject, List<TopicOption>>>
 
-    fun topics(subject: Subject): List<TopicOption>
+    /** Soru yoksa null yayınlar. */
+    fun observe(questionId: String): Flow<QuestionInfo?>
 
     suspend fun addBook(
         name: String,
         subject: Subject?,
-    ): Long
+    ): String
 
     suspend fun lastBookAndTest(): LastBookAndTest?
 
     /** Yalnız [touched] yazılır ve etiket onları sonradan ezmez, derse uymayan konu eklenmez; BOOK/TEST son değeri yeniler. */
     suspend fun save(
-        questionId: Long,
+        questionId: String,
         tags: QuestionTags,
-        touched: Set<TagField>,
+        touched: Set<InfoField>,
         askTeacher: Boolean,
     )
 
-    /** Galeri Uri'si artık okunamıyorsa SecurityException ya da FileNotFoundException atar. */
+    /** Okunamayan Uri SecurityException ya da FileNotFoundException, bozuk görsel BrokenImageException atar. */
     suspend fun attachSolution(
-        questionId: Long,
+        questionId: String,
         source: SolutionSource,
     )
 
-    suspend fun removeSolution(questionId: Long)
+    suspend fun removeSolution(questionId: String)
 
-    suspend fun delete(questionId: Long)
+    suspend fun delete(questionId: String)
 }

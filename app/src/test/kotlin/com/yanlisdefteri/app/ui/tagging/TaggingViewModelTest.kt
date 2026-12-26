@@ -1,6 +1,9 @@
 package com.yanlisdefteri.app.ui.tagging
 
 import androidx.lifecycle.SavedStateHandle
+import com.yanlisdefteri.core.model.Difficulty
+import com.yanlisdefteri.core.model.MistakeReason
+import com.yanlisdefteri.core.model.QuestionKind
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +32,7 @@ class TaggingViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = TaggingViewModel(gateway, 5, handle)
+    private fun viewModel() = TaggingViewModel(gateway, "q5", handle)
 
     private fun TaggingViewModel.send(vararg events: TaggingEvent) = events.forEach(::onEvent)
 
@@ -63,7 +66,7 @@ class TaggingViewModelTest {
         val tags = model.state.value.tags
         assertEquals(Subject.SCIENCE, tags.subject)
         assertEquals(null, tags.topicId)
-        assertEquals(QuestionType.FIGURE, tags.type)
+        assertEquals(QuestionKind.FIGURE, tags.type)
     }
 
     @Test
@@ -92,7 +95,7 @@ class TaggingViewModelTest {
         )
 
         assertEquals(SAMPLE_TAGS, model.state.value.tags)
-        assertEquals(setOf(TagField.DIFFICULTY), model.state.value.review)
+        assertEquals(setOf(InfoField.DIFFICULTY), model.state.value.review)
     }
 
     @Test
@@ -181,7 +184,7 @@ class TaggingViewModelTest {
 
     @Test
     fun duplicateBookNameIgnoresTurkishCase() {
-        val books = listOf(BookOption(1, "İlk Işık", null, lastUsed = false))
+        val books = listOf(BookOption("b1", "İlk Işık", null, lastUsed = false))
 
         assertTrue(isDuplicateBookName("ilk ışık", books))
         assertTrue(isDuplicateBookName("İLK IŞIK ", books))

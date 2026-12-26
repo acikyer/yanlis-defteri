@@ -31,6 +31,7 @@ import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 private const val SHORT_TEXT = 20
+private const val NUMBER_DIGITS = 4
 
 @Composable
 internal fun ColumnScope.BookPage(
@@ -44,26 +45,27 @@ internal fun ColumnScope.BookPage(
         onBack = onBack,
     )
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        SectionTitle(stringResource(R.string.tagging_label_book), TagField.BOOK in state.review)
+        SectionTitle(stringResource(R.string.tagging_label_book), InfoField.BOOK in state.review)
         BookList(state.books, state.tags.bookId, { onEvent(TaggingEvent.ToggleBook(it)) })
         AddBookRow { onEvent(TaggingEvent.SetNewBookName("")) }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ShortField(
                 R.string.tagging_label_test,
                 state.tags.test,
-                { onEvent(TaggingEvent.SetTest(it)) },
+                // Harfli test adları ("12A") silinmesin diye yalnız uzunluk sınırlanır.
+                { onEvent(TaggingEvent.SetTest(it.take(SHORT_TEXT))) },
                 KeyboardType.Text,
                 Modifier.weight(1f),
             )
             ShortField(
                 R.string.tagging_label_number,
                 state.tags.questionNumber,
-                { onEvent(TaggingEvent.SetQuestionNumber(it)) },
+                { text -> onEvent(TaggingEvent.SetQuestionNumber(text.filter { it in '0'..'9' }.take(NUMBER_DIGITS))) },
                 KeyboardType.Number,
                 Modifier.weight(1f),
             )
         }
-        if (TagField.TEST in state.review || TagField.QUESTION_NUMBER in state.review) {
+        if (InfoField.TEST in state.review || InfoField.QUESTION_NUMBER in state.review) {
             Row(Modifier.padding(top = 8.dp)) { ReviewBadge() }
         }
         Text(
@@ -95,8 +97,7 @@ private fun ShortField(
 ) {
     AppTextField(
         value = value,
-        // Harfli değerler ("12A") silinmesin diye yalnız uzunluk sınırlanır.
-        onValueChange = { onChange(it.take(SHORT_TEXT)) },
+        onValueChange = onChange,
         label = stringResource(label),
         modifier = modifier,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),

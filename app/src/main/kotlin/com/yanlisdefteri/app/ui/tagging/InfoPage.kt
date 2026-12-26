@@ -53,7 +53,7 @@ internal fun ColumnScope.InfoPage(
         Column(Modifier.alpha(if (editable) 1f else LOCKED_ALPHA)) {
             QuestionSummary(state)
             TagRows(state, { onEvent(TaggingEvent.OpenPage(it)) }, editable)
-            SectionTitle(stringResource(R.string.tagging_reason_title), TagField.MISTAKE_REASON in state.review)
+            SectionTitle(stringResource(R.string.tagging_reason_title), InfoField.MISTAKE_REASON in state.review)
             ReasonChips(setOfNotNull(state.tags.mistakeReason), { onEvent(TaggingEvent.ToggleReason(it)) }, editable)
             // Yan yana sığmayan dar ekranda alt alta geçer.
             FlowRow(

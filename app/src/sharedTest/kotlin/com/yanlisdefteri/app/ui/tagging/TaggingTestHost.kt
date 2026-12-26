@@ -34,7 +34,7 @@ class TaggingTestHost(
     val gateway: FakeTaggingGateway = FakeTaggingGateway(),
 ) {
     lateinit var navController: NavHostController
-    val shared = mutableListOf<Long>()
+    val shared = mutableListOf<String>()
     var cameraRequests = 0
     var pickerRequests = 0
 
@@ -89,7 +89,7 @@ class TaggingTestHost(
         return this
     }
 
-    fun openQuestion(id: Long = 5) {
+    fun openQuestion(id: String = "q5") {
         compose.runOnUiThread { navController.navigate(QuestionInfoRoute(id)) }
         compose.waitForIdle()
     }

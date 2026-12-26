@@ -46,7 +46,7 @@ class BookEntryTest {
         host.tap("Kaydet")
 
         host.gateway.info.value = QuestionInfo(isNew = true)
-        host.openQuestion(6)
+        host.openQuestion("q6")
 
         compose.onNodeWithText("Işık fen soru bankası").assertExists()
         compose.onNodeWithText("Deneme 3").assertExists()
@@ -66,7 +66,7 @@ class BookEntryTest {
     }
 
     @Test
-    fun kit04TestFieldAllowsLettersAndNumberFieldKeepsPastedOnes() {
+    fun kit05TestFieldAllowsLettersAndNumberFieldDropsThem() {
         openPage("Test")
 
         field("Test").performScrollTo().performClick()
@@ -75,7 +75,7 @@ class BookEntryTest {
         assertEquals(InputType.TYPE_CLASS_NUMBER, keyboardClass())
         field("Soru no").performTextReplacement("15b")
 
-        field("Soru no").assertTextContains("15b")
+        field("Soru no").assertTextContains("15")
     }
 
     private fun keyboardClass(): Int {

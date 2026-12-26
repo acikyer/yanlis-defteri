@@ -56,7 +56,7 @@ class InfoNavigationTest {
 
         compose.onNodeWithContentDescription("Paylaş").performClick()
 
-        assertEquals(listOf(5L), host.shared)
+        assertEquals(listOf("q5"), host.shared)
     }
 
     @Test
@@ -103,7 +103,7 @@ class InfoNavigationTest {
 
         tapTwice(compose.onNodeWithContentDescription("Paylaş"))
 
-        assertEquals(listOf(5L), host.shared)
+        assertEquals(listOf("q5"), host.shared)
     }
 
     @Test

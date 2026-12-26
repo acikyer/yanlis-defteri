@@ -13,12 +13,13 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.ui.components.LocalImageContext
+import com.yanlisdefteri.core.model.Subject
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
 
 private val TODAY: LocalDate = LocalDate.of(2026, 12, 26)
 
@@ -34,12 +35,13 @@ private fun ComposeContentTestRule.capture(
         Loaded(
             info.copy(imagePath = samplePhoto("question"), reviewStatus = ReviewStatus.NextReview(TODAY)),
             listOf(
-                BookOption(1, "Matematik soru bankası", null, lastUsed = true),
-                BookOption(2, "Yeni nesil deneme", null, lastUsed = false),
+                BookOption("b1", "Matematik soru bankası", null, lastUsed = true),
+                BookOption("b2", "Yeni nesil deneme", null, lastUsed = false, colorIndex = 1),
             ),
             null,
+            mapOf(Subject.MATH to MATH_TOPICS),
         )
-    val state = FakeTaggingGateway().uiState(loaded, TaggingDraft(page = page), TODAY).adjust()
+    val state = uiState(loaded, TaggingDraft(page = page), TODAY).adjust()
     val files =
         captureScreen(name) {
             // Görseller çekimden önce yüklensin diye eşzamanlı çözülür.

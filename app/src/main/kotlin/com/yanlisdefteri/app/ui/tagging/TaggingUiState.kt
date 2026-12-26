@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.ui.tagging
 
 import androidx.annotation.StringRes
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.core.model.Subject
 
 enum class LoadStatus { LOADING, FAILED, MISSING, READY }
 
@@ -11,6 +12,8 @@ enum class TaggingError(
     SAVE(R.string.tagging_error_save),
     DELETE(R.string.tagging_error_delete),
     SOLUTION(R.string.tagging_error_solution),
+    BROKEN_PHOTO(R.string.tagging_error_broken_photo),
+    NO_SPACE(R.string.tagging_error_no_space),
     GALLERY(R.string.tagging_error_gallery),
     SOLUTION_REMOVE(R.string.tagging_error_solution_remove),
     BOOK(R.string.tagging_error_book),
@@ -31,8 +34,9 @@ data class TaggingUiState(
     val info: QuestionInfo = QuestionInfo(),
     val page: TagPage = TagPage.INFO,
     val tags: QuestionTags = QuestionTags(),
-    val review: Set<TagField> = emptySet(),
+    val review: Set<InfoField> = emptySet(),
     val topics: List<TopicOption> = emptyList(),
+    val allTopics: Map<Subject, List<TopicOption>> = emptyMap(),
     val topicName: String? = null,
     val books: List<BookOption> = emptyList(),
     val askTeacher: Boolean = false,
@@ -40,7 +44,7 @@ data class TaggingUiState(
     val newBookName: String? = null,
     val dirty: Boolean = false,
     /** Kaydederken geçide yazılacak alanlar. */
-    val touched: Set<TagField> = emptySet(),
+    val touched: Set<InfoField> = emptySet(),
     /** Bekleyen çözüm fotoğrafı eklenemedi; yeniden denenebilir ya da vazgeçilebilir. */
     val solutionError: TaggingError? = null,
     val busy: TaggingBusy = TaggingBusy(),
@@ -53,4 +57,5 @@ internal data class Loaded(
     val info: QuestionInfo?,
     val books: List<BookOption>,
     val last: LastBookAndTest?,
+    val topics: Map<Subject, List<TopicOption>>,
 )

@@ -35,8 +35,8 @@ private const val SPINE_ALPHA = 0.22f
 @Composable
 fun BookList(
     books: List<BookOption>,
-    selectedId: Long?,
-    onSelect: (Long) -> Unit,
+    selectedId: String?,
+    onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -63,7 +63,7 @@ private fun BookRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        BookCover(book.id)
+        BookCover(book.colorIndex)
         Column(Modifier.weight(1f)) {
             Text(
                 text = book.name,
@@ -74,7 +74,7 @@ private fun BookRow(
                 if (book.lastUsed) {
                     stringResource(R.string.tagging_book_last_used)
                 } else {
-                    book.subject?.let { subjectLabel(it) }
+                    book.subject?.mediumName
                 }
             if (subtitle != null) {
                 Text(subtitle, style = AppTheme.typography.bodyMedium, color = AppTheme.colors.muted)
@@ -87,13 +87,13 @@ private fun BookRow(
 }
 
 @Composable
-private fun BookCover(bookId: Long) {
+private fun BookCover(colorIndex: Int) {
     val colors = listOf(AppTheme.colors.brand, Color(PURPLE_COVER), AppTheme.colors.successFill)
     Box(
         Modifier
             .size(width = 36.dp, height = 48.dp)
             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 7.dp, bottomEnd = 7.dp, bottomStart = 4.dp))
-            .background(colors[(bookId - 1).mod(colors.size)]),
+            .background(colors[colorIndex.mod(colors.size)]),
     ) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(Color.Black.copy(alpha = SPINE_ALPHA)))
     }

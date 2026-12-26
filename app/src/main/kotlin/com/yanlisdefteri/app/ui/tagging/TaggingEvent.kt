@@ -1,5 +1,8 @@
 package com.yanlisdefteri.app.ui.tagging
 
+import com.yanlisdefteri.core.model.Difficulty
+import com.yanlisdefteri.core.model.MistakeReason
+import com.yanlisdefteri.core.model.QuestionKind
 import com.yanlisdefteri.core.model.Subject
 
 sealed interface TaggingEvent {
@@ -26,7 +29,7 @@ sealed interface TaggingEvent {
     ) : Edit
 
     data class SelectType(
-        val type: QuestionType,
+        val type: QuestionKind,
     ) : Edit
 
     data class SelectDifficulty(
@@ -34,7 +37,7 @@ sealed interface TaggingEvent {
     ) : Edit
 
     data class ToggleBook(
-        val bookId: Long,
+        val bookId: String,
     ) : Edit
 
     data class SetTest(

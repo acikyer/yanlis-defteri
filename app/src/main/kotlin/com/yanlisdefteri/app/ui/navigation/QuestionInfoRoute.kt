@@ -4,5 +4,5 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class QuestionInfoRoute(
-    val questionId: Long,
+    val questionId: String,
 )

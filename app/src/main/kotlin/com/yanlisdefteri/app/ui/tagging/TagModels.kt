@@ -1,38 +1,23 @@
 package com.yanlisdefteri.app.ui.tagging
 
 import android.net.Uri
-import androidx.annotation.StringRes
-import com.yanlisdefteri.app.R
+import com.yanlisdefteri.core.model.Difficulty
+import com.yanlisdefteri.core.model.MistakeReason
+import com.yanlisdefteri.core.model.QuestionKind
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
-enum class QuestionType(
-    @param:StringRes val labelRes: Int,
-) {
-    TEXT(R.string.tagging_type_text),
-    FIGURE(R.string.tagging_type_figure),
-    TABLE_OR_CHART(R.string.tagging_type_table),
-    DAILY_LIFE(R.string.tagging_type_daily_life),
-}
-
-enum class Difficulty(
-    @param:StringRes val labelRes: Int,
-) {
-    EASY(R.string.tagging_difficulty_easy),
-    MEDIUM(R.string.tagging_difficulty_medium),
-    HARD(R.string.tagging_difficulty_hard),
-}
-
-enum class TagField { SUBJECT, TOPIC, TYPE, DIFFICULTY, BOOK, TEST, QUESTION_NUMBER, MISTAKE_REASON }
+/** core.model.InfoField yalnız yapay zekâ alanlarını tutar; ekrandaki alanlar bundan fazladır. */
+enum class InfoField { SUBJECT, TOPIC, TYPE, DIFFICULTY, BOOK, TEST, QUESTION_NUMBER, MISTAKE_REASON }
 
 @Serializable
 data class QuestionTags(
     val subject: Subject? = null,
     val topicId: String? = null,
-    val type: QuestionType? = null,
+    val type: QuestionKind? = null,
     val difficulty: Difficulty? = null,
-    val bookId: Long? = null,
+    val bookId: String? = null,
     val test: String = "",
     val questionNumber: String = "",
     val mistakeReason: MistakeReason? = null,
@@ -49,7 +34,7 @@ sealed interface ReviewStatus {
 data class QuestionInfo(
     val imagePath: String? = null,
     val tags: QuestionTags = QuestionTags(),
-    val needsReview: Set<TagField> = emptySet(),
+    val needsReview: Set<InfoField> = emptySet(),
     val taggedByAi: Boolean = false,
     val labelPending: Boolean = false,
     val reviewStatus: ReviewStatus? = null,
@@ -62,7 +47,7 @@ data class QuestionInfo(
 )
 
 data class LastBookAndTest(
-    val bookId: Long?,
+    val bookId: String?,
     val test: String,
 )
 

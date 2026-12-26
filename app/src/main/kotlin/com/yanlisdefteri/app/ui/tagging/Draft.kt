@@ -17,23 +17,23 @@ internal fun SavedStateHandle.put(draft: TaggingDraft) {
 }
 
 enum class TagPage(
-    val fields: Set<TagField>,
+    val fields: Set<InfoField>,
 ) {
     INFO(emptySet()),
-    LESSON(setOf(TagField.SUBJECT, TagField.TOPIC, TagField.TYPE, TagField.DIFFICULTY)),
-    BOOK(setOf(TagField.BOOK, TagField.TEST, TagField.QUESTION_NUMBER)),
+    LESSON(setOf(InfoField.SUBJECT, InfoField.TOPIC, InfoField.TYPE, InfoField.DIFFICULTY)),
+    BOOK(setOf(InfoField.BOOK, InfoField.TEST, InfoField.QUESTION_NUMBER)),
 }
 
 /** Yalnız kullanıcının dokunduğu alanlar; dışarıdan gelen etiket diğerlerinde görünmeye devam eder. */
 @Serializable
 data class TagEdits(
-    val touched: Set<TagField> = emptySet(),
+    val touched: Set<InfoField> = emptySet(),
     val values: QuestionTags = QuestionTags(),
 ) {
     fun applyTo(base: QuestionTags): QuestionTags = base.copyFields(values, touched)
 
     fun with(
-        fields: Set<TagField>,
+        fields: Set<InfoField>,
         source: QuestionTags,
     ): TagEdits = TagEdits(touched + fields, values.copyFields(source, fields))
 
@@ -58,17 +58,17 @@ data class TaggingDraft(
 
 private fun QuestionTags.copyFields(
     source: QuestionTags,
-    fields: Set<TagField>,
+    fields: Set<InfoField>,
 ): QuestionTags =
     fields.fold(this) { tags, field ->
         when (field) {
-            TagField.SUBJECT -> tags.copy(subject = source.subject)
-            TagField.TOPIC -> tags.copy(topicId = source.topicId)
-            TagField.TYPE -> tags.copy(type = source.type)
-            TagField.DIFFICULTY -> tags.copy(difficulty = source.difficulty)
-            TagField.BOOK -> tags.copy(bookId = source.bookId)
-            TagField.TEST -> tags.copy(test = source.test)
-            TagField.QUESTION_NUMBER -> tags.copy(questionNumber = source.questionNumber)
-            TagField.MISTAKE_REASON -> tags.copy(mistakeReason = source.mistakeReason)
+            InfoField.SUBJECT -> tags.copy(subject = source.subject)
+            InfoField.TOPIC -> tags.copy(topicId = source.topicId)
+            InfoField.TYPE -> tags.copy(type = source.type)
+            InfoField.DIFFICULTY -> tags.copy(difficulty = source.difficulty)
+            InfoField.BOOK -> tags.copy(bookId = source.bookId)
+            InfoField.TEST -> tags.copy(test = source.test)
+            InfoField.QUESTION_NUMBER -> tags.copy(questionNumber = source.questionNumber)
+            InfoField.MISTAKE_REASON -> tags.copy(mistakeReason = source.mistakeReason)
         }
     }

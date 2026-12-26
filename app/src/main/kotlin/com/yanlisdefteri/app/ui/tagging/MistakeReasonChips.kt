@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.ui.components.Chip
+import com.yanlisdefteri.core.model.MistakeReason
 
 @Composable
 fun MistakeReasonChips(
@@ -35,7 +35,7 @@ internal fun ReasonChips(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         MistakeReason.entries.forEach { reason ->
-            Chip(stringResource(reason.labelRes), reason in selected, { if (enabled) onToggle(reason) }, state)
+            Chip(reason.displayName, reason in selected, { if (enabled) onToggle(reason) }, state)
         }
     }
 }

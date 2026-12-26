@@ -1,0 +1,127 @@
+package com.yanlisdefteri.app.ui.tagging
+
+import android.content.ContentResolver
+import android.util.Log
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.book.BookRepository
+import com.yanlisdefteri.data.book.BookSave
+import com.yanlisdefteri.data.files.FileStore
+import com.yanlisdefteri.data.files.StoreFolder
+import com.yanlisdefteri.data.question.QuestionRepository
+import com.yanlisdefteri.data.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private const val LOG_TAG = "Tagging"
+
+class DataTaggingGateway(
+    private val questions: QuestionRepository,
+    private val bookRepository: BookRepository,
+    private val settings: SettingsRepository,
+    private val files: FileStore,
+    private val resolver: ContentResolver,
+    curriculum: Flow<Curriculum>,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : TaggingGateway {
+    private val lastBookId =
+        settings.settings.map { it.preferences.lastBookId }.distinctUntilChanged()
+
+    override val books: Flow<List<BookOption>> =
+        combine(bookRepository.observe(), lastBookId) { books, last ->
+            books.map { BookOption(it.id, it.name, it.subject, it.id == last, it.colorIndex) }
+        }
+
+    override val topics: Flow<Map<Subject, List<TopicOption>>> = curriculum.map(::topicOptions)
+
+    override fun observe(questionId: String): Flow<QuestionInfo?> =
+        questions.observe(questionId).map { it?.toInfo(files) }.distinctUntilChanged()
+
+    override suspend fun addBook(
+        name: String,
+        subject: Subject?,
+    ): String =
+        when (val result = bookRepository.add(name, subject)) {
+            is BookSave.Saved -> result.book.id
+            is BookSave.NameTaken -> result.existing.id
+            BookSave.NotFound -> error("Kitap eklenemedi")
+        }
+
+    override suspend fun lastBookAndTest(): LastBookAndTest? {
+        val preferences = settings.settings.first().preferences
+        val bookId = existingBook(preferences.lastBookId)
+        val test = preferences.lastTestName.orEmpty()
+        return if (bookId == null && test.isBlank()) null else LastBookAndTest(bookId, test)
+    }
+
+    override suspend fun save(
+        questionId: String,
+        tags: QuestionTags,
+        touched: Set<InfoField>,
+        askTeacher: Boolean,
+    ) {
+        val bookId = existingBook(tags.bookId)
+        // Önce tercih yazılır: soru yazıldıktan sonra hazır gelen kitap artık "dokunulmuş" sayılmaz.
+        if (InfoField.BOOK in touched || InfoField.TEST in touched) {
+            settings.updatePreferences { it.copy(lastBookId = bookId, lastTestName = tags.test.ifBlank { null }) }
+        }
+        if (touched.isNotEmpty()) {
+            questions.update(listOf(questionId), tags.copy(bookId = bookId).toPatch(touched))
+        }
+        val stored = questions.get(questionId)
+        if (stored != null && stored.askTeacher != askTeacher) questions.setAskTeacher(questionId, askTeacher)
+    }
+
+    override suspend fun attachSolution(
+        questionId: String,
+        source: SolutionSource,
+    ) = withContext(io) {
+        val bitmap = readSolutionImage(source, resolver)
+        val path = files.write(StoreFolder.SOLUTIONS, "jpg") { writeJpeg(bitmap, it) }
+        // Kayıt ile dosya birbirinden kopmasın diye bu adım iptalle yarıda kalmaz.
+        val attached = withContext(NonCancellable) { link(questionId, path) }
+        if (attached && source is SolutionSource.CameraFile) deleteCapture(File(source.path))
+    }
+
+    override suspend fun removeSolution(questionId: String) {
+        questions.setSolution(questionId, null)
+    }
+
+    override suspend fun delete(questionId: String) = questions.delete(listOf(questionId))
+
+    private suspend fun link(
+        questionId: String,
+        path: String,
+    ): Boolean {
+        var attached = false
+        try {
+            attached = questions.setSolution(questionId, path)
+        } finally {
+            // Eski dosya silinirken hata çıkarsa yeni yol kayda geçmiş olabilir.
+            if (!attached && questions.get(questionId)?.solutionFile != path) files.delete(listOf(path))
+        }
+        return attached
+    }
+
+    private fun deleteCapture(file: File) {
+        if (file.exists() && !file.delete()) Log.w(LOG_TAG, "Kamera dosyası silinemedi")
+    }
+
+    /** Silinmiş kitaba bağlanmak veritabanında hata verir. */
+    private suspend fun existingBook(bookId: String?): String? =
+        bookId?.takeIf { id -> bookRepository.observe().first().any { it.id == id } }
+}
+
+private fun topicOptions(curriculum: Curriculum): Map<Subject, List<TopicOption>> =
+    curriculum.subjects.associate { subject ->
+        subject.subject to
+            subject.units.flatMap { unit -> unit.topics.map { TopicOption(it.id, it.name, unit.name) } }
+    }

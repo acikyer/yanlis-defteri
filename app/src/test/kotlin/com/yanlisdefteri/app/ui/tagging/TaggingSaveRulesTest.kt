@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.ui.tagging
 
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
+import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +33,7 @@ class TaggingSaveRulesTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = TaggingViewModel(gateway, 5, handle)
+    private fun viewModel() = TaggingViewModel(gateway, "q5", handle)
 
     private fun TaggingViewModel.send(vararg events: TaggingEvent) = events.forEach(::onEvent)
 
@@ -47,7 +48,7 @@ class TaggingSaveRulesTest {
         gateway.info.value = SAMPLE_INFO
         gate.complete(Unit)
 
-        assertEquals(setOf(TagField.MISTAKE_REASON), gateway.savedFields.single())
+        assertEquals(setOf(InfoField.MISTAKE_REASON), gateway.savedFields.single())
         assertEquals(SAMPLE_TAGS.copy(mistakeReason = MistakeReason.TIME), gateway.info.value?.tags)
     }
 
@@ -57,14 +58,14 @@ class TaggingSaveRulesTest {
 
         viewModel().send(TaggingEvent.Save)
 
-        assertEquals(setOf(TagField.BOOK, TagField.TEST), gateway.savedFields.single())
+        assertEquals(setOf(InfoField.BOOK, InfoField.TEST), gateway.savedFields.single())
     }
 
     @Test
     fun editingAnOldQuestionWithoutTouchingItsBookKeepsTheLastOne() {
         viewModel().send(TaggingEvent.ToggleReason(MistakeReason.TIME), TaggingEvent.Save)
 
-        assertEquals(LastBookAndTest(2, "14"), gateway.last)
+        assertEquals(LastBookAndTest("b2", "14"), gateway.last)
     }
 
     @Test
@@ -76,7 +77,7 @@ class TaggingSaveRulesTest {
             TaggingEvent.Save,
         )
 
-        assertTrue(TagField.TOPIC in gateway.savedFields.single())
+        assertTrue(InfoField.TOPIC in gateway.savedFields.single())
         assertEquals(
             null,
             gateway.info.value
@@ -101,7 +102,7 @@ class TaggingSaveRulesTest {
 
     @Test
     fun tappingTheSelectedSubjectTouchesIt() {
-        gateway.info.value = SAMPLE_INFO.copy(needsReview = setOf(TagField.SUBJECT))
+        gateway.info.value = SAMPLE_INFO.copy(needsReview = setOf(InfoField.SUBJECT))
         val model = viewModel()
 
         model.send(TaggingEvent.OpenPage(TagPage.LESSON), TaggingEvent.SelectSubject(Subject.MATH))
@@ -110,7 +111,7 @@ class TaggingSaveRulesTest {
             model.state.value.review
                 .isEmpty(),
         )
-        assertTrue(TagField.SUBJECT in model.state.value.touched)
+        assertTrue(InfoField.SUBJECT in model.state.value.touched)
     }
 
     @Test
@@ -218,5 +219,15 @@ class TaggingSaveRulesTest {
 
         assertEquals(TaggingError.SOLUTION_REMOVE, model.state.value.error)
         assertEquals(null, model.state.value.solutionError)
+    }
+
+    @Test
+    fun brokenPhotoHasItsOwnReason() {
+        gateway.attachError = BrokenImageException()
+        val model = viewModel()
+
+        model.send(TaggingEvent.AttachSolution(camera))
+
+        assertEquals(TaggingError.BROKEN_PHOTO, model.state.value.solutionError)
     }
 }

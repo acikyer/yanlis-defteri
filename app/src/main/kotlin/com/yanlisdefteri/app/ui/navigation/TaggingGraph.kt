@@ -16,7 +16,7 @@ private const val CAPTURED_PHOTO_PATH = "captured_photo_path"
 fun NavGraphBuilder.taggingGraph(
     navController: NavController,
     gateway: TaggingGateway,
-    onShare: (questionId: Long) -> Unit,
+    onShare: (questionId: String) -> Unit,
     onTakeSolutionPhoto: () -> Unit,
 ) {
     composable<QuestionInfoRoute> { entry ->

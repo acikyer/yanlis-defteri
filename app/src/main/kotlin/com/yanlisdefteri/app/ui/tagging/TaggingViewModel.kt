@@ -54,7 +54,7 @@ private fun failed(error: TaggingError): Exception.(Local) -> Local = { it.copy(
 
 class TaggingViewModel(
     private val gateway: TaggingGateway,
-    private val questionId: Long,
+    private val questionId: String,
     private val savedState: SavedStateHandle,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
@@ -85,8 +85,8 @@ class TaggingViewModel(
             emit(Load.Loading)
             val last = gateway.lastBookAndTest()
             emitAll(
-                combine(gateway.observe(questionId), gateway.books) { info, books ->
-                    Load.Ready(Loaded(info, books, last))
+                combine(gateway.observe(questionId), gateway.books, gateway.topics) { info, books, topics ->
+                    Load.Ready(Loaded(info, books, last, topics))
                 },
             )
         }.catch {
@@ -104,7 +104,7 @@ class TaggingViewModel(
             when (load) {
                 Load.Loading -> TaggingUiState(status = LoadStatus.LOADING, dirty = draft.hasInput)
                 Load.Failed -> TaggingUiState(status = LoadStatus.FAILED, dirty = draft.hasInput)
-                is Load.Ready -> gateway.uiState(load.data, draft, today())
+                is Load.Ready -> uiState(load.data, draft, today())
             }
         // Silinen soru ekran kapanana kadar "bulunamadı" diye görünmesin.
         val leaving = local.busy.deleting || local.finished
@@ -134,7 +134,7 @@ class TaggingViewModel(
         if (locked || closing) return
         // Eski bir kitap ya da kayıt hatası yeni işlemin yanında kalmasın.
         if (event is TaggingEvent.OpenPage || event is TaggingEvent.SetNewBookName) local.update { it.copy(error = null) }
-        savedState.put(gateway.reduce(savedState.draft(), state.value, event))
+        savedState.put(reduce(savedState.draft(), state.value, event))
     }
 
     private fun run(event: TaggingEvent.Command) {
@@ -215,7 +215,7 @@ class TaggingViewModel(
         if (!isNewBookName(name, current.books)) return
         write({ busy, on -> busy.copy(book = on) }, failed(TaggingError.BOOK)) {
             val id = gateway.addBook(name, current.tags.subject)
-            val added = savedState.draft().onPage(setOf(TagField.BOOK), state.value.tags.copy(bookId = id))
+            val added = savedState.draft().onPage(setOf(InfoField.BOOK), state.value.tags.copy(bookId = id))
             savedState.put(added.copy(newBookName = null))
         }
     }
@@ -258,7 +258,7 @@ class TaggingViewModel(
     companion object {
         fun factory(
             gateway: TaggingGateway,
-            questionId: Long,
+            questionId: String,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer { TaggingViewModel(gateway, questionId, createSavedStateHandle()) }

@@ -106,6 +106,15 @@ class BookScreenTest {
     }
 
     @Test
+    fun kit05QuestionNumberTakesAtMostFourDigits() {
+        openPage("Soru no")
+
+        field("Soru no").performScrollTo().performTextReplacement("a12-3456")
+
+        field("Soru no").assertTextContains("1234")
+    }
+
+    @Test
     fun kit06BookAndTestMayStayEmpty() {
         val host = openPage("Kitap")
 

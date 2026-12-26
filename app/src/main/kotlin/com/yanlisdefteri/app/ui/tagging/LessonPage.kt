@@ -29,6 +29,8 @@ import com.yanlisdefteri.app.ui.components.Chip
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.model.Difficulty
+import com.yanlisdefteri.core.model.QuestionKind
 
 private const val SHORT_LIST = 4
 
@@ -40,21 +42,16 @@ internal fun ColumnScope.LessonPage(
 ) {
     TopHeader(stringResource(R.string.tagging_lesson_title), onBack = onBack)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        SectionTitle(stringResource(R.string.tagging_label_subject), TagField.SUBJECT in state.review)
+        SectionTitle(stringResource(R.string.tagging_label_subject), InfoField.SUBJECT in state.review)
         SubjectGrid(state.tags.subject, { onEvent(TaggingEvent.SelectSubject(it)) })
-        SectionTitle(stringResource(R.string.tagging_label_topic), TagField.TOPIC in state.review)
+        SectionTitle(stringResource(R.string.tagging_label_topic), InfoField.TOPIC in state.review)
         TopicPicker(state, { onEvent(TaggingEvent.SelectTopic(it)) })
-        SectionTitle(stringResource(R.string.tagging_label_type), TagField.TYPE in state.review)
-        ChoiceChips(
-            QuestionType.entries,
-            state.tags.type,
-            { stringResource(it.labelRes) },
-            { onEvent(TaggingEvent.SelectType(it)) },
-        )
-        SectionTitle(stringResource(R.string.tagging_label_difficulty), TagField.DIFFICULTY in state.review)
-        ChoiceChips(Difficulty.entries, state.tags.difficulty, {
-            stringResource(it.labelRes)
-        }, { onEvent(TaggingEvent.SelectDifficulty(it)) })
+        SectionTitle(stringResource(R.string.tagging_label_type), InfoField.TYPE in state.review)
+        ChoiceChips(QuestionKind.entries, state.tags.type, { it.displayName }, { onEvent(TaggingEvent.SelectType(it)) })
+        SectionTitle(stringResource(R.string.tagging_label_difficulty), InfoField.DIFFICULTY in state.review)
+        ChoiceChips(Difficulty.entries, state.tags.difficulty, { it.displayName }, {
+            onEvent(TaggingEvent.SelectDifficulty(it))
+        })
     }
     BottomActionBar {
         AppButton(
@@ -127,7 +124,7 @@ private fun MutedText(text: String) {
 private fun <T> ChoiceChips(
     options: List<T>,
     selected: T?,
-    label: @Composable (T) -> String,
+    label: (T) -> String,
     onSelect: (T) -> Unit,
 ) {
     FlowRow(

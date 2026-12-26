@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -64,18 +65,18 @@ class TaggingComponentsTest {
     fun bookListShowsSubtitleAndReportsTappedId() {
         val books =
             listOf(
-                BookOption(1, "Soru bankası", Subject.MATH, lastUsed = true),
-                BookOption(2, "Deneme", Subject.SCIENCE, lastUsed = false),
+                BookOption("b1", "Soru bankası", Subject.MATH, lastUsed = true),
+                BookOption("b2", "Deneme", Subject.SCIENCE, lastUsed = false),
             )
-        var tapped: Long? = null
-        compose.setContent { YanlisDefteriTheme { BookList(books, 1L, { tapped = it }) } }
+        var tapped: String? = null
+        compose.setContent { YanlisDefteriTheme { BookList(books, "b1", { tapped = it }) } }
 
         compose.onNodeWithText("Son kullandığın").assertExists()
         compose.onNodeWithText("Soru bankası").assertIsSelected()
         compose.onNodeWithText("Fen Bilimleri").assertExists()
         compose.onNodeWithText("Deneme").assertIsNotSelected().performClick()
 
-        assertEquals(2L, tapped)
+        assertEquals("b2", tapped)
     }
 
     @Test
@@ -88,6 +89,6 @@ class TaggingComponentsTest {
         compose.onNodeWithText("Süre").performClick().assertIsSelected()
         compose.onNodeWithText("Bilgi eksiği").performClick().assertIsSelected()
 
-        assertEquals(setOf(MistakeReason.TIME, MistakeReason.KNOWLEDGE), selected)
+        assertEquals(setOf(MistakeReason.TIME, MistakeReason.MISSING_KNOWLEDGE), selected)
     }
 }

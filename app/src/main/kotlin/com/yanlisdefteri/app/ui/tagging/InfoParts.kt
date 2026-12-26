@@ -112,19 +112,19 @@ internal fun TagRows(
     fun row(
         label: Int,
         value: String?,
-        field: TagField,
+        field: InfoField,
         empty: String = unselected,
     ) {
         val page = if (field in TagPage.LESSON.fields) TagPage.LESSON else TagPage.BOOK
         TagRow(stringResource(label), value, empty, field in state.review, enabled) { onOpen(page) }
     }
-    row(R.string.tagging_label_subject, tags.subject?.let { subjectLabel(it) }, TagField.SUBJECT)
-    row(R.string.tagging_label_topic, state.topicName, TagField.TOPIC)
-    row(R.string.tagging_label_type, tags.type?.let { stringResource(it.labelRes) }, TagField.TYPE)
-    row(R.string.tagging_label_difficulty, tags.difficulty?.let { stringResource(it.labelRes) }, TagField.DIFFICULTY)
-    row(R.string.tagging_label_book, state.books.firstOrNull { it.id == tags.bookId }?.name, TagField.BOOK)
-    row(R.string.tagging_label_test, tags.test.ifBlank { null }, TagField.TEST, none)
-    row(R.string.tagging_label_number, tags.questionNumber.ifBlank { null }, TagField.QUESTION_NUMBER, none)
+    row(R.string.tagging_label_subject, tags.subject?.mediumName, InfoField.SUBJECT)
+    row(R.string.tagging_label_topic, state.topicName, InfoField.TOPIC)
+    row(R.string.tagging_label_type, tags.type?.displayName, InfoField.TYPE)
+    row(R.string.tagging_label_difficulty, tags.difficulty?.displayName, InfoField.DIFFICULTY)
+    row(R.string.tagging_label_book, state.books.firstOrNull { it.id == tags.bookId }?.name, InfoField.BOOK)
+    row(R.string.tagging_label_test, tags.test.ifBlank { null }, InfoField.TEST, none)
+    row(R.string.tagging_label_number, tags.questionNumber.ifBlank { null }, InfoField.QUESTION_NUMBER, none)
 }
 
 @Composable
