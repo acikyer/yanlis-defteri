@@ -18,6 +18,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -28,6 +29,57 @@ class PaperPdfMakerTest {
     val folder = TemporaryFolder()
 
     private fun cacheFiles(cache: File): List<String> = File(cache, "shared/paper").list().orEmpty().toList()
+
+    @Test
+    fun laterPaperWithTheSameNameDoesNotOverwriteTheEarlier() =
+        runBlocking {
+            val cache = folder.newFolder()
+            val questions = images(folder.root, 2)
+            val first = maker(cache).make(PaperFixtures.request(questions.take(1)))
+            val before = first.file.readBytes()
+
+            val second = maker(cache).make(PaperFixtures.request(questions))
+
+            assertEquals(first.displayName, second.displayName)
+            assertEquals(second.displayName, second.file.name)
+            assertArrayEquals(before, first.file.readBytes())
+        }
+
+    @Test
+    fun prunesOnlyDayOldGenerationsAndLeftovers() =
+        runBlocking {
+            val cache = folder.newFolder()
+            val directory = File(cache, "shared/paper")
+            val old = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(25)
+            val stale = File(directory, "paper-1/eski.pdf")
+            val leftover = File(directory, "paper-2.part")
+            val recent = File(directory, "paper-3/paper.part")
+            listOf(stale, leftover, recent).forEach {
+                it.parentFile?.mkdirs()
+                it.writeText("x")
+            }
+            listOf(stale, stale.parentFile, leftover).forEach { it?.setLastModified(old) }
+
+            maker(cache).make(PaperFixtures.request(images(folder.root, 1)))
+
+            assertEquals(listOf(false, false, true), listOf(stale, leftover, recent).map { it.exists() })
+        }
+
+    @Test
+    fun outOfMemoryBecomesAnErrorTheScreenCanShow() {
+        val layout = PaperLayoutEngine { throw OutOfMemoryError("test") }
+        val request = PaperFixtures.request(images(folder.root, 1))
+
+        assertThrows(IOException::class.java) { runBlocking { maker(folder.newFolder(), layout).make(request) } }
+    }
+
+    @Test
+    fun creationDateIsPlainAscii() =
+        runBlocking {
+            val pdf = maker(folder.newFolder()).make(PaperFixtures.request(images(folder.root, 1)))
+
+            assertTrue("/CreationDate (D:20261225000000)" in PdfReading(pdf.file).text)
+        }
 
     @Test
     fun makesA4PagesWithExactCrossReference() =

@@ -8,6 +8,15 @@ private const val GREEN_WEIGHT = 587
 private const val BLUE_WEIGHT = 114
 private const val WEIGHT_TOTAL = 1000
 
+/** Uzun döngüler satır bloklarında çağırır; iptal edilen iş burada kesilir. */
+typealias Checkpoint = () -> Unit
+
+private const val CHECK_ROWS = 64
+
+internal fun Checkpoint.atRow(row: Int) {
+    if (row % CHECK_ROWS == 0) invoke()
+}
+
 /** Saydamlığı beyaz zemine indirilmiş, satır satır 0xRRGGBB pikseller. */
 class Raster(
     val width: Int,

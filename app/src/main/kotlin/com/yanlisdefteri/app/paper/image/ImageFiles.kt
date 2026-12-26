@@ -17,7 +17,6 @@ private const val JPEG_QUALITY = 90
 private const val OPAQUE = 255
 private const val TAIL_BYTES = 65_536L
 private const val ALPHA_SHIFT = 24
-private const val COLOR_MASK = 0xFFFFFF
 private val PNG_SIGNATURE = "\u0089PNG".toByteArray(Charsets.ISO_8859_1)
 private val PNG_END = "IEND".toByteArray(Charsets.US_ASCII)
 private val JPEG_END = "\u00FF\u00D9".toByteArray(Charsets.ISO_8859_1)
@@ -56,39 +55,50 @@ fun loadForPrint(
     file: File,
     printedWidthMm: Float,
     questionId: Long?,
+    checkpoint: Checkpoint = {},
 ): Raster {
     val size = imageSize(file, questionId)
     val limit = (printedWidthMm / MM_PER_INCH * PRINT_DPI).roundToInt().coerceAtLeast(1)
-    val shrink = size.width > limit * SHRINK_SLACK
-    var sample = 1
-    while (shrink && size.width / (sample * 2) >= limit) sample *= 2
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    val bitmap = BitmapFactory.decodeFile(file.path, options) ?: throw PaperImageException(questionId, file)
-    try {
-        val source =
-            RowSource { row, target ->
-                bitmap.getPixels(target, 0, bitmap.width, 0, row, bitmap.width, 1)
-                for (index in target.indices) target[index] = onWhite(target[index])
+    return try {
+        StripRows(file.path).use { rows ->
+            if (size.width > limit * SHRINK_SLACK) {
+                val height = (size.height.toFloat() * limit / size.width).roundToInt().coerceAtLeast(1)
+                shrinkByArea(rows, size.width, size.height, limit, height, checkpoint)
+            } else {
+                copyRows(rows, size, checkpoint)
             }
-        if (shrink && bitmap.width > limit) {
-            val height = (size.height.toFloat() * limit / size.width).roundToInt().coerceAtLeast(1)
-            return shrinkByArea(source, bitmap.width, bitmap.height, limit, height)
         }
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        for (index in pixels.indices) pixels[index] = onWhite(pixels[index])
-        return Raster(bitmap.width, bitmap.height, pixels)
-    } finally {
-        bitmap.recycle()
+    } catch (error: IOException) {
+        throw PaperImageException(questionId, file, error)
     }
+}
+
+private fun copyRows(
+    source: RowSource,
+    size: PixelSize,
+    checkpoint: Checkpoint,
+): Raster {
+    val pixels = IntArray(size.width * size.height)
+    val line = IntArray(size.width)
+    for (row in 0 until size.height) {
+        checkpoint.atRow(row)
+        source.read(row, line)
+        line.copyInto(pixels, row * size.width)
+    }
+    return Raster(size.width, size.height, pixels)
 }
 
 val androidJpeg =
     JpegCompressor { raster ->
-        val opaque = IntArray(raster.pixels.size) { raster.pixels[it] or (OPAQUE shl ALPHA_SHIFT) }
-        val bitmap = Bitmap.createBitmap(opaque, raster.width, raster.height, Bitmap.Config.ARGB_8888)
+        // Satır satır aktarılır; ikinci bir tam piksel dizisi açılmaz.
+        val bitmap = Bitmap.createBitmap(raster.width, raster.height, Bitmap.Config.ARGB_8888)
         val bytes = ByteArrayOutputStream()
         try {
+            val line = IntArray(raster.width)
+            for (row in 0 until raster.height) {
+                for (x in line.indices) line[x] = raster.pixels[row * raster.width + x] or (OPAQUE shl ALPHA_SHIFT)
+                bitmap.setPixels(line, 0, raster.width, 0, row, raster.width, 1)
+            }
             if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, bytes)) {
                 throw IOException("JPEG sıkıştırılamadı")
             }
@@ -97,13 +107,6 @@ val androidJpeg =
         }
         bytes.toByteArray()
     }
-
-private fun onWhite(argb: Int): Int {
-    val alpha = argb ushr ALPHA_SHIFT
-    if (alpha == OPAQUE) return argb and COLOR_MASK
-    val blend = { part: Int -> (part * alpha + OPAQUE * (OPAQUE - alpha)) / OPAQUE }
-    return rgb(blend(red(argb)), blend(green(argb)), blend(blue(argb)))
-}
 
 // Android yarım dosyayı hata vermeden kısmen açar; bitiş işareti bu yüzden ayrıca aranır.
 private fun isComplete(file: File): Boolean =

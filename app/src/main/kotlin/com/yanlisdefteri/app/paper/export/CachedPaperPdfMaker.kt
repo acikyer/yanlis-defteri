@@ -31,22 +31,36 @@ class CachedPaperPdfMaker(
 ) : PaperPdfMaker {
     private val mutex = Mutex()
 
-    override suspend fun make(request: PaperRequest): PaperPdf = mutex.withLock { withContext(dispatcher) { write(request) } }
+    override suspend fun make(request: PaperRequest): PaperPdf =
+        mutex.withLock {
+            withContext(dispatcher) {
+                try {
+                    write(request)
+                } catch (error: OutOfMemoryError) {
+                    // Arayüz yalnız istisnaları yakalar; "yeniden dene" durumu gösterilsin.
+                    throw IOException("Bellek yetmedi, kâğıt hazırlanamadı", error)
+                }
+            }
+        }
 
     private suspend fun write(request: PaperRequest): PaperPdf {
         val pages = layout.layOut(request)
         require(pages.isNotEmpty()) { "Basılacak sayfa yok" }
         val directory = File(cacheDir, PDF_CACHE_DIR)
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("PDF klasörü oluşturulamadı")
+        pruneGenerations(directory, System.currentTimeMillis())
         val displayName = paperDisplayName(request)
-        val target = File(directory, displayName)
-        val temporary = File.createTempFile("paper-", ".part", directory)
+        // Her üretim kendi klasörüne yazılır; önizlenen, paylaşılan ya da basılan dosyanın üstüne yazılmaz.
+        val generation = Files.createTempDirectory(directory.toPath(), "paper-").toFile()
+        val target = File(generation, displayName)
+        val temporary = File(generation, "paper.part")
+        var done = false
         try {
             render(request, pages, temporary)
-            Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            done = true
         } finally {
-            // Taşıma başarılıysa dosya artık yoktur; hata ve iptalde yarım dosya silinir.
-            Files.deleteIfExists(temporary.toPath())
+            if (!done) deleteTree(generation)
         }
         return PaperPdf(target, displayName, pages.size, target.length())
     }

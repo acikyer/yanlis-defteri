@@ -7,9 +7,12 @@ import com.yanlisdefteri.app.paper.image.androidJpeg
 import com.yanlisdefteri.app.paper.image.encodeForPrint
 import com.yanlisdefteri.app.paper.image.loadForPrint
 import com.yanlisdefteri.app.paper.image.shrinkByArea
+import com.yanlisdefteri.app.paper.image.whitenPaper
 import com.yanlisdefteri.app.paper.pdf.PdfImage
 import com.yanlisdefteri.app.paper.pdf.PdfImageFilter
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -143,5 +146,102 @@ class ImageEncodingTest {
 
         assertEquals(800 to 400, large.width to large.height)
         assertEquals(2000 to 1000, small.width to small.height)
+    }
+
+    @Test
+    fun lightShadingKeepsEightBits() {
+        val input = raster { x, y -> if (y < 4) gray(20) else gray(210 + x / 4) }
+
+        val image = encodeForPrint(input, noJpeg)
+
+        assertEquals(8, image.bitsPerComponent)
+        assertEquals(List(SIDE) { 210 + it / 4 }, samples(image).drop(10 * SIDE).take(SIDE))
+    }
+
+    @Test
+    fun cleansNoisyPaperButKeepsPaleBoxesAndLightStrokes() {
+        val random = Random(3)
+        val noise = IntArray(SIDE * SIDE) { random.nextInt(12) }
+        val shade = IntArray(SIDE * SIDE) { random.nextInt(7) - 3 }
+        val boxes = listOf(0xF1F6FD, 0xEAF4FB)
+        val input =
+            raster { x, y ->
+                val at = y * SIDE + x
+                when {
+                    x in 10..49 && y in 10..49 -> boxes[0]
+                    x in 70..109 && y in 10..49 -> boxes[1]
+                    x in 10..49 && y in 70..109 -> gray(240 + shade[at])
+                    x == 90 && y > 60 -> gray(222)
+                    else -> gray(244 + noise[at])
+                }
+            }
+        val before = input.pixels.copyOf()
+
+        whitenPaper(input)
+
+        // Gri kutunun dış kenarı kâğıt gürültüsüyle aynı aralıktadır; içi denetlenir.
+        assertUnchanged(before, input, 10..49, 10..49)
+        assertUnchanged(before, input, 70..109, 10..49)
+        assertUnchanged(before, input, 13..46, 73..106)
+        assertUnchanged(before, input, 90..90, 61 until SIDE)
+        val paper = (0 until SIDE).flatMap { y -> (55..65).map { input.pixels[y * SIDE + it] } }
+        assertTrue(paper.count { it == WHITE } >= paper.size * 0.98)
+        assertTrue(paper.all { it and 0xFF >= 250 })
+    }
+
+    private fun assertUnchanged(
+        before: IntArray,
+        after: Raster,
+        columns: IntRange,
+        rows: IntRange,
+    ) {
+        for (y in rows) {
+            for (x in columns) assertEquals("$x,$y", before[y * SIDE + x], after.pixels[y * SIDE + x])
+        }
+    }
+
+    @Test
+    fun paleTintKeepsItsHue() {
+        val input = raster { x, _ -> if (x < 40) 0xEAF4FB else WHITE }
+
+        val image = encodeForPrint(input, noJpeg)
+
+        assertTrue(image.colorSpace, "EAF4FB" in image.colorSpace)
+    }
+
+    @Test
+    fun encodingStopsInsideAnImageWhenCancelled() {
+        val input = Raster(SIDE, 2000, IntArray(SIDE * 2000) { if (it % 7 == 0) 0 else WHITE })
+        var calls = 0
+        encodeForPrint(input, noJpeg) { calls++ }
+        var seen = 0
+
+        assertThrows(CancellationException::class.java) {
+            encodeForPrint(input, noJpeg) { if (++seen == calls / 2) throw CancellationException() }
+        }
+        assertTrue(calls > 50)
+        assertEquals(calls / 2, seen)
+    }
+
+    @Test
+    fun photographicImageIsEncodedWithoutFullCopies() {
+        val random = Random(4)
+        val width = 1000
+        val height = 1600
+        val photo = Raster(width, height, IntArray(width * height) { random.nextInt(WHITE) })
+        val jpeg = JpegCompressor { ByteArray(1000) }
+        val start = allocatedBytes()
+
+        val image = encodeForPrint(photo, jpeg)
+
+        assertEquals(PdfImageFilter.JPEG, image.filter)
+        // Yalnız onda birlik örneklem sıkıştırılır; piksel başına bir bayttan azı yeter.
+        assertTrue(allocatedBytes() - start < width * height * 2L)
+    }
+
+    private fun allocatedBytes(): Long {
+        val bean = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+        val method = Class.forName("com.sun.management.ThreadMXBean").getMethod("getCurrentThreadAllocatedBytes")
+        return method.invoke(bean) as Long
     }
 }

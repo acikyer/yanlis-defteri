@@ -1,6 +1,8 @@
 package com.yanlisdefteri.app.paper.image
 
-import com.yanlisdefteri.app.paper.pdf.deflate
+import java.io.ByteArrayOutputStream
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
 import kotlin.math.abs
 
 private const val FILTER_COUNT = 5
@@ -10,69 +12,95 @@ private const val AVERAGE = 3
 private const val PAETH = 4
 private const val BYTE_MASK = 0xFF
 
-/** Paketlenmiş satırlar: [rows] * [rowBytes] bayt. */
+// En yüksek düzey birkaç yüzde kazanç için süreyi katlıyor.
+private const val DEFLATE_LEVEL = 6
+
+fun interface SampleRows {
+    fun fill(
+        row: Int,
+        target: ByteArray,
+    )
+}
+
+/** İstendikçe üretilen paketlenmiş satırlar; görüntünün ikinci bir kopyası tutulmaz. */
 class Samples(
-    val data: ByteArray,
     val rowBytes: Int,
     val rows: Int,
     /** PNG süzgeçlerinin "soldaki piksel" uzaklığı, bayt olarak. */
     val pixelBytes: Int,
+    /** false: paletli ve 4 bit görüntüde süzgeçsiz satır en iyi sonucu verir. */
+    val adaptive: Boolean,
+    val source: SampleRows,
 )
 
-/** Uyarlamalı ve süzgeçsiz PNG kodlamalarını dener, küçük olan sıkıştırmayı döner. */
-fun compressWithPredictor(samples: Samples): ByteArray {
-    val adaptive = deflate(filterRows(samples, adaptive = true))
-    val plain = deflate(filterRows(samples, adaptive = false))
-    return if (plain.size < adaptive.size) plain else adaptive
-}
-
-private fun filterRows(
+/** Satırları PNG süzgecinden geçirip tek geçişte sıkıştırır. */
+fun compressWithPredictor(
     samples: Samples,
-    adaptive: Boolean,
+    checkpoint: Checkpoint = {},
 ): ByteArray {
-    val stride = samples.rowBytes + 1
-    val result = ByteArray(stride * samples.rows)
-    val candidate = ByteArray(samples.rowBytes)
-    for (row in 0 until samples.rows) {
-        var best = Long.MAX_VALUE
-        val filters = if (adaptive) 0 until FILTER_COUNT else 0..0
-        for (filter in filters) {
-            val cost = applyFilter(samples, row, filter, candidate)
-            if (cost < best) {
-                best = cost
-                result[row * stride] = filter.toByte()
-                candidate.copyInto(result, row * stride + 1)
+    val bytes = ByteArrayOutputStream()
+    val deflater = Deflater(DEFLATE_LEVEL)
+    try {
+        DeflaterOutputStream(bytes, deflater).use { output ->
+            val filter = RowFilter(samples)
+            for (row in 0 until samples.rows) {
+                checkpoint.atRow(row)
+                output.write(filter.next(row))
             }
         }
+    } finally {
+        deflater.end()
     }
-    return result
+    return bytes.toByteArray()
 }
 
-private fun applyFilter(
-    samples: Samples,
-    row: Int,
-    filter: Int,
-    target: ByteArray,
-): Long {
-    var cost = 0L
-    val start = row * samples.rowBytes
-    for (column in 0 until samples.rowBytes) {
-        val hasLeft = column >= samples.pixelBytes
-        val left = if (hasLeft) unsigned(samples, start + column - samples.pixelBytes) else 0
-        val up = if (row > 0) unsigned(samples, start + column - samples.rowBytes) else 0
-        val corner =
-            if (row > 0 && hasLeft) unsigned(samples, start + column - samples.rowBytes - samples.pixelBytes) else 0
-        val value = (unsigned(samples, start + column) - predict(filter, left, up, corner)).toByte()
-        target[column] = value
-        cost += abs(value.toInt())
-    }
-    return cost
-}
+private class RowFilter(
+    private val samples: Samples,
+) {
+    private var current = ByteArray(samples.rowBytes)
+    private var previous = ByteArray(samples.rowBytes)
+    private var best = ByteArray(samples.rowBytes + 1)
+    private var candidate = ByteArray(samples.rowBytes + 1)
 
-private fun unsigned(
-    samples: Samples,
-    index: Int,
-): Int = samples.data[index].toInt() and BYTE_MASK
+    /** Süzgeç numarası ve süzülmüş satır; dönen dizi bir sonraki çağrıda yeniden kullanılır. */
+    fun next(row: Int): ByteArray {
+        samples.source.fill(row, current)
+        var lowest = apply(0, best, Long.MAX_VALUE)
+        if (samples.adaptive) {
+            for (filter in 1 until FILTER_COUNT) {
+                val cost = apply(filter, candidate, lowest)
+                if (cost < lowest) {
+                    lowest = cost
+                    best = candidate.also { candidate = best }
+                }
+            }
+        }
+        current = previous.also { previous = current }
+        return best
+    }
+
+    /** [limit] aşılınca bırakır; o süzgeç zaten seçilmeyecektir. */
+    private fun apply(
+        filter: Int,
+        target: ByteArray,
+        limit: Long,
+    ): Long {
+        target[0] = filter.toByte()
+        var cost = 0L
+        var column = 0
+        while (column < current.size && cost < limit) {
+            val inside = column >= samples.pixelBytes
+            val left = if (inside) current[column - samples.pixelBytes].toInt() and BYTE_MASK else 0
+            val up = previous[column].toInt() and BYTE_MASK
+            val corner = if (inside) previous[column - samples.pixelBytes].toInt() and BYTE_MASK else 0
+            val value = ((current[column].toInt() and BYTE_MASK) - predict(filter, left, up, corner)).toByte()
+            target[column + 1] = value
+            cost += abs(value.toInt())
+            column++
+        }
+        return cost
+    }
+}
 
 private fun predict(
     filter: Int,

@@ -2,8 +2,10 @@ package com.yanlisdefteri.app.paper.draw
 
 import com.yanlisdefteri.app.paper.LaidOutPage
 import com.yanlisdefteri.app.paper.MmRect
+import com.yanlisdefteri.app.paper.PaperQuestion
 import com.yanlisdefteri.app.paper.PaperRequest
 import com.yanlisdefteri.app.paper.PlacedQuestion
+import com.yanlisdefteri.app.paper.image.Checkpoint
 import com.yanlisdefteri.app.paper.image.androidJpeg
 import com.yanlisdefteri.app.paper.image.encodeForPrint
 import com.yanlisdefteri.app.paper.image.imageSize
@@ -48,7 +50,7 @@ internal class PaperPageDrawer(
         page.header?.let { header.draw(canvas, it) }
         page.questions.forEach { placed ->
             context.ensureActive()
-            drawQuestion(canvas, placed)
+            drawQuestion(canvas, placed, context)
         }
         canvas.lines(page.separators, SEPARATOR)
         canvas.lines(page.cutLines, CUT_LINE)
@@ -59,9 +61,10 @@ internal class PaperPageDrawer(
     private fun drawQuestion(
         canvas: PageCanvas,
         placed: PlacedQuestion,
+        context: CoroutineContext,
     ) {
         val question = request.items[placed.index].question
-        drawImage(canvas, question.image, placed.image, question.id)
+        drawImage(canvas, question, placed.image) { context.ensureActive() }
         drawNumber(canvas, "${placed.index + 1}.", placed.number)
         val source = placed.source?.takeIf { request.settings.showSource }
         if (source != null) drawSource(canvas, question.source, source)
@@ -72,14 +75,15 @@ internal class PaperPageDrawer(
 
     private fun drawImage(
         canvas: PageCanvas,
-        file: File,
+        question: PaperQuestion,
         rect: MmRect,
-        questionId: Long,
+        checkpoint: Checkpoint,
     ) {
-        val size = imageSize(file, questionId)
+        val file = question.image
+        val size = imageSize(file, question.id)
         val scale = minOf(rect.width / size.width, rect.height / size.height)
         val placed = MmRect(rect.left, rect.top, size.width * scale, size.height * scale)
-        val image = encodeForPrint(loadForPrint(file, placed.width, questionId), androidJpeg)
+        val image = encodeForPrint(loadForPrint(file, placed.width, question.id, checkpoint), androidJpeg, checkpoint)
         canvas.image(document.addImage(image), placed)
     }
 

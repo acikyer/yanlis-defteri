@@ -58,7 +58,7 @@ class PdfDocument(
         val infoId = writer.reserve()
         writer.writeObject(
             infoId,
-            "<< /Title ${pdfTextString(info.title)} /CreationDate ${pdfTextString(info.creationDate)} >>",
+            "<< /Title ${pdfTextString(info.title)} /CreationDate (${info.creationDate}) >>",
         )
         writer.finish(catalogId, infoId)
     }
