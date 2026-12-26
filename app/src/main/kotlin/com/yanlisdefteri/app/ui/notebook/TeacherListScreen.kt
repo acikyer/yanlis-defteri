@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -92,12 +93,15 @@ private fun TeacherNotices(
         InfoBar(stringResource(R.string.teacher_write_failed), onTimeout = actions.onDismissError)
     }
     if (state.undoId != null) {
-        InfoBar(
-            message = stringResource(R.string.teacher_asked_notice),
-            onTimeout = actions.onDismissUndo,
-            actionText = stringResource(R.string.teacher_undo),
-            onAction = actions.onUndo,
-        )
+        // Art arda işaretlemede süre baştan başlar.
+        key(state.undoId) {
+            InfoBar(
+                message = stringResource(R.string.teacher_asked_notice),
+                onTimeout = actions.onDismissUndo,
+                actionText = stringResource(R.string.teacher_undo),
+                onAction = actions.onUndo,
+            )
+        }
     }
 }
 

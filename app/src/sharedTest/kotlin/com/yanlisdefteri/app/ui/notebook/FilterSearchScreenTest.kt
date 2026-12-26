@@ -6,10 +6,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.FakeNotebookSource
 import com.yanlisdefteri.app.testing.TODAY
 import com.yanlisdefteri.core.model.Subject
 import org.junit.Assert.assertEquals
@@ -148,5 +151,18 @@ class FilterSearchScreenTest {
             SearchScreen(all, TODAY, {}, {}, initialQuery = "deneme")
         }
         compose.onNodeWithText("1 soru bulundu", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun selectedTopicWithoutQuestionsIsNamedAndListed() {
+        filter = NotebookFilter(topicIds = setOf("Üslü İfadeler"))
+        val topics = FakeNotebookSource().topics
+        compose.show { FilterScreen(filter, all, TODAY, { filter = it }, {}, {}, topics = topics) }
+
+        compose.onNodeWithText("Üslü İfadeler").assertIsDisplayed()
+        click("Konu")
+        compose.onNode(hasText("Üslü İfadeler") and isToggleable()).assertIsOn().performClick()
+
+        assertEquals(emptySet<String>(), filter.topicIds)
     }
 }

@@ -17,11 +17,14 @@ class NotebookTextTest {
 
     @Test
     fun foldsDottedAndDotlessIByTurkishRules() {
-        assertEquals("iışik", foldTurkish("İIŞİK"))
+        assertEquals("iişik", foldTurkish("İIŞİK"))
         assertEquals(listOf(1L), search("İŞLEM"))
         assertEquals(listOf(1L), search("işlem"))
         assertEquals(listOf(3L), search("BASINÇ"))
-        assertEquals(emptyList<Long>(), search("basinç"))
+        assertEquals(listOf(3L), search("basinç"))
+        assertEquals(listOf(3L), search("BASİNÇ"))
+        assertEquals(emptyList<Long>(), search("basinc"))
+        assertEquals(listOf(0..5), matchRanges("Basınç", "basinç"))
     }
 
     @Test

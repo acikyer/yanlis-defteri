@@ -27,6 +27,7 @@ import com.yanlisdefteri.app.ui.components.CheckMark
 import com.yanlisdefteri.app.ui.components.CheckboxRow
 import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.model.Subject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,10 +91,11 @@ private fun NoOptions() {
 fun TopicSheet(
     filter: NotebookFilter,
     questions: List<NotebookQuestion>,
+    catalog: Map<Subject, List<NotebookTopic>>,
     onFilterChange: (NotebookFilter) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val topics = topicOptions(questions, filter.subject)
+    val topics = topicOptions(questions, filter.subject, catalog, filter.topicIds)
     val done = stringResource(R.string.filter_done)
     SelectionSheet(stringResource(R.string.filter_topic), onDismiss) {
         if (topics.isEmpty()) item { NoOptions() }

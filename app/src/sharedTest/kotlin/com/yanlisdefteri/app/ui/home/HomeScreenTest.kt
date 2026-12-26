@@ -1,5 +1,11 @@
 package com.yanlisdefteri.app.ui.home
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -12,6 +18,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.captureScreen
@@ -19,12 +28,14 @@ import com.yanlisdefteri.app.testing.emptySummary
 import com.yanlisdefteri.app.testing.fullSummary
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@Suppress("TooManyFunctions")
 class HomeScreenTest {
     @get:Rule
     val compose = createComposeRule()
@@ -151,5 +162,39 @@ class HomeScreenTest {
         compose.onNodeWithText("Yeniden dene").performClick()
 
         assertEquals(listOf("retry"), events)
+    }
+
+    @Test
+    fun reviewCountIsNotCutWithLargeText() {
+        var due by mutableStateOf(48)
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.5f)) {
+                YanlisDefteriTheme { HomeScreen(HomeUiState.Ready(fullSummary.copy(dueToday = due)), actions) }
+            }
+        }
+
+        listOf(48, 100).forEach { count ->
+            due = count
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose
+                .onNodeWithText("$count", useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+
+            val layout = layouts.single()
+            assertEquals(1, layout.lineCount)
+            assertTrue("$count yatay kesildi", layout.getLineLeft(0) >= 0f && layout.getLineRight(0) <= layout.size.width)
+            assertFalse("$count dikey kesildi", layout.didOverflowHeight)
+        }
+    }
+
+    @Test
+    fun largeTextReviewScreenshot() {
+        compose.captureScreen("home-ring-large") {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.5f)) {
+                HomeScreen(HomeUiState.Ready(fullSummary.copy(dueToday = 100)), actions)
+            }
+        }
     }
 }

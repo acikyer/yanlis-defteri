@@ -1,24 +1,44 @@
 package com.yanlisdefteri.app.ui.notebook
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yanlisdefteri.core.model.Subject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")
@@ -174,5 +194,78 @@ class NotebookScreenTest {
         compose.show { NotebookScreen(readyState(drawnSamples().filter { it.id == 2L }), actions) }
 
         compose.onNodeWithText("Devamı", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun selectedTopicWithoutQuestionsStaysInTheSummary() {
+        val state = readyState(filter = NotebookFilter(topicIds = setOf("uslu")))
+        val topics = mapOf(Subject.MATH to listOf(NotebookTopic("uslu", "Üslü İfadeler")))
+        compose.show { NotebookScreen(state.copy(topics = topics), actions) }
+
+        compose.onNodeWithText("Üslü İfadeler").assertIsDisplayed()
+    }
+
+    @Test
+    fun clearFilterSharesTheSummaryRow() {
+        compose.show { NotebookScreen(readyState(filter = NotebookFilter(subject = Subject.MATH)), actions) }
+
+        val summary = compose.onNodeWithText("Matematik").getUnclippedBoundsInRoot()
+        val clear = compose.onNodeWithText("Süzmeyi temizle").assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot()
+
+        assertTrue(summary.top < clear.bottom && clear.top < summary.bottom)
+        assertTrue(clear.left >= summary.right)
+    }
+
+    @Test
+    fun selectionBarFitsOneRow() {
+        val state = readyState(selection = listOf(1L, 2L, 3L))
+        compose.show { Box(Modifier.size(360.dp, 640.dp)) { NotebookScreen(state, actions) } }
+
+        val close = compose.onNodeWithContentDescription("Kapat").getUnclippedBoundsInRoot()
+        val count = compose.onNodeWithText("3 soru seçili").getUnclippedBoundsInRoot()
+        val make = compose.onNodeWithText("A4 yap").getUnclippedBoundsInRoot()
+
+        assertTrue(close.left < count.left && count.right < make.left)
+        assertTrue(make.top < close.bottom && close.top < make.bottom)
+    }
+
+    @Test
+    fun selectAllIsDisabledWhenEverythingShownIsSelected() {
+        compose.show { NotebookScreen(readyState(selection = listOf(1L, 2L, 3L, 4L)), actions) }
+
+        compose.onNodeWithText("Tümünü seç").assertIsNotEnabled()
+    }
+
+    @Test
+    fun summaryAndViewSwitchScrollAwayWithTheList() {
+        compose.show { NotebookScreen(readyState(filter = NotebookFilter(subject = Subject.MATH)), actions) }
+
+        compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Sık liste"))).performScrollToIndex(2)
+
+        compose.onNodeWithText("Süzmeyi temizle").assertDoesNotExist()
+        compose.onNodeWithText("Sık liste").assertDoesNotExist()
+        compose.onNodeWithText("Matematik 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun thumbnailShowsTheWholeWidthOfTheImage() {
+        val path = stripedImage()
+        compose.show { Thumbnail(path, Modifier.testTag("thumb")) }
+
+        val pixels = compose.onNodeWithTag("thumb").captureToImage().toPixelMap()
+
+        val right = pixels[pixels.width * 19 / 20, pixels.height / 8]
+        assertTrue(right.red > 0.8f && right.green < 0.2f)
+    }
+
+    private fun stripedImage(): String {
+        val bitmap = Bitmap.createBitmap(720, 400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.WHITE)
+        val red = Paint().apply { color = android.graphics.Color.RED }
+        canvas.drawRect(600f, 0f, 720f, 400f, red)
+        val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "serit.png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return file.absolutePath
     }
 }

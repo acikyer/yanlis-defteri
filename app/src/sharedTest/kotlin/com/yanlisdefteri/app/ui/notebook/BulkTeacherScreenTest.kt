@@ -90,6 +90,7 @@ class BulkTeacherScreenTest {
 
         status = BulkStatus.SAVING
         compose.onNodeWithText("3 soruya uygula").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Geri").assertIsNotEnabled()
         status = BulkStatus.FAILED
 
         compose.onNodeWithText("Etiketler kaydedilemedi. Tekrar dene.").assertIsDisplayed()
@@ -147,4 +148,21 @@ class BulkTeacherScreenTest {
 
     @Test
     fun teacherScreenshots() = compose.capture("teacher") { TeacherListScreen(teacherState(undoId = 1), teacher) }
+
+    @Test
+    fun aSecondAskedRestartsTheUndoBarTime() {
+        var undoId by mutableStateOf(1L)
+        compose.mainClock.autoAdvance = false
+        compose.show { TeacherListScreen(teacherState(undoId), teacher.copy(onDismissUndo = { events.add("gone") })) }
+        compose.mainClock.advanceTimeBy(4_000)
+
+        compose.runOnIdle { undoId = 3L }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(4_000)
+        assertEquals(emptyList<String>(), events)
+        compose.mainClock.advanceTimeBy(3_000)
+
+        assertEquals(listOf("gone"), events)
+    }
 }

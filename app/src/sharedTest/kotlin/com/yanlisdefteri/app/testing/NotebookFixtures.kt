@@ -12,6 +12,7 @@ import com.yanlisdefteri.app.ui.notebook.NotebookTopic
 import com.yanlisdefteri.app.ui.notebook.TagPatch
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -112,12 +113,16 @@ class FakeNotebookSource(
     var failReads = false
     var failWrites = false
 
+    /** Kayıtlar hiç gelmez; yükleniyor hali için. */
+    var silent = false
+
     /** Doluysa yazma tamamlanana kadar bekler. */
     var gate: CompletableDeferred<Unit>? = null
 
     override val questions: Flow<List<NotebookQuestion>> =
         flow {
             if (failReads) throw IOException("okuma")
+            if (silent) awaitCancellation()
             data.collect { emit(it) }
         }
 
@@ -137,8 +142,14 @@ class FakeNotebookSource(
         data.update { list ->
             list.map { question ->
                 if (question.id !in ids) return@map question
+                val subject = patch.subject ?: question.subject
+                val kept = question.topicId.takeIf { subject == question.subject }
+                val topicId = patch.topicId ?: kept
+                val topicName = topics.values.flatten().firstOrNull { it.id == topicId }?.name
                 question.copy(
-                    subject = patch.subject ?: question.subject,
+                    subject = subject,
+                    topicId = topicId,
+                    topicName = topicName ?: question.topicName.takeIf { topicId == question.topicId },
                     bookName = patch.bookName ?: question.bookName,
                     testName = patch.testName ?: question.testName,
                     reason = patch.reason ?: question.reason,

@@ -1,7 +1,10 @@
 package com.yanlisdefteri.app.ui.notebook
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,10 +19,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.FakeNotebookSource
 import com.yanlisdefteri.app.testing.TEST_CLOCK
+import com.yanlisdefteri.app.ui.navigation.BulkTagRoute
+import com.yanlisdefteri.app.ui.navigation.NotebookFilterRoute
 import com.yanlisdefteri.app.ui.navigation.NotebookRoute
+import com.yanlisdefteri.app.ui.navigation.NotebookSearchRoute
 import com.yanlisdefteri.app.ui.navigation.notebookGraph
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import com.yanlisdefteri.core.model.Subject
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -34,10 +41,12 @@ class NotebookGraphTest {
     private val source = FakeNotebookSource()
     private val events = mutableListOf<String>()
     private lateinit var navController: NavHostController
+    private lateinit var dispatcher: OnBackPressedDispatcher
 
     @Composable
     private fun Host(start: NotebookRoute) {
         navController = rememberNavController()
+        dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
         YanlisDefteriTheme {
             SynchronousImages {
                 NavHost(navController, startDestination = start) {
@@ -158,5 +167,87 @@ class NotebookGraphTest {
         shown("1 soru seçili")
         compose.onNodeWithText("Sık liste").assertIsDisplayed()
         assertEquals(Subject.MATH, source.data.value.first().subject)
+    }
+
+    private fun selectForTagging() {
+        start()
+        click("Sık liste")
+        tap("Üçgenler seç")
+        click("Etiketle")
+    }
+
+    private fun apply(button: String) {
+        compose.mainClock.autoAdvance = false
+        click(button)
+        repeat(60) { compose.mainClock.advanceTimeByFrame() }
+    }
+
+    private fun question(id: Long) = source.data.value.first { it.id == id }
+
+    @Test
+    fun systemBackIsIgnoredWhileSaving() {
+        val gate = CompletableDeferred<Unit>()
+        source.gate = gate
+        selectForTagging()
+        compose.onNodeWithText("Dikkatsizlik").performScrollTo().performClick()
+        click("1 soruya uygula")
+
+        compose.onNodeWithContentDescription("Geri").assertIsNotEnabled()
+        compose.runOnUiThread { dispatcher.onBackPressed() }
+
+        shown("1 soruyu etiketle")
+        compose.onNodeWithContentDescription("Geri").assertIsNotEnabled()
+        gate.complete(Unit)
+        shown("4 soru")
+    }
+
+    @Test
+    fun subjectAndTopicAreWrittenTogether() {
+        selectForTagging()
+        click("Fen")
+        compose.onNodeWithText("Konu").performScrollTo().performClick()
+        click("Basınç")
+
+        apply("1 soruya uygula")
+
+        assertEquals(Subject.SCIENCE to "Basınç", question(2).subject to question(2).topicId)
+    }
+
+    @Test
+    fun changingOnlyTheSubjectClearsTheOldTopic() {
+        selectForTagging()
+        click("Fen")
+
+        apply("1 soruya uygula")
+
+        assertEquals(Subject.SCIENCE, question(2).subject)
+        assertEquals(null, question(2).topicId)
+        shown("Konusuz soru")
+    }
+
+    @Test
+    fun subScreensKeepABackButtonWhileLoadingAndAfterAnError() {
+        source.silent = true
+        start()
+
+        listOf(NotebookFilterRoute to "Süz", NotebookSearchRoute to "Ara", BulkTagRoute to "Etiketle").forEach { (route, title) ->
+            compose.runOnUiThread { navController.navigate(route) }
+            shown(title)
+            compose.onNodeWithContentDescription("Yükleniyor").assertIsDisplayed()
+            tap("Geri")
+            shown("Defter")
+        }
+    }
+
+    @Test
+    fun subScreenErrorKeepsABackButton() {
+        source.failReads = true
+        start()
+
+        compose.runOnUiThread { navController.navigate(NotebookSearchRoute) }
+
+        shown("Sorular açılamadı")
+        tap("Geri")
+        shown("Defter")
     }
 }

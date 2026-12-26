@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,7 +57,7 @@ private sealed interface ImageState {
     ) : ImageState
 }
 
-/** Zemin her temada beyazdır; `maxHeight` verilirse oran korunur ve uzun görsel solar, yoksa kutu kırpılarak dolar. */
+/** Zemin her temada beyazdır; `maxHeight` verilirse oran korunur ve uzun görsel solar, yoksa genişliğe sığıp üstten dolar. */
 @Composable
 fun QuestionImage(
     path: String,
@@ -110,22 +111,36 @@ private fun BoxScope.LoadedImage(
         bitmap = bitmap.asImageBitmap(),
         contentDescription = description,
         modifier = Modifier.fillMaxSize(),
-        contentScale = if (fit && !cut) ContentScale.Fit else ContentScale.Crop,
-        // Küçük resimde sorunun ilk satırlarının başı görünsün.
-        alignment = if (fit) Alignment.TopCenter else Alignment.TopStart,
+        // Küçük resimde satırların tüm genişliği görünsün.
+        contentScale =
+            when {
+                !fit -> ContentScale.FillWidth
+                cut -> ContentScale.Crop
+                else -> ContentScale.Fit
+            },
+        alignment = Alignment.TopCenter,
     )
     if (cut) {
+        MoreHint(Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun MoreHint(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(FadeHeight / 2)
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0f), Color.White))),
+        )
+        // Yazının arkası düz beyazdır ki alttaki soru satırına karışmasın.
         Text(
             text = stringResource(R.string.question_image_more),
             style = AppTheme.typography.labelMedium,
             color = LightAppColors.accent,
             textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0f), Color.White)))
-                    .padding(top = FadeHeight / 2, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().background(Color.White).padding(vertical = 6.dp),
         )
     }
 }

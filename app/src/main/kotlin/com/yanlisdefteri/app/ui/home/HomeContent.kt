@@ -1,14 +1,15 @@
 package com.yanlisdefteri.app.ui.home
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.components.handRing
@@ -77,8 +78,15 @@ private fun ReviewRow(
                 text = summary.dueToday.toString(),
                 style = AppTheme.typography.displaySmall,
                 color = AppTheme.colors.ink,
-                modifier = Modifier.size(width = 62.dp, height = 46.dp).handRing().padding(top = 3.dp),
-                textAlign = TextAlign.Center,
+                // Büyük yazıda sayı kesilmesin diye halka içerikle büyür.
+                modifier =
+                    Modifier
+                        .defaultMinSize(minWidth = 62.dp, minHeight = 46.dp)
+                        .handRing()
+                        .padding(start = 10.dp, end = 10.dp, top = 3.dp)
+                        .wrapContentSize(),
+                maxLines = 1,
+                softWrap = false,
             )
         },
         onClick = onReview,

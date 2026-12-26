@@ -81,28 +81,39 @@ fun subjectCounts(questions: List<NotebookQuestion>): List<Pair<Subject, Int>> {
 fun NotebookFilter.withSubject(
     newSubject: Subject?,
     questions: List<NotebookQuestion>,
+    catalog: Map<Subject, List<NotebookTopic>>,
 ): NotebookFilter {
     if (newSubject == null) return copy(subject = null)
-    val ownTopics = questions.filter { it.subject == newSubject }.mapNotNull { it.topicId }.toSet()
-    return copy(subject = newSubject, topicIds = topicIds intersect ownTopics)
+    val ownTopics = topicOptions(questions, newSubject, catalog).map { it.id } + catalog[newSubject].orEmpty().map { it.id }
+    return copy(subject = newSubject, topicIds = topicIds intersect ownTopics.toSet())
 }
 
 fun NotebookFilter.withBook(newBook: String?): NotebookFilter =
     if (newBook == bookName) this else copy(bookName = newBook, testName = null)
 
+/** Seçili konu, sorusu kalmasa da listededir; adı konu listesinden alınır. */
 fun topicOptions(
     questions: List<NotebookQuestion>,
     subject: Subject?,
-): List<NotebookTopic> =
-    questions
-        .filter { subject == null || it.subject == subject }
-        .sortedBy { it.subject }
-        .mapNotNull { question ->
-            val id = question.topicId ?: return@mapNotNull null
-            question.topicName?.let { NotebookTopic(id, it) }
-        }.distinctBy { it.id }
+    catalog: Map<Subject, List<NotebookTopic>>,
+    selected: Set<String> = emptySet(),
+): List<NotebookTopic> {
+    val known = catalog.values.flatten().associateBy { it.id }
+    val used =
+        questions
+            .filter { subject == null || it.subject == subject }
+            .sortedBy { it.subject }
+            .mapNotNull { question ->
+                val id = question.topicId ?: return@mapNotNull null
+                val name = question.topicName ?: known[id]?.name
+                name?.let { NotebookTopic(id, it) }
+            }.distinctBy { it.id }
+    val missing = selected - used.mapTo(HashSet()) { it.id }
+    return used + missing.map { known[it] ?: NotebookTopic(it, it) }
+}
 
-fun bookOptions(questions: List<NotebookQuestion>): List<String> = questions.mapNotNull { it.bookName }.distinct().sorted()
+fun bookOptions(questions: List<NotebookQuestion>): List<String> =
+    questions.mapNotNull { it.bookName }.distinct().sortedWith(turkishNameOrder())
 
 fun testOptions(
     questions: List<NotebookQuestion>,
@@ -112,4 +123,4 @@ fun testOptions(
         .filter { bookName == null || it.bookName == bookName }
         .mapNotNull { it.testName }
         .distinct()
-        .sorted()
+        .sortedWith(turkishNameOrder())

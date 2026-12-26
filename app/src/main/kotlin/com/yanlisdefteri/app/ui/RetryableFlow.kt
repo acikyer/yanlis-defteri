@@ -1,4 +1,4 @@
-package com.yanlisdefteri.app.ui.notebook
+package com.yanlisdefteri.app.ui
 
 import android.util.Log
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -10,32 +10,35 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 
-internal const val STOP_TIMEOUT = 5_000L
+internal sealed interface Loaded<out T> {
+    data object Pending : Loaded<Nothing>
 
-internal sealed interface Loaded {
-    data object Pending : Loaded
+    data object Failed : Loaded<Nothing>
 
-    data object Failed : Loaded
-
-    data class Questions(
-        val list: List<NotebookQuestion>,
-    ) : Loaded
+    data class Value<T>(
+        val value: T,
+    ) : Loaded<T>
 }
 
 /** Hata sonrası `retry` kaynağa yeniden bağlanır. */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class RetryableQuestions(
-    source: NotebookSource,
+internal class RetryableFlow<T>(
+    source: Flow<T>,
 ) {
     private val attempt = MutableStateFlow(0)
+    private var failed = false
 
-    val flow: Flow<Loaded> =
+    // Yeniden abonelikte Pending yayılmaz; yoksa ekrandaki içerik ve girilenler silinir.
+    val flow: Flow<Loaded<T>> =
         attempt.flatMapLatest {
-            source.questions
-                .map<List<NotebookQuestion>, Loaded> { Loaded.Questions(it) }
-                .onStart { emit(Loaded.Pending) }
-                .catch { error ->
+            source
+                .map<T, Loaded<T>> { Loaded.Value(it) }
+                .onStart {
+                    if (failed) emit(Loaded.Pending)
+                    failed = false
+                }.catch { error ->
                     reportFailure(error)
+                    failed = true
                     emit(Loaded.Failed)
                 }
         }
@@ -45,5 +48,5 @@ internal class RetryableQuestions(
 
 /** Kullanıcıya ekranda söylenir; günlükte yalnız hata türü kalır, soru içeriği yazılmaz. */
 internal fun reportFailure(error: Throwable) {
-    Log.w("Notebook", error.javaClass.name)
+    Log.w("YanlisDefteri", error.javaClass.name)
 }

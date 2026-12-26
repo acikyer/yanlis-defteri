@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.notebook
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,11 +59,15 @@ fun BulkTagScreen(
 ) {
     var patch by rememberSaveable(stateSaver = PatchSaver) { mutableStateOf(TagPatch()) }
     var sheet by rememberSaveable { mutableStateOf(BulkSheet.NONE) }
+    val saving = status == BulkStatus.SAVING
+    // Yazma sürerken geri tuşu yutulur; sonuç görülmeden ekrandan çıkılmasın.
+    BackHandler(enabled = saving) {}
     Column(modifier.fillMaxSize()) {
         TopHeader(
             title = stringResource(R.string.bulk_title, selected.size),
             subtitle = stringResource(R.string.bulk_subtitle),
             onBack = onBack,
+            backEnabled = !saving,
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -89,7 +94,7 @@ fun BulkTagScreen(
                 text = stringResource(R.string.bulk_apply, selected.size),
                 onClick = { onApply(patch) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !patch.isEmpty && selected.isNotEmpty() && status != BulkStatus.SAVING,
+                enabled = !patch.isEmpty && selected.isNotEmpty() && !saving,
             )
         }
     }

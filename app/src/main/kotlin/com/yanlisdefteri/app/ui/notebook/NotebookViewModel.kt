@@ -3,6 +3,10 @@ package com.yanlisdefteri.app.ui.notebook
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yanlisdefteri.app.ui.Loaded
+import com.yanlisdefteri.app.ui.RetryableFlow
+import com.yanlisdefteri.app.ui.reportFailure
+import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +22,7 @@ import java.time.LocalDate
 
 private const val FILTER_KEY = "filter"
 private const val SELECTION_KEY = "selection"
+internal const val STOP_TIMEOUT = 5_000L
 
 enum class BulkStatus { IDLE, SAVING, FAILED, DONE }
 
@@ -34,6 +39,7 @@ sealed interface NotebookUiState {
         val selection: List<Long>,
         val today: LocalDate,
         val updatedCount: Int? = null,
+        val topics: Map<Subject, List<NotebookTopic>> = emptyMap(),
     ) : NotebookUiState
 }
 
@@ -43,9 +49,8 @@ class NotebookViewModel(
     private val source: NotebookSource,
     private val clock: Clock,
 ) : ViewModel() {
-    val topics = source.topics
-
-    private val questions = RetryableQuestions(source)
+    private val topics = source.topics
+    private val questions = RetryableFlow(source.questions)
     private val today = MutableStateFlow(LocalDate.now(clock))
     private val updatedCount = MutableStateFlow<Int?>(null)
     private val mutableBulk = MutableStateFlow(BulkStatus.IDLE)
@@ -68,9 +73,17 @@ class NotebookViewModel(
             updatedCount,
         ) { loaded, encoded, selected, day, updated ->
             when (loaded) {
-                Loaded.Pending -> NotebookUiState.Loading
-                Loaded.Failed -> NotebookUiState.Failed
-                is Loaded.Questions -> ready(loaded.list, decodeFilter(encoded), selected, day).copy(updatedCount = updated)
+                Loaded.Pending -> {
+                    NotebookUiState.Loading
+                }
+
+                Loaded.Failed -> {
+                    NotebookUiState.Failed
+                }
+
+                is Loaded.Value -> {
+                    ready(loaded.value, decodeFilter(encoded), selected, day).copy(updatedCount = updated, topics = topics)
+                }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), NotebookUiState.Loading)
 
@@ -124,7 +137,9 @@ class NotebookViewModel(
     ): BulkStatus =
         try {
             source.applyTags(ids, patch)
-            clearSelection()
+            // Yazma sürerken eklenen seçim korunur.
+            val current = handle.get<LongArray>(SELECTION_KEY)?.toList().orEmpty()
+            handle[SELECTION_KEY] = (current - ids).toLongArray()
             updatedCount.value = ids.size
             BulkStatus.DONE
         } catch (e: CancellationException) {

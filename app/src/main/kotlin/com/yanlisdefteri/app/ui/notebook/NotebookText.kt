@@ -7,8 +7,9 @@ import java.util.Locale
 
 val TURKISH: Locale = Locale.forLanguageTag("tr-TR")
 
-/** Harf harf küçültür; vurgu konumları kaymasın diye uzunluk değişmez. */
-fun foldTurkish(text: String): String = String(CharArray(text.length) { text[it].toString().lowercase(TURKISH).first() })
+/** Harf harf küçültür ki vurgu konumu kaymasın; aramada i ile ı aynı sayılır. */
+fun foldTurkish(text: String): String =
+    String(CharArray(text.length) { text[it].toString().lowercase(TURKISH).first() }).replace('ı', 'i')
 
 fun queryWords(query: String): List<String> = foldTurkish(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
 

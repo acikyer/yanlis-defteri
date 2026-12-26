@@ -2,8 +2,8 @@ package com.yanlisdefteri.app.ui.notebook
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -35,45 +35,42 @@ fun SelectionBar(
     val colors = AppTheme.colors
     // Koyu temada çubuk açık renk olur; beyaz düğme üzerinde kaybolur.
     val a4Kind = if (colors.inverse.luminance() < DARK_LUMINANCE) ButtonKind.LIGHT else ButtonKind.PRIMARY
-    Column(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .background(colors.inverse, RoundedCornerShape(18.dp))
-            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+    // Büyük yazıda düğmeler ikinci satıra geçer.
+    FlowRow(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .background(colors.inverse, RoundedCornerShape(18.dp))
+                .padding(start = 4.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.notebook_selected, selection.size),
-                style = AppTheme.typography.titleMedium,
-                color = colors.onInverse,
-                modifier = Modifier.weight(1f),
-            )
             AppIconButton(
                 AppIcons.Close,
                 stringResource(R.string.notebook_selection_close),
                 actions.onClearSelection,
                 tint = colors.onInverse,
             )
+            Text(
+                text = stringResource(R.string.notebook_selected, selection.size),
+                style = AppTheme.typography.titleSmall,
+                color = colors.onInverse,
+            )
         }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-            itemVerticalAlignment = Alignment.CenterVertically,
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarTextButton(stringResource(R.string.notebook_select_all), actions.onSelectAll)
-            BarTextButton(stringResource(R.string.notebook_tag), actions.onTag)
+            TextButton(
+                onClick = actions.onTag,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp),
+            ) {
+                Text(stringResource(R.string.notebook_tag), style = AppTheme.typography.titleSmall, color = colors.onInverse)
+            }
             AppButton(stringResource(R.string.notebook_make_a4), { actions.onMakeA4(selection) }, kind = a4Kind)
         }
-    }
-}
-
-@Composable
-private fun BarTextButton(
-    text: String,
-    onClick: () -> Unit,
-) {
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(text, style = AppTheme.typography.titleSmall, color = AppTheme.colors.onInverse)
     }
 }

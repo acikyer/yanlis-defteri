@@ -3,6 +3,9 @@ package com.yanlisdefteri.app.ui.notebook
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yanlisdefteri.app.ui.Loaded
+import com.yanlisdefteri.app.ui.RetryableFlow
+import com.yanlisdefteri.app.ui.reportFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,7 +36,7 @@ class TeacherListViewModel(
     private val source: NotebookSource,
     clock: Clock,
 ) : ViewModel() {
-    private val questions = RetryableQuestions(source)
+    private val questions = RetryableFlow(source.questions)
     private val writeFailed = MutableStateFlow(false)
     private val today = LocalDate.now(clock)
 
@@ -48,8 +51,8 @@ class TeacherListViewModel(
                     TeacherUiState.Failed
                 }
 
-                is Loaded.Questions -> {
-                    val waiting = loaded.list.filter { it.askTeacher }.newestFirst()
+                is Loaded.Value -> {
+                    val waiting = loaded.value.filter { it.askTeacher }.newestFirst()
                     TeacherUiState.Ready(waiting, today, undoId, failed)
                 }
             }

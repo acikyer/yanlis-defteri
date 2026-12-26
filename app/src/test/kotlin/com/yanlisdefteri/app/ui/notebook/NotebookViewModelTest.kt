@@ -9,14 +9,20 @@ import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -176,5 +182,59 @@ class NotebookViewModelTest {
             assertEquals(null, ready().undoId)
             model.dismissError()
             assertEquals(false, ready().writeFailed)
+        }
+
+    @Test
+    fun selectionAddedWhileSavingSurvivesTheWrite() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            source.gate = gate
+            val model = model()
+            model.toggleSelection(1)
+            model.applyTags(TagPatch(bookName = "Yeni"))
+            model.toggleSelection(3)
+
+            gate.complete(Unit)
+
+            assertEquals(listOf(3L), model.ready().selection)
+            assertEquals(1, model.ready().updatedCount)
+        }
+
+    @Test
+    fun resubscribingKeepsTheLastContentWhileTheSourceIsSlow() =
+        runTest {
+            val slow = slowSource(source)
+            val notebook = NotebookViewModel(SavedStateHandle(), slow, TEST_CLOCK)
+            val teacher = TeacherListViewModel(SavedStateHandle(), slow, TEST_CLOCK)
+
+            assertNoLoadingOnResubscribe(notebook.state, NotebookUiState.Loading)
+            assertNoLoadingOnResubscribe(teacher.state, TeacherUiState.Loading)
+        }
+
+    private fun <T> TestScope.assertNoLoadingOnResubscribe(
+        state: StateFlow<T>,
+        loading: T,
+    ) {
+        val first = backgroundScope.launch { state.collect {} }
+        advanceTimeBy(2_000)
+        val ready = state.value
+        assertNotEquals(loading, ready)
+        first.cancel()
+        advanceTimeBy(6_000)
+
+        val seen = mutableListOf<T>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.collect { seen.add(it) } }
+        advanceTimeBy(2_000)
+
+        assertEquals(listOf(ready), seen)
+    }
+
+    private fun slowSource(base: NotebookSource) =
+        object : NotebookSource by base {
+            override val questions =
+                flow {
+                    delay(1_000)
+                    emitAll(base.questions)
+                }
         }
 }

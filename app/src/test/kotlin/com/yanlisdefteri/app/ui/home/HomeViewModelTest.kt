@@ -1,25 +1,33 @@
 package com.yanlisdefteri.app.ui.home
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.FakeHomeSource
 import com.yanlisdefteri.app.testing.emptySummary
 import com.yanlisdefteri.app.testing.fullSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowLog
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
 class HomeViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
 
@@ -73,8 +81,34 @@ class HomeViewModelTest {
             collect(viewModel)
             assertEquals(HomeUiState.Error, viewModel.state.value)
 
+            assertTrue(ShadowLog.getLogsForTag("YanlisDefteri").any { it.msg == IOException::class.java.name })
+
             viewModel.retry()
 
             assertEquals(HomeUiState.Ready(fullSummary), viewModel.state.value)
+        }
+
+    @Test
+    fun resubscribingKeepsTheLastSummaryWhileTheSourceIsSlow() =
+        runTest {
+            val slow =
+                object : HomeSource {
+                    override val summary =
+                        flow {
+                            delay(1_000)
+                            emit(fullSummary)
+                        }
+                }
+            val viewModel = HomeViewModel(slow)
+            val first = backgroundScope.launch { viewModel.state.collect {} }
+            advanceTimeBy(2_000)
+            first.cancel()
+            advanceTimeBy(6_000)
+
+            val seen = mutableListOf<HomeUiState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect { seen.add(it) } }
+            advanceTimeBy(2_000)
+
+            assertEquals(listOf<HomeUiState>(HomeUiState.Ready(fullSummary)), seen)
         }
 }

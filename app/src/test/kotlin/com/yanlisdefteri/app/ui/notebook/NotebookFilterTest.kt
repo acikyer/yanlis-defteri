@@ -58,15 +58,15 @@ class NotebookFilterTest {
     @Test
     fun changingSubjectOrBookDropsDependentChoices() {
         val filter = NotebookFilter(topicIds = setOf("Olasılık", "Basınç"), bookName = "a", testName = "t")
-        assertEquals(setOf("Basınç"), filter.withSubject(Subject.SCIENCE, all).topicIds)
-        assertEquals(filter.topicIds, filter.withSubject(null, all).topicIds)
+        assertEquals(setOf("Basınç"), filter.withSubject(Subject.SCIENCE, all, emptyMap()).topicIds)
+        assertEquals(filter.topicIds, filter.withSubject(null, all, emptyMap()).topicIds)
         assertEquals(null, filter.withBook("b").testName)
         assertEquals("t", filter.withBook("a").testName)
     }
 
     @Test
     fun optionsComeFromSavedQuestions() {
-        assertEquals(listOf("Basınç"), topicOptions(all, Subject.SCIENCE).map { it.name })
+        assertEquals(listOf("Basınç"), topicOptions(all, Subject.SCIENCE, emptyMap()).map { it.name })
         assertEquals(listOf("Soru bankası", "Yeni nesil deneme"), bookOptions(all))
         assertEquals(listOf("Deneme 3"), testOptions(all, "Yeni nesil deneme"))
         assertEquals(listOf("Deneme 3", "Test 62"), testOptions(all + question(9, "x", test = null), null))
@@ -89,5 +89,28 @@ class NotebookFilterTest {
                 NotebookFilter(date = DateFilter.ThisMonth),
             )
         filters.forEach { assertEquals(it, decodeFilter(it.encode())) }
+    }
+
+    @Test
+    fun selectedTopicWithoutQuestionsStaysListedWithItsCatalogName() {
+        val catalog = mapOf(Subject.MATH to listOf(NotebookTopic("m.uslu", "Üslü İfadeler")))
+
+        val options = topicOptions(all, Subject.MATH, catalog, setOf("m.uslu"))
+
+        assertEquals("Üslü İfadeler", options.single { it.id == "m.uslu" }.name)
+        assertEquals(
+            setOf("m.uslu"),
+            NotebookFilter(topicIds = setOf("m.uslu")).withSubject(Subject.MATH, all, catalog).topicIds,
+        )
+    }
+
+    @Test
+    fun booksAndTestsSortByTurkishLettersAndNumbers() {
+        val names = listOf("Test 10", "Zor", "Test 2", "İleri", "Çıkmış", "Deneme", "Ilık", "Test 02 ek")
+        val questions = names.mapIndexed { index, name -> question(index + 1L, "a", book = name, test = name) }
+        val expected = listOf("Çıkmış", "Deneme", "Ilık", "İleri", "Test 2", "Test 02 ek", "Test 10", "Zor")
+
+        assertEquals(expected, bookOptions(questions))
+        assertEquals(expected, testOptions(questions, null))
     }
 }

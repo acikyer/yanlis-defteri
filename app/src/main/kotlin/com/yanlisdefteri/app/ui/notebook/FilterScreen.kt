@@ -45,6 +45,7 @@ fun FilterScreen(
     onApply: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    topics: Map<Subject, List<NotebookTopic>> = emptyMap(),
 ) {
     var sheet by rememberSaveable { mutableStateOf(FilterSheet.NONE) }
     Column(modifier.fillMaxSize()) {
@@ -54,8 +55,8 @@ fun FilterScreen(
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
-            SubjectSection(filter.subject) { onFilterChange(filter.withSubject(it, questions)) }
-            TopicBookTestRows(filter, questions) { sheet = it }
+            SubjectSection(filter.subject) { onFilterChange(filter.withSubject(it, questions, topics)) }
+            TopicBookTestRows(filter, questions, topics) { sheet = it }
             DateSection(filter.date, today, onFilterChange = { onFilterChange(filter.copy(date = it)) }) {
                 sheet = FilterSheet.DATE
             }
@@ -77,7 +78,7 @@ fun FilterScreen(
     val close = { sheet = FilterSheet.NONE }
     when (sheet) {
         FilterSheet.NONE -> Unit
-        FilterSheet.TOPIC -> TopicSheet(filter, questions, onFilterChange, close)
+        FilterSheet.TOPIC -> TopicSheet(filter, questions, topics, onFilterChange, close)
         FilterSheet.BOOK -> BookSheet(filter, questions, onFilterChange, close)
         FilterSheet.TEST -> TestSheet(filter, questions, onFilterChange, close)
         FilterSheet.DATE -> DateRangeDialog(filter.date, { onFilterChange(filter.copy(date = it)) }, close)
@@ -104,10 +105,12 @@ fun SubjectSection(
 private fun TopicBookTestRows(
     filter: NotebookFilter,
     questions: List<NotebookQuestion>,
+    catalog: Map<Subject, List<NotebookTopic>>,
     onOpen: (FilterSheet) -> Unit,
 ) {
     val any = stringResource(R.string.filter_any)
-    val topics = topicOptions(questions, null).filter { it.id in filter.topicIds }.joinToString { it.name }
+    val topics =
+        topicOptions(questions, null, catalog, filter.topicIds).filter { it.id in filter.topicIds }.joinToString { it.name }
     Column(Modifier.padding(top = 10.dp)) {
         ValueRow(stringResource(R.string.filter_topic), topics.ifEmpty { any }, { onOpen(FilterSheet.TOPIC) })
         ValueRow(stringResource(R.string.filter_book), filter.bookName ?: any, { onOpen(FilterSheet.BOOK) })

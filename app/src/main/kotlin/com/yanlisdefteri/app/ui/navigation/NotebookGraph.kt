@@ -1,5 +1,7 @@
 package com.yanlisdefteri.app.ui.navigation
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -16,6 +20,8 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
+import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.notebook.BulkStatus
 import com.yanlisdefteri.app.ui.notebook.BulkTagScreen
 import com.yanlisdefteri.app.ui.notebook.FilterScreen
@@ -100,14 +106,22 @@ private fun NotebookGraph.Notebook(
     )
 }
 
-/** Defter alt ekranları veri gelene kadar yükleniyor ya da hata gösterir. */
+/** Defter alt ekranları veri gelene kadar geri düğmeli başlıkla yükleniyor ya da hata gösterir. */
 @Composable
-private fun NotebookViewModel.WhenReady(content: @Composable (NotebookUiState.Ready) -> Unit) {
+private fun NotebookViewModel.WhenReady(
+    title: String,
+    onBack: () -> Unit,
+    content: @Composable (NotebookUiState.Ready) -> Unit,
+) {
     val current by state.collectAsStateWithLifecycle()
-    when (val value = current) {
-        NotebookUiState.Loading -> NotebookLoading()
-        NotebookUiState.Failed -> NotebookError(::retry)
-        is NotebookUiState.Ready -> content(value)
+    val value = current
+    if (value is NotebookUiState.Ready) {
+        content(value)
+        return
+    }
+    Column(Modifier.fillMaxSize()) {
+        TopHeader(title = title, onBack = onBack)
+        if (value == NotebookUiState.Failed) NotebookError(::retry) else NotebookLoading()
     }
 }
 
@@ -115,7 +129,8 @@ private fun NotebookViewModel.WhenReady(content: @Composable (NotebookUiState.Re
 private fun NotebookGraph.Filter(entry: NavBackStackEntry) {
     val model = sharedViewModel(entry)
     var draft by rememberSaveable(stateSaver = FilterSaver) { mutableStateOf(model.filter) }
-    model.WhenReady { ready ->
+    val leave: () -> Unit = { navController.popBackStack<NotebookFilterRoute>(inclusive = true) }
+    model.WhenReady(stringResource(R.string.filter_title), leave) { ready ->
         FilterScreen(
             filter = draft,
             questions = ready.all,
@@ -123,9 +138,10 @@ private fun NotebookGraph.Filter(entry: NavBackStackEntry) {
             onFilterChange = { draft = it },
             onApply = {
                 model.setFilter(draft)
-                navController.popBackStack<NotebookFilterRoute>(inclusive = true)
+                leave()
             },
-            onBack = { navController.popBackStack<NotebookFilterRoute>(inclusive = true) },
+            onBack = leave,
+            topics = ready.topics,
         )
     }
 }
@@ -133,12 +149,13 @@ private fun NotebookGraph.Filter(entry: NavBackStackEntry) {
 @Composable
 private fun NotebookGraph.Search(entry: NavBackStackEntry) {
     val model = sharedViewModel(entry)
-    model.WhenReady { ready ->
+    val leave: () -> Unit = { navController.popBackStack<NotebookSearchRoute>(inclusive = true) }
+    model.WhenReady(stringResource(R.string.notebook_search), leave) { ready ->
         SearchScreen(
             questions = ready.all,
             today = ready.today,
             onOpenQuestion = onOpenQuestion,
-            onBack = { navController.popBackStack<NotebookSearchRoute>(inclusive = true) },
+            onBack = leave,
         )
     }
 }
@@ -148,11 +165,11 @@ private fun NotebookGraph.BulkTag(entry: NavBackStackEntry) {
     val model = sharedViewModel(entry)
     val status by model.bulk.collectAsStateWithLifecycle()
     val leave: () -> Unit = { navController.popBackStack<BulkTagRoute>(inclusive = true) }
-    model.WhenReady { ready ->
+    model.WhenReady(stringResource(R.string.notebook_tag), leave) { ready ->
         val selected = ready.selection.mapNotNull { id -> ready.all.firstOrNull { it.id == id } }
         // Kayıt bitince ya da seçili soruların hepsi silinince deftere dönülür.
         LaunchedEffect(status, selected.isEmpty()) {
-            if (status == BulkStatus.DONE || selected.isEmpty()) {
+            if (status == BulkStatus.DONE || (selected.isEmpty() && status != BulkStatus.SAVING)) {
                 model.resetBulk()
                 leave()
             }
@@ -160,7 +177,7 @@ private fun NotebookGraph.BulkTag(entry: NavBackStackEntry) {
         BulkTagScreen(
             selected = selected,
             all = ready.all,
-            topics = model.topics,
+            topics = ready.topics,
             status = status,
             onApply = model::applyTags,
             onBack = leave,
