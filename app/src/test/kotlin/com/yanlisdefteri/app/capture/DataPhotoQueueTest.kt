@@ -124,7 +124,7 @@ class DataPhotoQueueTest {
         }
 
     @Test
-    fun pendingLabelsOfEarlierBatchesStayOnceEach() =
+    fun everyPendingQuestionOfEveryBatchIsListed() =
         runBlocking<Unit> {
             stored.enqueue(1)
             val (oldPhoto, oldQuestions) = finish(TagState.PENDING, TagState.PENDING)
@@ -133,11 +133,11 @@ class DataPhotoQueueTest {
             val (newPhoto, newQuestions) = finish(TagState.PENDING)
 
             val current = items { it.singleOrNull()?.status == QueueStatus.LABEL_PENDING }
-            val waiting = pending { it.size == 2 }
+            val waiting = pending { it.size == 3 }
 
             assertEquals(listOf(newPhoto), current.map { it.photoId })
-            assertEquals(listOf(oldPhoto, newPhoto), waiting.map { it.photoId })
-            assertEquals(listOf(oldQuestions.first(), newQuestions.single()), waiting.map { it.questionId })
+            assertEquals(listOf(oldPhoto, oldPhoto, newPhoto), waiting.map { it.photoId })
+            assertEquals(oldQuestions + newQuestions, waiting.map { it.questionId })
             assertEquals(1L, waiting.first().image?.length())
             assertEquals(current.single(), waiting.last())
 
@@ -145,6 +145,17 @@ class DataPhotoQueueTest {
             assertEquals(oldQuestions.last(), pending { it.first().questionId != oldQuestions.first() }.first().questionId)
             data.questions.setTagState(oldQuestions.last(), TagState.DONE)
             assertEquals(listOf(newPhoto), pending { it.size == 1 }.map { it.photoId })
+        }
+
+    @Test
+    fun threePendingQuestionsOfOnePhotoCountAsThreeOnBothScreens() =
+        runBlocking<Unit> {
+            stored.enqueue(1)
+            val (_, questions) = finish(TagState.PENDING, TagState.PENDING, TagState.PENDING)
+
+            val waiting = pending { it.size == 3 }
+
+            assertEquals(questions, waiting.map { it.questionId })
         }
 
     private suspend fun failNext() {

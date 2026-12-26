@@ -92,6 +92,21 @@ class OfflineQueueScreenTest {
     }
 
     @Test
+    fun threeQuestionsOfOnePhotoAreCountedAndLabelledOneByOne() {
+        val questions = listOf("7", "8", "9").map { pending("1", "2026-12-26T13:10:00Z", it) }
+        val queue = FakeQueue(questions)
+        show(queue)
+
+        compose.onNodeWithText("3 soru bekliyor").assertIsDisplayed()
+        repeat(3) {
+            compose.onNodeWithText("Elle etiketle").performClick()
+            queue.items.value = queue.items.value.drop(1)
+        }
+
+        assertEquals(listOf("etiket 7", "etiket 8", "etiket 9"), events)
+    }
+
+    @Test
     fun manualLabelIsDisabledWithoutQuestion() {
         show(FakeQueue(listOf(pending("1", "2026-12-26T13:10:00Z", null))))
 

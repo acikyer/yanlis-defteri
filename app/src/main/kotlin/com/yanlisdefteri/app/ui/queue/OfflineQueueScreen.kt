@@ -89,7 +89,7 @@ private fun PendingList(
 
             else -> {
                 item(key = "count") { PendingCount(state.pending.size) }
-                items(state.pending, key = { it.photoId }) { item ->
+                items(state.pending, key = { it.questionId ?: it.photoId }) { item ->
                     PhotoRow(
                         item = item,
                         title = formatAddedAt(item.addedAt, state.now, state.zone, words),

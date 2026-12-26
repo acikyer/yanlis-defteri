@@ -28,6 +28,8 @@ data class SharedPhotosUiState(
     val sourceName: String? = null,
     val subject: Subject? = null,
     val importing: Boolean = false,
+    /** Ekrandaki fotoğraflar eklendi; ekran kapanana kadar ikinci dokunuş yeni kayıt açmasın. */
+    val imported: Boolean = false,
     val error: ImportError? = null,
     /** Yeni paylaşım gelince bırakılan, okunamayan eski fotoğraf sayısı. */
     val lostUnreadable: Int = 0,
@@ -55,14 +57,15 @@ class SharedPhotosViewModel(
     }
 
     fun onSubjectSelected(subject: Subject?) {
-        if (mutableState.value.importing) return
+        if (mutableState.value.importing || mutableState.value.imported) return
         pending.saveSubject(subject)
         mutableState.update { it.copy(subject = subject) }
     }
 
     fun onImport() {
         val current = mutableState.value
-        if (current.importing || current.uris.isEmpty()) return
+        if (current.importing || current.imported || current.uris.isEmpty()) return
+        pending.saveError(null)
         mutableState.value = current.copy(importing = true, error = null, lostUnreadable = 0)
         // Ekran kapansa da kopyalama yarıda kalmasın diye uygulama kapsamı kullanılır.
         appScope.launch { import(current.uris, current.subject) }
@@ -141,6 +144,7 @@ class SharedPhotosViewModel(
         mutableState.update {
             it.copy(
                 importing = false,
+                imported = true,
                 finished = summary.takeUnless { superseded },
                 skippedUnreadable = if (superseded) summary.unreadableCount else 0,
             )
@@ -148,6 +152,7 @@ class SharedPhotosViewModel(
     }
 
     private fun fail(error: ImportError) {
+        pending.saveError(error)
         mutableState.update { it.copy(importing = false, error = error) }
     }
 }

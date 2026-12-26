@@ -129,9 +129,12 @@ class PdfPagesViewModelTest {
         )
         assertTrue(leftovers().isEmpty())
         assertEquals(PdfImport.Finished(0), model.state.value.import)
+        model.submit()
 
         model.onImportHandled()
+        model.submit()
 
+        assertEquals(1, intake.calls.size)
         assertTrue(
             model.state.value.selected
                 .isEmpty(),

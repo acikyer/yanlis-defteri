@@ -94,7 +94,6 @@ class DataPhotoQueue(
     ): List<QueueItem> {
         val known = current.associateBy { it.photoId }
         return questions
-            .distinctBy { it.photoId }
             .map { question ->
                 known[question.photoId]?.copy(status = QueueStatus.LABEL_PENDING, questionId = question.id, step = null)
                     ?: QueueItem(

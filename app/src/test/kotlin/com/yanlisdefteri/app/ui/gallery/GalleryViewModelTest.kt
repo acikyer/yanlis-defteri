@@ -211,8 +211,12 @@ class GalleryViewModelTest {
         intake.gate?.complete(Unit)
 
         assertEquals(0, model.state.value.finishedUnreadable)
+        model.submit()
 
         model.onImportHandled()
+        model.submit()
+
+        assertEquals(1, intake.calls.size)
 
         assertTrue(
             model.state.value.selection

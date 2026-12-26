@@ -9,6 +9,7 @@ private const val KEY_URIS = "share.uris"
 private const val KEY_SOURCE = "share.source"
 private const val KEY_SUBJECT = "share.subject"
 private const val KEY_REQUEST = "share.request"
+private const val KEY_ERROR = "share.error"
 
 /** Henüz içe aktarılmamış paylaşımı süreç ölümüne karşı saklar. */
 internal class PendingShare(
@@ -22,6 +23,7 @@ internal class PendingShare(
             uris = handle.get<ArrayList<Uri>>(KEY_URIS).orEmpty(),
             sourceName = handle[KEY_SOURCE],
             subject = handle.get<String>(KEY_SUBJECT)?.let(Subject::valueOf),
+            error = handle.get<String>(KEY_ERROR)?.let(ImportError::valueOf),
         )
 
     fun save(state: SharedPhotosUiState) {
@@ -29,13 +31,19 @@ internal class PendingShare(
         handle[KEY_SOURCE] = state.sourceName
         handle[KEY_REQUEST] = UUID.randomUUID().toString()
         saveSubject(state.subject)
+        saveError(state.error)
     }
 
     fun saveSubject(subject: Subject?) {
         handle[KEY_SUBJECT] = subject?.name
     }
 
+    // Süreç ölse de yeni paylaşım eski fotoğraflara ne olacağını bilsin.
+    fun saveError(error: ImportError?) {
+        handle[KEY_ERROR] = error?.name
+    }
+
     fun clear() {
-        listOf(KEY_URIS, KEY_SOURCE, KEY_SUBJECT, KEY_REQUEST).forEach { handle.remove<Any>(it) }
+        listOf(KEY_URIS, KEY_SOURCE, KEY_SUBJECT, KEY_REQUEST, KEY_ERROR).forEach { handle.remove<Any>(it) }
     }
 }

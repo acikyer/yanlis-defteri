@@ -14,7 +14,7 @@ data class QueueItem(
     val status: QueueStatus,
     val image: File?,
     val addedAt: Instant,
-    /** Etiketi bekleyen ilk soru; yalnız [QueueStatus.LABEL_PENDING] için dolu olur. */
+    /** Etiketi bekleyen soru ([PhotoQueue.items] içinde fotoğrafın ilki); yalnız [QueueStatus.LABEL_PENDING] için dolu olur. */
     val questionId: String? = null,
     /** Yalnız [QueueStatus.PROCESSING] için anlamlıdır. */
     val step: QueueStep? = null,
@@ -26,7 +26,7 @@ data class QueueItem(
 interface PhotoQueue {
     val items: Flow<List<QueueItem>>
 
-    /** Etiket bekleyen fotoğraflar; gerçek sıra önceki partilerden kalanları da ekler. */
+    /** Etiket bekleyenler; gerçek sıra soru başına bir öğe verir, önceki partilerden kalanları da ekler. */
     val labelPending: Flow<List<QueueItem>>
         get() = items.map { list -> list.filter { it.status == QueueStatus.LABEL_PENDING } }
 

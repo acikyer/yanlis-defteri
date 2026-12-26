@@ -22,8 +22,10 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +65,70 @@ class SharedPhotosViewModelTest {
         assertEquals(sharedUris(2), state.uris)
         assertEquals("WhatsApp", state.sourceName)
         assertEquals(Subject.SCIENCE, state.subject)
+        assertEquals(ImportError.SAVE_FAILED, state.error)
+    }
+
+    @Test
+    fun aShareAfterAFailureAndRecreationKeepsAllPhotos() {
+        intake.failure = IOException("disk")
+        viewModel().onImport()
+        val later = Uri.parse("content://baska.uygulama/foto/9")
+        val restored = viewModel(inboxWith(SharedContent.Images(listOf(later))))
+
+        assertEquals(sharedUris(2) + later, restored.state.value.uris)
+        assertEquals(ImportError.SAVE_FAILED, restored.state.value.error)
+        assertEquals(sharedUris(2) + later, recreated().state.value.uris)
+    }
+
+    @Test
+    fun theUnreadableWarningSurvivesRecreation() {
+        intake.failure = SecurityException()
+        viewModel().onImport()
+
+        val restored = viewModel(inboxWith(SharedContent.Images(sharedUris(3))))
+
+        assertEquals(2, restored.state.value.lostUnreadable)
+        assertNull(restored.state.value.error)
+        assertNull(recreated().state.value.error)
+    }
+
+    @Test
+    fun aRetryForgetsTheSavedError() {
+        intake.failure = IOException("disk")
+        val viewModel = viewModel()
+        viewModel.onImport()
+        intake.failure = null
+        intake.gate = CompletableDeferred()
+
+        viewModel.onImport()
+
+        assertNull(recreated().state.value.error)
+    }
+
+    @Test
+    fun aSecondTapAfterSuccessAddsNothing() {
+        val viewModel = viewModel()
+        viewModel.onImport()
+
+        viewModel.onImport()
+        viewModel.onImportHandled()
+        viewModel.onImport()
+
+        assertEquals(1, intake.calls.size)
+        assertEquals(sharedUris(2), viewModel.state.value.uris)
+        assertTrue(viewModel.state.value.imported)
+    }
+
+    @Test
+    fun aNewShareAfterSuccessCanBeImported() {
+        val viewModel = viewModel()
+        viewModel.onImport()
+        inbox.offer(SharedContent.Images(sharedUris(3)))
+
+        assertFalse(viewModel.state.value.imported)
+        viewModel.onImport()
+
+        assertEquals(2, intake.calls.size)
     }
 
     @Test

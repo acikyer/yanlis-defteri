@@ -168,7 +168,7 @@ private fun ImportBar(
             text = stringResource(R.string.share_import, state.uris.size),
             onClick = onImport,
             modifier = Modifier.fillMaxWidth(),
-            enabled = !state.importing,
+            enabled = !state.importing && !state.imported,
         )
     }
 }

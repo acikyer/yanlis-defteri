@@ -141,6 +141,17 @@ class QueueScreenTest {
     }
 
     @Test
+    fun offlineStripCountsEveryQuestionOfOnePhoto() {
+        connectivity.online.value = false
+        val queue = queue(QueueStatus.LABEL_PENDING)
+        queue.waiting = listOf("7", "8", "9").map { queueItem("1", QueueStatus.LABEL_PENDING, questionId = it) }
+
+        show(queue)
+
+        compose.onNodeWithText("İnternet yok, 3 soru etiket bekliyor").assertIsDisplayed()
+    }
+
+    @Test
     fun earlierProblemsStayListedWithoutChangingTheProgress() {
         val queue = queue(QueueStatus.READY)
         queue.items.value += queueItem("eski", QueueStatus.FAILED).copy(earlier = true)

@@ -29,7 +29,7 @@ data class QueueUiState(
     val retryFailed: Boolean = false,
     /** Çekilmiş ama sıraya yazılamamış fotoğraflar. */
     val unsavedCount: Int = 0,
-    /** Önceki partilerden kalanlar dahil etiket bekleyen fotoğraflar. */
+    /** Önceki partilerden kalanlar dahil etiket bekleyen soru sayısı. */
     val labelPendingCount: Int = 0,
 ) {
     private val batch: List<QueueItem> get() = items.filterNot { it.earlier }
