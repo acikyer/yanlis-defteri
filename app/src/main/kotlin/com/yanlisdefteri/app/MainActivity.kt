@@ -24,11 +24,14 @@ import com.yanlisdefteri.app.ui.navigation.TopicsSources
 import com.yanlisdefteri.app.ui.navigation.outputGraph
 import com.yanlisdefteri.app.ui.navigation.topicsDestinations
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
-import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.app.ui.theme.ThemedApp
+import com.yanlisdefteri.app.widget.OpenCameraEffect
+import com.yanlisdefteri.app.widget.asksForCamera
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var reviewRequested by mutableStateOf(false)
+    private var cameraRequested by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,13 +39,14 @@ class MainActivity : ComponentActivity() {
         val app = application as YanlisDefteriApplication
         val container = app.container
         reviewRequested = savedInstanceState == null && intent.asksForReview()
+        cameraRequested = savedInstanceState == null && intent.asksForCamera()
         lifecycleScope.launch { syncReviewReminder(app, app) }
         val homeSource = DataHomeSource(container.data, container.curriculum, container.clock)
         val notebookSource = DataNotebookSource(container.data, container.curriculum)
         val examSource = DataExamSource(container.data, container.curriculum)
         val topicsSources = TopicsSources(container.curriculum, container.data.questions.observeEntries())
         setContent {
-            YanlisDefteriTheme {
+            ThemedApp(container.themePreference) {
                 val navController = rememberNavController()
                 AppNavHost(homeSource, notebookSource, container.clock, navController = navController) { controller ->
                     dataReviewGraph(app, app, container.clock, { controller.popBackStack<HomeRoute>(inclusive = false) }) {
@@ -50,9 +54,11 @@ class MainActivity : ComponentActivity() {
                     }
                     appExamGraph(controller, examSource)
                     topicsDestinations(controller, topicsSources)
+                    settingsDestinations(controller, app)
                     outputGraph(controller, container.paper, container.scannedQuestions) { printPaper(this@MainActivity, it) }
                 }
                 OpenReviewEffect(navController, reviewRequested) { reviewRequested = false }
+                OpenCameraEffect(navController, cameraRequested) { cameraRequested = false }
             }
         }
     }
@@ -60,5 +66,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.asksForReview()) reviewRequested = true
+        if (intent.asksForCamera()) cameraRequested = true
     }
 }

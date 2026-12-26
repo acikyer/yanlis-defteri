@@ -11,6 +11,7 @@ import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +25,10 @@ class MainActivityTest {
 
     private fun waitFor(text: String) =
         compose.waitUntil(WAIT_MS) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    // Ana ekran tema tercihi diskten okununca çizilir.
+    @Before
+    fun waitForHome() = waitFor("İlk yanlışını ekle")
 
     @Test
     fun launchOpensWelcomeHomeWithBottomBar() {
