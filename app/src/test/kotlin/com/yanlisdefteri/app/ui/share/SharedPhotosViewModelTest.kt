@@ -1,0 +1,100 @@
+package com.yanlisdefteri.app.ui.share
+
+import android.database.sqlite.SQLiteFullException
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.share.SharedContent
+import com.yanlisdefteri.app.testing.FakeIntake
+import com.yanlisdefteri.app.testing.inboxWith
+import com.yanlisdefteri.app.testing.offer
+import com.yanlisdefteri.app.testing.sharedUris
+import com.yanlisdefteri.core.model.Subject
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
+class SharedPhotosViewModelTest {
+    private val inbox = inboxWith(SharedContent.Images(sharedUris(2)))
+    private val intake = FakeIntake()
+
+    @Before
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel() = SharedPhotosViewModel(inbox, intake, CoroutineScope(Dispatchers.Main))
+
+    @Test
+    fun takingContentConsumesItAndNewShareResetsChoice() {
+        val viewModel = viewModel()
+        assertNull(inbox.content.value)
+        viewModel.onSubjectSelected(Subject.SCIENCE)
+
+        inbox.offer(SharedContent.Images(sharedUris(3)))
+
+        assertEquals(3, viewModel.state.value.uris.size)
+        assertNull(viewModel.state.value.subject)
+    }
+
+    @Test
+    fun shareArrivingDuringImportIsShownInsteadOfLeaving() {
+        intake.gate = CompletableDeferred()
+        val viewModel = viewModel()
+        viewModel.onImport()
+
+        inbox.offer(SharedContent.Images(sharedUris(3)))
+        assertEquals(2, viewModel.state.value.uris.size)
+        intake.gate?.complete(Unit)
+
+        assertEquals(3, viewModel.state.value.uris.size)
+        assertNull(viewModel.state.value.finished)
+    }
+
+    @Test
+    fun databaseFailureIsReported() {
+        intake.error = SQLiteFullException()
+        val viewModel = viewModel()
+
+        viewModel.onImport()
+
+        assertEquals(ImportError.SAVE_FAILED, viewModel.state.value.error)
+    }
+
+    @Test
+    fun lostPermissionIsReportedAsUnreadable() {
+        intake.error = SecurityException()
+        val viewModel = viewModel()
+
+        viewModel.onImport()
+
+        assertEquals(ImportError.ALL_UNREADABLE, viewModel.state.value.error)
+    }
+
+    @Test
+    fun handledResultIsNotRepeated() {
+        val viewModel = viewModel()
+        viewModel.onImport()
+        assertEquals(
+            2,
+            viewModel.state.value.finished
+                ?.photoIds
+                ?.size,
+        )
+
+        viewModel.onImportHandled()
+
+        assertNull(viewModel.state.value.finished)
+    }
+}
