@@ -14,12 +14,14 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowContentResolver
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -77,6 +79,65 @@ class ReportExporterTest {
             expectIOException { exporter.save(target, fixtureToday) { throw IOException("Karne okunamadı") } }
 
             assertEquals(listOf(target), provider.deleted)
+        }
+
+    private fun provider(): DeletingProvider =
+        DeletingProvider().also { ShadowContentResolver.registerProviderInternal("ornek.test", it) }
+
+    @Test
+    fun failureBeforeWritingKeepsAnExistingDocument() =
+        runTest {
+            val target = Uri.parse("content://ornek.test/belge/4")
+            val provider = provider().apply { size = 1_000L }
+
+            expectIOException { exporter.save(target, fixtureToday) { throw IOException("Karne okunamadı") } }
+
+            assertEquals(emptyList<Uri>(), provider.deleted)
+        }
+
+    @Test
+    fun documentOfUnknownStateIsNotDeleted() =
+        runTest {
+            val target = Uri.parse("content://ornek.test/belge/5")
+            val provider = provider().apply { failQuery = true }
+
+            expectIOException { exporter.save(target, fixtureToday) { throw IOException("Karne okunamadı") } }
+
+            assertEquals(emptyList<Uri>(), provider.deleted)
+        }
+
+    @Test
+    fun documentIsNotOpenedBeforeThePdfIsReady() =
+        runTest {
+            val file = File(context.cacheDir, "dolu.pdf").apply { writeText("eski") }
+            val failing = PdfReportExporter(context, Dispatchers.Unconfined) { _, _, _ -> throw IOException("Çizilemedi") }
+
+            expectIOException { failing.save(Uri.fromFile(file), fixtureToday) { weeklyReport() } }
+
+            assertEquals("eski", file.readText())
+        }
+
+    @Test
+    fun saveReturnsTheDocumentName() =
+        runTest {
+            val target = Uri.parse("content://ornek.test/belge/6")
+            provider().displayName = "karne (1).pdf"
+            shadowOf(context.contentResolver).registerOutputStream(target, ByteArrayOutputStream())
+
+            assertEquals("karne (1).pdf", exporter.save(target, fixtureToday) { weeklyReport() })
+        }
+
+    @Test
+    fun nameQueryFailureDoesNotFailTheSave() =
+        runTest {
+            val target = Uri.parse("content://ornek.test/belge/7")
+            val provider = provider().apply { failQuery = true }
+            val written = ByteArrayOutputStream()
+            shadowOf(context.contentResolver).registerOutputStream(target, written)
+
+            assertNull(exporter.save(target, fixtureToday) { weeklyReport() })
+            assertArrayEquals(bytes, written.toByteArray())
+            assertEquals(emptyList<Uri>(), provider.deleted)
         }
 
     @Test

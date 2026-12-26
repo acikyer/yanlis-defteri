@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.settings
 
 import android.net.Uri
+import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.settings.BackupError
 import com.yanlisdefteri.app.settings.BackupResult
@@ -9,11 +10,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +36,9 @@ class BackupViewModelTest {
     private val first = Uri.parse("content://ornek.test/1")
     private val second = Uri.parse("content://ornek.test/2")
 
+    private fun backupModel(): BackupViewModel =
+        BackupViewModel(BackupController(gateway, CoroutineScope(dispatcher)), gateway.lastBackup)
+
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
 
@@ -39,7 +47,7 @@ class BackupViewModelTest {
 
     @Test
     fun createReportsProgressThenSuccess() {
-        val model = BackupViewModel(gateway)
+        val model = backupModel()
         val gate = CompletableDeferred<Unit>().also { gateway.gate = it }
 
         model.create(first)
@@ -54,7 +62,7 @@ class BackupViewModelTest {
 
     @Test
     fun everyErrorReachesTheStateForBothOperations() {
-        val model = BackupViewModel(gateway)
+        val model = backupModel()
         BackupError.entries.forEach { error ->
             gateway.result = BackupResult.Failure(error)
             model.create(first)
@@ -67,7 +75,7 @@ class BackupViewModelTest {
 
     @Test
     fun restoreNeedsConfirmationAndDismissingDoesNothing() {
-        val model = BackupViewModel(gateway)
+        val model = backupModel()
 
         model.confirmRestore()
         model.askRestore(first)
@@ -83,7 +91,7 @@ class BackupViewModelTest {
 
     @Test
     fun cancellingBackupStopsItAndIgnoresLateProgress() {
-        val model = BackupViewModel(gateway)
+        val model = backupModel()
         gateway.gate = CompletableDeferred()
         model.create(first)
         val staleProgress = gateway.progress
@@ -99,8 +107,48 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun cancelledBackupBlocksNewWorkUntilCleanupEnds() {
+        val model = backupModel()
+        gateway.gate = CompletableDeferred()
+        val cleanup = CompletableDeferred<Unit>().also { gateway.cleanup = it }
+        model.create(first)
+
+        model.cancel()
+
+        assertEquals(BackupUiState.Cancelling, model.state.value)
+        model.create(second)
+        model.askRestore(second)
+        model.dismiss()
+        assertEquals(BackupUiState.Cancelling, model.state.value)
+        assertEquals(listOf(first), gateway.created)
+
+        cleanup.complete(Unit)
+
+        assertEquals(BackupUiState.Idle, model.state.value)
+    }
+
+    @Test
+    fun workAndUnseenResultOutliveTheScreen() {
+        val controller = BackupController(gateway, CoroutineScope(dispatcher))
+        val gate = CompletableDeferred<Unit>().also { gateway.gate = it }
+        val owner = ViewModelStore()
+        BackupViewModel(controller, gateway.lastBackup).also { owner.put("b", it) }.apply {
+            askRestore(first)
+            confirmRestore()
+        }
+
+        owner.clear()
+        val reopened = BackupViewModel(controller, gateway.lastBackup)
+
+        assertEquals(BackupUiState.Running(BackupOperation.RESTORE), reopened.state.value)
+        assertEquals(0, gateway.cancelled)
+        gate.complete(Unit)
+        assertEquals(BackupUiState.Succeeded(BackupOperation.RESTORE), reopened.state.value)
+    }
+
+    @Test
     fun runningRestoreCannotBeCancelledDismissedOrReplaced() {
-        val model = BackupViewModel(gateway)
+        val model = backupModel()
         gateway.gate = CompletableDeferred()
         model.askRestore(first)
         model.confirmRestore()
@@ -118,18 +166,33 @@ class BackupViewModelTest {
     @Test
     fun lastBackupFollowsGateway() =
         runTest(dispatcher) {
-            val model = BackupViewModel(gateway)
+            val model = backupModel()
+            assertEquals(LastBackup.Unknown, model.lastBackup.value)
             val job = launch { model.lastBackup.collect {} }
             gateway.lastBackup.value = LocalDate.of(2026, 12, 20)
 
-            assertEquals(LocalDate.of(2026, 12, 20), model.lastBackup.value)
+            assertEquals(LastBackup.Known(LocalDate.of(2026, 12, 20)), model.lastBackup.value)
             job.cancel()
         }
 
     @Test
+    fun themeWritesKeepTheUsersOrderOnAMultiThreadedScope() {
+        val preference = FakeThemePreference()
+        preference.writeDelay = { if (it == ThemeMode.DARK) 200L else 0L }
+        val job = SupervisorJob()
+        val model = AppearanceViewModel(preference, WriteQueue(CoroutineScope(Dispatchers.Default + job)))
+
+        model.select(ThemeMode.DARK)
+        model.select(ThemeMode.LIGHT)
+        runBlocking { withTimeout(5_000) { while (job.children.any()) delay(10) } }
+
+        assertEquals(ThemeMode.LIGHT, preference.mode.value)
+    }
+
+    @Test
     fun appearanceSavesChoiceAndReportsFailure() {
         val preference = FakeThemePreference()
-        val model = AppearanceViewModel(preference, CoroutineScope(dispatcher))
+        val model = AppearanceViewModel(preference, WriteQueue(CoroutineScope(dispatcher)))
 
         model.select(ThemeMode.DARK)
         assertEquals(ThemeMode.DARK, preference.mode.value)

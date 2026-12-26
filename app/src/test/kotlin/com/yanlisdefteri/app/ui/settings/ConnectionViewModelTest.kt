@@ -9,6 +9,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -42,7 +44,7 @@ class ConnectionViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel(): ConnectionViewModel =
-        ConnectionViewModel(store, tester, CoroutineScope(dispatcher)).also { runCurrent() }
+        ConnectionViewModel(store, tester, WriteQueue(CoroutineScope(dispatcher))).also { runCurrent() }
 
     private fun run(body: suspend TestScope.() -> Unit) = runTest(dispatcher) { body() }
 
@@ -128,7 +130,7 @@ class ConnectionViewModelTest {
     @Test
     fun editsBeforeLoadingAreIgnored() =
         run {
-            val model = ConnectionViewModel(store, tester, CoroutineScope(dispatcher))
+            val model = ConnectionViewModel(store, tester, WriteQueue(CoroutineScope(dispatcher)))
             model.onModelChange("erken")
             advanceUntilIdle()
 
@@ -137,15 +139,83 @@ class ConnectionViewModelTest {
         }
 
     @Test
-    fun loadFailureIsShownAndFieldsStayUsable() =
+    fun loadFailureLocksFieldsAndNeverOverwritesStoredValues() =
         run {
             store.failLoad = true
             val model = viewModel()
 
             assertEquals(StorageError.LOAD, model.state.value.storageError)
+            assertFalse(model.state.value.loaded)
             model.onModelChange("m")
+            model.test()
+            model.flush()
             advanceUntilIdle()
-            assertEquals("m", store.data.value.model)
+            assertTrue(store.saves.isEmpty())
+            assertTrue(tester.tested.isEmpty())
+            assertEquals(Stored, store.data.value)
+
+            store.failLoad = false
+            model.reload()
+            advanceUntilIdle()
+            assertEquals(Stored, model.state.value.settings())
+            assertNull(model.state.value.storageError)
+        }
+
+    @Test
+    fun writeFailingDuringReloadDoesNotLeadToBlankWrite() =
+        run {
+            val model = viewModel()
+            val gate = CompletableDeferred<Unit>()
+            store.saveGate = gate
+            store.failSave = true
+            model.onModelChange("m")
+            model.flush()
+            runCurrent()
+
+            store.failLoad = true
+            model.reload()
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+            store.failSave = false
+            model.flush()
+            advanceUntilIdle()
+
+            assertTrue(store.saves.isEmpty())
+            assertEquals(Stored, store.data.value)
+            assertEquals(StorageError.LOAD, model.state.value.storageError)
+        }
+
+    @Test
+    fun backgroundSaveResultIsAppliedOnlyOnMain() =
+        run {
+            val model = ConnectionViewModel(store, tester, WriteQueue(CoroutineScope(Dispatchers.Default)))
+            runCurrent()
+            store.failSave = true
+            model.onModelChange("m")
+
+            runBlocking { model.flush()?.join() }
+
+            assertNull(model.state.value.storageError)
+            runCurrent()
+            assertEquals(StorageError.SAVE, model.state.value.storageError)
+        }
+
+    @Test
+    fun writesKeepTheUsersOrderOnAMultiThreadedScope() =
+        run {
+            val model = ConnectionViewModel(store, tester, WriteQueue(CoroutineScope(Dispatchers.Default)))
+            runCurrent()
+            val typed = List(200) { "model-$it" }
+
+            var last: Job? = null
+            typed.forEach {
+                model.onModelChange(it)
+                last = model.flush()
+            }
+            runBlocking { last?.join() }
+
+            assertEquals(typed, store.saves.map { it.model })
         }
 
     @Test

@@ -49,6 +49,14 @@ internal fun ConnectionSection(
                 color = AppTheme.colors.danger,
             )
         }
+        if (state.storageError == StorageError.LOAD) {
+            AppButton(
+                stringResource(R.string.settings_reload),
+                actions.onReload,
+                Modifier.padding(bottom = 10.dp),
+                ButtonKind.TONAL,
+            )
+        }
         Text(
             stringResource(R.string.settings_privacy),
             Modifier.padding(bottom = 14.dp),
@@ -70,6 +78,7 @@ private fun ConnectionFields(
             stringResource(R.string.settings_api_url),
             keyboardOptions = fieldKeyboard(KeyboardType.Uri),
             errorText = if (state.urlInvalid) stringResource(R.string.settings_url_invalid) else null,
+            enabled = state.loaded,
         )
         AppTextField(
             state.apiKey,
@@ -77,12 +86,14 @@ private fun ConnectionFields(
             stringResource(R.string.settings_api_key),
             keyboardOptions = fieldKeyboard(KeyboardType.Password),
             visualTransformation = PasswordVisualTransformation(),
+            enabled = state.loaded,
         )
         AppTextField(
             state.model,
             actions.onModelChange,
             stringResource(R.string.settings_model),
             keyboardOptions = fieldKeyboard(KeyboardType.Ascii, ImeAction.Done),
+            enabled = state.loaded,
         )
     }
 }

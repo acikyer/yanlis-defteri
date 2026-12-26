@@ -16,6 +16,7 @@
     <string name="settings_error_server">Sunucu hata verdi. Biraz sonra yeniden dene.</string>
     <string name="settings_error_response">Sunucudan beklenmeyen bir cevap geldi. Adresi kontrol et.</string>
     <string name="settings_load_failed">Kayıtlı bağlantı bilgileri okunamadı.</string>
+    <string name="settings_reload">Yeniden dene</string>
     <string name="settings_save_failed">Bağlantı bilgileri kaydedilemedi.</string>
     <string name="settings_privacy">Bu bilgiler yalnızca bu telefonda şifreli durur.</string>
     <string name="settings_appearance">Görünüm</string>
@@ -41,6 +42,11 @@
     <string name="backup_restoring">Geri yükleniyor</string>
     <string name="backup_restoring_hint">Bitene kadar bekle, iptal edilemez.</string>
     <string name="backup_cancel">İptal</string>
+    <string name="backup_creating_progress">Yedek alma ilerlemesi</string>
+    <string name="backup_restoring_progress">Geri yükleme ilerlemesi</string>
+    <string name="backup_cancelling">İptal ediliyor</string>
+    <string name="backup_cancelling_hint">Yarım kalan yedek temizleniyor.</string>
+    <string name="backup_no_file_app">Dosya seçecek bir uygulama bulunamadı.</string>
     <string name="backup_created_title">Yedek alındı</string>
     <string name="backup_created_message">Defterin seçtiğin dosyaya kaydedildi. API anahtarı yedekte bulunmaz.</string>
     <string name="backup_restored_title">Geri yüklendi</string>

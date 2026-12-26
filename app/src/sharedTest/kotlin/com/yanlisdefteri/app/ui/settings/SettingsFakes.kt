@@ -10,6 +10,9 @@ import com.yanlisdefteri.app.settings.ConnectionTester
 import com.yanlisdefteri.app.settings.ThemeMode
 import com.yanlisdefteri.app.settings.ThemePreference
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import java.io.IOException
@@ -26,6 +29,8 @@ class FakeConnectionStore(
     val saves = mutableListOf<ConnectionSettings>()
     var failLoad = false
     var failSave = false
+    var saveGate: CompletableDeferred<Unit>? = null
+    var saveDelay: (ConnectionSettings) -> Long = { 0L }
 
     override val settings =
         flow {
@@ -34,6 +39,8 @@ class FakeConnectionStore(
         }
 
     override suspend fun save(settings: ConnectionSettings) {
+        saveGate?.await()
+        delay(saveDelay(settings))
         if (failSave) throw IOException("yazılamadı")
         saves += settings
         data.value = settings
@@ -63,8 +70,10 @@ class FakeThemePreference(
 ) : ThemePreference {
     override val mode = MutableStateFlow(initial)
     var fail = false
+    var writeDelay: (ThemeMode) -> Long = { 0L }
 
     override suspend fun setMode(mode: ThemeMode) {
+        delay(writeDelay(mode))
         if (fail) throw IOException("yazılamadı")
         this.mode.value = mode
     }
@@ -79,6 +88,7 @@ class FakeBackupGateway(
     var gate: CompletableDeferred<Unit>? = null
     var progress: ((Float) -> Unit)? = null
     var cancelled = 0
+    var cleanup: CompletableDeferred<Unit>? = null
 
     override suspend fun create(
         target: Uri,
@@ -102,6 +112,7 @@ class FakeBackupGateway(
             gate?.await()
         } finally {
             if (gate?.isCompleted == false) cancelled++
+            withContext(NonCancellable) { cleanup?.await() }
         }
         return result
     }

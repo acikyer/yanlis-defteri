@@ -41,15 +41,17 @@ class ReportNavigationTest {
         val saved = mutableListOf<Pair<LocalDate, Uri>>()
         var failure: Exception? = null
         var gate: CompletableDeferred<Unit>? = null
+        var name: String? = "haftalik-karne-2026-12-14.pdf"
 
         override suspend fun save(
             target: Uri,
             today: LocalDate,
             report: suspend () -> WeeklyReport,
-        ) {
+        ): String? {
             gate?.await()
             failure?.let { throw it }
             saved += report().weekStart to target
+            return name
         }
 
         override suspend fun shareIntent(
@@ -143,8 +145,19 @@ class ReportNavigationTest {
         compose.onNodeWithText("Karneyi PDF yap").performClick()
         pickDocument(target)
 
-        compose.onNodeWithText("PDF kaydedildi.").assertExists()
+        compose.onNodeWithText("haftalik-karne-2026-12-14.pdf kaydedildi.").assertExists()
         assertEquals(listOf(LocalDate.of(2026, 12, 14) to target), exporter.saved)
+    }
+
+    @Test
+    fun unknownDocumentNameFallsBackToTheGeneralText() {
+        start()
+        exporter.name = null
+
+        compose.onNodeWithText("Karneyi PDF yap").performClick()
+        pickDocument(Uri.parse("content://ornek.test/belge/1"))
+
+        compose.onNodeWithText("PDF kaydedildi.").assertExists()
     }
 
     @Test
@@ -155,7 +168,7 @@ class ReportNavigationTest {
         pickDocument(null)
 
         assertEquals(emptyList<Pair<LocalDate, Uri>>(), exporter.saved)
-        compose.onNodeWithText("PDF kaydedildi.").assertDoesNotExist()
+        compose.onNodeWithText("kaydedildi.", substring = true).assertDoesNotExist()
     }
 
     @Test

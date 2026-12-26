@@ -7,7 +7,6 @@ import com.yanlisdefteri.app.settings.ConnectionSettings
 import com.yanlisdefteri.app.settings.ConnectionStore
 import com.yanlisdefteri.app.settings.ConnectionTestResult
 import com.yanlisdefteri.app.settings.ConnectionTester
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -17,25 +16,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
 internal const val SAVE_DELAY_MILLIS = 600L
 private const val TAG = "ConnectionSettings"
 
-/** [saveScope] ekrandan uzun yaşar; böylece son yazma ekran kapanınca yarıda kalmaz. */
+/** [writes] ekrandan uzun yaşar; böylece son yazma ekran kapanınca yarıda kalmaz. */
 class ConnectionViewModel(
     private val store: ConnectionStore,
     private val tester: ConnectionTester,
-    private val saveScope: CoroutineScope,
+    private val writes: WriteQueue,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ConnectionUiState())
     val state: StateFlow<ConnectionUiState> = mutableState.asStateFlow()
 
-    private val writeLock = Mutex()
     private var savedUrl = ""
     private var dirty = false
+
+    // Yeniden okumadan önceki bir yazmanın sonucu yeni alanlara uygulanmasın.
+    private var generation = 0
     private var loadJob: Job? = null
     private var delayJob: Job? = null
     private var saveJob: Job? = null
@@ -51,6 +50,7 @@ class ConnectionViewModel(
         delayJob?.cancel()
         testJob?.cancel()
         dirty = false
+        generation++
         mutableState.value = ConnectionUiState()
         loadJob =
             viewModelScope.launch {
@@ -61,8 +61,8 @@ class ConnectionViewModel(
                         ConnectionUiState(settings.apiUrl, settings.apiKey, settings.model, loaded = true)
                 } catch (error: IOException) {
                     Log.w(TAG, "Bağlantı ayarları okunamadı", error)
-                    savedUrl = ""
-                    mutableState.value = ConnectionUiState(loaded = true, storageError = StorageError.LOAD)
+                    // Yüklenmiş sayılmaz: boş alanlar kayıtlı değerlerin üstüne yazılmasın.
+                    mutableState.value = ConnectionUiState(storageError = StorageError.LOAD)
                 }
             }
     }
@@ -91,26 +91,34 @@ class ConnectionViewModel(
     /** Bekleyen değişikliği hemen yazar. */
     fun flush(): Job? {
         delayJob?.cancel()
-        if (!dirty) return saveJob
-        dirty = false
         val current = mutableState.value
+        if (!dirty || !current.loaded) return saveJob
+        dirty = false
         val typed = current.settings()
         val url = if (current.urlInvalid) savedUrl else typed.apiUrl
         savedUrl = url
-        saveJob = saveScope.launch { write(typed.copy(apiUrl = url)) }
+        val written = generation
+        saveJob = writes.submit { write(typed.copy(apiUrl = url), written) }
         return saveJob
     }
 
-    private suspend fun write(settings: ConnectionSettings) {
-        writeLock.withLock {
+    private suspend fun write(
+        settings: ConnectionSettings,
+        written: Int,
+    ) {
+        val saved =
             try {
                 store.save(settings)
-                mutableState.update { it.copy(storageError = null) }
+                true
             } catch (error: IOException) {
                 Log.w(TAG, "Bağlantı ayarları yazılamadı", error)
-                dirty = true
-                mutableState.update { it.copy(storageError = StorageError.SAVE) }
+                false
             }
+        // dirty yalnız ana iş parçacığında değişir; kuyruk ana iş parçacığını beklemez.
+        viewModelScope.launch {
+            if (written != generation) return@launch
+            if (!saved) dirty = true
+            mutableState.update { it.copy(storageError = if (saved) null else StorageError.SAVE) }
         }
     }
 

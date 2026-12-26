@@ -3,7 +3,9 @@ package com.yanlisdefteri.app.ui.settings
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,12 +44,22 @@ class BackupDialogsTest {
         }
 
         compose.onNodeWithText("Yedek alınıyor").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Yedek alma ilerlemesi").assertExists()
         compose.onNodeWithText("İptal").performClick()
         state.value = BackupUiState.Running(BackupOperation.RESTORE)
 
         compose.onNodeWithText("Geri yükleniyor").assertIsDisplayed()
         compose.onNodeWithText("İptal").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Geri yükleme ilerlemesi").assertExists()
         assertEquals(listOf("cancel"), calls)
+    }
+
+    @Test
+    fun cancellingSaysSoAndOffersNothingToPress() {
+        showDialog(BackupUiState.Cancelling)
+
+        compose.onNodeWithText("İptal ediliyor").assertIsDisplayed()
+        compose.onNode(hasClickAction()).assertDoesNotExist()
     }
 
     @Test

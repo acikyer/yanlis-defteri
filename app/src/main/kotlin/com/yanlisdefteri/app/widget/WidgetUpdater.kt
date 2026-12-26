@@ -52,14 +52,25 @@ private fun sizedViews(
     id: Int,
 ): RemoteViews {
     val wideMinWidth = wideMinWidthDp(context)
+    val tallMinHeight = tallMinHeightDp(context)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         return RemoteViews(
             mapOf(
-                SizeF(1f, 1f) to widgetViews(context, state, compact = true),
-                SizeF(wideMinWidth.toFloat(), 1f) to widgetViews(context, state, compact = false),
+                SizeF(1f, 1f) to widgetViews(context, state, WidgetSize.COMPACT),
+                SizeF(wideMinWidth.toFloat(), 1f) to widgetViews(context, state, WidgetSize.LOW),
+                SizeF(wideMinWidth.toFloat(), tallMinHeight.toFloat()) to widgetViews(context, state, WidgetSize.TALL),
             ),
         )
     }
-    val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-    return widgetViews(context, state, compact = width in 1 until wideMinWidth)
+    // En küçük ölçüler alınır: yön ne olursa olsun yazı taşmasın.
+    val options = manager.getAppWidgetOptions(id)
+    val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+    val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+    val size =
+        when {
+            width in 1 until wideMinWidth -> WidgetSize.COMPACT
+            height >= tallMinHeight -> WidgetSize.TALL
+            else -> WidgetSize.LOW
+        }
+    return widgetViews(context, state, size)
 }

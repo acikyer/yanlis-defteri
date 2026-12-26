@@ -120,7 +120,7 @@ private fun ExportBar(
         val message = if (export.busy) R.string.report_working else export.message
         if (message != null) {
             Text(
-                text = stringResource(message),
+                text = export.fileName?.let { stringResource(message, it) } ?: stringResource(message),
                 style = AppTheme.typography.bodyMedium,
                 color = AppTheme.colors.muted,
                 textAlign = TextAlign.Center,

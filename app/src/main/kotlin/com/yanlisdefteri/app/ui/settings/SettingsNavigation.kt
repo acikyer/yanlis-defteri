@@ -1,11 +1,16 @@
 package com.yanlisdefteri.app.ui.settings
 
+import android.content.ActivityNotFoundException
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -28,14 +33,19 @@ import java.time.LocalDate
 
 private val RestoreTypes = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
 
+/** Uygulamada tek örnek olmalı: yazma sırası ve süren yedek işi bunda yaşar. */
 class SettingsDependencies(
     val connectionStore: ConnectionStore,
     val connectionTester: ConnectionTester,
     val themePreference: ThemePreference,
     val backupGateway: BackupGateway,
-    val saveScope: CoroutineScope,
+    saveScope: CoroutineScope,
     val clock: Clock = Clock.systemDefaultZone(),
-)
+) {
+    internal val connectionWrites = WriteQueue(saveScope)
+    internal val themeWrites = WriteQueue(saveScope)
+    val backupController = BackupController(backupGateway, saveScope)
+}
 
 /** Başka ekranlara giden satırlar. */
 class SettingsLinks(
@@ -67,7 +77,7 @@ internal fun SettingsDestination(
                         ConnectionViewModel(
                             dependencies.connectionStore,
                             dependencies.connectionTester,
-                            dependencies.saveScope,
+                            dependencies.connectionWrites,
                         )
                     }
                 },
@@ -76,12 +86,17 @@ internal fun SettingsDestination(
         viewModel<AppearanceViewModel>(
             factory =
                 viewModelFactory {
-                    initializer { AppearanceViewModel(dependencies.themePreference, dependencies.saveScope) }
+                    initializer { AppearanceViewModel(dependencies.themePreference, dependencies.themeWrites) }
                 },
         )
     val backup =
         viewModel<BackupViewModel>(
-            factory = viewModelFactory { initializer { BackupViewModel(dependencies.backupGateway) } },
+            factory =
+                viewModelFactory {
+                    initializer {
+                        BackupViewModel(dependencies.backupController, dependencies.backupGateway.lastBackup)
+                    }
+                },
         )
     SettingsContent(connection, appearance, backup, dependencies.clock, links, subtitles)
 }
@@ -108,6 +123,7 @@ private fun SettingsContent(
     val restored = backupState == BackupUiState.Succeeded(BackupOperation.RESTORE)
     LaunchedEffect(restored) { if (restored) connection.reload() }
 
+    var fileAppMissing by rememberSaveable { mutableStateOf(false) }
     val create =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
             if (uri != null) backup.create(uri)
@@ -118,8 +134,30 @@ private fun SettingsContent(
         }
     val fileName = stringResource(R.string.backup_file_name, LocalDate.now(clock).toString())
 
+    // Seçici açacak uygulama olmayan cihazda çökmek yerine söylenir.
+    fun pickFile(launch: () -> Unit) {
+        connection.flush()
+        fileAppMissing =
+            try {
+                launch()
+                false
+            } catch (error: ActivityNotFoundException) {
+                Log.w("Settings", "Dosya seçici açılamadı", error)
+                true
+            }
+    }
+
     SettingsScreen(
-        state = SettingsUiState(connectionState, theme, themeSaveFailed, lastBackup, subtitles),
+        state =
+            SettingsUiState(
+                connectionState,
+                theme,
+                themeSaveFailed,
+                lastBackup,
+                subtitles,
+                today = LocalDate.now(clock),
+                fileAppMissing = fileAppMissing,
+            ),
         actions =
             SettingsActions(
                 onBack = links.onBack,
@@ -131,14 +169,9 @@ private fun SettingsContent(
                 onOpenLayout = links.onOpenLayout,
                 onOpenGoal = links.onOpenGoal,
                 onOpenReports = links.onOpenReports,
-                onBackup = {
-                    connection.flush()
-                    create.launch(fileName)
-                },
-                onRestore = {
-                    connection.flush()
-                    open.launch(RestoreTypes)
-                },
+                onBackup = { pickFile { create.launch(fileName) } },
+                onRestore = { pickFile { open.launch(RestoreTypes) } },
+                onReload = connection::reload,
             ),
     )
     BackupDialogs(backupState, backup::confirmRestore, backup::cancel, backup::dismiss)

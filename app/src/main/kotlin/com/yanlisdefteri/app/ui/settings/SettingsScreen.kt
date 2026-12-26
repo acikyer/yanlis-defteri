@@ -37,10 +37,13 @@ data class SettingsSubtitles(
 
 data class SettingsUiState(
     val connection: ConnectionUiState,
-    val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** Okunana kadar null: hiçbir seçenek seçili görünmez. */
+    val theme: ThemeMode? = null,
     val themeSaveFailed: Boolean = false,
-    val lastBackup: LocalDate? = null,
+    val lastBackup: LastBackup = LastBackup.Unknown,
     val subtitles: SettingsSubtitles = SettingsSubtitles(),
+    val today: LocalDate = LocalDate.now(),
+    val fileAppMissing: Boolean = false,
 )
 
 data class SettingsActions(
@@ -55,6 +58,7 @@ data class SettingsActions(
     val onOpenReports: () -> Unit,
     val onBackup: () -> Unit,
     val onRestore: () -> Unit,
+    val onReload: () -> Unit,
 )
 
 @Composable
@@ -98,7 +102,7 @@ private fun AppearanceSection(
                     stringResource(R.string.settings_theme_light),
                     stringResource(R.string.settings_theme_dark),
                 ),
-            selectedIndex = state.theme.ordinal,
+            selectedIndex = state.theme?.ordinal ?: -1,
             onSelect = { onSelect(ThemeMode.entries[it]) },
             modifier = Modifier.padding(top = 10.dp),
         )
@@ -118,9 +122,7 @@ private fun SettingRows(
     state: SettingsUiState,
     actions: SettingsActions,
 ) {
-    val backupText =
-        state.lastBackup?.let { stringResource(R.string.backup_last, formatDay(it)) }
-            ?: stringResource(R.string.backup_never)
+    val backupText = backupSubtitle(state.lastBackup, state.today)
     Column(Modifier.fillMaxWidth().topLine(AppTheme.colors.line).padding(bottom = 16.dp)) {
         SettingRow(
             AppIcons.Page,
@@ -147,8 +149,37 @@ private fun SettingRows(
             actions.onRestore,
             subtitle = stringResource(R.string.backup_choose_file),
         )
+        if (state.fileAppMissing) {
+            Text(
+                stringResource(R.string.backup_no_file_app),
+                Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.danger,
+            )
+        }
     }
 }
 
-private fun formatDay(date: LocalDate): String =
-    date.format(DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("tr-TR")))
+@Composable
+private fun backupSubtitle(
+    lastBackup: LastBackup,
+    today: LocalDate,
+): String? =
+    when (lastBackup) {
+        LastBackup.Unknown -> {
+            null
+        }
+
+        is LastBackup.Known -> {
+            lastBackup.date?.let { stringResource(R.string.backup_last, formatDay(it, today)) }
+                ?: stringResource(R.string.backup_never)
+        }
+    }
+
+private fun formatDay(
+    date: LocalDate,
+    today: LocalDate,
+): String {
+    val pattern = if (date.year == today.year) "d MMMM" else "d MMMM yyyy"
+    return date.format(DateTimeFormatter.ofPattern(pattern, Locale.forLanguageTag("tr-TR")))
+}

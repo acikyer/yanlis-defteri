@@ -55,6 +55,10 @@ fun BackupDialogs(
             ProgressDialog(state, onCancel)
         }
 
+        BackupUiState.Cancelling -> {
+            CancellingDialog()
+        }
+
         is BackupUiState.Succeeded -> {
             val created = state.operation == BackupOperation.CREATE
             ResultDialog(
@@ -85,12 +89,22 @@ private fun ProgressDialog(
     val properties = DialogProperties(dismissOnBackPress = creating, dismissOnClickOutside = false)
     DialogCard(onDismiss = onCancel, properties = properties) {
         DialogTitle(if (creating) R.string.backup_creating else R.string.backup_restoring)
-        ProgressBar(state.progress, Modifier.padding(vertical = 8.dp))
+        val label = if (creating) R.string.backup_creating_progress else R.string.backup_restoring_progress
+        ProgressBar(state.progress, Modifier.padding(vertical = 8.dp), stringResource(label))
         if (creating) {
             AppButton(stringResource(R.string.backup_cancel), onCancel, Modifier.fillMaxWidth(), ButtonKind.TONAL)
         } else {
             DialogMessage(R.string.backup_restoring_hint)
         }
+    }
+}
+
+@Composable
+private fun CancellingDialog() {
+    val properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
+    DialogCard(onDismiss = {}, properties = properties) {
+        DialogTitle(R.string.backup_cancelling)
+        DialogMessage(R.string.backup_cancelling_hint)
     }
 }
 

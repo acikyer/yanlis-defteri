@@ -7,9 +7,11 @@ import android.graphics.Color
 import androidx.core.graphics.createBitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.designTopics
 import com.yanlisdefteri.app.testing.fixtureToday
 import com.yanlisdefteri.app.testing.weeklyReport
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +80,26 @@ class ReportPageTest {
 
     @Test
     fun drawsWithoutPreviousWeekTopicsOrCounts() {
-        draw("report-pdf-empty", weeklyReport(newMistakes = 0, solved = 0, topics = emptyList(), previous = null))
+        val empty = weeklyReport(newMistakes = 0, solved = 0, topics = emptyList(), previous = null)
+
+        val page = draw("report-pdf-empty", empty)
+
+        // Önceki hafta yoksa ikinci çubuk satırı, konu yoksa konu satırları çizilmez.
+        val withPrevious = draw("report-pdf-empty-previous", empty.copy(previous = WeekCounts(0, 0)))
+        val withTopics = draw("report-pdf-empty-topics", empty.copy(weakTopics = designTopics))
+        assertFalse(page.sameAs(withPrevious))
+        assertFalse(page.sameAs(withTopics))
+        assertTrue(lastInkRow(page) > PAGE_HEIGHT)
+        assertTrue(inkPixels(page) in 1 until inkPixels(withTopics))
+    }
+
+    // Alt bilgi dışındaki son boyalı satır sayfanın altına yakın olmalı.
+    private fun lastInkRow(page: Bitmap): Int =
+        (page.height - 1 downTo 0).first { y -> (0 until page.width).any { x -> page.getPixel(x, y) != Color.WHITE } }
+
+    private fun inkPixels(page: Bitmap): Int {
+        val pixels = IntArray(page.width * page.height)
+        page.getPixels(pixels, 0, page.width, 0, 0, page.width, page.height)
+        return pixels.count { it != Color.WHITE }
     }
 }

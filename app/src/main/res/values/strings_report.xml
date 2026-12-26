@@ -47,6 +47,7 @@
     <string name="report_share">PDF olarak paylaş</string>
     <string name="report_working">PDF hazırlanıyor…</string>
     <string name="report_saved">PDF kaydedildi.</string>
+    <string name="report_saved_as">%1$s kaydedildi.</string>
     <string name="report_save_failed">PDF kaydedilemedi. Başka bir yer seçip yeniden dene.</string>
     <string name="report_share_failed">PDF paylaşılamadı. Yeniden dene.</string>
     <string name="report_no_file_app">Dosya kaydedecek bir uygulama bulunamadı.</string>

@@ -52,6 +52,7 @@ class SettingsScreenTest {
             onOpenReports = { calls += "reports" },
             onBackup = { calls += "backup" },
             onRestore = { calls += "restore" },
+            onReload = { calls += "reload" },
         )
 
     private fun show(state: SettingsUiState) {
@@ -104,7 +105,8 @@ class SettingsScreenTest {
             SettingsUiState(
                 Filled.copy(check = ConnectionCheck.Running),
                 theme = ThemeMode.DARK,
-                lastBackup = LocalDate.of(2026, 12, 20),
+                lastBackup = LastBackup.Known(LocalDate.of(2026, 12, 20)),
+                today = LocalDate.of(2026, 12, 26),
                 subtitles = SettingsSubtitles("İki sütun", "Günde 10 soru", "Son karne 20 Aralık"),
             ),
         )
@@ -156,7 +158,9 @@ class SettingsScreenTest {
                 SettingsScreen(
                     SettingsUiState(
                         Filled.copy(check = ConnectionCheck.Success),
-                        lastBackup = LocalDate.of(2026, 12, 20),
+                        theme = ThemeMode.SYSTEM,
+                        lastBackup = LastBackup.Known(LocalDate.of(2026, 12, 20)),
+                today = LocalDate.of(2026, 12, 26),
                         subtitles =
                             SettingsSubtitles("İki sütun, karekod açık", "Günde 10 soru, bildirim 18.00", "Son karne 20 Aralık"),
                     ),

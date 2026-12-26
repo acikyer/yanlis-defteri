@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.widget.TextView
@@ -15,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
@@ -91,19 +94,41 @@ class WidgetUpdateTest {
             assertNull(asked)
         }
 
+    private suspend fun olderAndroidViews(
+        width: Int,
+        height: Int,
+    ): View {
+        val id = addWidget()
+        val options =
+            Bundle().apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height)
+            }
+        manager.updateAppWidgetOptions(id, options)
+        updateReviewWidgets(context, { pending }, today)
+        shadowOf(Looper.getMainLooper()).idle()
+        return shadowOf(manager).getViewFor(id)
+    }
+
     @Test
     @Config(sdk = [30])
-    fun olderAndroidPicksTheSizeFromTheOptions() =
+    fun olderAndroidDropsTextsWhenNarrow() =
         runTest {
-            val id = addWidget()
-            manager.updateAppWidgetOptions(
-                id,
-                android.os.Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 130) },
-            )
+            assertNull(olderAndroidViews(130, 100).findViewById<TextView>(R.id.widget_title))
+        }
 
-            updateReviewWidgets(context, { pending }, today)
+    @Test
+    @Config(sdk = [30])
+    fun olderAndroidUsesOneLineWhenLow() =
+        runTest {
+            assertEquals(1, olderAndroidViews(300, 64).findViewById<TextView>(R.id.widget_message).maxLines)
+        }
 
-            assertNull(shadowOf(manager).getViewFor(id).findViewById<TextView>(R.id.widget_title))
+    @Test
+    @Config(sdk = [30])
+    fun olderAndroidUsesTwoLinesWhenTall() =
+        runTest {
+            assertEquals(2, olderAndroidViews(300, 100).findViewById<TextView>(R.id.widget_message).maxLines)
         }
 
     @Test
@@ -146,9 +171,14 @@ class WidgetUpdateTest {
 
     @Test
     fun providerIsDeclaredForTheLauncher() {
-        val info = context.packageManager.getReceiverInfo(ComponentName(context, ReviewWidgetProvider::class.java), 0)
+        val component = ComponentName(context, ReviewWidgetProvider::class.java)
+        val info = context.packageManager.getReceiverInfo(component, PackageManager.GET_META_DATA)
+        val update = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setPackage(context.packageName)
+        val receivers = context.packageManager.queryBroadcastReceivers(update, 0).map { it.activityInfo.name }
 
-        assertEquals(false, info.exported)
+        assertFalse(info.exported)
+        assertEquals(listOf(component.className), receivers)
+        assertEquals(R.xml.widget_review_info, info.metaData.getInt(AppWidgetManager.META_DATA_APPWIDGET_PROVIDER))
     }
 
     @Test

@@ -36,12 +36,14 @@ fun AppTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     errorText: String? = null,
+    enabled: Boolean = true,
 ) {
     val colors = AppTheme.colors
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
+        enabled = enabled,
         modifier =
             modifier
                 .fillMaxWidth()

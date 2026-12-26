@@ -40,6 +40,8 @@ sealed interface ReportContent {
 data class ExportStatus(
     val busy: Boolean = false,
     val message: Int? = null,
+    /** [message] içindeki dosya adı. */
+    val fileName: String? = null,
     val share: Intent? = null,
 )
 
@@ -73,8 +75,9 @@ class ReportViewModel(
 
     fun save(target: Uri) =
         run(R.string.report_save_failed) {
-            exporter.save(target, today(), ::currentReport)
-            ExportStatus(message = R.string.report_saved)
+            val name = exporter.save(target, today(), ::currentReport)
+            val message = if (name == null) R.string.report_saved else R.string.report_saved_as
+            ExportStatus(message = message, fileName = name)
         }
 
     fun share() =

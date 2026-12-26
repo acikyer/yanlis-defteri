@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.settings
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -65,6 +66,7 @@ class SettingsDestinationTest {
 
     private class FakePicker : ActivityResultRegistry() {
         var result: Uri? = null
+        var missing = false
         val inputs = mutableListOf<Any?>()
 
         override fun <I, O> onLaunch(
@@ -73,6 +75,7 @@ class SettingsDestinationTest {
             input: I,
             options: ActivityOptionsCompat?,
         ) {
+            if (missing) throw ActivityNotFoundException("yok")
             inputs += input
             val uri = result
             val code = if (uri == null) Activity.RESULT_CANCELED else Activity.RESULT_OK
@@ -166,6 +169,22 @@ class SettingsDestinationTest {
     }
 
     @Test
+    fun missingFileAppIsSaidInsteadOfCrashing() {
+        show()
+        picker.missing = true
+        val message = "Dosya seçecek bir uygulama bulunamadı."
+
+        listOf("Yedek al", "Yedekten geri yükle").forEach {
+            tap(it)
+            compose.onNodeWithText(message).performScrollTo().assertIsDisplayed()
+        }
+        picker.missing = false
+        tap("Yedek al")
+
+        compose.onNodeWithText(message).assertDoesNotExist()
+    }
+
+    @Test
     fun backupRunsIntoResultDialog() {
         show()
         picker.result = Uri.parse("content://ornek.test/yedek")
@@ -200,6 +219,34 @@ class SettingsDestinationTest {
         compose.onNodeWithText("yedekteki-model").assertExists()
         assertEquals(0, gateway.cancelled)
         assertEquals("yedekteki-model", store.data.value.model)
+    }
+
+    @Test
+    fun loadFailureCanBeRetriedFromTheScreen() {
+        store.failLoad = true
+        show()
+        compose.onNodeWithText(TEST_URL).assertDoesNotExist()
+
+        store.failLoad = false
+        tap("Yeniden dene")
+
+        compose.onNodeWithText(TEST_URL).assertExists()
+        assertTrue(store.saves.isEmpty())
+    }
+
+    @Test
+    fun backupFinishingAfterTheScreenClosedIsShownOnReturn() {
+        show()
+        picker.result = Uri.parse("content://ornek.test/yedek")
+        val gate = CompletableDeferred<Unit>().also { gateway.gate = it }
+        tap("Yedek al")
+
+        compose.activityRule.scenario.onActivity { it.setContent {} }
+        compose.waitForIdle()
+        compose.runOnUiThread { gate.complete(Unit) }
+        show()
+
+        compose.onNodeWithText("Yedek alındı").assertIsDisplayed()
     }
 
     @Test

@@ -21,6 +21,22 @@ private fun fontScale(context: Context): Float =
     context.resources.configuration.fontScale
         .coerceAtMost(MAX_FONT_SCALE)
 
+// Üst ve alt boşluk ile iki satırlık mesajın yüksekliği.
+private const val FIXED_HEIGHT_DP = 8f
+private const val TWO_LINE_TEXT_HEIGHT_DP = 58f
+
+enum class WidgetSize {
+    /** Dar: yazılar yok. */
+    COMPACT,
+
+    /** Alçak: mesaj tek satır. */
+    LOW,
+    TALL,
+}
+
+/** Bu yüksekliğin altında mesaj tek satıra iner. */
+internal fun tallMinHeightDp(context: Context): Int = (FIXED_HEIGHT_DP + TWO_LINE_TEXT_HEIGHT_DP * fontScale(context)).toInt()
+
 /** Bu genişliğin altında yazılara yer kalmaz. */
 internal fun wideMinWidthDp(context: Context): Int = (FIXED_WIDTH_DP + TEXT_WIDTH_DP * fontScale(context)).toInt()
 
@@ -74,13 +90,14 @@ private fun texts(
     }
 }
 
-/** [compact] dar boyuttur: yazılar gizlenir, ekran okuyucu yine hepsini okur. */
+/** Dar boyutta yazılar gizlenir, ekran okuyucu yine hepsini okur. */
 fun widgetViews(
     context: Context,
     state: WidgetState,
-    compact: Boolean,
+    size: WidgetSize,
 ): RemoteViews {
     val texts = texts(context, state)
+    val compact = size == WidgetSize.COMPACT
     val layout = if (compact) R.layout.widget_review_compact else R.layout.widget_review
     val views = RemoteViews(context.packageName, layout)
     views.setTextViewText(R.id.widget_number, texts.number)
@@ -88,6 +105,7 @@ fun widgetViews(
     if (!compact) {
         views.setTextViewText(R.id.widget_title, texts.title)
         views.setTextViewText(R.id.widget_message, texts.message)
+        views.setInt(R.id.widget_message, "setMaxLines", if (size == WidgetSize.TALL) 2 else 1)
         val scale = fontScale(context)
         views.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_DIP, TITLE_SIZE * scale)
         views.setTextViewTextSize(R.id.widget_message, TypedValue.COMPLEX_UNIT_DIP, MESSAGE_SIZE * scale)
