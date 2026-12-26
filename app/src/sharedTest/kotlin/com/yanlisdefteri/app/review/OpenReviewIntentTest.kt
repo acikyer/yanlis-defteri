@@ -93,7 +93,7 @@ class OpenReviewIntentTest {
 
         val info = context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), 0)
 
-        assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, info.launchMode)
     }
 
     @Test
