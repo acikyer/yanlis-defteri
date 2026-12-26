@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="tagging_subject_history">İnkılap Tarihi</string>
     <string name="tagging_reason_knowledge">Bilgi eksiği</string>
     <string name="tagging_reason_calculation">İşlem hatası</string>
@@ -63,7 +63,7 @@
     <string name="tagging_lesson_title">Ders ve konu</string>
     <string name="tagging_pick_subject_first">Önce ders seç.</string>
     <string name="tagging_no_topics">Bu derste konu yok.</string>
-    <string name="tagging_show_all_topics">%1$d konunun hepsini göster</string>
+    <string name="tagging_show_all_topics" tools:ignore="PluralsCandidate">%1$d konunun hepsini göster</string>
     <string name="tagging_book_title">Kitap ve test</string>
     <string name="tagging_book_subtitle">İstersen boş bırak</string>
     <string name="tagging_book_hint">Kitap ve test sonraki soruda hazır gelir.</string>
