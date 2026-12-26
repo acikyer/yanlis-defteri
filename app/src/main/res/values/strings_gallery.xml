@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gallery_title">Fotoğraf seç</string>
+    <string name="gallery_subtitle">Sayı sınırı yok</string>
+    <string name="gallery_from_pdf">PDF’ten al</string>
+    <string name="gallery_open_camera">Kamerayı aç</string>
+    <string name="gallery_photo">Fotoğraf %1$d</string>
+    <string name="gallery_selected_at">%1$d. sırada seçili</string>
+    <string name="gallery_not_selected">Seçili değil</string>
+    <string name="gallery_state_blurry">%1$s, bulanık</string>
+    <string name="gallery_blurry_mark">Bulanık</string>
+    <string name="gallery_unreadable">Görsel açılamadı</string>
+    <string name="gallery_none_selected">Henüz fotoğraf seçmedin.</string>
+    <string name="gallery_summary_measuring">%1$d fotoğraf seçildi. Netlik bakılıyor.</string>
+    <string name="gallery_summary_sharp">%1$d fotoğraf seçildi. Bulanık olan yok.</string>
+    <string name="gallery_summary_blurry">%1$d fotoğraf seçildi. %2$d tanesi bulanık.</string>
+    <string name="gallery_submit">%1$d fotoğrafı işle</string>
+    <string name="gallery_importing">Fotoğraflar ekleniyor</string>
+    <string name="gallery_loading">Fotoğraflar yükleniyor</string>
+    <string name="gallery_load_failed">Fotoğraflar okunamadı. Yeniden dene.</string>
+    <string name="gallery_retry">Tekrar dene</string>
+    <string name="gallery_empty_title">Fotoğraf yok</string>
+    <string name="gallery_empty_message">Telefonda henüz fotoğraf yok. Kamerayı açıp sorunun fotoğrafını çek.</string>
+    <string name="gallery_permission_title">Fotoğraflarına izin ver</string>
+    <string name="gallery_permission_message">Soruların fotoğraflarını burada seçebilmen için izin gerekiyor.</string>
+    <string name="gallery_permission_denied">İzin kapalı. Ayarlardan fotoğraf iznini açabilirsin.</string>
+    <string name="gallery_grant">İzin ver</string>
+    <string name="gallery_open_settings">Ayarları aç</string>
+    <string name="gallery_pick_system">Sistem galerisinden seç</string>
+    <string name="gallery_partial">Yalnız seçtiğin fotoğraflar görünüyor</string>
+    <string name="gallery_pick_more">Başka fotoğraf seç</string>
+    <string name="gallery_all_unreadable">Seçtiğin fotoğraflar okunamadı. Başka fotoğraf seç.</string>
+    <string name="gallery_import_failed">Fotoğraflar eklenemedi. Telefonda yer açıp yeniden dene.</string>
+    <string name="gallery_some_unreadable">%1$d fotoğraf okunamadı, kalanlar eklendi.</string>
+    <string name="gallery_no_app">Bunu açacak bir uygulama bulunamadı.</string>
+
+    <string name="pdf_title">PDF’ten al</string>
+    <string name="pdf_subtitle">%1$s, %2$d sayfa</string>
+    <string name="pdf_instruction">Yanlış yaptığın soruların sayfalarını seç.</string>
+    <string name="pdf_page">Sayfa %1$d</string>
+    <string name="pdf_preview_failed">Önizleme açılamadı</string>
+    <string name="pdf_submit">%1$d sayfadaki soruları ayır</string>
+    <string name="pdf_preparing">%1$d / %2$d sayfa hazırlanıyor</string>
+    <string name="pdf_adding">Sayfalar ekleniyor</string>
+    <string name="pdf_loading">PDF açılıyor</string>
+    <string name="pdf_error_encrypted">Bu PDF şifreli. Şifresiz bir kopyasını seç.</string>
+    <string name="pdf_error_corrupt">Bu PDF bozuk, açılamıyor. Dosyayı yeniden indirip seç.</string>
+    <string name="pdf_error_empty">Bu PDF boş, içinde sayfa yok.</string>
+    <string name="pdf_error_missing">Dosya bulunamadı. Silinmiş ya da taşınmış olabilir.</string>
+    <string name="pdf_error_title">PDF açılamadı</string>
+    <string name="pdf_pick_another">Başka PDF seç</string>
+    <string name="pdf_export_failed">Sayfalar hazırlanamadı. Telefonda yer açıp yeniden dene.</string>
+    <string name="pdf_all_unreadable">Sayfalar okunamadı. Başka sayfa ya da PDF seç.</string>
+    <string name="pdf_some_unreadable">%1$d sayfa okunamadı, kalanlar eklendi.</string>
+</resources>
