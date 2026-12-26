@@ -1,0 +1,238 @@
+package com.yanlisdefteri.data
+
+import com.yanlisdefteri.core.model.Difficulty
+import com.yanlisdefteri.core.model.MistakeReason
+import com.yanlisdefteri.core.model.QuestionKind
+import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.model.TagField
+import com.yanlisdefteri.core.sheet.SheetLayout
+import com.yanlisdefteri.data.backup.BackupProgress
+import com.yanlisdefteri.data.book.BookSave
+import com.yanlisdefteri.data.db.ReviewSource
+import com.yanlisdefteri.data.files.StoreFolder
+import com.yanlisdefteri.data.question.AiTags
+import com.yanlisdefteri.data.question.Change
+import com.yanlisdefteri.data.question.QuestionPatch
+import com.yanlisdefteri.data.settings.UserPreferences
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipInputStream
+
+/** Yedekteki tüm kayıtları ve dosya içeriklerini, adlardan bağımsız karşılaştırılabilir metne çevirir. */
+suspend fun TestNotebook.fingerprint(): List<String> {
+    val archive = database.archive()
+    val content = { path: String -> files.file(path).readText() }
+    val preferences =
+        data.settings.settings
+            .first()
+            .preferences
+    return archive.batches().map { it.toString() } +
+        archive.photos().map { it.copy(originalFile = content(it.originalFile)).toString() } +
+        archive.books().map { it.toString() } +
+        archive.questions().map {
+            Json.encodeToString(
+                it.copy(
+                    imageFile = content(it.imageFile),
+                    thumbFile = content(it.thumbFile),
+                    solutionFile = it.solutionFile?.let(content),
+                ),
+            )
+        } +
+        archive.reviews().map { it.toString() } +
+        archive.exams().map { it.toString() } +
+        archive.examItems().map { it.toString() } +
+        preferences
+            .copy(
+                sheet = preferences.sheet.copy(logoFile = preferences.sheet.logoFile?.let(content)),
+                curriculumFile = preferences.curriculumFile?.let(content),
+            ).toString()
+}
+
+/** Her tablonun ve her alanın dolu olduğu bir defter. */
+suspend fun TestNotebook.fill() {
+    val ids = addQuestions(2, AiTags(Subject.MATH, "t1", QuestionKind.TEXT, Difficulty.MEDIUM, 4, setOf(TagField.TOPIC)))
+    addQuestions(saved = false)
+    val book = (data.books.add("Soru bankası", Subject.MATH) as BookSave.Saved).book
+    data.questions.update(
+        ids,
+        QuestionPatch(bookId = Change(book.id), testName = Change("12"), mistakeReason = Change(MistakeReason.TIME)),
+    )
+    data.questions.setSolution(ids[0], file(StoreFolder.SOLUTIONS))
+    data.questions.setAskTeacher(ids[0], true)
+    data.questions.markAsked(ids[0])
+    data.questions.markDuplicate(ids[0], ids[1])
+    data.questions.keepBoth(ids[0])
+    data.reviews.answer(ids[1], true, ReviewSource.QR)
+    val exam = checkNotNull(data.exams.start(Subject.MATH, 2, 900)).exam
+    data.exams.stop(exam.id)
+    data.exams.mark(exam.id, 0, false)
+    data.photoQueue.enqueue(listOf(newPhoto()))
+    val logo = file(StoreFolder.LOGO)
+    val curriculum = file(StoreFolder.CURRICULUM)
+    data.settings.setConnection("https://ornek.invalid/v1", "model-a")
+    data.settings.setApiKey("gizli-anahtar-123")
+    data.settings.updatePreferences {
+        UserPreferences(
+            sheet = it.sheet.copy(title = "Başlık", logoFile = logo, showQr = false, gapMm = 10.0, layout = SheetLayout.CUTOUT),
+            dailyGoal = 7,
+            reminderEnabled = false,
+            reminderMinutes = 1200,
+            lastBookId = book.id,
+            lastTestName = "12",
+            curriculumFile = curriculum,
+        )
+    }
+}
+
+suspend fun TestNotebook.backup(progress: BackupProgress = BackupProgress { _, _ -> }): ByteArray =
+    ByteArrayOutputStream().also { data.backup.export(it, progress) }.toByteArray()
+
+suspend fun TestNotebook.restore(bytes: ByteArray) = data.backup.restore(ByteArrayInputStream(bytes))
+
+class BackupTest : DataTest() {
+    private fun entries(bytes: ByteArray): Map<String, String> =
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            generateSequence { zip.nextEntry }.associate { it.name to zip.readBytes().decodeToString() }
+        }
+
+    @Test
+    fun everyFieldAndFileSurvivesARoundTripAndReplacesTheNotebook() =
+        runBlocking {
+            notebook.fill()
+            val expected = notebook.fingerprint()
+            val steps = mutableListOf<Pair<Long, Long>>()
+            val bytes = notebook.backup { done, total -> steps += done to total }
+            assertEquals(steps.last().first, steps.last().second)
+            assertEquals(
+                notebook.clock.millis(),
+                notebook.data.settings.settings
+                    .first()
+                    .lastBackupAt,
+            )
+
+            val target = open()
+            val old = checkNotNull(target.data.questions.get(target.addQuestions().single()))
+            target.data.settings.setConnection("https://baska.invalid", "eski")
+            target.data.settings.setApiKey("telefondaki")
+            target.restore(bytes)
+
+            assertEquals(expected, target.fingerprint())
+            assertFalse(target.exists(old.imageFile))
+            val settings =
+                target.data.settings.settings
+                    .first()
+            assertEquals("adres cihazda kalır", "https://baska.invalid", settings.apiUrl)
+            assertEquals(
+                "telefondaki",
+                target.data.settings
+                    .aiSettings()
+                    ?.apiKey,
+            )
+            assertEquals("model-a", settings.model)
+            assertFalse(target.filesRoot.resolve("staging").exists())
+        }
+
+    @Test
+    fun restoringOntoTheSameNotebookTwiceKeepsItIntact() =
+        runBlocking {
+            notebook.fill()
+            val expected = notebook.fingerprint()
+            val bytes = notebook.backup()
+            notebook.restore(bytes)
+            notebook.restore(bytes)
+
+            assertEquals(expected, notebook.fingerprint())
+            val stored = notebook.filesRoot.walk().count { it.isFile }
+            assertEquals(entries(bytes).keys.count { it.startsWith("files/") }, stored)
+        }
+
+    @Test
+    fun theBackupNeverContainsTheKeyOrAddress() =
+        runBlocking {
+            notebook.fill()
+            val all = entries(notebook.backup()).values.joinToString()
+
+            assertFalse(
+                all.contains("gizli-anahtar") || all.contains(ReversingCipher.encrypt("gizli-anahtar-123")) ||
+                    all.contains("ornek.invalid"),
+            )
+            assertTrue(all.contains("model-a"))
+        }
+
+    @Test
+    fun anEmptyNotebookRoundTrips() =
+        runBlocking {
+            val bytes = notebook.backup()
+            val target = open()
+            target.addQuestions()
+            target.restore(bytes)
+
+            assertEquals(0, target.count("questions") + target.count("photos"))
+        }
+
+    @Test
+    fun cancellingARestoreKeepsTheOldNotebook() =
+        runBlocking {
+            notebook.fill()
+            val bytes = notebook.backup()
+            val target = open()
+            target.addQuestions()
+            val before = target.fingerprint()
+
+            var failure: Throwable? = null
+            launch {
+                try {
+                    target.data.backup.restore(ByteArrayInputStream(bytes)) { _, _ -> cancel() }
+                } catch (e: CancellationException) {
+                    failure = e
+                    throw e
+                }
+            }.join()
+
+            assertTrue(failure is CancellationException)
+            assertEquals(before, target.fingerprint())
+            assertFalse(target.filesRoot.resolve("staging").exists())
+        }
+
+    @Test
+    fun aMissingFileIsSkippedListedAndCounted() =
+        runBlocking {
+            val id = notebook.addQuestions().single()
+            val image = checkNotNull(notebook.data.questions.get(id)).imageFile
+            notebook.files.file(image).delete()
+
+            val output = ByteArrayOutputStream()
+            val result = notebook.data.backup.export(output)
+
+            assertEquals(1, result.missingFiles)
+            val entries = entries(output.toByteArray())
+            assertFalse("files/$image" in entries)
+            assertTrue(entries.getValue("manifest.json").contains("\"missing\":[\"$image\"]"))
+        }
+
+    @Test
+    fun aBackupWithAMissingFileRestores() =
+        runBlocking {
+            val (first, second) = notebook.addQuestions(2)
+            notebook.files.file(checkNotNull(notebook.data.questions.get(first)).imageFile).delete()
+            val bytes = notebook.backup()
+
+            val target = open()
+            target.restore(bytes)
+
+            val lost = checkNotNull(target.data.questions.get(first))
+            assertFalse(target.exists(lost.imageFile))
+            assertTrue(target.exists(lost.thumbFile))
+            assertTrue(target.exists(checkNotNull(target.data.questions.get(second)).imageFile))
+        }
+}

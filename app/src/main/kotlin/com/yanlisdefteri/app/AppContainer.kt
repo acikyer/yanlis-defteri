@@ -1,10 +1,19 @@
 package com.yanlisdefteri.app
 
 import android.content.Context
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.data.DataContainer
+import kotlinx.coroutines.flow.Flow
+import java.time.Clock
 
 /** Elle bağımlılık kurulumu; uygulama ömrü boyunca tek örnek. */
 class AppContainer(
     context: Context,
+    val clock: Clock = Clock.systemDefaultZone(),
 ) {
     val appContext: Context = context.applicationContext
+
+    val data: DataContainer by lazy { DataContainer.create(appContext, clock) }
+
+    val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
 }
