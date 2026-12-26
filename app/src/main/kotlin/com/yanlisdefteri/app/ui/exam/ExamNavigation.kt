@@ -5,13 +5,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.yanlisdefteri.app.exam.ExamGateway
 import com.yanlisdefteri.app.exam.ExamStore
+import com.yanlisdefteri.app.ui.navigation.ExamRoute
 import com.yanlisdefteri.app.ui.navigation.ExamSetupRoute
-import kotlinx.serialization.Serializable
 import java.time.Clock
-
-/** Çözme ve işaretleme aynı hedeftir; hangisinin görüneceğini yarım kayıttaki aşama belirler. */
-@Serializable
-data object ExamRoute
 
 /** [onClose] kurma ekranından çıkar; [onSaved] çağrıldığında deneme hedefleri yığından kalkmıştır. */
 @Suppress("LongParameterList")

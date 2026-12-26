@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -12,15 +13,19 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.exam.ExamError
 import com.yanlisdefteri.app.exam.ExamUiState
+import com.yanlisdefteri.app.testing.InlineImages
 import com.yanlisdefteri.app.testing.SmallScreenLargeFont
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.examQuestions
@@ -49,13 +54,13 @@ class ExamSolvingScreenTest {
 
     private fun show(state: () -> ExamUiState.Solving) =
         compose.setContent {
-            YanlisDefteriTheme { ExamSolvingScreen(state(), { selected.add(it) }, { finished++ }) }
+            YanlisDefteriTheme { InlineImages { ExamSolvingScreen(state(), { selected.add(it) }, { finished++ }) } }
         }
 
     @Test
     fun largeFontOnSmallScreenKeepsButtonsVisible() {
         val state = solving()
-        compose.setContent { SmallScreenLargeFont { ExamSolvingScreen(state, {}, {}) } }
+        compose.setContent { SmallScreenLargeFont { InlineImages { ExamSolvingScreen(state, {}, {}) } } }
 
         listOf("Bitir", "Önceki", "Sonraki soru").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithContentDescription("5. soru").assertIsDisplayed()
@@ -70,7 +75,7 @@ class ExamSolvingScreenTest {
             ready = {
                 compose.onAllNodes(hasContentDescription("5. sorunun fotoğrafı")).fetchSemanticsNodes().isNotEmpty()
             },
-        ) { ExamSolvingScreen(state, { selected.add(it) }, { finished++ }) }
+        ) { InlineImages { ExamSolvingScreen(state, { selected.add(it) }, { finished++ }) } }
 
         compose.onNodeWithText("Matematik denemesi").assertIsDisplayed()
         compose.onNodeWithContentDescription("18 dakika kaldı, 30 dakikadan").assertIsDisplayed()
@@ -125,7 +130,7 @@ class ExamSolvingScreenTest {
         var view: android.view.View? = null
         compose.setContent {
             view = LocalView.current
-            YanlisDefteriTheme { Content(visible, state) }
+            YanlisDefteriTheme { InlineImages { Content(visible, state) } }
         }
         compose.runOnIdle { keepOn = view?.keepScreenOn == true }
         assertTrue(keepOn)
@@ -143,4 +148,24 @@ class ExamSolvingScreenTest {
     ) {
         if (visible) ExamSolvingScreen(state, {}, {})
     }
+
+    @Test
+    fun longCountdownFitsSmallScreenWithLargeFont() {
+        var state by mutableStateOf(solving())
+        compose.setContent { SmallScreenLargeFont { InlineImages { ExamSolvingScreen(state, {}, {}) } } }
+
+        listOf(90 to "90:00", 180 to "180:00").forEach { (minutes, time) ->
+            state = state.copy(remainingSeconds = minutes * 60L, totalMinutes = minutes)
+            compose.assertTimeFits(time)
+        }
+    }
+}
+
+private fun ComposeContentTestRule.assertTimeFits(time: String) {
+    val layouts = mutableListOf<TextLayoutResult>()
+    onNodeWithText(time, useUnmergedTree = true)
+        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    val layout = layouts.single()
+    assertFalse("$time taşıyor", layout.hasVisualOverflow)
+    assertEquals("$time eksik çizildi", time.length, layout.getLineEnd(0, visibleEnd = true))
 }

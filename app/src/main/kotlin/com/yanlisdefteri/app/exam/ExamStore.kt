@@ -50,15 +50,19 @@ class ExamStore(
     suspend fun clear() =
         locked {
             file.delete()
-            if (file.baseFile.exists()) throw IOException("Deneme kaydı silinemedi")
+            if (file.baseFile.exists() || sibling(".bak").exists()) throw IOException("Deneme kaydı silinemedi")
         }
 
+    // Android 10 ve altında AtomicFile yedeği ".bak" adıyla tutar.
+    private fun sibling(suffix: String) = File(file.baseFile.path + suffix)
+
     private fun read(): ExamSession? {
-        if (!file.baseFile.exists() && !File(file.baseFile.path + ".new").exists()) return null
+        if (!file.baseFile.exists() && !sibling(".new").exists() && !sibling(".bak").exists()) return null
         return try {
             Json.decodeFromString<ExamSession>(file.readFully().decodeToString())
         } catch (error: java.io.FileNotFoundException) {
-            // Yarıda kalan ilk yazma: asıl dosya hiç oluşmamıştır.
+            // Yalnız yarıda kalan ilk yazmada asıl dosya yoktur; varken açılamaması hatadır.
+            if (file.baseFile.exists()) throw error
             Log.w(TAG, "Deneme kaydı tamamlanmamış", error)
             null
         } catch (error: SerializationException) {

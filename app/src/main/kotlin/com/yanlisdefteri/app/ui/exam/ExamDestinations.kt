@@ -8,7 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yanlisdefteri.app.R
@@ -32,15 +34,17 @@ internal fun ExamSetupDestination(
     val viewModel = viewModel { ExamSetupViewModel(createSavedStateHandle(), gateway, store, clock, Random.Default) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.enter() }
-    LaunchedEffect(state.openExam) {
+    // Ekrandan çıkılırken gelen sonuç yeni hedef açmasın.
+    LifecycleResumeEffect(state.openExam) {
         if (state.openExam) {
             viewModel.examOpened()
             onOpenExam()
         }
+        onPauseOrDispose {}
     }
     ExamSetupScreen(
         state = state,
-        onBack = onClose,
+        onBack = dropUnlessResumed(block = onClose),
         onSubject = viewModel::selectSubject,
         onCount = viewModel::setCount,
         onMinutes = viewModel::setMinutes,
@@ -60,24 +64,56 @@ internal fun ExamDestination(
 ) {
     val viewModel = viewModel { ExamViewModel(gateway, store, clock) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var askQuit by rememberSaveable { mutableStateOf(false) }
     LeaveWhenOver(state, onBackToSetup, onSaved)
-    val running = state is ExamUiState.Solving || state is ExamUiState.Marking
-    // Kurma ekranı yarım denemeyi yeniden açacağı için açılamayan denemeden özelliğin tamamından çıkılır.
+    ExamBack(state, viewModel::quit, dropUnlessResumed(block = onBackToSetup), dropUnlessResumed(block = onLeave))
+    ExamContent(state, viewModel, dropUnlessResumed(block = onBackToSetup), dropUnlessResumed(block = onLeave))
+}
+
+@Composable
+private fun ExamBack(
+    state: ExamUiState,
+    onQuit: () -> Unit,
+    onBackToSetup: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    var askQuit by rememberSaveable { mutableStateOf(false) }
+    val marking = state as? ExamUiState.Marking
+    val recorded = marking?.recorded == true
+    // Yazılan sonuç geri alınamaz; "kaydedilmez" sözü yalnız henüz yazılmamışken verilir.
+    val canQuit = state is ExamUiState.Solving || (marking != null && !marking.saving && !recorded)
+    // Kurma ekranı yarım denemeyi yeniden açacağı için buradan özelliğin tamamından çıkılır.
     BackHandler {
         when {
-            running -> askQuit = true
-            state == ExamUiState.LoadFailed -> onLeave()
+            canQuit -> askQuit = true
+            state == ExamUiState.LoadFailed || (recorded && marking?.saving == false) -> onLeave()
             state == ExamUiState.AllDeleted -> onBackToSetup()
         }
     }
-    when (val current = state) {
+    if (askQuit && canQuit) {
+        QuitDialog(
+            onConfirm = {
+                askQuit = false
+                onQuit()
+            },
+            onDismiss = { askQuit = false },
+        )
+    }
+}
+
+@Composable
+private fun ExamContent(
+    state: ExamUiState,
+    viewModel: ExamViewModel,
+    onBackToSetup: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    when (state) {
         is ExamUiState.Solving -> {
-            ExamSolvingScreen(current, onSelect = viewModel::select, onFinish = viewModel::finish)
+            ExamSolvingScreen(state, onSelect = viewModel::select, onFinish = viewModel::finish)
         }
 
         is ExamUiState.Marking -> {
-            ExamMarkingScreen(current, onMark = viewModel::mark, onSave = viewModel::save)
+            ExamMarkingScreen(state, onMark = viewModel::mark, onSave = viewModel::save)
         }
 
         ExamUiState.LoadFailed -> {
@@ -92,15 +128,6 @@ internal fun ExamDestination(
             ExamBusyScreen()
         }
     }
-    if (askQuit && running) {
-        QuitDialog(
-            onConfirm = {
-                askQuit = false
-                viewModel.quit()
-            },
-            onDismiss = { askQuit = false },
-        )
-    }
 }
 
 @Composable
@@ -109,12 +136,14 @@ private fun LeaveWhenOver(
     onBackToSetup: () -> Unit,
     onSaved: () -> Unit,
 ) {
-    LaunchedEffect(state) {
+    // Arka planda biten geçiş düşmez, ekran öne gelince bir kez yapılır.
+    LifecycleResumeEffect(state) {
         when (state) {
             ExamUiState.Closed -> onBackToSetup()
             ExamUiState.Saved -> onSaved()
             else -> Unit
         }
+        onPauseOrDispose {}
     }
 }
 

@@ -21,6 +21,8 @@ data class ExamSession(
     val marks: Map<Long, Boolean> = emptyMap(),
     val phase: ExamPhase = ExamPhase.SOLVING,
     val timeUp: Boolean = false,
+    /** Sonuç veritabanına yazıldı; geriye yalnız bu kaydı silmek kaldı. */
+    val recorded: Boolean = false,
 ) {
     val isValid: Boolean
         get() =

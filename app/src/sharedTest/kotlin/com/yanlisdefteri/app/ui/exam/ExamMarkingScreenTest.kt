@@ -8,9 +8,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.exam.ExamError
 import com.yanlisdefteri.app.exam.ExamUiState
+import com.yanlisdefteri.app.testing.InlineImages
 import com.yanlisdefteri.app.testing.SmallScreenLargeFont
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.examQuestions
@@ -43,12 +45,14 @@ class ExamMarkingScreenTest {
 
     private fun show(current: () -> ExamUiState.Marking) =
         compose.setContent {
-            YanlisDefteriTheme { ExamMarkingScreen(current(), { id, solved -> marked.add(id to solved) }, { saves++ }) }
+            YanlisDefteriTheme {
+                InlineImages { ExamMarkingScreen(current(), { id, solved -> marked.add(id to solved) }, { saves++ }) }
+            }
         }
 
     @Test
     fun largeFontOnSmallScreenKeepsButtonsVisibleAndListScrolls() {
-        compose.setContent { SmallScreenLargeFont { ExamMarkingScreen(state, { _, _ -> }, {}) } }
+        compose.setContent { SmallScreenLargeFont { InlineImages { ExamMarkingScreen(state, { _, _ -> }, {}) } } }
 
         compose.onNodeWithText("Sonucu kaydet").assertIsDisplayed()
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(10)
@@ -58,7 +62,7 @@ class ExamMarkingScreenTest {
     @Test
     fun showsProgressAndSelectableMarkButtons() {
         compose.captureScreen("exam-marking", ready = { imagesLoaded() }) {
-            ExamMarkingScreen(state, { id, solved -> marked.add(id to solved) }, { saves++ })
+            InlineImages { ExamMarkingScreen(state, { id, solved -> marked.add(id to solved) }, { saves++ }) }
         }
 
         compose.onNodeWithText("Süre bitti").assertIsDisplayed()
@@ -103,5 +107,34 @@ class ExamMarkingScreenTest {
         current = state.copy(error = ExamError.SAVE)
 
         compose.onNodeWithText("Sonuç kaydedilemedi. İşaretlerin duruyor, yeniden dene.").assertIsDisplayed()
+    }
+
+    @Test
+    fun recreationDoesNotScrollAgainForTheSameBlockedSave() {
+        val many = examQuestions(30)
+        var current by mutableStateOf(ExamUiState.Marking(many, (1L..20L).associateWith { true }, timeUp = false))
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { YanlisDefteriTheme { InlineImages { ExamMarkingScreen(current, { _, _ -> }, {}) } } }
+        current = current.copy(blockedAttempts = 1)
+        compose.onNodeWithContentDescription("21. soru çözdüm").assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Deneme bitti").assertIsDisplayed()
+
+        current = current.copy(blockedAttempts = 2)
+        compose.onNodeWithContentDescription("21. soru çözdüm").assertIsDisplayed()
+    }
+
+    @Test
+    fun recordedResultLocksMarksAndOffersOnlyRetry() {
+        show { state.copy(recorded = true) }
+
+        compose.onNodeWithText("Sonuç kaydedildi ama yarım deneme silinmedi. Yeniden dene.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("1. soru çözdüm").assertIsNotEnabled()
+        compose.onNodeWithText("Sonucu kaydet").assertDoesNotExist()
+        compose.onNodeWithText("Yeniden dene").performClick()
+
+        assertEquals(1, saves)
     }
 }

@@ -69,7 +69,7 @@ class ExamViewModel(
         solved: Boolean,
     ) {
         val current = activeSession(ExamPhase.MARKING) ?: return
-        if (saving) return
+        if (saving || current.recorded) return
         update(current.copy(marks = current.marks + (questionId to solved)))
     }
 
@@ -98,6 +98,8 @@ class ExamViewModel(
             } catch (failure: IOException) {
                 quitting = false
                 fail(ExamError.STORE, failure)
+                // Silme sürerken gelen tik sayacı durdurmuş olabilir.
+                if (session?.phase == ExamPhase.SOLVING) startTicker()
             }
         }
     }
@@ -137,7 +139,7 @@ class ExamViewModel(
 
     private suspend fun record(current: ExamSession) {
         try {
-            gateway.recordResults(current.examId, current.marks, LocalDate.now(clock))
+            if (!current.recorded) recordResults(current)
             store.clear()
             session = null
             mutableState.value = ExamUiState.Saved
@@ -147,6 +149,13 @@ class ExamViewModel(
             saving = false
             fail(ExamError.SAVE, failure)
         }
+    }
+
+    private suspend fun recordResults(current: ExamSession) {
+        gateway.recordResults(current.examId, current.marks, LocalDate.now(clock))
+        val recorded = current.copy(recorded = true)
+        session = recorded
+        persist(recorded)
     }
 
     private fun activeSession(phase: ExamPhase): ExamSession? = session?.takeIf { it.phase == phase && !quitting }
@@ -199,6 +208,7 @@ class ExamViewModel(
                         marks = current.marks,
                         timeUp = current.timeUp,
                         saving = saving,
+                        recorded = current.recorded,
                         error = error,
                         blockedAttempts = blockedAttempts,
                     )

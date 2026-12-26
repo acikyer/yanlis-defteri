@@ -8,6 +8,7 @@ import com.yanlisdefteri.app.testing.TestClock
 import com.yanlisdefteri.app.testing.examQuestions
 import com.yanlisdefteri.app.testing.testDirectory
 import com.yanlisdefteri.core.model.Subject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -23,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.io.IOException
 import kotlin.random.Random
 
@@ -32,7 +34,8 @@ class ExamSetupViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val gateway =
         FakeExamGateway(mapOf(Subject.MATH to examQuestions(4), Subject.SCIENCE to examQuestions(21)))
-    private val store = ExamStore(testDirectory("kur"), dispatcher)
+    private val directory = testDirectory("kur")
+    private val store = ExamStore(directory, dispatcher)
     private val saved = SavedStateHandle()
 
     @Before
@@ -97,14 +100,17 @@ class ExamSetupViewModelTest {
     fun doubleTapCreatesOneExam() =
         runTest(dispatcher) {
             val model = model()
+            val gate = CompletableDeferred<Unit>()
+            gateway.candidatesGate = gate
 
             model.start()
-            val first = store.load()
             model.start()
+            assertEquals(1, gateway.candidateCalls)
+            gate.complete(Unit)
+            val first = store.load()
 
             assertTrue(model.state.value.openExam)
             assertEquals(1, gateway.candidateCalls)
-            assertEquals(first, store.load())
             assertEquals(10, first?.questionIds?.size)
             assertEquals(TEST_NOW, first?.startedAtMillis)
             assertEquals(30, first?.durationMinutes)
@@ -154,6 +160,43 @@ class ExamSetupViewModelTest {
             gateway.candidatesFailure = IOException("db")
             model.start()
             assertEquals(SetupError.START, model.state.value.error)
+            assertTrue(model.state.value.canStart)
+        }
+
+    @Test
+    fun countsErrorSurvivesSubjectChangeUntilReadSucceeds() =
+        runTest(dispatcher) {
+            gateway.countsFailure = IOException("db")
+            val model = model()
+
+            model.selectSubject(Subject.SCIENCE)
+            assertEquals(SetupError.LOAD, model.state.value.error)
+            model.enter()
+            assertEquals(SetupError.LOAD, model.state.value.error)
+
+            gateway.countsFailure = null
+            model.retry()
+            assertNull(model.state.value.error)
+            assertEquals(21, model.state.value.available)
+        }
+
+    @Test
+    fun unreadableExamBlocksStartUntilReadSucceeds() =
+        runTest(dispatcher) {
+            val file = File(directory, "exam-session.json").apply { mkdirs() }
+            val model = model()
+
+            model.enter()
+            assertEquals(SetupError.LOAD, model.state.value.error)
+            assertFalse(model.state.value.canStart)
+            model.selectSubject(Subject.MATH)
+            model.setCount(2)
+            assertEquals(SetupError.LOAD, model.state.value.error)
+            assertFalse(model.state.value.canStart)
+
+            assertTrue(file.delete())
+            model.retry()
+            assertNull(model.state.value.error)
             assertTrue(model.state.value.canStart)
         }
 }
