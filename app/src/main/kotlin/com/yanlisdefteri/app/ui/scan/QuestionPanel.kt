@@ -39,6 +39,7 @@ import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.scan.ScanState
 import com.yanlisdefteri.app.scan.ScannedQuestion
 import com.yanlisdefteri.app.ui.components.AppButton
+import com.yanlisdefteri.app.ui.components.AppIconButton
 import com.yanlisdefteri.app.ui.components.ButtonKind
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
@@ -72,7 +73,12 @@ internal fun QuestionPanel(
                 ).padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        QuestionSummary(state.question, enabled = !state.saving) { actions.onOpenQuestion(state.question.id) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            QuestionSummary(state.question, enabled = !state.saving, modifier = Modifier.weight(1f)) {
+                actions.onOpenQuestion(state.question.id)
+            }
+            AppIconButton(AppIcons.Close, stringResource(R.string.scan_dismiss), actions.onDismiss, enabled = !state.saving)
+        }
         val status =
             when {
                 state.saving -> R.string.scan_saving
@@ -95,12 +101,12 @@ internal fun QuestionPanel(
 private fun QuestionSummary(
     question: ScannedQuestion,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onOpen: () -> Unit,
 ) {
     Row(
         modifier =
-            Modifier
-                .fillMaxWidth()
+            modifier
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     enabled = enabled,

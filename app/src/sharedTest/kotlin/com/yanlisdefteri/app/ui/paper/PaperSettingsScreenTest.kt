@@ -5,7 +5,6 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.core.app.ActivityOptionsCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
@@ -26,9 +25,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.paper.PaperSettings
 import com.yanlisdefteri.app.paper.PaperTemplate
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeSettingsStore
 import com.yanlisdefteri.app.testing.Landscape
 import com.yanlisdefteri.app.testing.LargeFont
@@ -87,6 +88,7 @@ class PaperSettingsScreenTest {
     ) = compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasContentDescription(group)))
 
     @Test
+    @Covers("AYK-02")
     fun automaticTitleIsShownAndTypedTitleAppearsInTheExample() {
         val fixture = PaperFixture()
         show(fixture)
@@ -101,6 +103,7 @@ class PaperSettingsScreenTest {
     }
 
     @Test
+    @Covers("AYK-10")
     fun saveKeepsTemplateAndQrAndGoesBack() {
         val fixture = PaperFixture()
         show(fixture)
@@ -128,6 +131,7 @@ class PaperSettingsScreenTest {
     }
 
     @Test
+    @Covers("AYK-01")
     fun backDiscardsEdits() {
         val fixture = PaperFixture()
         show(fixture)
@@ -141,6 +145,7 @@ class PaperSettingsScreenTest {
     }
 
     @Test
+    @Covers("AYK-04", "AYK-05", "AYK-06", "AYK-07")
     fun everyCheckboxTogglesAndIsSaved() {
         val fixture = PaperFixture()
         show(fixture)
@@ -160,6 +165,7 @@ class PaperSettingsScreenTest {
     }
 
     @Test
+    @Covers("AYK-08", "AYK-09")
     fun steppersChangeTheirOwnValueAndStopAtTheRange() {
         val fixture = PaperFixture()
         show(fixture)
@@ -179,6 +185,7 @@ class PaperSettingsScreenTest {
     }
 
     @Test
+    @Covers("AYK-03")
     fun logoIsPickedShownRemovedAndSaved() {
         val logo = syntheticImage("L", 100, 100)
         val fixture = PaperFixture()

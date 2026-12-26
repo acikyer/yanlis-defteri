@@ -2,6 +2,8 @@ package com.yanlisdefteri.app.ui.paper
 
 import com.yanlisdefteri.app.paper.PaperScale
 import com.yanlisdefteri.app.paper.PaperSettings
+import com.yanlisdefteri.app.paper.image.PaperImageException
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.PaperFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
@@ -12,6 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
@@ -40,6 +43,7 @@ class PreviewViewModelTest {
         }
 
     @Test
+    @Covers("AYK-02")
     fun customTitleWins() =
         runTest {
             val fixture = PaperFixture()
@@ -108,7 +112,7 @@ class PreviewViewModelTest {
             val fixture = PaperFixture()
             fixture.maker.failing = true
             val model = model(fixture)
-            assertEquals(PreviewContent.Failed, model.state.value.content)
+            assertEquals(PreviewContent.Failed(), model.state.value.content)
 
             fixture.maker.failing = false
             model.retry()
@@ -139,8 +143,8 @@ class PreviewViewModelTest {
         runTest {
             val model = model(PaperFixture())
 
-            model.permissionDenied()
-            assertEquals(PreviewMessage.PermissionDenied, model.state.value.message)
+            model.permissionDenied(blocked = false)
+            assertEquals(PreviewMessage.PermissionDenied(blocked = false), model.state.value.message)
             model.shareFailed()
             assertEquals(PreviewMessage.ShareFailed, model.state.value.message)
         }
@@ -151,4 +155,42 @@ class PreviewViewModelTest {
         assertEquals("12,3", megabytes(12_300_000))
         assertEquals("0,1", megabytes(900))
     }
+
+    @Test
+    fun brokenQuestionImageIsNamedByNumberAndTopic() =
+        runTest {
+            val fixture = PaperFixture()
+            fixture.maker.error = PaperImageException(2, File("soru.png"))
+
+            val model = model(fixture)
+
+            assertEquals(PreviewContent.Failed(BrokenImage.Question(2, "Üçgenler")), model.state.value.content)
+        }
+
+    @Test
+    fun brokenLogoIsToldApartFromQuestions() =
+        runTest {
+            val fixture = PaperFixture()
+            fixture.maker.error = PaperImageException(null, File("logo.png"))
+
+            val model = model(fixture)
+
+            assertEquals(PreviewContent.Failed(BrokenImage.Logo), model.state.value.content)
+        }
+
+    @Test
+    fun saveAskedBeforeThePdfRunsOnceItIsReady() =
+        runTest {
+            val fixture = PaperFixture()
+            val gate = CompletableDeferred<Unit>()
+            fixture.maker.gates[0] = gate
+            val model = model(fixture)
+
+            model.save(SaveKind.PDF)
+            assertEquals(0, fixture.exporter.savedPdfs.size)
+            gate.complete(Unit)
+            model.retry()
+
+            assertEquals(1, fixture.exporter.savedPdfs.size)
+        }
 }

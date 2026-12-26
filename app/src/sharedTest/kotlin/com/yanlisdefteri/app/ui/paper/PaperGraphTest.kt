@@ -10,6 +10,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.PaperFixture
 import com.yanlisdefteri.app.ui.navigation.A4Route
 import com.yanlisdefteri.app.ui.navigation.PaperPreviewRoute
@@ -38,6 +39,7 @@ class PaperGraphTest {
     }
 
     @Test
+    @Covers("KAG-01", "KAG-05", "KAG-10", "AYK-10", "ONI-01")
     fun routeIdsAreAddedOnceAndScreensReturnBack() {
         val fixture = PaperFixture(queued = listOf(1))
         show(fixture)

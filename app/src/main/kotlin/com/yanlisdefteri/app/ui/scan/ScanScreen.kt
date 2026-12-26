@@ -24,10 +24,11 @@ import com.yanlisdefteri.app.ui.theme.AppTheme
 private const val PANEL_HEIGHT_SHARE = 0.8f
 private const val SIDE_PANEL_SHARE = 0.5f
 
-class ScanActions(
+data class ScanActions(
     val onClose: () -> Unit,
     val onToggleTorch: () -> Unit,
     val onAnswer: (Boolean) -> Unit,
+    val onDismiss: () -> Unit,
     val onOpenQuestion: (Long) -> Unit,
     val onRequestPermission: () -> Unit,
     val onOpenSettings: () -> Unit,

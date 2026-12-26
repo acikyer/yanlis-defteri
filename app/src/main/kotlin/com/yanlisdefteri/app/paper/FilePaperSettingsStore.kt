@@ -69,8 +69,11 @@ class FilePaperSettingsStore(
     // Kaydedilmeden kalan logolar silinir; ayar dosyası bozuksa logo kurtarılabilsin diye dokunulmaz.
     private fun deleteOrphanLogos() {
         if (broken) return
-        directory
-            .listFiles { file -> file.name.startsWith(LOGO_PREFIX) && file != state.value.logo }
-            ?.forEach { it.delete() }
+        val orphans =
+            directory
+                .listFiles { file -> file.name.startsWith(LOGO_PREFIX) && file != state.value.logo }
+                .orEmpty()
+        // En yeni seçim, süreç ölünce geri gelen kâğıt ayarları ekranında hâlâ bekliyor olabilir.
+        orphans.sortedByDescending { it.lastModified() }.drop(1).forEach { it.delete() }
     }
 }

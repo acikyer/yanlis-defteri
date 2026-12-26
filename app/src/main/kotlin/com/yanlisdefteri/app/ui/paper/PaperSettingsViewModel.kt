@@ -1,8 +1,10 @@
 package com.yanlisdefteri.app.ui.paper
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -33,6 +35,7 @@ data class PaperSettingsState(
 
 class PaperSettingsViewModel(
     private val dependencies: PaperDependencies,
+    private val handle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     private val store = dependencies.settingsStore
     private val mutable = MutableStateFlow(PaperSettingsState(LocalDate.now(dependencies.clock)))
@@ -44,14 +47,22 @@ class PaperSettingsViewModel(
     init {
         viewModelScope.launch {
             val current = store.settings.first()
-            mutable.update { it.copy(settings = current, title = current.customTitle.orEmpty()) }
+            val draft = handle.draftSettings(current)
+            unsavedLogo = draft.logo?.takeIf { it != current.logo }
+            mutable.update { it.copy(settings = draft, title = handle.draftTitle(current)) }
             loadAutomaticTitle()
         }
     }
 
-    fun setTitle(title: String) = mutable.update { it.copy(title = title) }
+    fun setTitle(title: String) = edit { it.copy(title = title) }
 
-    fun change(change: (PaperSettings) -> PaperSettings) = mutable.update { it.copy(settings = it.settings?.let(change)) }
+    fun change(change: (PaperSettings) -> PaperSettings) = edit { it.copy(settings = it.settings?.let(change)) }
+
+    private fun edit(change: (PaperSettingsState) -> PaperSettingsState) {
+        mutable.update(change)
+        val edited = state.value
+        edited.settings?.let { handle.keepDraft(edited.title, it) }
+    }
 
     fun pickLogo(source: Uri) {
         importJob?.cancel()
@@ -118,7 +129,7 @@ class PaperSettingsViewModel(
     companion object {
         fun factory(dependencies: PaperDependencies): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { PaperSettingsViewModel(dependencies) }
+                initializer { PaperSettingsViewModel(dependencies, createSavedStateHandle()) }
             }
     }
 }

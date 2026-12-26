@@ -17,24 +17,33 @@ import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.scan.DetectedCode
+import com.yanlisdefteri.app.scan.ScanState
 import com.yanlisdefteri.app.scan.ScanViewModel
 import com.yanlisdefteri.app.scan.ScannedQuestion
 import com.yanlisdefteri.app.scan.ScannedQuestions
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import java.io.File
+import java.time.LocalDate
 
-private object NoQuestions : ScannedQuestions {
-    override suspend fun find(id: Long): ScannedQuestion? = null
+private class OneQuestion : ScannedQuestions {
+    val records = mutableListOf<Long>()
+
+    override suspend fun find(id: Long) = ScannedQuestion(id, "Olasılık", "Banka", LocalDate.of(2026, 12, 25), File("yok"))
 
     override suspend fun record(
         id: Long,
         solved: Boolean,
-    ) = Unit
+    ) {
+        records += id
+    }
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -45,6 +54,9 @@ class ScanRouteTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
     private var requests = 0
     private var canAskAgain = true
+    private var closed = 0
+    private val questions = OneQuestion()
+    private val model = ScanViewModel(questions)
 
     private val registry =
         object : ActivityResultRegistry() {
@@ -93,15 +105,29 @@ class ScanRouteTest {
         assertEquals(0, requests)
     }
 
+    @Test
+    fun systemBackLeavesTheQuestionWithoutRecording() {
+        show()
+        compose.runOnUiThread { model.onCodes(listOf(DetectedCode("YD1:7", emptyList()))) }
+        compose.waitForIdle()
+        assertTrue(model.state.value is ScanState.Found)
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(ScanState.Searching(), model.state.value)
+        assertEquals(emptyList<Long>(), questions.records)
+        assertEquals(0, closed)
+    }
+
     private fun show() {
         val owner =
             object : ActivityResultRegistryOwner {
                 override val activityResultRegistry = registry
             }
-        val model = ScanViewModel(NoQuestions)
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
-                YanlisDefteriTheme { ScanRoute(model, onClose = {}, onOpenQuestion = {}) }
+                YanlisDefteriTheme { ScanRoute(model, onClose = { closed++ }, onOpenQuestion = {}) }
             }
         }
     }

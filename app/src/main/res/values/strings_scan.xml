@@ -2,6 +2,7 @@
 <resources>
     <string name="scan_title">Karekod oku</string>
     <string name="scan_close">Kapat</string>
+    <string name="scan_dismiss">Vazgeç</string>
     <string name="scan_torch">Flaş</string>
     <string name="scan_torch_on">Açık</string>
     <string name="scan_torch_off">Kapalı</string>

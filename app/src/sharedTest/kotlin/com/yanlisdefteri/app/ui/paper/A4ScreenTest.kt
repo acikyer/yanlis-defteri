@@ -2,8 +2,6 @@ package com.yanlisdefteri.app.ui.paper
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -15,6 +13,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.paper.PaperScale
 import com.yanlisdefteri.app.paper.PaperTemplate
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeQuestions
 import com.yanlisdefteri.app.testing.Landscape
 import com.yanlisdefteri.app.testing.LargeFont
@@ -93,6 +94,7 @@ class A4ScreenTest {
     }
 
     @Test
+    @Covers("KAG-01", "KAG-05", "KAG-10")
     fun headerAndBottomButtonsReportTheirTarget() {
         show(PaperFixture())
 
@@ -104,6 +106,7 @@ class A4ScreenTest {
     }
 
     @Test
+    @Covers("KAG-02", "KAG-03", "KAG-04")
     fun templateCardsSelectExactlyOneAndPersist() {
         val fixture = PaperFixture()
         show(fixture)
@@ -121,6 +124,7 @@ class A4ScreenTest {
     }
 
     @Test
+    @Covers("KAG-06")
     fun sizeButtonCyclesNormalLargeSmall() {
         val fixture = PaperFixture()
         show(fixture)
@@ -140,6 +144,7 @@ class A4ScreenTest {
     }
 
     @Test
+    @Covers("KAG-07")
     fun draggingTheHandleReordersAndRenumbers() {
         val fixture = PaperFixture()
         show(fixture)
@@ -210,6 +215,7 @@ class A4ScreenTest {
     }
 
     @Test
+    @Covers("KAG-08", "KAG-10")
     fun removingEveryQuestionShowsEmptyStateAndDisablesPreview() {
         val fixture = PaperFixture()
         show(fixture)
@@ -237,6 +243,7 @@ class A4ScreenTest {
     }
 
     @Test
+    @Covers("KAG-09")
     fun qrCheckboxToggles() {
         val fixture = PaperFixture()
         show(fixture)

@@ -58,8 +58,8 @@ internal fun PreviewArea(
                 Making()
             }
 
-            PreviewContent.Failed -> {
-                Failed(actions.onRetry)
+            is PreviewContent.Failed -> {
+                Failed(content.broken, actions.onRetry)
             }
 
             PreviewContent.Empty -> {
@@ -137,13 +137,22 @@ private fun Making() {
 }
 
 @Composable
-private fun Failed(onRetry: () -> Unit) {
+private fun Failed(
+    broken: BrokenImage?,
+    onRetry: () -> Unit,
+) {
+    val reason =
+        when (broken) {
+            null -> stringResource(R.string.paper_make_failed)
+            BrokenImage.Logo -> stringResource(R.string.paper_broken_logo)
+            is BrokenImage.Question -> stringResource(R.string.paper_broken_question, broken.number, broken.topic)
+        }
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Notice(stringResource(R.string.paper_make_failed), error = true)
+        Notice(reason, error = true)
         AppButton(stringResource(R.string.paper_retry), onRetry, kind = ButtonKind.OUTLINED)
     }
 }

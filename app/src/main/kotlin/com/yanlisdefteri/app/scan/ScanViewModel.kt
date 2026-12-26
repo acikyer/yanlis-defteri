@@ -55,11 +55,17 @@ class ScanViewModel(
             // Ekran kapansa da başlayan kayıt yarıda kesilmez.
             val saved = attempt { withContext(NonCancellable) { questions.record(found.question.id, solved) } }
             if (saved.isSuccess) {
-                finish(if (solved) ScanNotice.SOLVED else ScanNotice.UNSOLVED)
+                leave(if (solved) ScanNotice.SOLVED else ScanNotice.UNSOLVED)
             } else {
                 mutableState.value = found.copy(saveFailed = true)
             }
         }
+    }
+
+    /** Sonuç kaydetmeden aramaya döner; kod kadrajdan çıkmadan yeniden açılmaz. */
+    fun dismiss() {
+        val found = mutableState.value as? ScanState.Found ?: return
+        if (!found.saving) leave()
     }
 
     private fun mark(
@@ -128,10 +134,11 @@ class ScanViewModel(
         noticedContent = null
     }
 
-    private fun finish(notice: ScanNotice) {
+    private fun leave(notice: ScanNotice? = null) {
         foundContent?.let { held[it] = now() }
         foundContent = null
         show(ScanState.Searching(notice))
+        if (notice == null) return
         expiry =
             viewModelScope.launch {
                 delay(CONFIRMATION_MS)

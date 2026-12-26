@@ -46,11 +46,25 @@ private fun decodeScaled(
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     val side = max(bounds.outWidth, bounds.outHeight)
-    val options = BitmapFactory.Options()
-    options.inSampleSize = Integer.highestOneBit(max(1, side / MAX_SIDE))
+    if (side <= 0) return null
+    val factor = max(1, side / MAX_SIDE)
     val decoded =
-        if (side > 0) resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) } else null
+        if (factor == 1) {
+            resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it) }
+        } else {
+            resolver.openInputStream(source)?.use { decodeAveraged(it, factor) } ?: decodeSampled(resolver, source, factor)
+        }
     return decoded?.upright(resolver.openInputStream(source)?.use { ExifInterface(it) })
+}
+
+// Bölge çözücünün açamadığı biçimler (ör. GIF) için.
+private fun decodeSampled(
+    resolver: ContentResolver,
+    source: Uri,
+    factor: Int,
+): Bitmap? {
+    val options = BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit(factor) }
+    return resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
 }
 
 private fun Bitmap.upright(exif: ExifInterface?): Bitmap {
