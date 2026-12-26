@@ -22,16 +22,46 @@ data class Blob(
 
 private const val BLOCK = 51
 private const val OFFSET = 14.0
+private const val SMOOTHING = 1.2
+private const val FINE_SMOOTHING = 0.6
 
-/** Ink mask (255 = ink) of a gray image; caller owns the result. */
-fun inkMask(gray: Mat): Mat =
+// upper quartile of glyph width over height: above the first, letters have run into words
+private const val RUN_TOGETHER = 1.25
+private const val APART = 1.1
+private const val MIN_SHAPES = 20
+
+private fun maskOf(
+    gray: Mat,
+    sigma: Double,
+): Mat =
     withMats { m ->
         val smooth = m.mat()
-        Imgproc.GaussianBlur(gray, smooth, org.opencv.core.Size(0.0, 0.0), 1.2)
+        Imgproc.GaussianBlur(gray, smooth, org.opencv.core.Size(0.0, 0.0), sigma)
         val out = Mat()
         Imgproc.adaptiveThreshold(smooth, out, 255.0, Imgproc.ADAPTIVE_THRESH_MEAN_C, Imgproc.THRESH_BINARY_INV, BLOCK, OFFSET)
         out
     }
+
+/** How wide the wider letter shapes of [mask] are; null when there are too few to tell. */
+private fun wideness(mask: Mat): Double? {
+    val shapes = glyphs(blobs(mask))
+    if (shapes.size < MIN_SHAPES) return null
+    return shapes.map { it.w.toDouble() / it.h }.sorted()[shapes.size * 3 / 4]
+}
+
+/** Ink mask (255 = ink) of a gray image; caller owns the result. */
+fun inkMask(gray: Mat): Mat = maskOf(gray, SMOOTHING)
+
+/** Like [inkMask], for reading single letters; caller owns the result. */
+private fun letterMask(gray: Mat): Mat {
+    val smooth = maskOf(gray, SMOOTHING)
+    if ((wideness(smooth) ?: 0.0) <= RUN_TOGETHER) return smooth
+    // small serif or narrow print merges under the smoothing, so it gets a finer one if that parts the letters
+    val fine = maskOf(gray, FINE_SMOOTHING)
+    val parted = (wideness(fine) ?: Double.MAX_VALUE) <= APART
+    (if (parted) smooth else fine).release()
+    return if (parted) fine else smooth
+}
 
 fun blobs(mask: Mat): List<Blob> =
     withMats { m ->
@@ -52,7 +82,7 @@ fun glyphs(all: List<Blob>): List<Blob> =
     }
 
 fun glyphsOf(gray: Mat): List<Blob> {
-    val mask = inkMask(gray)
+    val mask = letterMask(gray)
     return try {
         glyphs(blobs(mask))
     } finally {

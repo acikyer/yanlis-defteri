@@ -127,7 +127,6 @@ private fun tallies(
         val tally = tallies[id]
         tally.add(i % cols, i / cols)
         if (isRidge(widths, i, cols)) tally.ridge.add(i % cols, i / cols, widths[i])
-        tally.halfWidth = maxOf(tally.halfWidth, widths[i])
         if (solid[i].toInt() != 0) tally.touchesSolid = true
         if (print[i].toInt() != 0) tally.touchesPrint = true
     }

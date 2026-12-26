@@ -63,8 +63,26 @@ fun canvas(
     return matOf(image)
 }
 
+/** The typefaces the pages are printed in; shipped with the tests so that every machine draws the same page. */
+enum class Face(
+    private val file: String,
+) {
+    SANS("DejaVuSans.ttf"),
+    SERIF("DejaVuSerif.ttf"),
+    ;
+
+    val font: Font by lazy {
+        requireNotNull(Face::class.java.getResourceAsStream("/fonts/$file")) { "Missing test font $file" }
+            .use { Font.createFont(Font.TRUETYPE_FONT, it) }
+    }
+
+    companion object {
+        var current = SANS
+    }
+}
+
 fun Graphics2D.textFont(size: Int = 34) {
-    font = Font(Font.SANS_SERIF, Font.PLAIN, size)
+    font = Face.current.font.deriveFont(size.toFloat())
 }
 
 fun Graphics2D.paragraph(

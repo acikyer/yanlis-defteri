@@ -3,6 +3,10 @@ package com.yanlisdefteri.app
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.yanlisdefteri.app.processing.ProcessingContainer
+import com.yanlisdefteri.app.scan.ScannedQuestions
+import com.yanlisdefteri.app.scan.scanDependencies
+import com.yanlisdefteri.app.ui.paper.PaperDependencies
+import com.yanlisdefteri.app.ui.paper.paperDependencies
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
@@ -14,7 +18,7 @@ import java.time.Clock
 /** Elle bağımlılık kurulumu; uygulama ömrü boyunca tek örnek. */
 class AppContainer(
     context: Context,
-    val clock: Clock = Clock.systemDefaultZone(),
+    val clock: Clock = SystemZoneClock(),
 ) {
     val appContext: Context = context.applicationContext
 
@@ -30,4 +34,8 @@ class AppContainer(
     }
 
     val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
+
+    val paper: PaperDependencies by lazy { paperDependencies(data, appContext, clock, curriculum) }
+
+    val scannedQuestions: ScannedQuestions by lazy { scanDependencies(data, clock, curriculum) }
 }
