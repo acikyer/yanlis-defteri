@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.navigation
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavDestination
@@ -10,6 +11,7 @@ import com.yanlisdefteri.app.processing.ProcessingContainer
 import com.yanlisdefteri.app.share.QuestionImageSharer
 import com.yanlisdefteri.app.ui.edit.DataEditGateway
 import com.yanlisdefteri.app.ui.edit.DataPhotoLookup
+import com.yanlisdefteri.app.ui.edit.PreferencesAutomaticRecipes
 import com.yanlisdefteri.app.ui.edit.QuestionImageWriter
 import com.yanlisdefteri.app.ui.results.DataResultsGateway
 import com.yanlisdefteri.app.ui.results.PhotoResubmit
@@ -44,6 +46,7 @@ internal fun correctionDependencies(
             files = data.files,
             resolver = container.appContext.contentResolver,
             curriculum = container.curriculum,
+            savedDraftPreferences = container.preferences("saved_drafts"),
         )
     return CorrectionDependencies(edit, tagging, results, QuestionImageSharer(container.appContext), edit::close)
 }
@@ -58,10 +61,7 @@ private fun editGateway(
     val requeue =
         QueuePhotoRequeue(
             photoQueue = data.photoQueue,
-            questions = data.questions,
             files = data.files,
-            opener = opener,
-            imaging = engine,
             requeue = { photoId, regions -> processing.importService.reprocess(photoId, regions) },
             startProcessing = { processing.scheduler.startProcessing() },
         )
@@ -77,8 +77,11 @@ private fun editGateway(
         opener = opener,
         writer = writer,
         requeue = requeue,
+        automatic = PreferencesAutomaticRecipes(container.preferences("edit_automatic_recipes")),
     )
 }
+
+private fun AppContainer.preferences(name: String) = appContext.getSharedPreferences(name, Context.MODE_PRIVATE)
 
 private fun resubmit(processing: ProcessingContainer) =
     object : PhotoResubmit {

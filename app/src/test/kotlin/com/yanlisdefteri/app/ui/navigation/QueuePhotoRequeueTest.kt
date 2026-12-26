@@ -5,19 +5,14 @@ import com.yanlisdefteri.core.edit.NormRect
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.PhotoSource
-import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.queue.NewPhoto
-import com.yanlisdefteri.imaging.ImagingEngine
-import com.yanlisdefteri.imaging.OpenCvImagingEngine
-import com.yanlisdefteri.imaging.PhotoInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
-import nu.pattern.OpenCV
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -25,8 +20,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.opencv.core.CvType
-import org.opencv.core.Mat
 import org.robolectric.RobolectricTestRunner
 
 private val BOX = NormRect(0.1, 0.2, 0.9, 0.4)
@@ -41,13 +34,10 @@ class QueuePhotoRequeueTest {
     private var cancelOnStart: (() -> Unit)? = null
     private val reprocessed = mutableListOf<Pair<String, List<NormRect>>>()
 
-    private fun requeue(imaging: ImagingEngine = LazyImagingEngine { error("çağrılmaz") }) =
+    private fun requeue() =
         QueuePhotoRequeue(
             photoQueue = data.photoQueue,
-            questions = data.questions,
             files = data.files,
-            opener = { _, _ -> PhotoInput(Mat(40, 40, CvType.CV_8UC3), null) },
-            imaging = imaging,
             requeue = { id, regions -> reprocessed.add(id to regions) },
             startProcessing = {
                 check(!startFails) { "başlatılamadı" }
@@ -120,33 +110,6 @@ class QueuePhotoRequeueTest {
             assertEquals(2, photos().size)
             assertEquals(2, originals().size)
             assertEquals(1, started)
-        }
-
-    @Test
-    fun framesDrawnInTheQuestionDirectionAreTurnedBackForProcessing() =
-        runBlocking {
-            OpenCV.loadLocally()
-            val engine = OpenCvImagingEngine { }
-            val detected = 1
-            val imaging =
-                object : ImagingEngine by engine {
-                    override fun detectQuarterTurns(photo: PhotoInput) = detected
-                }
-            notebook.addQuestions()
-            val question =
-                data.questions
-                    .observeByStatus(QuestionStatus.SAVED)
-                    .first()
-                    .single()
-
-            requeue(imaging).addRegions(question.photoId, listOf(BOX))
-
-            val regions = checkNotNull(photos().single { it.id != question.photoId }.regions).single()
-            // Soru dönmemiş, motor bir çeyrek dönüş görüyor.
-            assertEquals(0.6, regions.left, 1e-9)
-            assertEquals(0.1, regions.top, 1e-9)
-            assertEquals(0.8, regions.right, 1e-9)
-            assertEquals(0.9, regions.bottom, 1e-9)
         }
 
     @Test
