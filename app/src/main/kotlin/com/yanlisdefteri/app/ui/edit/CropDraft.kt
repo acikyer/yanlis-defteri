@@ -8,7 +8,7 @@ private const val MARGIN = 0.05f
 @Serializable
 data class DraftFrame(
     val key: Int,
-    val questionId: Long?,
+    val questionId: String?,
     val box: CropBox,
 )
 
@@ -83,7 +83,7 @@ data class CropDraft(
     companion object {
         fun of(
             frames: List<CropFrame>,
-            questionId: Long?,
+            questionId: String?,
         ): CropDraft {
             val given = frames.ifEmpty { listOf(CropFrame(null, CropBox(MARGIN, MARGIN, 1 - MARGIN, 1 - MARGIN))) }
             val drafts = ordered(given.mapIndexed { index, frame -> DraftFrame(index, frame.questionId, frame.box) })

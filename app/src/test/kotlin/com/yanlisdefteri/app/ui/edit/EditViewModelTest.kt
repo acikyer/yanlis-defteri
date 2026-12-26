@@ -35,7 +35,7 @@ class EditViewModelTest {
 
     private fun EditViewModel.ready() = state.value as EditUiState.Ready
 
-    private fun model() = EditViewModel(gateway, 3, saved)
+    private fun model() = EditViewModel(gateway, "3", saved)
 
     @Test
     fun lateOldPreviewNeverOverwritesNewOne() =
@@ -130,7 +130,7 @@ class EditViewModelTest {
             advanceUntilIdle()
             model.onEvent(EditEvent.Rotate)
             advanceUntilIdle()
-            gateway.source = gateway.source?.copy(photoId = 9, settings = EditSettings())
+            gateway.source = gateway.source?.copy(photoId = "9", settings = EditSettings())
 
             model.onEvent(EditEvent.Crop)
             advanceUntilIdle()
@@ -138,7 +138,7 @@ class EditViewModelTest {
             model.onResume()
             advanceUntilIdle()
 
-            assertEquals(9L, model.ready().source.photoId)
+            assertEquals("9", model.ready().source.photoId)
             assertEquals(EditSettings(), model.ready().settings)
         }
 
@@ -199,7 +199,7 @@ class EditViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf(AUTOMATIC.copy(quarterTurns = 1)), gateway.applied)
-            assertEquals(7L, model.ready().cropPhotoId)
+            assertEquals("7", model.ready().cropPhotoId)
             assertFalse(model.ready().dirty)
             assertFalse(model.ready().done)
         }
@@ -236,6 +236,6 @@ class EditViewModelTest {
             model.onEvent(EditEvent.Retry)
             advanceUntilIdle()
 
-            assertEquals(7L, model.ready().source.photoId)
+            assertEquals("7", model.ready().source.photoId)
         }
 }

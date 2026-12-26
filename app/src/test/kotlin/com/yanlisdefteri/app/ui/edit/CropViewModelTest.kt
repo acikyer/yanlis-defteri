@@ -34,7 +34,7 @@ class CropViewModelTest {
 
     private fun CropViewModel.ready() = state.value as CropUiState.Ready
 
-    private fun model() = CropViewModel(gateway, 7, null, saved)
+    private fun model() = CropViewModel(gateway, "7", null, saved)
 
     @Test
     fun unsavedFramesSurviveRecreation() =
@@ -107,7 +107,7 @@ class CropViewModelTest {
             assertFalse(model.ready().dirty)
             assertNull(saved.get<String>("edit_crop_draft"))
 
-            val saved3 = THREE_FRAMES.mapIndexed { index, frame -> frame.copy(questionId = index + 10L) }
+            val saved3 = THREE_FRAMES.mapIndexed { index, frame -> frame.copy(questionId = "q$index") }
             gateway.cropSource = CropSource(pageImage(), saved3)
             model.onResume()
             advanceUntilIdle()

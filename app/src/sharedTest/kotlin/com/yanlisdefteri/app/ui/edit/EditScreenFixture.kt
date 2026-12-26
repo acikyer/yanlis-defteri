@@ -20,7 +20,7 @@ abstract class EditScreenFixture {
     protected val host = TestHost()
 
     protected fun show() {
-        val viewModel = EditViewModel(gateway, 3, SavedStateHandle())
+        val viewModel = EditViewModel(gateway, "3", SavedStateHandle())
         compose.setContent {
             host.Content {
                 EditDestination(viewModel, { events += "back" }, { events += "crop $it" }, { events += "edited" })

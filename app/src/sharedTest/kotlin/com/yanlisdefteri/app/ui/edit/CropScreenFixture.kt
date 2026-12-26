@@ -16,8 +16,8 @@ abstract class CropScreenFixture {
     protected val host = TestHost()
     protected lateinit var viewModel: CropViewModel
 
-    protected fun show(questionId: Long? = null) {
-        viewModel = CropViewModel(gateway, 7, questionId, SavedStateHandle())
+    protected fun show(questionId: String? = null) {
+        viewModel = CropViewModel(gateway, "7", questionId, SavedStateHandle())
         compose.setContent {
             host.Content {
                 CropDestination(viewModel, { events += "close" }, { events += "split" })

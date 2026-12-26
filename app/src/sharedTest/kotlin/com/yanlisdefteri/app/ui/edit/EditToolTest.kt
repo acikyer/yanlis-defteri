@@ -5,6 +5,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.captureScreen
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,12 +56,14 @@ class EditToolTest : EditScreenFixture() {
     }
 
     @Test
-    fun duz08PenToolTurnsRemovalOn() {
+    fun duz08PenToolTurnsRemovalOnAndRowTogglesIt() {
         show()
         tool("Kalem izi").performClick().assertIsSelected()
+        assertTrue(gateway.previews.last().erasePen)
+        val row = compose.onNodeWithText("Renkli kalemi sil").performScrollTo().assertIsOn()
 
-        compose.onNodeWithContentDescription("Kalem izi ayarı").assertExists()
-        assertTrue(gateway.previews.last().penRemoval > 0)
+        row.performClick().assertIsOff()
+        assertFalse(gateway.previews.last().erasePen)
     }
 
     @Test

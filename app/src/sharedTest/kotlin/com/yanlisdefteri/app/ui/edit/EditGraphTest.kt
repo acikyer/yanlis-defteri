@@ -34,7 +34,7 @@ class EditGraphTest {
         compose.setContent {
             YanlisDefteriTheme {
                 val navController = rememberNavController()
-                NavHost(navController, startDestination = EditRoute(2)) {
+                NavHost(navController, startDestination = EditRoute("2")) {
                     editGraph(navController, gateway, onEdited = {}, onSplit = {})
                 }
             }
@@ -65,7 +65,7 @@ class EditGraphTest {
                 }
             }
         }
-        compose.runOnUiThread { navController.navigate(EditRoute(2)) }
+        compose.runOnUiThread { navController.navigate(EditRoute("2")) }
         compose.waitForIdle()
     }
 

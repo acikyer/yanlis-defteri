@@ -14,11 +14,11 @@ data class EditSettings(
     val tiltDegrees: Float = 0f,
     val shadow: Int = 0,
     val sharpness: Int = 0,
-    val penRemoval: Int = 0,
+    val erasePen: Boolean = false,
 )
 
 data class EditSource(
-    val photoId: Long,
+    val photoId: String,
     val settings: EditSettings,
     val automaticSettings: EditSettings,
     val aiAdjusted: Boolean,
@@ -31,7 +31,7 @@ data class EditPreview(
 )
 
 data class CropFrame(
-    val questionId: Long?,
+    val questionId: String?,
     val box: CropBox,
 )
 

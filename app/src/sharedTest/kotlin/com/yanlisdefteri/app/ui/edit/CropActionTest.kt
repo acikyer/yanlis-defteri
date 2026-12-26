@@ -50,7 +50,7 @@ class CropActionTest : CropScreenFixture() {
 
     @Test
     fun kir06DeletingSavedQuestionNeedsConfirmation() {
-        show(questionId = 2)
+        show(questionId = "2")
         frame(2).assertIsSelected()
         compose.onNodeWithText("Çerçeveyi sil").performClick()
         compose.onNodeWithText("2 soruyu ayrı ayrı kes").performClick()
@@ -60,7 +60,7 @@ class CropActionTest : CropScreenFixture() {
         compose.onNodeWithText("Sil ve kes").performClick()
         compose.waitForIdle()
 
-        assertEquals(listOf(1L, null), gateway.splits.single().map { it.questionId })
+        assertEquals(listOf("1", null), gateway.splits.single().map { it.questionId })
     }
 
     @Test
@@ -96,7 +96,7 @@ class CropActionTest : CropScreenFixture() {
 
     @Test
     fun captureCrop() {
-        val state = CropUiState.Ready(pageImage(), THREE_FRAMES, CropDraft.of(THREE_FRAMES, 2))
+        val state = CropUiState.Ready(pageImage(), THREE_FRAMES, CropDraft.of(THREE_FRAMES, "2"))
         compose.captureScreen("crop") { CropScreen(state, {}) }
     }
 }
