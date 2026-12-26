@@ -328,7 +328,7 @@ class PreviewScreenTest {
     @Test
     fun brokenImageSaysWhichQuestion() {
         val fixture = PaperFixture()
-        fixture.maker.error = PaperImageException(2, File("soru.png"))
+        fixture.maker.error = PaperImageException("2", File("soru.png"))
 
         show(fixture, "preview-broken-question")
 
@@ -347,7 +347,7 @@ class PreviewScreenTest {
 
     @Test
     fun lowQualityNoticeCountsQuestions() {
-        val soft = listOf("Olasılık", "Üçgenler").mapIndexed { index, topic -> question(index + 1L, topic, lowQuality = true) }
+        val soft = listOf("1" to "Olasılık", "2" to "Üçgenler").map { (id, topic) -> question(id, topic, lowQuality = true) }
         val questions = FakeQuestions(soft)
         show(PaperFixture(questions = questions), "preview-low-quality")
 

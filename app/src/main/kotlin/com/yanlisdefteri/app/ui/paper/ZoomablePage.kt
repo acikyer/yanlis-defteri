@@ -44,11 +44,10 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
-import com.yanlisdefteri.app.paper.A4_HEIGHT_MM
-import com.yanlisdefteri.app.paper.A4_WIDTH_MM
 import com.yanlisdefteri.app.paper.PdfPageRenderer
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.ButtonKind
+import com.yanlisdefteri.core.sheet.SheetMetrics
 import java.io.File
 import kotlin.math.ceil
 
@@ -114,7 +113,7 @@ internal fun ZoomablePage(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val ratio = A4_WIDTH_MM / A4_HEIGHT_MM
+        val ratio = (SheetMetrics.PAGE_WIDTH_MM / SheetMetrics.PAGE_HEIGHT_MM).toFloat()
         val fitsHeight = maxWidth / maxHeight > ratio
         val width = if (fitsHeight) (constraints.maxHeight * ratio).toInt() else constraints.maxWidth
         val step = ceil(zoom.scale).toInt().coerceIn(1, MAX_RENDER_STEP)

@@ -38,7 +38,7 @@ class MediaStorePaperExporter(
 
     override suspend fun saveImages(pdf: PaperPdf): SaveResult =
         save(R.string.paper_saved_gallery, pdf.pageCount) { entries ->
-            val base = pdf.displayName.removeSuffix(PDF_EXTENSION)
+            val base = pdf.displayName.removeSuffix(".pdf")
             for (page in 0 until pdf.pageCount) {
                 val bitmap = renderer.render(pdf.file, page, PRINT_WIDTH_PX)
                 try {

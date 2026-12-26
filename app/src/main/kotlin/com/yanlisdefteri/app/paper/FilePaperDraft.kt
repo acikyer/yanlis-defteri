@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.paper
 
 import android.util.Log
+import com.yanlisdefteri.core.sheet.QuestionSize
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +13,8 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 private const val TAG = "PaperDraft"
 
@@ -29,13 +32,13 @@ class FilePaperDraft(
     /** Son yazma diske ulaşmadıysa true; sıra o sırada yalnız bellektedir. */
     val saveFailed: StateFlow<Boolean> = failed.asStateFlow()
 
-    override fun add(ids: List<Long>) =
+    override fun add(ids: List<String>) =
         change { current ->
             val present = current.map { it.questionId }.toSet()
             current + ids.distinct().filterNot { it in present }.map { PaperEntry(it) }
         }
 
-    override fun remove(id: Long) = change { current -> current.filterNot { it.questionId == id } }
+    override fun remove(id: String) = change { current -> current.filterNot { it.questionId == id } }
 
     override fun move(
         from: Int,
@@ -48,12 +51,12 @@ class FilePaperDraft(
         }
     }
 
-    override fun setScale(
-        id: Long,
-        scale: PaperScale,
-    ) = change { current -> current.map { if (it.questionId == id) it.copy(scale = scale) else it } }
+    override fun setSize(
+        id: String,
+        size: QuestionSize,
+    ) = change { current -> current.map { if (it.questionId == id) it.copy(size = size) else it } }
 
-    override fun retain(ids: Set<Long>) = change { current -> current.filter { it.questionId in ids } }
+    override fun retain(ids: Set<String>) = change { current -> current.filter { it.questionId in ids } }
 
     private fun change(transform: (List<PaperEntry>) -> List<PaperEntry>) {
         val before = state.getAndUpdate(transform)
@@ -62,7 +65,7 @@ class FilePaperDraft(
 
     private fun persist() {
         try {
-            stored.write(state.value.joinToString("") { "${it.questionId} ${it.scale.name}\n" })
+            stored.write(state.value.joinToString("") { "${encode(it.questionId)} ${it.size.name}\n" })
             failed.value = false
         } catch (e: IOException) {
             Log.e(TAG, "Sıra kaydedilemedi", e)
@@ -87,8 +90,18 @@ class FilePaperDraft(
 
     private fun parse(line: String): PaperEntry? {
         val parts = line.split(' ')
-        val id = parts.first().toLongOrNull()
-        val scale = PaperScale.entries.firstOrNull { it.name == parts.getOrNull(1) }
-        return if (id != null && scale != null && parts.size == 2) PaperEntry(id, scale) else null
+        val id = decode(parts.first())
+        val size = QuestionSize.entries.firstOrNull { it.name == parts.getOrNull(1) }
+        return if (!id.isNullOrEmpty() && size != null && parts.size == 2) PaperEntry(id, size) else null
     }
 }
+
+// Boşluk ve satır sonu satır biçimini bozmasın; uuid olduğu gibi kalır.
+private fun encode(id: String): String = URLEncoder.encode(id, Charsets.UTF_8.name())
+
+private fun decode(text: String): String? =
+    try {
+        URLDecoder.decode(text, Charsets.UTF_8.name())
+    } catch (expected: IllegalArgumentException) {
+        null
+    }

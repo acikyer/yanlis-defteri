@@ -28,7 +28,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.paper.PaperSettings
-import com.yanlisdefteri.app.paper.PaperTemplate
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeSettingsStore
 import com.yanlisdefteri.app.testing.Landscape
@@ -36,6 +35,7 @@ import com.yanlisdefteri.app.testing.LargeFont
 import com.yanlisdefteri.app.testing.PaperFixture
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.syntheticImage
+import com.yanlisdefteri.core.sheet.SheetLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -109,13 +109,13 @@ class PaperSettingsScreenTest {
         show(fixture)
         compose.onNode(hasSetTextAction()).performTextInput("  Tekrar  ")
         // A4 ekranında bu sırada değişen alanlar eski kopyayla ezilmemeli.
-        fixture.store.settings.value = PaperSettings(template = PaperTemplate.CUT_CARDS, showQrCode = false)
+        fixture.store.settings.value = PaperSettings(layout = SheetLayout.CUTOUT, showQrCode = false)
 
         compose.onNodeWithText("Kaydet").performClick()
         compose.waitForIdle()
 
         val saved = fixture.store.settings.value
-        assertEquals(PaperSettings(template = PaperTemplate.CUT_CARDS, showQrCode = false, customTitle = "Tekrar"), saved)
+        assertEquals(PaperSettings(layout = SheetLayout.CUTOUT, showQrCode = false, customTitle = "Tekrar"), saved)
         assertEquals(1, backCount)
     }
 
@@ -180,8 +180,8 @@ class PaperSettingsScreenTest {
         stepperButton("Sorular arası boşluk", "Azalt").assertIsNotEnabled()
         stepperButton("Kenar boşluğu", "Artır").assertIsNotEnabled()
         compose.onNodeWithText("Kaydet").performClick()
-        assertEquals(4, fixture.store.settings.value.gapMm)
-        assertEquals(25, fixture.store.settings.value.marginMm)
+        assertEquals(8, fixture.store.settings.value.gapMm)
+        assertEquals(30, fixture.store.settings.value.marginMm)
     }
 
     @Test

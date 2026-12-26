@@ -20,9 +20,12 @@ import com.yanlisdefteri.app.paper.PaperSharer
 import com.yanlisdefteri.app.paper.PdfPageRenderer
 import com.yanlisdefteri.app.paper.SaveResult
 import com.yanlisdefteri.app.ui.paper.PaperDependencies
+import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.sheet.SheetLayout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
 import java.time.Clock
@@ -57,22 +60,23 @@ fun syntheticImage(
 }
 
 fun question(
-    id: Long,
+    id: String,
     topic: String?,
-    subject: String = "Matematik",
+    subject: Subject = Subject.MATH,
     lowQuality: Boolean = false,
 ) = PaperQuestion(
     id = id,
-    subjectName = subject,
+    subject = subject,
     topicName = topic,
     source = "Deneme kitabı",
     image = syntheticImage("Soru $id"),
     widthPx = 400,
     heightPx = 300,
+    textHeightPx = 0.0,
     lowQuality = lowQuality,
 )
 
-fun threeQuestions() = listOf(question(1, "Olasılık"), question(2, "Üçgenler"), question(3, "Özdeşlikler"))
+fun threeQuestions() = listOf(question("1", "Olasılık"), question("2", "Üçgenler"), question("3", "Özdeşlikler"))
 
 class FakeQuestions(
     questions: List<PaperQuestion> = threeQuestions(),
@@ -80,7 +84,7 @@ class FakeQuestions(
     val stored = questions.associateBy { it.id }.toMutableMap()
     var failing = false
 
-    override suspend fun byIds(ids: List<Long>): List<PaperQuestion> {
+    override suspend fun byIds(ids: List<String>): List<PaperQuestion> {
         if (failing) throw IOException("okunamadı")
         return ids.mapNotNull { stored[it] }.reversed()
     }
@@ -96,10 +100,28 @@ class FakeSettingsStore(
     var importGate: CompletableDeferred<Unit>? = null
     val imported = mutableListOf<Uri>()
 
+    /** Gerçek depo gibi yalnız ayar ekranının alanlarını yazar. */
     override suspend fun save(settings: PaperSettings) {
         if (failing) throw IOException("yazılamadı")
         saveCount++
-        this.settings.value = settings
+        this.settings.update {
+            settings.copy(
+                layout = it.layout,
+                showQrCode = it.showQrCode,
+                showTitle = it.showTitle,
+                showLogo = it.showLogo,
+                showSubject = it.showSubject,
+            )
+        }
+    }
+
+    override suspend fun setLayout(layout: SheetLayout) = write { it.copy(layout = layout) }
+
+    override suspend fun setShowQrCode(show: Boolean) = write { it.copy(showQrCode = show) }
+
+    private fun write(change: (PaperSettings) -> PaperSettings) {
+        if (failing) throw IOException("yazılamadı")
+        settings.update(change)
     }
 
     override suspend fun importLogo(source: Uri): File? {
@@ -115,6 +137,7 @@ class FakeMaker : PaperPdfMaker {
     var error: IOException? = null
     var pageCount = 3
     var sizeBytes = 912_000L
+    var softQuestionIds = emptySet<String>()
 
     /** İstek sırasına göre; kapı açılana kadar üretim bitmez. */
     val gates = mutableMapOf<Int, CompletableDeferred<Unit>>()
@@ -126,7 +149,7 @@ class FakeMaker : PaperPdfMaker {
         error?.let { throw it }
         if (failing) throw IOException("üretilemedi")
         val name = "${request.title} 25.12.2026.pdf"
-        return PaperPdf(File("sayfa-$number.pdf"), name, pageCount, sizeBytes)
+        return PaperPdf(File("sayfa-$number.pdf"), name, pageCount, sizeBytes, softQuestionIds)
     }
 }
 
@@ -180,7 +203,7 @@ class FakeSharer : PaperSharer {
 }
 
 class PaperFixture(
-    queued: List<Long> = listOf(1, 2, 3),
+    queued: List<String> = listOf("1", "2", "3"),
     val questions: FakeQuestions = FakeQuestions(),
     val store: FakeSettingsStore = FakeSettingsStore(),
 ) {

@@ -14,8 +14,8 @@ import com.yanlisdefteri.app.paper.PaperQuestion
 import com.yanlisdefteri.app.paper.PaperRequest
 import com.yanlisdefteri.app.paper.PaperSettings
 import com.yanlisdefteri.app.paper.SaveResult
-import com.yanlisdefteri.app.paper.autoTitle
 import com.yanlisdefteri.app.paper.image.PaperImageException
+import com.yanlisdefteri.core.sheet.SheetFileName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -37,18 +37,18 @@ private data class Source(
 )
 
 private fun brokenImage(
-    questionId: Long?,
+    questionId: String?,
     questions: List<PaperQuestion>,
 ): BrokenImage? {
     if (questionId == null) return BrokenImage.Logo
     val index = questions.indexOfFirst { it.id == questionId }
-    return questions.getOrNull(index)?.let { BrokenImage.Question(index + 1, it.topicName ?: it.subjectName) }
+    return questions.getOrNull(index)?.let { BrokenImage.Question(index + 1, it.title) }
 }
 
 /** [fixedIds] doluysa hazırlanan kâğıda dokunmadan yalnız o sorular basılır. */
 class PreviewViewModel(
     private val dependencies: PaperDependencies,
-    fixedIds: List<Long>,
+    fixedIds: List<String>,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(PreviewState())
     private val attempts = MutableStateFlow(0)
@@ -135,19 +135,19 @@ class PreviewViewModel(
 
     private suspend fun make(source: Source): PreviewContent {
         val found = dependencies.questions.byIds(source.entries.map { it.questionId }).associateBy { it.id }
-        val items = source.entries.mapNotNull { entry -> found[entry.questionId]?.let { PaperItem(it, entry.scale) } }
+        val items = source.entries.mapNotNull { entry -> found[entry.questionId]?.let { PaperItem(it, entry.size) } }
         if (items.isEmpty()) return PreviewContent.Empty
         val questions = items.map { it.question }
         val request =
             PaperRequest(
                 items = items,
                 settings = source.settings,
-                title = source.settings.customTitle ?: autoTitle(questions),
+                title = source.settings.customTitle ?: SheetFileName.defaultTitle(questions.map { it.subject }),
                 date = LocalDate.now(dependencies.clock),
             )
         return try {
             val pdf = dependencies.pdfMaker.make(request)
-            PreviewContent.Ready(pdf, ++generation, questions.count { it.lowQuality })
+            PreviewContent.Ready(pdf, ++generation, questions.count { it.lowQuality || it.id in pdf.softQuestionIds })
         } catch (e: PaperImageException) {
             Log.e("Paper", "PDF hazırlanamadı", e)
             PreviewContent.Failed(brokenImage(e.questionId, questions))
@@ -157,7 +157,7 @@ class PreviewViewModel(
     companion object {
         fun factory(
             dependencies: PaperDependencies,
-            fixedIds: List<Long>,
+            fixedIds: List<String>,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer { PreviewViewModel(dependencies, fixedIds) }

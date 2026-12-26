@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.scan
 
 import com.yanlisdefteri.app.testing.Covers
+import com.yanlisdefteri.core.qr.QrPayload
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,41 +22,45 @@ import java.io.IOException
 import java.time.LocalDate
 
 private class FakeQuestions : ScannedQuestions {
-    val records = mutableListOf<Pair<Long, Boolean>>()
+    val records = mutableListOf<Pair<String, Boolean>>()
     var lookups = 0
     var findFailure: Exception? = null
     var recordFailure: Exception? = null
     var findGate: CompletableDeferred<Unit>? = null
     var recordGate: CompletableDeferred<Unit>? = null
 
-    override suspend fun find(id: Long): ScannedQuestion? {
+    var gone = false
+
+    override suspend fun find(id: String): ScannedQuestion? {
         lookups++
         findGate?.await()
         findFailure?.let { throw it }
-        return question(id).takeIf { id < MISSING }
+        return question(id).takeIf { id != MISSING }
     }
 
     override suspend fun record(
-        id: Long,
+        id: String,
         solved: Boolean,
-    ) {
+    ): Boolean {
         recordGate?.await()
         recordFailure?.let { throw it }
+        if (gone) return false
         records += id to solved
+        return true
     }
 }
 
-private const val MISSING = 900L
+private const val MISSING = "900"
 
-private fun question(id: Long) = ScannedQuestion(id, "Olasılık", "Banka", LocalDate.of(2026, 12, 25), File("yok"))
+private fun question(id: String) = ScannedQuestion(id, "Olasılık", "Banka", LocalDate.of(2026, 12, 25), File("yok"))
 
 private fun code(
     content: String,
     at: Float = 0.5f,
 ) = DetectedCode(content, listOf(FramePoint(at, at)))
 
-private val first = code("YD1:1")
-private val second = code("YD1:2", 0.2f)
+private val first = code(QrPayload.encode("1"))
+private val second = code(QrPayload.encode("2"), 0.2f)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScanViewModelTest {
@@ -95,7 +100,7 @@ class ScanViewModelTest {
             see(second)
             see(code("başka"))
 
-            assertEquals(1L, foundId)
+            assertEquals("1", foundId)
             assertEquals(1, questions.lookups)
         }
 
@@ -104,7 +109,7 @@ class ScanViewModelTest {
     fun recordsEachAnswerOnceDespiteDoubleTap() =
         runTest(dispatcher) {
             for ((index, solved) in listOf(true, false).withIndex()) {
-                see(code("YD1:${index + 1}"), after = CODE_LEAVE_MS)
+                see(code(QrPayload.encode("${index + 1}")), after = CODE_LEAVE_MS)
                 model.answer(solved)
                 model.answer(solved)
                 model.answer(!solved)
@@ -114,7 +119,7 @@ class ScanViewModelTest {
                 assertNull(notice)
             }
 
-            assertEquals(listOf(1L to true, 2L to false), questions.records)
+            assertEquals(listOf("1" to true, "2" to false), questions.records)
         }
 
     @Test
@@ -134,7 +139,7 @@ class ScanViewModelTest {
             see(first, after = 1)
             settle()
 
-            assertEquals(1L, foundId)
+            assertEquals("1", foundId)
         }
 
     @Test
@@ -148,7 +153,7 @@ class ScanViewModelTest {
             assertNull(foundId)
             see(second, first)
             settle()
-            assertEquals(2L, foundId)
+            assertEquals("2", foundId)
             model.answer(false)
             settle()
 
@@ -173,12 +178,12 @@ class ScanViewModelTest {
     @Test
     fun missingQuestionIsLookedUpOnceWhileInView() =
         runTest(dispatcher) {
-            repeat(5) { see(code("YD1:$MISSING"), after = 100) }
+            repeat(5) { see(code(QrPayload.encode(MISSING)), after = 100) }
 
             assertEquals(ScanNotice.MISSING_QUESTION, notice)
             assertEquals(1, questions.lookups)
             see(first)
-            assertEquals(1L, foundId)
+            assertEquals("1", foundId)
         }
 
     @Test
@@ -194,7 +199,7 @@ class ScanViewModelTest {
             see(after = CODE_LEAVE_MS)
             see(first, after = 1)
 
-            assertEquals(1L, foundId)
+            assertEquals("1", foundId)
         }
 
     @Test
@@ -209,7 +214,7 @@ class ScanViewModelTest {
             gate.complete(Unit)
             settle()
 
-            assertEquals(1L, foundId)
+            assertEquals("1", foundId)
             assertEquals(1, questions.lookups)
         }
 
@@ -232,7 +237,7 @@ class ScanViewModelTest {
             model.answer(false)
             settle()
 
-            assertEquals(listOf(1L to false), questions.records)
+            assertEquals(listOf("1" to false), questions.records)
             assertNull(notice)
         }
 
@@ -245,7 +250,7 @@ class ScanViewModelTest {
             see(second)
             advanceUntilIdle()
 
-            assertEquals(2L, foundId)
+            assertEquals("2", foundId)
         }
 
     @Test
@@ -268,7 +273,7 @@ class ScanViewModelTest {
             model.answer(true)
             settle()
 
-            assertEquals(emptyList<Pair<Long, Boolean>>(), questions.records)
+            assertEquals(emptyList<Pair<String, Boolean>>(), questions.records)
             assertNull(notice)
         }
 
@@ -282,7 +287,7 @@ class ScanViewModelTest {
         settle()
 
         assertEquals(ScanState.Searching(), model.state.value)
-        assertEquals(emptyList<Pair<Long, Boolean>>(), questions.records)
+        assertEquals(emptyList<Pair<String, Boolean>>(), questions.records)
         assertEquals(1, questions.lookups)
         clock += CODE_LEAVE_MS
         model.onCodes(emptyList())
@@ -303,4 +308,25 @@ class ScanViewModelTest {
 
         assertNotNull(model.state.value as? ScanState.Found)
     }
+
+    @Test
+    fun newerCodeAsksToUpdateTheApp() =
+        runTest(dispatcher) {
+            see(code("yanlisdefteri:q2:abc"))
+
+            assertEquals(ScanNotice.NEWER_VERSION, notice)
+            assertEquals(0, questions.lookups)
+        }
+
+    @Test
+    fun answerForAQuestionDeletedMeanwhileSaysMissing() =
+        runTest(dispatcher) {
+            see(first)
+            questions.gone = true
+            model.answer(true)
+            dispatcher.scheduler.runCurrent()
+
+            assertEquals(ScanNotice.MISSING_QUESTION, notice)
+            assertEquals(emptyList<Pair<String, Boolean>>(), questions.records)
+        }
 }

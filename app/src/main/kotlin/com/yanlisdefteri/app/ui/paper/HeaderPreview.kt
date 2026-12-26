@@ -57,8 +57,8 @@ internal fun HeaderPreview(
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Logo(settings)
-                PaperText(title, Modifier.weight(1f), bold = true, size = 12)
+                if (settings.showLogo) Logo(settings)
+                PaperText(title.takeIf { settings.showTitle }.orEmpty(), Modifier.weight(1f), bold = true, size = 12)
                 if (settings.showName) PaperText(stringResource(R.string.paper_header_name), size = 8)
                 if (settings.showDate) PaperText(date.format(dateFormat), size = 9)
             }

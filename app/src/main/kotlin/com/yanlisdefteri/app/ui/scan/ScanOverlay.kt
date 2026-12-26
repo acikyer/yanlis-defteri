@@ -63,6 +63,7 @@ internal fun ScanHint(
         when (notice) {
             null -> R.string.scan_searching
             ScanNotice.FOREIGN_CODE -> R.string.scan_foreign_code
+            ScanNotice.NEWER_VERSION -> R.string.scan_newer_version
             ScanNotice.MISSING_QUESTION -> R.string.scan_missing_question
             ScanNotice.LOOKUP_FAILED -> R.string.scan_lookup_failed
             ScanNotice.SOLVED -> R.string.scan_recorded_solved

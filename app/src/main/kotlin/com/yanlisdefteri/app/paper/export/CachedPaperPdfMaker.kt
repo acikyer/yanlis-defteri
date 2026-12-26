@@ -1,13 +1,20 @@
 package com.yanlisdefteri.app.paper.export
 
-import com.yanlisdefteri.app.paper.LaidOutPage
-import com.yanlisdefteri.app.paper.PaperLayoutEngine
 import com.yanlisdefteri.app.paper.PaperPdf
 import com.yanlisdefteri.app.paper.PaperPdfMaker
 import com.yanlisdefteri.app.paper.PaperRequest
 import com.yanlisdefteri.app.paper.draw.PaperPageDrawer
 import com.yanlisdefteri.app.paper.pdf.PdfDocument
 import com.yanlisdefteri.app.paper.pdf.PdfInfo
+import com.yanlisdefteri.app.paper.sheetOptions
+import com.yanlisdefteri.app.paper.sheetQuestions
+import com.yanlisdefteri.core.sheet.SheetFileName
+import com.yanlisdefteri.core.sheet.SheetLayoutEngine
+import com.yanlisdefteri.core.sheet.SheetOptions
+import com.yanlisdefteri.core.sheet.SheetPage
+import com.yanlisdefteri.core.sheet.SheetPlan
+import com.yanlisdefteri.core.sheet.SheetQuestion
+import com.yanlisdefteri.core.sheet.SheetWarning
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -22,12 +29,13 @@ import java.time.format.DateTimeFormatter
 internal const val PDF_CACHE_DIR = "shared/paper"
 
 private val PDF_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("'D:'yyyyMMdd'000000'")
+private val SOFT = setOf(SheetWarning.LOW_DPI, SheetWarning.VERY_LOW_DPI)
 
 class CachedPaperPdfMaker(
-    private val layout: PaperLayoutEngine,
     private val cacheDir: File,
     private val dispatcher: CoroutineDispatcher,
     private val fonts: FontSource,
+    private val layout: (List<SheetQuestion>, SheetOptions) -> SheetPlan = SheetLayoutEngine::layout,
 ) : PaperPdfMaker {
     private val mutex = Mutex()
 
@@ -44,30 +52,31 @@ class CachedPaperPdfMaker(
         }
 
     private suspend fun write(request: PaperRequest): PaperPdf {
-        val pages = layout.layOut(request)
-        require(pages.isNotEmpty()) { "Basılacak sayfa yok" }
+        val plan = layout(request.sheetQuestions(), request.sheetOptions())
+        require(plan.pages.isNotEmpty()) { "Basılacak sayfa yok" }
         val directory = File(cacheDir, PDF_CACHE_DIR)
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("PDF klasörü oluşturulamadı")
         pruneGenerations(directory, System.currentTimeMillis())
-        val displayName = paperDisplayName(request)
+        val displayName = SheetFileName.of(request.title, request.date)
         // Her üretim kendi klasörüne yazılır; önizlenen, paylaşılan ya da basılan dosyanın üstüne yazılmaz.
         val generation = Files.createTempDirectory(directory.toPath(), "paper-").toFile()
         val target = File(generation, displayName)
         val temporary = File(generation, "paper.part")
         var done = false
         try {
-            render(request, pages, temporary)
+            render(request, plan.pages, temporary)
             Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
             done = true
         } finally {
             if (!done) deleteTree(generation)
         }
-        return PaperPdf(target, displayName, pages.size, target.length())
+        val soft = plan.placements.filter { placed -> placed.warnings.any { it in SOFT } }
+        return PaperPdf(target, displayName, plan.pages.size, target.length(), soft.map { it.questionId }.toSet())
     }
 
     private suspend fun render(
         request: PaperRequest,
-        pages: List<LaidOutPage>,
+        pages: List<SheetPage>,
         file: File,
     ) {
         file.outputStream().buffered().use { output ->

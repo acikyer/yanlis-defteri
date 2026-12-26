@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.yanlisdefteri.app.R
-import com.yanlisdefteri.app.paper.PaperScale
 import com.yanlisdefteri.app.ui.components.AppIconButton
 import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
@@ -111,7 +110,7 @@ private fun RowControls(
     reorder: ReorderState,
     actions: A4Actions,
 ) {
-    ScaleButton(item) { actions.onCycleScale(item.id) }
+    ScaleButton(item) { actions.onCycleSize(item.id) }
     DragHandle(item, position, reorder, actions.onMove)
     AppIconButton(
         icon = AppIcons.Close,
@@ -127,7 +126,7 @@ private fun ScaleButton(
     item: A4Item,
     onClick: () -> Unit,
 ) {
-    val size = stringResource(item.scale.label)
+    val size = item.size.displayName
     val description = stringResource(R.string.paper_change_scale, item.spokenName)
     TextButton(
         onClick = onClick,
@@ -204,11 +203,3 @@ private fun moveAction(
     move()
     true
 }
-
-private val PaperScale.label: Int
-    get() =
-        when (this) {
-            PaperScale.NORMAL -> R.string.paper_scale_normal
-            PaperScale.LARGE -> R.string.paper_scale_large
-            PaperScale.SMALL -> R.string.paper_scale_small
-        }

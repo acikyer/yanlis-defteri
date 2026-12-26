@@ -8,18 +8,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
-import com.yanlisdefteri.app.paper.PaperTemplate
+import com.yanlisdefteri.core.sheet.SheetLayout
 
 private const val VIEW_WIDTH = 70f
 
-internal fun DrawScope.drawTemplate(template: PaperTemplate) {
+internal fun DrawScope.drawTemplate(layout: SheetLayout) {
     val factor = size.width / VIEW_WIDTH
     scale(factor, factor, Offset.Zero) {
         block(8f, 6f, 30f, 3f, PaperColors.textBlock)
-        when (template) {
-            PaperTemplate.TWO_COLUMNS -> twoColumns()
-            PaperTemplate.SOLUTION_SPACE -> solutionSpace()
-            PaperTemplate.CUT_CARDS -> cutCards()
+        when (layout) {
+            SheetLayout.TWO_COLUMN -> twoColumns()
+            SheetLayout.SOLUTION_SPACE -> solutionSpace()
+            SheetLayout.CUTOUT -> cutCards()
         }
     }
 }

@@ -3,6 +3,8 @@ package com.yanlisdefteri.app.scan
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yanlisdefteri.core.qr.QrPayload
+import com.yanlisdefteri.core.qr.QrScan
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -54,10 +56,10 @@ class ScanViewModel(
         viewModelScope.launch {
             // Ekran kapansa da başlayan kayıt yarıda kesilmez.
             val saved = attempt { withContext(NonCancellable) { questions.record(found.question.id, solved) } }
-            if (saved.isSuccess) {
-                leave(if (solved) ScanNotice.SOLVED else ScanNotice.UNSOLVED)
-            } else {
-                mutableState.value = found.copy(saveFailed = true)
+            when (saved.getOrNull()) {
+                true -> leave(if (solved) ScanNotice.SOLVED else ScanNotice.UNSOLVED)
+                false -> leave(ScanNotice.MISSING_QUESTION)
+                null -> mutableState.value = found.copy(saveFailed = true)
             }
         }
     }
@@ -92,11 +94,12 @@ class ScanViewModel(
     }
 
     private fun open(content: String) {
-        val id = QuestionCode.decode(content)
-        if (id == null) {
-            notice(content, ScanNotice.FOREIGN_CODE)
+        val scan = QrPayload.decode(content)
+        if (scan !is QrScan.Question) {
+            notice(content, if (scan == QrScan.NewerVersion) ScanNotice.NEWER_VERSION else ScanNotice.FOREIGN_CODE)
             return
         }
+        val id = scan.questionId
         lookup =
             viewModelScope.launch {
                 val result = attempt { questions.find(id) }

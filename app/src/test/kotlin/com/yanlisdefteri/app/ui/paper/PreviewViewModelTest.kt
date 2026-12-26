@@ -1,10 +1,12 @@
 package com.yanlisdefteri.app.ui.paper
 
-import com.yanlisdefteri.app.paper.PaperScale
 import com.yanlisdefteri.app.paper.PaperSettings
 import com.yanlisdefteri.app.paper.image.PaperImageException
 import com.yanlisdefteri.app.testing.Covers
+import com.yanlisdefteri.app.testing.FakeQuestions
 import com.yanlisdefteri.app.testing.PaperFixture
+import com.yanlisdefteri.app.testing.question
+import com.yanlisdefteri.core.sheet.QuestionSize
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -24,20 +26,20 @@ class PreviewViewModelTest {
 
     private fun model(
         fixture: PaperFixture,
-        ids: List<Long> = emptyList(),
+        ids: List<String> = emptyList(),
     ) = PreviewViewModel(fixture.dependencies, ids)
 
     @Test
     fun requestCarriesOrderScaleTitleAndDate() =
         runTest {
-            val fixture = PaperFixture(queued = listOf(2, 1))
-            fixture.draft.setScale(2, PaperScale.LARGE)
+            val fixture = PaperFixture(queued = listOf("2", "1"))
+            fixture.draft.setSize("2", QuestionSize.LARGE)
 
             model(fixture)
 
             val request = fixture.maker.requests.single()
-            assertEquals(listOf(2L, 1L), request.items.map { it.question.id })
-            assertEquals(PaperScale.LARGE, request.items.first().scale)
+            assertEquals(listOf("2", "1"), request.items.map { it.question.id })
+            assertEquals(QuestionSize.LARGE, request.items.first().size)
             assertEquals("Matematik yanlışları", request.title)
             assertEquals(LocalDate.of(2026, 12, 25), request.date)
         }
@@ -69,7 +71,7 @@ class PreviewViewModelTest {
             fixture.maker.gates[1] = new
             val model = model(fixture)
 
-            fixture.draft.remove(1)
+            fixture.draft.remove("1")
             old.complete(Unit)
 
             assertEquals(PreviewContent.Making, model.state.value.content)
@@ -99,7 +101,7 @@ class PreviewViewModelTest {
             val model = model(fixture)
             model.save(SaveKind.PDF)
 
-            fixture.draft.remove(1)
+            fixture.draft.remove("1")
             gate.complete(Unit)
 
             assertNull(model.state.value.message)
@@ -124,18 +126,18 @@ class PreviewViewModelTest {
     @Test
     fun fixedIdsIgnoreTheDraft() =
         runTest {
-            val fixture = PaperFixture(queued = listOf(1))
+            val fixture = PaperFixture(queued = listOf("1"))
 
-            model(fixture, listOf(3, 2, 3))
+            model(fixture, listOf("3", "2", "3"))
 
             assertEquals(
-                listOf(3L, 2L),
+                listOf("3", "2"),
                 fixture.maker.requests
                     .single()
                     .items
                     .map { it.question.id },
             )
-            assertEquals(listOf(1L), fixture.queuedIds())
+            assertEquals(listOf("1"), fixture.queuedIds())
         }
 
     @Test
@@ -160,7 +162,7 @@ class PreviewViewModelTest {
     fun brokenQuestionImageIsNamedByNumberAndTopic() =
         runTest {
             val fixture = PaperFixture()
-            fixture.maker.error = PaperImageException(2, File("soru.png"))
+            fixture.maker.error = PaperImageException("2", File("soru.png"))
 
             val model = model(fixture)
 
@@ -192,5 +194,17 @@ class PreviewViewModelTest {
             model.retry()
 
             assertEquals(1, fixture.exporter.savedPdfs.size)
+        }
+
+    @Test
+    fun softPrintAndLowQualityCountEachQuestionOnce() =
+        runTest {
+            val questions = FakeQuestions(listOf(question("1", "Olasılık", lowQuality = true), question("2", "Üçgenler")))
+            val fixture = PaperFixture(queued = listOf("1", "2"), questions = questions)
+            fixture.maker.softQuestionIds = setOf("1", "2")
+
+            val model = model(fixture)
+
+            assertEquals(2, (model.state.value.content as PreviewContent.Ready).lowQualityCount)
         }
 }

@@ -23,6 +23,7 @@ import com.yanlisdefteri.app.scan.ScanViewModel
 import com.yanlisdefteri.app.scan.ScannedQuestion
 import com.yanlisdefteri.app.scan.ScannedQuestions
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.core.qr.QrPayload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,15 +35,16 @@ import java.io.File
 import java.time.LocalDate
 
 private class OneQuestion : ScannedQuestions {
-    val records = mutableListOf<Long>()
+    val records = mutableListOf<String>()
 
-    override suspend fun find(id: Long) = ScannedQuestion(id, "Olasılık", "Banka", LocalDate.of(2026, 12, 25), File("yok"))
+    override suspend fun find(id: String) = ScannedQuestion(id, "Olasılık", "Banka", LocalDate.of(2026, 12, 25), File("yok"))
 
     override suspend fun record(
-        id: Long,
+        id: String,
         solved: Boolean,
-    ) {
+    ): Boolean {
         records += id
+        return true
     }
 }
 
@@ -108,7 +110,7 @@ class ScanRouteTest {
     @Test
     fun systemBackLeavesTheQuestionWithoutRecording() {
         show()
-        compose.runOnUiThread { model.onCodes(listOf(DetectedCode("YD1:7", emptyList()))) }
+        compose.runOnUiThread { model.onCodes(listOf(DetectedCode(QrPayload.encode("7"), emptyList()))) }
         compose.waitForIdle()
         assertTrue(model.state.value is ScanState.Found)
 
@@ -116,7 +118,7 @@ class ScanRouteTest {
         compose.waitForIdle()
 
         assertEquals(ScanState.Searching(), model.state.value)
-        assertEquals(emptyList<Long>(), questions.records)
+        assertEquals(emptyList<String>(), questions.records)
         assertEquals(0, closed)
     }
 

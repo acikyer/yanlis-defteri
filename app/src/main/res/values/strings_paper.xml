@@ -10,9 +10,6 @@
     <string name="paper_template_cut_cards">Kesilebilir</string>
     <string name="paper_order">Sıra</string>
     <string name="paper_add_question">Soru ekle</string>
-    <string name="paper_scale_normal">Normal</string>
-    <string name="paper_scale_large">Büyük</string>
-    <string name="paper_scale_small">Küçük</string>
     <string name="paper_change_scale">%1$s, boyutu değiştir</string>
     <string name="paper_drag">%1$s, sürükle</string>
     <string name="paper_remove">%1$s, çıkar</string>

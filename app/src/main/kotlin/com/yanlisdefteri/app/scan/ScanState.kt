@@ -12,4 +12,4 @@ sealed interface ScanState {
     ) : ScanState
 }
 
-enum class ScanNotice { FOREIGN_CODE, MISSING_QUESTION, LOOKUP_FAILED, SOLVED, UNSOLVED }
+enum class ScanNotice { FOREIGN_CODE, NEWER_VERSION, MISSING_QUESTION, LOOKUP_FAILED, SOLVED, UNSOLVED }

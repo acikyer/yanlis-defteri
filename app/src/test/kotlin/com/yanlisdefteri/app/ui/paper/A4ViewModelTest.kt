@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import com.yanlisdefteri.app.testing.FakeQuestions
 import com.yanlisdefteri.app.testing.PaperFixture
 import com.yanlisdefteri.app.testing.question
+import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.sheet.SheetLayout
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,39 +22,39 @@ class A4ViewModelTest {
 
     private fun model(
         fixture: PaperFixture,
-        ids: List<Long> = emptyList(),
+        ids: List<String> = emptyList(),
         saved: SavedStateHandle = SavedStateHandle(),
     ) = A4ViewModel(fixture.dependencies, ids, saved)
 
     @Test
     fun routeIdsAreAddedOnceEvenAfterRecreation() =
         runTest {
-            val fixture = PaperFixture(queued = listOf(1))
+            val fixture = PaperFixture(queued = listOf("1"))
             val saved = SavedStateHandle()
-            val first = model(fixture, listOf(1, 2), saved)
-            first.remove(2)
+            val first = model(fixture, listOf("1", "2"), saved)
+            first.remove("2")
 
-            model(fixture, listOf(1, 2), saved)
+            model(fixture, listOf("1", "2"), saved)
 
-            assertEquals(listOf(1L), fixture.queuedIds())
+            assertEquals(listOf("1"), fixture.queuedIds())
         }
 
     @Test
     fun deletedQuestionsDropOutAndOrderFollowsTheDraft() =
         runTest {
-            val fixture = PaperFixture(queued = listOf(3, 9, 1))
+            val fixture = PaperFixture(queued = listOf("3", "9", "1"))
 
             val model = model(fixture)
 
             assertEquals(
-                listOf(3L, 1L),
+                listOf("3", "1"),
                 model.state.value.items
                     .map { it.id },
             )
-            assertEquals(listOf(3L, 1L), fixture.queuedIds())
-            fixture.questions.stored.remove(3)
+            assertEquals(listOf("3", "1"), fixture.queuedIds())
+            fixture.questions.stored.remove("3")
             model.refresh()
-            assertEquals(listOf(1L), fixture.queuedIds())
+            assertEquals(listOf("1"), fixture.queuedIds())
         }
 
     @Test
@@ -65,18 +67,19 @@ class A4ViewModelTest {
 
             assertTrue(model.state.value.loadFailed)
             assertFalse(model.state.value.loading)
-            assertEquals(listOf(1L, 2L, 3L), fixture.queuedIds())
+            assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
         }
 
     @Test
     fun spokenNamesDifferOnlyForRepeatedTopics() =
         runTest {
-            val questions = FakeQuestions(listOf(question(1, "Üslü"), question(2, "Üslü"), question(3, null, "Fen")))
+            val questions =
+                FakeQuestions(listOf(question("1", "Üslü"), question("2", "Üslü"), question("3", null, Subject.SCIENCE)))
 
             val items = model(PaperFixture(questions = questions)).state.value.items
 
-            assertEquals(listOf("Üslü, 1. soru", "Üslü, 2. soru", "Fen"), items.map { it.spokenName })
-            assertEquals(listOf("Üslü", "Üslü", "Fen"), items.map { it.name })
+            assertEquals(listOf("Üslü, 1. soru", "Üslü, 2. soru", "Fen Bilimleri"), items.map { it.spokenName })
+            assertEquals(listOf("Üslü", "Üslü", "Fen Bilimleri"), items.map { it.name })
         }
 
     @Test
@@ -86,10 +89,10 @@ class A4ViewModelTest {
             val model = model(fixture)
 
             model.setQrCode(false)
-            model.selectTemplate(com.yanlisdefteri.app.paper.PaperTemplate.CUT_CARDS)
+            model.selectLayout(SheetLayout.CUTOUT)
 
             val settings = fixture.store.settings.value
             assertFalse(settings.showQrCode)
-            assertEquals(com.yanlisdefteri.app.paper.PaperTemplate.CUT_CARDS, settings.template)
+            assertEquals(SheetLayout.CUTOUT, settings.layout)
         }
 }

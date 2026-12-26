@@ -9,7 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.yanlisdefteri.app.paper.PaperSettings
-import com.yanlisdefteri.app.paper.autoTitle
+import com.yanlisdefteri.core.sheet.SheetFileName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,12 +93,7 @@ class PaperSettingsViewModel(
         unsavedLogo = null
         mutable.update { it.copy(saving = true, saveFailed = false) }
         viewModelScope.launch {
-            val done =
-                attempt("Ayarlar kaydedilemedi") {
-                    // Düzen ve karekod A4 ekranına aittir; güncel değerleri korunur.
-                    val current = store.settings.first()
-                    store.save(edited.copy(template = current.template, showQrCode = current.showQrCode, customTitle = title))
-                }
+            val done = attempt("Ayarlar kaydedilemedi") { store.save(edited.copy(customTitle = title)) }
             if (done == null) unsavedLogo = logo
             mutable.update { it.copy(saving = false, saved = done != null, saveFailed = done == null) }
         }
@@ -121,7 +116,7 @@ class PaperSettingsViewModel(
                 val ids =
                     dependencies.draft.entries.value
                         .map { it.questionId }
-                autoTitle(dependencies.questions.byIds(ids))
+                SheetFileName.defaultTitle(dependencies.questions.byIds(ids).map { it.subject })
             } ?: return
         mutable.update { it.copy(automaticTitle = title) }
     }

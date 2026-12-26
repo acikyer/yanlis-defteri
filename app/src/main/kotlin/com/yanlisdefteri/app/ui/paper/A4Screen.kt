@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
-import com.yanlisdefteri.app.paper.PaperTemplate
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.AppIconButton
 import com.yanlisdefteri.app.ui.components.BottomActionBar
@@ -36,6 +35,7 @@ import com.yanlisdefteri.app.ui.components.EmptyState
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.sheet.SheetLayout
 
 @Composable
 fun A4Screen(
@@ -62,7 +62,7 @@ fun A4Screen(
                 .padding(horizontal = 20.dp, vertical = 4.dp),
         ) {
             SectionTitle(stringResource(R.string.paper_layout), Modifier.padding(bottom = 10.dp))
-            TemplateCards(state.template, actions.onSelectTemplate)
+            TemplateCards(state.layout, actions.onSelectLayout)
             OrderHeader(actions.onAddQuestions)
             OrderContent(state, reorder, actions)
             CheckboxRow(

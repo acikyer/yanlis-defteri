@@ -23,7 +23,7 @@ private val JPEG_END = "\u00FF\u00D9".toByteArray(Charsets.ISO_8859_1)
 
 /** Kâğıda basılacak görsel okunamadı; [questionId] null ise logodur. */
 class PaperImageException(
-    val questionId: Long?,
+    val questionId: String?,
     file: File,
     cause: Throwable? = null,
 ) : IOException("Görsel okunamadı: ${file.name}", cause)
@@ -36,7 +36,7 @@ data class PixelSize(
 /** Dosyayı açmadan boyutunu okur; eksik, bozuk ya da yarım dosyada hata verir. */
 fun imageSize(
     file: File,
-    questionId: Long?,
+    questionId: String?,
 ): PixelSize {
     val complete =
         try {
@@ -54,7 +54,7 @@ fun imageSize(
 fun loadForPrint(
     file: File,
     printedWidthMm: Float,
-    questionId: Long?,
+    questionId: String?,
     checkpoint: Checkpoint = {},
 ): Raster {
     val size = imageSize(file, questionId)

@@ -18,12 +18,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private object EmptyNotebook : ScannedQuestions {
-    override suspend fun find(id: Long): ScannedQuestion? = null
+    override suspend fun find(id: String): ScannedQuestion? = null
 
     override suspend fun record(
-        id: Long,
+        id: String,
         solved: Boolean,
-    ) = Unit
+    ) = true
 }
 
 /** Sanal cihazın gerçek CameraX önizlemesi açılır. */

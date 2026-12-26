@@ -48,7 +48,7 @@ internal fun sampleQuestion(): ScannedQuestion {
     paint.color = Color.BLUE
     canvas.drawCircle(175f, 300f, 60f, paint)
     image.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    return ScannedQuestion(7, "Olasılık", "Matematik soru bankası", LocalDate.of(2026, 12, 25), image)
+    return ScannedQuestion("7", "Olasılık", "Matematik soru bankası", LocalDate.of(2026, 12, 25), image)
 }
 
 /** Ekrandan dönen olayların kaydı. */

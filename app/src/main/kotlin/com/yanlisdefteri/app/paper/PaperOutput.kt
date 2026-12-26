@@ -10,6 +10,8 @@ data class PaperPdf(
     val displayName: String,
     val pageCount: Int,
     val sizeBytes: Long,
+    /** Basılınca 300 dpi altında kalan sorular. */
+    val softQuestionIds: Set<String> = emptySet(),
 )
 
 fun interface PaperPdfMaker {

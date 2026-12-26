@@ -46,7 +46,7 @@ class PrintLinesTest {
     ): Int = indices.sumOf { 255 - (raster.pixels[it] and 0xFF) }
 
     private fun assertLinesSurvive(format: Bitmap.CompressFormat) {
-        val raster = loadForPrint(lined(format), PRINTED_MM, 1)
+        val raster = loadForPrint(lined(format), PRINTED_MM, "1")
         assertEquals(PRINTED_PX, raster.width)
         val scale = PRINTED_PX.toFloat() / WIDTH
         val expected = 255 * scale

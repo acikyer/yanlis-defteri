@@ -9,9 +9,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.yanlisdefteri.app.paper.PaperEntry
 import com.yanlisdefteri.app.paper.PaperQuestion
-import com.yanlisdefteri.app.paper.PaperScale
 import com.yanlisdefteri.app.paper.PaperSettings
-import com.yanlisdefteri.app.paper.PaperTemplate
+import com.yanlisdefteri.core.sheet.QuestionSize
+import com.yanlisdefteri.core.sheet.SheetLayout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,37 +23,35 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 private const val ROUTE_IDS_ADDED = "routeIdsAdded"
 
 data class A4Item(
-    val id: Long,
+    val id: String,
     val name: String,
     /** Ekran okuyucunun okuduğu ad; aynı konudaki sorular birbirinden ayrılır. */
     val spokenName: String,
     val question: PaperQuestion,
-    val scale: PaperScale,
+    val size: QuestionSize,
 )
 
 data class A4State(
     val loading: Boolean = true,
     val items: List<A4Item> = emptyList(),
-    val template: PaperTemplate = PaperTemplate.TWO_COLUMNS,
+    val layout: SheetLayout = SheetLayout.TWO_COLUMN,
     val showQrCode: Boolean = true,
     val loadFailed: Boolean = false,
     val saveFailed: Boolean = false,
 )
 
 private data class Loaded(
-    val questions: Map<Long, PaperQuestion> = emptyMap(),
+    val questions: Map<String, PaperQuestion> = emptyMap(),
     val failed: Boolean = false,
 )
 
 class A4ViewModel(
     private val dependencies: PaperDependencies,
-    routeIds: List<Long>,
+    routeIds: List<String>,
     savedState: SavedStateHandle,
 ) : ViewModel() {
     private val draft = dependencies.draft
@@ -61,7 +59,6 @@ class A4ViewModel(
     private val loaded = MutableStateFlow(Loaded())
     private val reload = MutableStateFlow(0)
     private val settingsFailed = MutableStateFlow(false)
-    private val settingsWrites = Mutex()
 
     val state: StateFlow<A4State> =
         combine(draft.entries, loaded, store.settings, settingsFailed, dependencies.draftSaveFailed, ::toState)
@@ -84,32 +81,29 @@ class A4ViewModel(
         reload.update { it + 1 }
     }
 
-    fun remove(id: Long) = draft.remove(id)
+    fun remove(id: String) = draft.remove(id)
 
     fun move(
         from: Int,
         to: Int,
     ) = draft.move(from, to)
 
-    fun cycleScale(id: Long) {
+    fun cycleSize(id: String) {
         val current = draft.entries.value.firstOrNull { it.questionId == id } ?: return
-        draft.setScale(id, current.scale.next())
+        draft.setSize(id, current.size.next())
     }
 
-    fun selectTemplate(template: PaperTemplate) = changeSettings { it.copy(template = template) }
+    fun selectLayout(layout: SheetLayout) = changeSettings { store.setLayout(layout) }
 
-    fun setQrCode(show: Boolean) = changeSettings { it.copy(showQrCode = show) }
+    fun setQrCode(show: Boolean) = changeSettings { store.setShowQrCode(show) }
 
-    private fun changeSettings(change: (PaperSettings) -> PaperSettings) {
+    private fun changeSettings(write: suspend () -> Unit) {
         viewModelScope.launch {
-            settingsWrites.withLock {
-                val saved = attempt("Ayar kaydedilemedi") { store.save(change(store.settings.first())) }
-                settingsFailed.value = saved == null
-            }
+            settingsFailed.value = attempt("Ayar kaydedilemedi") { write() } == null
         }
     }
 
-    private suspend fun load(ids: Set<Long>) {
+    private suspend fun load(ids: Set<String>) {
         val found = attempt("Sorular okunamadı") { dependencies.questions.byIds(ids.toList()).associateBy { it.id } }
         if (found == null) {
             loaded.update { it.copy(failed = true) }
@@ -133,7 +127,7 @@ class A4ViewModel(
         A4State(
             loading = !loaded.failed && entries.any { it.questionId !in loaded.questions },
             items = items(entries, loaded.questions),
-            template = settings.template,
+            layout = settings.layout,
             showQrCode = settings.showQrCode,
             loadFailed = loaded.failed,
             saveFailed = settingsFailed || draftFailed,
@@ -141,26 +135,26 @@ class A4ViewModel(
 
     private fun items(
         entries: List<PaperEntry>,
-        questions: Map<Long, PaperQuestion>,
+        questions: Map<String, PaperQuestion>,
     ): List<A4Item> {
-        val known = entries.mapNotNull { entry -> questions[entry.questionId]?.let { it to entry.scale } }
+        val known = entries.mapNotNull { entry -> questions[entry.questionId]?.let { it to entry.size } }
         val repeated =
             known
-                .groupingBy { it.first.shortName() }
+                .groupingBy { it.first.title }
                 .eachCount()
                 .filterValues { it > 1 }
                 .keys
-        return known.mapIndexed { index, (question, scale) ->
-            val name = question.shortName()
+        return known.mapIndexed { index, (question, size) ->
+            val name = question.title
             val spoken = if (name in repeated) "$name, ${index + 1}. soru" else name
-            A4Item(question.id, name, spoken, question, scale)
+            A4Item(question.id, name, spoken, question, size)
         }
     }
 
     companion object {
         fun factory(
             dependencies: PaperDependencies,
-            routeIds: List<Long>,
+            routeIds: List<String>,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer { A4ViewModel(dependencies, routeIds, createSavedStateHandle()) }
@@ -168,11 +162,9 @@ class A4ViewModel(
     }
 }
 
-private fun PaperQuestion.shortName(): String = topicName ?: subjectName
-
-private fun PaperScale.next(): PaperScale =
+private fun QuestionSize.next(): QuestionSize =
     when (this) {
-        PaperScale.NORMAL -> PaperScale.LARGE
-        PaperScale.LARGE -> PaperScale.SMALL
-        PaperScale.SMALL -> PaperScale.NORMAL
+        QuestionSize.NORMAL -> QuestionSize.LARGE
+        QuestionSize.LARGE -> QuestionSize.SMALL
+        QuestionSize.SMALL -> QuestionSize.NORMAL
     }

@@ -23,12 +23,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private object NoQuestions : ScannedQuestions {
-    override suspend fun find(id: Long): ScannedQuestion? = null
+    override suspend fun find(id: String): ScannedQuestion? = null
 
     override suspend fun record(
-        id: Long,
+        id: String,
         solved: Boolean,
-    ) = Unit
+    ) = true
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -38,7 +38,7 @@ class ScanGraphTest {
 
     private lateinit var navigation: NavHostController
     private var closed = 0
-    private val opened = mutableListOf<Long>()
+    private val opened = mutableListOf<String>()
 
     private fun show() {
         compose.setContent {
@@ -59,7 +59,7 @@ class ScanGraphTest {
                 ) { _, close, open ->
                     Column {
                         Button(onClick = close) { Text("kapat") }
-                        Button(onClick = { open(7) }) { Text("soru") }
+                        Button(onClick = { open("7") }) { Text("soru") }
                     }
                 }
             }
@@ -92,6 +92,6 @@ class ScanGraphTest {
 
         tapTwice("soru")
 
-        assertEquals(listOf(7L), opened)
+        assertEquals(listOf("7"), opened)
     }
 }

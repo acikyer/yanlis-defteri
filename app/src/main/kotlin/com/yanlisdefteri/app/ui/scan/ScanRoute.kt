@@ -30,13 +30,13 @@ import com.yanlisdefteri.app.ui.navigation.QrScanRoute
 import com.yanlisdefteri.app.ui.navigation.isCurrent
 
 /** Kamerasız testlerde ekranın yerine başka içerik konabilir. */
-internal typealias ScanContent = @Composable (ScanViewModel, onClose: () -> Unit, onOpenQuestion: (Long) -> Unit) -> Unit
+internal typealias ScanContent = @Composable (ScanViewModel, onClose: () -> Unit, onOpenQuestion: (String) -> Unit) -> Unit
 
 internal fun NavGraphBuilder.scanGraph(
     navController: NavController,
     questions: ScannedQuestions,
     onClose: () -> Unit,
-    onOpenQuestion: (Long) -> Unit,
+    onOpenQuestion: (String) -> Unit,
     screen: ScanContent = { model, close, open -> ScanRoute(model, close, open) },
 ) {
     composable<QrScanRoute> { entry ->
@@ -53,7 +53,7 @@ internal fun NavGraphBuilder.scanGraph(
 internal fun ScanRoute(
     viewModel: ScanViewModel,
     onClose: () -> Unit,
-    onOpenQuestion: (Long) -> Unit,
+    onOpenQuestion: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val permission = rememberCameraPermission()

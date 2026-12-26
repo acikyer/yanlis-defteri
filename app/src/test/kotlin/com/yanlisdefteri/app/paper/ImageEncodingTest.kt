@@ -141,8 +141,8 @@ class ImageEncodingTest {
     fun downsamplesOnlyAboveFourHundredDpi() {
         val file = PaperFixtures.questionImage(folder.newFile(), seed = 1, colored = false, width = 2000, height = 1000)
 
-        val large = loadForPrint(file, printedWidthMm = 50.8f, questionId = 1)
-        val small = loadForPrint(file, printedWidthMm = 180f, questionId = 1)
+        val large = loadForPrint(file, printedWidthMm = 50.8f, questionId = "1")
+        val small = loadForPrint(file, printedWidthMm = 180f, questionId = "1")
 
         assertEquals(800 to 400, large.width to large.height)
         assertEquals(2000 to 1000, small.width to small.height)

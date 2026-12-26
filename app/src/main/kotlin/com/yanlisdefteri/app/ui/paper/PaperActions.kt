@@ -1,15 +1,15 @@
 package com.yanlisdefteri.app.ui.paper
 
 import com.yanlisdefteri.app.paper.PaperSettings
-import com.yanlisdefteri.app.paper.PaperTemplate
+import com.yanlisdefteri.core.sheet.SheetLayout
 
 data class A4Actions(
     val onOpenSettings: () -> Unit,
-    val onSelectTemplate: (PaperTemplate) -> Unit,
+    val onSelectLayout: (SheetLayout) -> Unit,
     val onAddQuestions: () -> Unit,
-    val onCycleScale: (Long) -> Unit,
+    val onCycleSize: (String) -> Unit,
     val onMove: (Int, Int) -> Unit,
-    val onRemove: (Long) -> Unit,
+    val onRemove: (String) -> Unit,
     val onQrCodeChange: (Boolean) -> Unit,
     val onPreview: () -> Unit,
     val onRetry: () -> Unit,

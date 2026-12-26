@@ -25,15 +25,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
-import com.yanlisdefteri.app.paper.PaperTemplate
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.sheet.SheetLayout
 
 private const val CARD_ASPECT = 70f / 99f
 
 @Composable
 internal fun TemplateCards(
-    selected: PaperTemplate,
-    onSelect: (PaperTemplate) -> Unit,
+    selected: SheetLayout,
+    onSelect: (SheetLayout) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Büyük yazıda adlar harf harf bölünmesin diye kartlar alt satıra geçer.
@@ -43,7 +43,7 @@ internal fun TemplateCards(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PaperTemplate.entries.forEach { template ->
+        SheetLayout.entries.forEach { template ->
             val width = if (large) Modifier.width(168.dp) else Modifier.weight(1f, fill = false)
             TemplateCard(template, template == selected, { onSelect(template) }, width)
         }
@@ -52,7 +52,7 @@ internal fun TemplateCards(
 
 @Composable
 private fun TemplateCard(
-    template: PaperTemplate,
+    template: SheetLayout,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -86,10 +86,10 @@ private fun TemplateCard(
     }
 }
 
-private val PaperTemplate.label: Int
+private val SheetLayout.label: Int
     get() =
         when (this) {
-            PaperTemplate.TWO_COLUMNS -> R.string.paper_template_two_columns
-            PaperTemplate.SOLUTION_SPACE -> R.string.paper_template_solution_space
-            PaperTemplate.CUT_CARDS -> R.string.paper_template_cut_cards
+            SheetLayout.TWO_COLUMN -> R.string.paper_template_two_columns
+            SheetLayout.SOLUTION_SPACE -> R.string.paper_template_solution_space
+            SheetLayout.CUTOUT -> R.string.paper_template_cut_cards
         }

@@ -23,8 +23,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.paper.PaperScale
-import com.yanlisdefteri.app.paper.PaperTemplate
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeQuestions
 import com.yanlisdefteri.app.testing.Landscape
@@ -32,6 +30,9 @@ import com.yanlisdefteri.app.testing.LargeFont
 import com.yanlisdefteri.app.testing.PaperFixture
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.question
+import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.sheet.QuestionSize
+import com.yanlisdefteri.core.sheet.SheetLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -115,12 +116,12 @@ class A4ScreenTest {
         compose.onNodeWithText("Çözüm boşluklu").performClick()
         compose.onNodeWithText("Çözüm boşluklu").assertIsSelected()
         compose.onNodeWithText("İki sütun").assertIsNotSelected()
-        assertEquals(PaperTemplate.SOLUTION_SPACE, fixture.store.settings.value.template)
+        assertEquals(SheetLayout.SOLUTION_SPACE, fixture.store.settings.value.layout)
 
         compose.onNodeWithText("Kesilebilir").performClick()
-        assertEquals(PaperTemplate.CUT_CARDS, fixture.store.settings.value.template)
+        assertEquals(SheetLayout.CUTOUT, fixture.store.settings.value.layout)
         compose.onNodeWithText("İki sütun").performClick()
-        assertEquals(PaperTemplate.TWO_COLUMNS, fixture.store.settings.value.template)
+        assertEquals(SheetLayout.TWO_COLUMN, fixture.store.settings.value.layout)
     }
 
     @Test
@@ -130,14 +131,15 @@ class A4ScreenTest {
         show(fixture)
         val button = node("Olasılık, boyutu değiştir")
 
-        listOf(PaperScale.LARGE to "Büyük", PaperScale.SMALL to "Küçük", PaperScale.NORMAL to "Normal").forEach { (scale, text) ->
+        listOf(QuestionSize.LARGE, QuestionSize.SMALL, QuestionSize.NORMAL).forEach { scale ->
+            val text = scale.displayName
             button.performClick()
             compose.waitForIdle()
             assertEquals(
                 scale,
                 fixture.draft.entries.value
                     .first()
-                    .scale,
+                    .size,
             )
             assertEquals(text, button.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
         }
@@ -156,7 +158,7 @@ class A4ScreenTest {
             up()
         }
         compose.waitForIdle()
-        assertEquals(listOf(2L, 3L, 1L), fixture.queuedIds())
+        assertEquals(listOf("2", "3", "1"), fixture.queuedIds())
 
         node("Olasılık, sürükle").performTouchInput {
             down(center)
@@ -164,13 +166,13 @@ class A4ScreenTest {
             up()
         }
         compose.waitForIdle()
-        assertEquals(listOf(1L, 2L, 3L), fixture.queuedIds())
+        assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
     }
 
     @Test
     fun dragNearTheEdgeScrollsThroughALongList() {
-        val questions = FakeQuestions((1L..12L).map { question(it, "Konu $it") })
-        val fixture = PaperFixture(queued = (1L..12L).toList(), questions = questions)
+        val questions = FakeQuestions((1..12).map { question("$it", "Konu $it") })
+        val fixture = PaperFixture(queued = (1..12).map { "$it" }, questions = questions)
         show(fixture, "a4-long")
         val handle = node("Konu 1, sürükle")
         handle.performScrollTo()
@@ -183,7 +185,7 @@ class A4ScreenTest {
         handle.performTouchInput { up() }
         compose.waitForIdle()
 
-        assertEquals(11, fixture.queuedIds().indexOf(1L))
+        assertEquals(11, fixture.queuedIds().indexOf("1"))
     }
 
     @Test
@@ -197,7 +199,7 @@ class A4ScreenTest {
             cancel()
         }
 
-        assertEquals(listOf(1L, 2L, 3L), fixture.queuedIds())
+        assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
     }
 
     @Test
@@ -209,9 +211,9 @@ class A4ScreenTest {
         assertEquals(listOf("Yukarı taşı"), node("Özdeşlikler, sürükle").actionLabels())
 
         node("Olasılık, sürükle").runAction("Aşağı taşı")
-        assertEquals(listOf(2L, 1L, 3L), fixture.queuedIds())
+        assertEquals(listOf("2", "1", "3"), fixture.queuedIds())
         node("Özdeşlikler, sürükle").runAction("Yukarı taşı")
-        assertEquals(listOf(2L, 3L, 1L), fixture.queuedIds())
+        assertEquals(listOf("2", "3", "1"), fixture.queuedIds())
     }
 
     @Test
@@ -221,7 +223,7 @@ class A4ScreenTest {
         show(fixture)
 
         node("Olasılık, çıkar").performClick()
-        assertEquals(listOf(2L, 3L), fixture.queuedIds())
+        assertEquals(listOf("2", "3"), fixture.queuedIds())
         compose.onNodeWithText("2 soru seçili").assertIsDisplayed()
         node("Üçgenler, çıkar").performClick()
         node("Özdeşlikler, çıkar").performClick()
@@ -232,13 +234,14 @@ class A4ScreenTest {
 
     @Test
     fun sameTopicQuestionsAreTellable() {
-        val questions = FakeQuestions(listOf(question(1, "Olasılık"), question(2, "Olasılık"), question(3, null, "Türkçe")))
+        val repeated = listOf(question("1", "Olasılık"), question("2", "Olasılık"))
+        val questions = FakeQuestions(repeated + question("3", null, Subject.TURKISH))
         val fixture = PaperFixture(questions = questions)
         show(fixture)
 
         node("Olasılık, 2. soru, çıkar").performClick()
 
-        assertEquals(listOf(1L, 3L), fixture.queuedIds())
+        assertEquals(listOf("1", "3"), fixture.queuedIds())
         node("Türkçe, boyutu değiştir").assertIsDisplayed()
     }
 
@@ -267,7 +270,7 @@ class A4ScreenTest {
         compose.onNodeWithText("Yeniden dene").performScrollTo().performClick()
 
         compose.onNodeWithText("Olasılık").assertIsDisplayed()
-        assertEquals(listOf(1L, 2L, 3L), fixture.queuedIds())
+        assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
     }
 
     @Test

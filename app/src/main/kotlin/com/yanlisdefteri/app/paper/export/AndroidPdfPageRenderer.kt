@@ -5,9 +5,8 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.core.graphics.createBitmap
-import com.yanlisdefteri.app.paper.A4_HEIGHT_MM
-import com.yanlisdefteri.app.paper.A4_WIDTH_MM
 import com.yanlisdefteri.app.paper.PdfPageRenderer
+import com.yanlisdefteri.core.sheet.SheetMetrics
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,7 +43,7 @@ class AndroidPdfPageRenderer(
         page: PdfRenderer.Page,
         widthPx: Int,
     ): Bitmap {
-        val height = (widthPx * A4_HEIGHT_MM / A4_WIDTH_MM).roundToInt()
+        val height = (widthPx * SheetMetrics.PAGE_HEIGHT_MM / SheetMetrics.PAGE_WIDTH_MM).roundToInt()
         val bitmap = createBitmap(widthPx, height)
         bitmap.eraseColor(Color.WHITE)
         val mode =

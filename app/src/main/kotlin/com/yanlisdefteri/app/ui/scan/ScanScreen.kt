@@ -29,7 +29,7 @@ data class ScanActions(
     val onToggleTorch: () -> Unit,
     val onAnswer: (Boolean) -> Unit,
     val onDismiss: () -> Unit,
-    val onOpenQuestion: (Long) -> Unit,
+    val onOpenQuestion: (String) -> Unit,
     val onRequestPermission: () -> Unit,
     val onOpenSettings: () -> Unit,
 )

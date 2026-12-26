@@ -31,7 +31,7 @@ class PaperGraphTest {
         compose.setContent {
             YanlisDefteriTheme {
                 navigation = rememberNavController()
-                NavHost(navigation, startDestination = A4Route(listOf(2, 3, 2))) {
+                NavHost(navigation, startDestination = A4Route(listOf("2", "3", "2"))) {
                     paperGraph(navigation, fixture.dependencies, onAddQuestions = {}, onPrint = {})
                 }
             }
@@ -41,10 +41,10 @@ class PaperGraphTest {
     @Test
     @Covers("KAG-01", "KAG-05", "KAG-10", "AYK-10", "ONI-01")
     fun routeIdsAreAddedOnceAndScreensReturnBack() {
-        val fixture = PaperFixture(queued = listOf(1))
+        val fixture = PaperFixture(queued = listOf("1"))
         show(fixture)
         compose.waitForIdle()
-        assertEquals(listOf(1L, 2L, 3L), fixture.queuedIds())
+        assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
         compose.onNodeWithContentDescription("Üçgenler, çıkar").performClick()
 
         compose.onNodeWithContentDescription("Başlık, tarih ve logo").performClick()
@@ -57,24 +57,24 @@ class PaperGraphTest {
         compose.onNodeWithContentDescription("Geri").performClick()
 
         compose.onNodeWithText("2 soru seçili").assertIsDisplayed()
-        assertEquals(listOf(1L, 3L), fixture.queuedIds())
+        assertEquals(listOf("1", "3"), fixture.queuedIds())
     }
 
     @Test
     fun previewWithIdsLeavesTheDraftAlone() {
-        val fixture = PaperFixture(queued = listOf(1))
+        val fixture = PaperFixture(queued = listOf("1"))
         show(fixture)
 
-        compose.runOnUiThread { navigation.navigate(PaperPreviewRoute(listOf(3))) }
+        compose.runOnUiThread { navigation.navigate(PaperPreviewRoute(listOf("3"))) }
         compose.waitForIdle()
 
         assertEquals(
-            listOf(3L),
+            listOf("3"),
             fixture.maker.requests
                 .last()
                 .items
                 .map { it.question.id },
         )
-        assertEquals(listOf(1L, 2L, 3L), fixture.queuedIds())
+        assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
     }
 }

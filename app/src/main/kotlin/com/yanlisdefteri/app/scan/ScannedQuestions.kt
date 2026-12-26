@@ -4,7 +4,7 @@ import java.io.File
 import java.time.LocalDate
 
 data class ScannedQuestion(
-    val id: Long,
+    val id: String,
     val title: String,
     val source: String,
     val addedOn: LocalDate,
@@ -13,10 +13,11 @@ data class ScannedQuestion(
 
 /** Karekodla bulunan soru ve tekrar sonucu; kayıt başka telefondaysa soru bulunmaz. */
 interface ScannedQuestions {
-    suspend fun find(id: Long): ScannedQuestion?
+    suspend fun find(id: String): ScannedQuestion?
 
+    /** Soru artık defterde değilse false; hiçbir şey yazılmaz. */
     suspend fun record(
-        id: Long,
+        id: String,
         solved: Boolean,
-    )
+    ): Boolean
 }

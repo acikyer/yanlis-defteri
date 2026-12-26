@@ -5,21 +5,15 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.sheet.QuestionSize
 import java.io.File
 import java.time.LocalDate
 import kotlin.random.Random
 
-/** Kodla üretilen soru görselleri ve elle yazılmış sayfa yerleşimleri. */
+/** Kodla üretilen soru görselleri ve bunlardan kurulan PDF isteği. */
 object PaperFixtures {
     val DATE: LocalDate = LocalDate.of(2026, 12, 25)
-
-    private const val MARGIN = 12f
-    private const val GAP = 8f
-    private const val COLUMN = (A4_WIDTH_MM - 2 * MARGIN - GAP) / 2
-    private const val NUMBER_WIDTH = 7f
-    private const val ROWS = 3
-    private const val ROW_HEIGHT = 82f
-    private const val TOP = 30f
 
     /** Gürültülü zeminli, yazılı ve isteğe bağlı renkli şekilli soru fotoğrafı. */
     fun questionImage(
@@ -131,72 +125,20 @@ object PaperFixtures {
                 images.mapIndexed { index, image ->
                     val question =
                         PaperQuestion(
-                            id = 1000L + index,
-                            subjectName = "Matematik",
+                            id = "q-${1000 + index}",
+                            subject = Subject.MATH,
                             topicName = "Olasılık",
-                            source = "HiperZeka Matematik, Doğrusal Denklemler, Yeni Nesil Test ${index + 1}, sayfa 176",
+                            source = "HiperZeka Matematik, Doğrusal Denklemler, Yeni Nesil Deneme Testi ${index + 1}, soru 176",
                             image = image,
                             widthPx = 1500,
                             heightPx = 1200,
+                            textHeightPx = 50.0,
                             lowQuality = false,
                         )
-                    PaperItem(question, PaperScale.NORMAL)
+                    PaperItem(question, QuestionSize.NORMAL)
                 },
             settings = settings,
             title = title,
             date = DATE,
         )
-
-    /** İki sütun, sütun başına üç soru; [solution] çizgileri, [cut] kesme çizgileri ekler. */
-    fun twoColumns(
-        solution: Boolean = false,
-        cut: Boolean = false,
-    ): PaperLayoutEngine =
-        PaperLayoutEngine { request ->
-            request.items.indices.chunked(ROWS * 2).map { page(it, solution, cut) }
-        }
-
-    private fun page(
-        indices: List<Int>,
-        solution: Boolean,
-        cut: Boolean,
-    ): LaidOutPage {
-        val questions = indices.mapIndexed { slot, index -> place(index, slot, solution) }
-        val middle = A4_WIDTH_MM / 2
-        val rows = (1 until ROWS).map { TOP + it * ROW_HEIGHT - 2f }
-        val lines =
-            rows.map { MmLine(MARGIN, it, A4_WIDTH_MM - MARGIN, it) } + MmLine(middle, TOP, middle, TOP + ROWS * ROW_HEIGHT - 4f)
-        return LaidOutPage(
-            questions = questions,
-            header = MmRect(MARGIN, MARGIN, A4_WIDTH_MM - 2 * MARGIN, 12f),
-            footer = MmRect(MARGIN, A4_HEIGHT_MM - MARGIN - 5f, A4_WIDTH_MM - 2 * MARGIN, 5f),
-            separators = if (cut) emptyList() else lines,
-            cutLines = if (cut) lines else emptyList(),
-        )
-    }
-
-    private fun place(
-        index: Int,
-        slot: Int,
-        solution: Boolean,
-    ): PlacedQuestion {
-        val left = MARGIN + (slot / ROWS) * (COLUMN + GAP)
-        val top = TOP + (slot % ROWS) * ROW_HEIGHT
-        val width = COLUMN - NUMBER_WIDTH
-        val imageHeight = if (solution) 44f else width * 0.8f
-        val below = top + imageHeight + 1f
-        return PlacedQuestion(
-            index = index,
-            number = MmRect(left, top, NUMBER_WIDTH, 5f),
-            image = MmRect(left + NUMBER_WIDTH, top, width, imageHeight),
-            source = MmRect(left + NUMBER_WIDTH, below, width - 16f, 4f),
-            qrCode = MmRect(left + COLUMN - 14f, below, 14f, 14f),
-            solutionLines =
-                if (solution) {
-                    (0..2).map { MmLine(left, below + 17f + it * 6f, left + COLUMN, below + 17f + it * 6f) }
-                } else {
-                    emptyList()
-                },
-        )
-    }
 }

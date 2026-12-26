@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.paper
 
 import com.yanlisdefteri.app.testing.testDirectory
+import com.yanlisdefteri.core.sheet.QuestionSize
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,34 +22,34 @@ class FilePaperDraftTest {
     @Test
     fun orderAndSizesSurviveANewProcess() {
         val draft = open()
-        draft.add(listOf(1, 2, 3))
-        draft.add(listOf(2, 4, 4))
+        draft.add(listOf("1", "2", "3"))
+        draft.add(listOf("2", "4", "4"))
         draft.move(0, 3)
-        draft.setScale(3, PaperScale.LARGE)
-        draft.remove(2)
+        draft.setSize("3", QuestionSize.LARGE)
+        draft.remove("2")
 
         val restored = open()
 
-        assertEquals(listOf(3L, 4L, 1L), restored.ids())
+        assertEquals(listOf("3", "4", "1"), restored.ids())
         assertEquals(draft.entries.value, restored.entries.value)
         assertEquals(
-            PaperScale.LARGE,
+            QuestionSize.LARGE,
             restored.entries.value
                 .first()
-                .scale,
+                .size,
         )
     }
 
     @Test
     fun retainDropsTheRestAndBadMovesAreIgnored() {
         val draft = open()
-        draft.add(listOf(1, 2, 3))
+        draft.add(listOf("1", "2", "3"))
 
         draft.move(0, 3)
         draft.move(-1, 0)
-        draft.retain(setOf(3, 1))
+        draft.retain(setOf("3", "1"))
 
-        assertEquals(listOf(1L, 3L), open().ids())
+        assertEquals(listOf("1", "3"), open().ids())
     }
 
     @Test
@@ -57,7 +58,7 @@ class FilePaperDraftTest {
 
         val draft = open()
 
-        assertEquals(emptyList<Long>(), draft.ids())
+        assertEquals(emptyList<String>(), draft.ids())
         assertTrue(File("${file.path}.corrupt").readBytes().contentEquals(byteArrayOf(0, 1, 2, 3)))
     }
 
@@ -65,7 +66,7 @@ class FilePaperDraftTest {
     fun readableLinesAreKeptFromAPartlyBrokenFile() {
         file.writeText("5 SMALL\nbozuk\n6 HUGE\n7 NORMAL\n")
 
-        assertEquals(listOf(5L, 7L), open().ids())
+        assertEquals(listOf("5", "7"), open().ids())
         assertTrue(File("${file.path}.corrupt").exists())
     }
 
@@ -74,12 +75,20 @@ class FilePaperDraftTest {
         val blocker = File(testDirectory(), "blocker").apply { writeText("x") }
         val broken = FilePaperDraft(File(blocker, "draft.txt"), Dispatchers.Unconfined)
 
-        broken.add(listOf(1))
+        broken.add(listOf("1"))
 
         assertTrue(broken.saveFailed.value)
-        assertEquals(listOf(1L), broken.ids())
+        assertEquals(listOf("1"), broken.ids())
         blocker.delete()
-        broken.add(listOf(2))
+        broken.add(listOf("2"))
         assertFalse(broken.saveFailed.value)
+    }
+
+    @Test
+    fun anyIdSurvivesTheLineFormat() {
+        val ids = listOf("550e8400-e29b-41d4-a716-446655440000", "iki sözcük", "satır\nsonu %20 +")
+        open().add(ids)
+
+        assertEquals(ids, open().ids())
     }
 }

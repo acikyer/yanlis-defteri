@@ -28,7 +28,7 @@ private const val TAG = "PaperDestinations"
 @Composable
 fun A4Destination(
     dependencies: PaperDependencies,
-    routeIds: List<Long>,
+    routeIds: List<String>,
     onAddQuestions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPreview: () -> Unit,
@@ -41,9 +41,9 @@ fun A4Destination(
         actions =
             A4Actions(
                 onOpenSettings = onOpenSettings,
-                onSelectTemplate = model::selectTemplate,
+                onSelectLayout = model::selectLayout,
                 onAddQuestions = onAddQuestions,
-                onCycleScale = model::cycleScale,
+                onCycleSize = model::cycleSize,
                 onMove = model::move,
                 onRemove = model::remove,
                 onQrCodeChange = model::setQrCode,
@@ -84,7 +84,7 @@ fun PaperSettingsDestination(
 @Composable
 fun PreviewDestination(
     dependencies: PaperDependencies,
-    fixedIds: List<Long>,
+    fixedIds: List<String>,
     onBack: () -> Unit,
     onPrint: (PaperPdf) -> Unit,
     onShare: ((Intent) -> Unit)? = null,
