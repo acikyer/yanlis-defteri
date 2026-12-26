@@ -15,18 +15,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+
+private const val MAX_LABEL_FONT_SCALE = 1.2f
 
 /** Ortadaki ekleme düğmesi, öğeler ikiye bölünerek araya konur. */
 @Composable
@@ -36,6 +42,22 @@ fun <T> BottomNavBar(
     onSelect: (T) -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    // Beş eşit sütunda daha büyük yazı tek sözcüklü etiketi keser.
+    val capped = Density(density.density, density.fontScale.coerceAtMost(MAX_LABEL_FONT_SCALE))
+    CompositionLocalProvider(LocalDensity provides capped) {
+        NavRow(items, selected, onSelect, onAdd, modifier)
+    }
+}
+
+@Composable
+private fun <T> NavRow(
+    items: List<BottomNavItem<T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier,
 ) {
     val label = stringResource(R.string.bottom_nav_label)
     val half = (items.size + 1) / 2
@@ -78,7 +100,8 @@ private fun <T> NavEntry(
             style = AppTheme.typography.bodySmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = color,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
         )
     }
 }
