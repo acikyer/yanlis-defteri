@@ -2,9 +2,10 @@ package com.yanlisdefteri.data.exam
 
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.db.Exam
+import com.yanlisdefteri.data.db.ExamEntity
 import kotlinx.coroutines.flow.Flow
 
-/** Süre bitiş anı kayıtta durduğu için uygulama öldürülse de deneme sürer. */
+/** Başlangıç kayıtta durduğu için uygulama öldürülse de deneme sürer. */
 interface ExamRepository {
     fun observeAvailableCount(subject: Subject): Flow<Int>
 
@@ -19,6 +20,9 @@ interface ExamRepository {
     fun observeActive(): Flow<Exam?>
 
     fun observe(examId: String): Flow<Exam?>
+
+    /** Süren denemede kalan süre; duvar saati değişikliğinden aynı açılışta etkilenmez. */
+    fun remainingMillis(exam: ExamEntity): Long
 
     /** "Bitir": süre dolmadan işaretlemeye geçer. */
     suspend fun stop(examId: String)

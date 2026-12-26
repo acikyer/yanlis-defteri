@@ -31,6 +31,10 @@ internal class Converters {
             .toSet()
 
     private companion object {
-        val json = Json { ignoreUnknownKeys = true }
+        val json =
+            Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+            }
     }
 }

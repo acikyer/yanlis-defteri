@@ -49,9 +49,11 @@ data class EditCommands(
     fun refine(recipe: EditRecipe): EditRecipe {
         val extra = quarterTurns ?: 0
         val standard = EditRecipe()
+        // yan yatık görselde ölçülen ince açı çeyrek dönüşten sonra geçerli değildir
+        val tilt = if (extra % 2 != 0) 0.0 else (recipe.fineRotation + fineRotation).coerceIn(-MAX_FINE, MAX_FINE)
         return recipe.copy(
             quarterTurns = Math.floorMod(recipe.quarterTurns + extra, QUARTERS),
-            fineRotation = (recipe.fineRotation + fineRotation).coerceIn(-MAX_FINE, MAX_FINE),
+            fineRotation = tilt,
             crop = recipe.crop?.let { QuarterTurn.box(it, extra) },
             corners = recipe.corners?.let { QuarterTurn.corners(it, extra) },
             shadow = adjusted(recipe.shadow, shadow, standard.shadow),

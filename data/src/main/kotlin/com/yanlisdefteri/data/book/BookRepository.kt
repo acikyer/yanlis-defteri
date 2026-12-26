@@ -4,6 +4,7 @@ import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.core.text.TurkishText
 import com.yanlisdefteri.data.NotebookStore
 import com.yanlisdefteri.data.db.BookEntity
+import com.yanlisdefteri.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
@@ -43,6 +44,7 @@ interface BookRepository {
 
 internal class RoomBookRepository(
     private val store: NotebookStore,
+    private val settings: SettingsRepository,
 ) : BookRepository {
     private val books = store.db.books()
 
@@ -82,7 +84,10 @@ internal class RoomBookRepository(
         }
     }
 
-    override suspend fun delete(bookId: String) = books.delete(bookId)
+    override suspend fun delete(bookId: String) {
+        books.delete(bookId)
+        settings.updatePreferences { if (it.lastBookId == bookId) it.copy(lastBookId = null) else it }
+    }
 
     override suspend fun touch(bookId: String) = books.touch(bookId, store.now())
 
