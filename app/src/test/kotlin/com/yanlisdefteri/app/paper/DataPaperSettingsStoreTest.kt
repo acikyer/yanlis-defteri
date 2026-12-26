@@ -7,13 +7,18 @@ import android.net.Uri
 import com.yanlisdefteri.app.testing.SyntheticQuestion
 import com.yanlisdefteri.app.testing.TestNotebook
 import com.yanlisdefteri.app.testing.syntheticImage
+import com.yanlisdefteri.app.testing.testClock
+import com.yanlisdefteri.app.testing.testCurriculum
 import com.yanlisdefteri.app.testing.testDirectory
+import com.yanlisdefteri.app.ui.paper.paperDependencies
 import com.yanlisdefteri.core.sheet.SheetLayout
+import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.settings.SettingsRepository
 import com.yanlisdefteri.data.settings.SheetPreferences
 import com.yanlisdefteri.data.settings.UserPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -175,13 +180,19 @@ class DataPaperSettingsStoreTest {
     @Test
     fun unsavedPickSurvivesOrphanRemoval() =
         runBlocking {
-            val store = open()
-            val pick = store.import().apply { assertTrue(setLastModified(1_000L)) }
+            notebook.save(listOf(SyntheticQuestion("Soru")))
+            val orphan = data.files.file(data.files.write(StoreFolder.LOGO, "png") { it.write(1) })
+            assertTrue(orphan.setLastModified(1_000L))
+            val store = paperDependencies(data, notebook.context, testClock, flowOf(testCurriculum)).settingsStore
+            val pick =
+                checkNotNull(store.importLogo(Uri.fromFile(syntheticImage("L", 50, 40))))
+                    .apply { assertTrue(setLastModified(1_000L)) }
 
             data.removeOrphanFiles()
+            assertFalse(orphan.exists())
             store.save(PaperSettings(logo = pick))
 
-            assertTrue(store.stored().isFile)
+            assertTrue(checkNotNull(store.settings.first().logo).isFile)
         }
 
     @Test
