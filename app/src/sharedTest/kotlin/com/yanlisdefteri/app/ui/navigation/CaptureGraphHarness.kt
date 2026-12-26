@@ -30,6 +30,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import com.yanlisdefteri.app.capture.CaptureOutbox
 import com.yanlisdefteri.app.capture.QueueItem
 import com.yanlisdefteri.app.pdf.PdfPageExporter
 import com.yanlisdefteri.app.share.ShareIntentParser
@@ -53,6 +54,7 @@ import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.util.UUID
 
 typealias GraphRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
 
@@ -93,6 +95,11 @@ class CaptureGraphHarness(
     lateinit var navController: NavHostController
         private set
 
+    // Cihazda dosyalar testten teste kaldığından her kurulum boş klasörle başlar.
+    private val root = File(context.cacheDir, "graph-${UUID.randomUUID()}")
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val outbox = CaptureOutbox(File(root, "queue"), intake, scope, Dispatchers.Main, Dispatchers.Main)
+
     private val dependencies =
         CaptureDependencies(
             intake = intake,
@@ -104,9 +111,10 @@ class CaptureGraphHarness(
             sharpness = FakeSharpness(),
             pdfReader = pdfReader,
             pdfExporter = PdfPageExporter(context.cacheDir),
-            captureDir = File(context.cacheDir, "capture"),
+            outbox = outbox,
+            singleShotDir = File(root, "single"),
             loadThumbnail = { null },
-            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            appScope = scope,
             clock = Clock.fixed(Instant.parse("2026-12-26T13:10:00Z"), ZoneId.of("UTC")),
             cameraDevice = { camera },
             cameraPermission = { CameraPermission(PermissionState.GRANTED, {}, {}) },

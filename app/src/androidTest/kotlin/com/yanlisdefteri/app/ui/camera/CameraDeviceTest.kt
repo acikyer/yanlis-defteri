@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.yanlisdefteri.app.capture.CaptureOutbox
 import com.yanlisdefteri.app.capture.IntakeSummary
 import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.ui.navigation.CameraRoute
@@ -26,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.UUID
 
 private const val TIMEOUT_MILLIS = 30_000L
 
@@ -44,6 +46,7 @@ class CameraDeviceTest {
                 images: List<Uri>,
                 subject: Subject?,
                 replacesPhotoId: Long?,
+                requestKey: String?,
             ): IntakeSummary {
                 received.add(File(requireNotNull(images.single().path)).readBytes())
                 return IntakeSummary(listOf(1L), 0)
@@ -58,13 +61,15 @@ class CameraDeviceTest {
 
     private fun openAndShoot(route: CameraRoute) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        val root = File(context.cacheDir, "device-${UUID.randomUUID()}")
         val viewModel =
             CameraViewModel(
                 savedState = SavedStateHandle(),
                 route = route,
-                intake = intake,
-                appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
-                captureDir = File(context.cacheDir, "capture"),
+                outbox = CaptureOutbox(File(root, "queue"), intake, scope),
+                appScope = scope,
+                singleShotDir = File(root, "single"),
                 loadThumbnail = captureThumbnailLoader(context),
             )
         compose.setContent {

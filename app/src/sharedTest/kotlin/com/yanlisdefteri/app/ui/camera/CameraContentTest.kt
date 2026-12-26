@@ -137,10 +137,10 @@ class CameraContentTest {
     @Test
     fun discardDialogOffersRetryAndClose() {
         val events = mutableListOf<String>()
-        val actions = CameraActions(retry = { events += "retry" }, discard = { events += "discard" })
-        capture("camera-discard") { Screen(CameraUiState(count = 2, discardCount = 2), actions = actions) }
+        val actions = CameraActions(retry = { events += "retry" }, closeAnyway = { events += "discard" })
+        capture("camera-discard") { Screen(CameraUiState(count = 2, exitWarningCount = 2), actions = actions) }
 
-        compose.onNodeWithText("Eklenemeyen 2 fotoğraf silinecek").assertIsDisplayed()
+        compose.onNodeWithText("2 fotoğraf eklenemedi. Fotoğraflar telefonda durur, sonra yeniden denenir.").assertIsDisplayed()
         compose.onNodeWithText("Yeniden dene").performClick()
         compose.onNodeWithText("Yine de kapat").performClick()
         assertEquals(listOf("retry", "discard"), events)

@@ -131,13 +131,45 @@ class CaptureGraphShareTest {
     }
 
     @Test
-    fun offlineBackReturnsToTheQueueOnly() {
+    fun offlineBackReturnsHome() {
         graph.show()
         graph.go(QueueRoute)
         graph.go(OfflineQueueRoute)
 
         graph.doubleTap(back())
+        assertEquals(listOf(HOME), graph.stack())
 
-        assertEquals(listOf(HOME, QUEUE), graph.stack())
+        graph.go(QueueRoute)
+        graph.go(OfflineQueueRoute)
+        graph.systemBack()
+        assertEquals(listOf(HOME), graph.stack())
+    }
+
+    @Test
+    fun queueBackReturnsHomeEvenOverTheGallery() {
+        graph.show()
+        graph.go(GalleryRoute)
+        graph.go(QueueRoute)
+        graph.doubleTap(back())
+        assertEquals(listOf(HOME), graph.stack())
+
+        graph.go(GalleryRoute)
+        graph.go(QueueRoute)
+        graph.systemBack()
+        assertEquals(listOf(HOME), graph.stack())
+    }
+
+    @Test
+    fun newPhotosReplaceAShareScreenBuriedUnderAPdf() {
+        graph.show()
+        sharePhotos()
+        graph.share("application/pdf", listOf("content://baska.uygulama/bir.pdf".toUri()))
+        assertEquals(listOf(HOME, SHARED, PDF), graph.stack())
+
+        graph.share("image/jpeg", sharedUris(2))
+
+        assertEquals(listOf(HOME, SHARED), graph.stack())
+        compose.onNodeWithText("2 fotoğraf geldi").assertExists()
+        assertNull(graph.inbox.content.value)
     }
 }

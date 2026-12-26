@@ -31,7 +31,7 @@ data class CameraUiState(
     val hint: FrameHint? = null,
     val error: CaptureError? = null,
     val canRetry: Boolean = false,
-    /** Sıfırdan büyükse çıkmadan önce bu kadar eklenemeyen fotoğrafın silineceği sorulur. */
-    val discardCount: Int = 0,
+    /** Sıfırdan büyükse çıkmadan önce bu kadar fotoğrafın eklenemediği söylenir. */
+    val exitWarningCount: Int = 0,
     val outcome: CameraOutcome? = null,
 )

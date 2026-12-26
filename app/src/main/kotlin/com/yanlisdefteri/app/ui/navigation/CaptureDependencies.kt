@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.navigation
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
+import com.yanlisdefteri.app.capture.CaptureOutbox
 import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.gallery.MediaGallery
@@ -39,7 +40,8 @@ class CaptureDependencies(
     val sharpness: SharpnessCheck,
     val pdfReader: PdfReader,
     val pdfExporter: PdfPageExporter,
-    val captureDir: File,
+    val outbox: CaptureOutbox,
+    val singleShotDir: File,
     val loadThumbnail: suspend (File) -> ImageBitmap?,
     val appScope: CoroutineScope,
     val clock: Clock,
@@ -54,6 +56,8 @@ fun captureDependencies(
     appScope: CoroutineScope,
 ): CaptureDependencies {
     val appContext = context.applicationContext
+    val outbox = CaptureOutbox(File(appContext.filesDir, "capture/queue"), intake, appScope)
+    outbox.resume()
     return CaptureDependencies(
         intake = intake,
         queue = queue,
@@ -64,7 +68,8 @@ fun captureDependencies(
         sharpness = PhotoSharpnessCheck(appContext),
         pdfReader = RendererPdfReader(appContext),
         pdfExporter = PdfPageExporter(appContext.cacheDir),
-        captureDir = File(appContext.cacheDir, "capture"),
+        outbox = outbox,
+        singleShotDir = File(appContext.cacheDir, "capture/single"),
         loadThumbnail = captureThumbnailLoader(appContext),
         appScope = appScope,
         clock = Clock.systemDefaultZone(),

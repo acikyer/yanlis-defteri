@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.camera
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.capture.CaptureOutbox
 import com.yanlisdefteri.app.testing.FakeIntake
 import com.yanlisdefteri.app.ui.navigation.CameraRoute
 import com.yanlisdefteri.core.model.Subject
@@ -38,6 +39,16 @@ class CameraViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val intake = FakeIntake()
     private val appScope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val queueDir by lazy { File(folder.root, "capture/queue") }
+
+    private fun outbox(directory: File = queueDir) = CaptureOutbox(directory, intake, appScope, dispatcher, dispatcher)
+
+    private fun queued(): List<String> =
+        queueDir
+            .listFiles()
+            .orEmpty()
+            .sortedBy { it.name }
+            .map { it.readText() }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -48,9 +59,9 @@ class CameraViewModelTest {
     private fun viewModel(
         route: CameraRoute = CameraRoute(),
         savedState: SavedStateHandle = SavedStateHandle(),
-        directory: File = File(folder.root, "capture"),
+        outbox: CaptureOutbox = outbox(),
         thumbnail: suspend (File) -> ImageBitmap? = { null },
-    ) = CameraViewModel(savedState, route, intake, appScope, directory, thumbnail, dispatcher)
+    ) = CameraViewModel(savedState, route, outbox, appScope, File(folder.root, "capture/single"), thumbnail, dispatcher)
 
     private fun CameraViewModel.shoot(content: String): File {
         val file = requireNotNull(startCapture())
@@ -75,12 +86,12 @@ class CameraViewModelTest {
         val second = viewModel.shoot("b")
 
         assertNotEquals(first.name, second.name)
-        assertEquals("capture", first.parentFile?.name)
+        assertEquals("queue", first.parentFile?.name)
     }
 
     @Test
     fun unusableFolderIsReported() {
-        val viewModel = viewModel(directory = File(folder.newFile("dolu"), "capture"))
+        val viewModel = viewModel(outbox = outbox(File(folder.newFile("dolu"), "queue")))
 
         assertNull(viewModel.startCapture())
         assertEquals(CaptureError.STORAGE, viewModel.state.value.error)
@@ -100,6 +111,7 @@ class CameraViewModelTest {
         gate.complete(Unit)
         assertEquals(listOf("a", "b"), intake.calls.map { it.bytes })
         assertFalse(first.exists() || second.exists())
+        assertTrue(queued().isEmpty())
     }
 
     @Test
@@ -107,10 +119,10 @@ class CameraViewModelTest {
         val image = ImageBitmap(1, 1)
         val viewModel = viewModel(thumbnail = { file -> image.takeIf { file.exists() } })
 
-        val file = viewModel.shoot("a")
+        viewModel.shoot("a")
 
         assertEquals(image, viewModel.state.value.thumbnail)
-        assertFalse(file.exists())
+        assertTrue(queued().isEmpty())
     }
 
     @Test
@@ -145,32 +157,32 @@ class CameraViewModelTest {
     fun storageFailureKeepsTheFileUntilRetrySucceeds() {
         intake.failure = IOException("disk")
         val viewModel = viewModel()
-        val file = viewModel.shoot("a")
+        viewModel.shoot("a")
 
         assertEquals(CaptureError.STORAGE, viewModel.state.value.error)
         assertTrue(viewModel.state.value.canRetry)
-        assertTrue(file.exists())
+        assertEquals(listOf("a"), queued())
 
         intake.failure = null
         viewModel.retry()
 
         assertNull(viewModel.state.value.error)
         assertFalse(viewModel.state.value.canRetry)
-        assertFalse(file.exists())
+        assertTrue(queued().isEmpty())
     }
 
     @Test
     fun laterSuccessDoesNotHideAnEarlierFailure() {
         intake.failure = IOException("disk")
         val viewModel = viewModel()
-        val first = viewModel.shoot("a")
+        viewModel.shoot("a")
         intake.failure = null
 
         viewModel.shoot("b")
 
         assertTrue(viewModel.state.value.canRetry)
         assertEquals(CaptureError.STORAGE, viewModel.state.value.error)
-        assertTrue(first.exists())
+        assertEquals(listOf("a"), queued())
     }
 
     @Test
@@ -178,23 +190,23 @@ class CameraViewModelTest {
         intake.unreadable = 1
         val viewModel = viewModel()
 
-        val file = viewModel.shoot("a")
+        viewModel.shoot("a")
 
         assertEquals(CaptureError.UNREADABLE, viewModel.state.value.error)
-        assertTrue(file.exists())
+        assertEquals(listOf("a"), queued())
     }
 
     @Test
     fun retakeFailureUnlocksAndANewShotDropsTheOldFile() {
         intake.failure = IllegalStateException("db")
         val viewModel = viewModel(CameraRoute(retakePhotoId = 3))
-        val old = viewModel.shoot("a")
+        viewModel.shoot("a")
         assertFalse(viewModel.state.value.locked)
 
         intake.failure = null
         viewModel.shoot("b")
 
-        assertFalse(old.exists())
+        assertTrue(queued().isEmpty())
         assertEquals(CameraOutcome.Finished, viewModel.state.value.outcome)
         viewModel.onOutcomeHandled()
         assertNull(viewModel.state.value.outcome)
@@ -256,21 +268,20 @@ class CameraViewModelTest {
     }
 
     @Test
-    fun confirmedDiscardDeletesFailedFilesAndKeepsTheGoodCount() {
+    fun closingAnywayKeepsTheFailedFiles() {
         val viewModel = viewModel()
         viewModel.shoot("a")
         intake.failure = IOException("disk")
-        val second = viewModel.shoot("b")
-        val third = viewModel.shoot("c")
+        viewModel.shoot("b")
+        viewModel.shoot("c")
 
         viewModel.requestExit(CameraExit.DONE)
-        assertEquals(2, viewModel.state.value.discardCount)
+        assertEquals(2, viewModel.state.value.exitWarningCount)
         assertNull(viewModel.state.value.outcome)
-        viewModel.discardAndExit()
+        viewModel.closeAnyway()
 
-        assertFalse(second.exists() || third.exists())
-        assertEquals(1, viewModel.state.value.count)
-        assertEquals(0, viewModel.state.value.discardCount)
+        assertEquals(listOf("b", "c"), queued())
+        assertEquals(0, viewModel.state.value.exitWarningCount)
         assertEquals(CameraOutcome.Finished, viewModel.state.value.outcome)
     }
 
@@ -281,7 +292,7 @@ class CameraViewModelTest {
         viewModel.shoot("a")
 
         viewModel.requestExit(CameraExit.DONE)
-        viewModel.discardAndExit()
+        viewModel.closeAnyway()
 
         assertEquals(CameraOutcome.Closed, viewModel.state.value.outcome)
     }
@@ -290,15 +301,62 @@ class CameraViewModelTest {
     fun retryFromTheDialogKeepsTheCameraOpen() {
         intake.failure = IOException("disk")
         val viewModel = viewModel()
-        val file = viewModel.shoot("a")
+        viewModel.shoot("a")
         viewModel.requestExit(CameraExit.CLOSE)
         intake.failure = null
 
         viewModel.retry()
 
-        assertEquals(0, viewModel.state.value.discardCount)
+        assertEquals(0, viewModel.state.value.exitWarningCount)
         assertNull(viewModel.state.value.outcome)
-        assertFalse(file.exists())
+        assertTrue(queued().isEmpty())
+    }
+
+    @Test
+    fun openingTheCameraRetriesWhatAnEarlierOneLeft() {
+        intake.failure = IOException("disk")
+        viewModel().shoot("a")
+        intake.failure = null
+
+        val viewModel = viewModel()
+
+        assertEquals(listOf("a", "a"), intake.calls.map { it.bytes })
+        assertNull(viewModel.state.value.error)
+        assertEquals(0, viewModel.state.value.count)
+    }
+
+    @Test
+    fun earlierFailureIsShownWhenTheCameraOpens() {
+        intake.failure = IOException("disk")
+        viewModel().shoot("a")
+
+        val state = viewModel().state.value
+
+        assertEquals(CaptureError.STORAGE to true, state.error to state.canRetry)
+    }
+
+    @Test
+    fun retakeRetrySucceedingFinishes() {
+        intake.failure = IOException("disk")
+        val viewModel = viewModel(CameraRoute(retakePhotoId = 3))
+        viewModel.shoot("a")
+        intake.failure = null
+
+        viewModel.retry()
+
+        assertEquals(CameraOutcome.Finished, viewModel.state.value.outcome)
+    }
+
+    @Test
+    fun singleShotStaysOutOfTheQueue() {
+        val viewModel = viewModel(CameraRoute(singleShot = true))
+
+        val file = viewModel.shoot("a")
+        viewModel().state
+
+        assertEquals("single", file.parentFile?.name)
+        assertTrue(file.exists())
+        assertTrue(intake.calls.isEmpty())
     }
 
     @Test

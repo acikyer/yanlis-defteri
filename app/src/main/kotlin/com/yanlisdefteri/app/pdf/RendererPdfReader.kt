@@ -10,7 +10,9 @@ import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
 import androidx.core.graphics.createBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -19,7 +21,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import kotlin.math.roundToInt
 
 class RendererPdfReader(
     context: Context,
@@ -44,7 +45,7 @@ class RendererPdfReader(
         val source = descriptor(uri)
         var created = false
         try {
-            return RendererPdfFile(displayName(uri), renderer(source.descriptor), source, io).also { created = true }
+            return RendererPdfFile(pdfDisplayName(context, uri), renderer(source.descriptor), source, io).also { created = true }
         } finally {
             if (!created) source.release()
         }
@@ -57,6 +58,7 @@ class RendererPdfReader(
         throw PdfOpenException(PdfProblem.EMPTY)
     }
 
+    @Suppress("TooGenericExceptionCaught") // Bozuk dosya farklı çalışma zamanı hataları verebilir.
     private fun parse(descriptor: ParcelFileDescriptor): PdfRenderer =
         try {
             PdfRenderer(descriptor)
@@ -64,8 +66,13 @@ class RendererPdfReader(
             throw PdfOpenException(PdfProblem.ENCRYPTED, error)
         } catch (error: IOException) {
             throw PdfOpenException(PdfProblem.CORRUPT, error)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: RuntimeException) {
+            throw PdfOpenException(PdfProblem.CORRUPT, error)
         }
 
+    @Suppress("TooGenericExceptionCaught") // Yabancı sağlayıcı her türden çalışma zamanı hatası iletebilir.
     private fun descriptor(uri: Uri): Source =
         try {
             val direct = context.contentResolver.openFileDescriptor(uri, "r") ?: missing()
@@ -77,7 +84,9 @@ class RendererPdfReader(
             }
         } catch (error: IOException) {
             throw PdfOpenException(PdfProblem.MISSING, error)
-        } catch (error: SecurityException) {
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: RuntimeException) {
             throw PdfOpenException(PdfProblem.MISSING, error)
         }
 
@@ -106,18 +115,6 @@ class RendererPdfReader(
         }
     }
 
-    private fun displayName(uri: Uri): String {
-        val queried =
-            if (uri.scheme == "content") {
-                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    if (it.moveToFirst()) it.getString(0) else null
-                }
-            } else {
-                null
-            }
-        return queried ?: uri.lastPathSegment ?: "PDF"
-    }
-
     private class Source(
         val descriptor: ParcelFileDescriptor,
         private val copy: File?,
@@ -142,9 +139,7 @@ class RendererPdfReader(
             page: Int,
             widthPx: Int,
         ): Bitmap =
-            render(page, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) { width, height ->
-                PixelSize(widthPx, (widthPx.toDouble() * height / width).roundToInt().coerceAtLeast(1))
-            }
+            render(page, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) { width, height -> previewSize(width, height, widthPx) }
 
         override suspend fun printImage(page: Int): Bitmap = render(page, PdfRenderer.Page.RENDER_MODE_FOR_PRINT, ::printSize)
 
@@ -176,3 +171,29 @@ class RendererPdfReader(
             }
     }
 }
+
+// Ad yalnız başlıktır; sağlayıcı hata verirse açılış engellenmez.
+@Suppress("TooGenericExceptionCaught") // Yabancı sağlayıcı her türden çalışma zamanı hatası iletebilir.
+internal fun pdfDisplayName(
+    context: Context,
+    uri: Uri,
+): String {
+    val queried =
+        try {
+            if (uri.scheme == "content") queryName(context, uri) else null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: RuntimeException) {
+            Log.w("RendererPdfReader", "PDF adı okunamadı: ${error.javaClass.simpleName}")
+            null
+        }
+    return queried ?: uri.lastPathSegment ?: "PDF"
+}
+
+private fun queryName(
+    context: Context,
+    uri: Uri,
+): String? =
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        if (it.moveToFirst()) it.getString(0) else null
+    }

@@ -26,6 +26,7 @@ import java.io.IOException
 
 private var rows: List<Long>? = emptyList()
 private var requestedOrder: String? = null
+private var queryError: RuntimeException? = null
 
 class FakeMediaProvider : ContentProvider() {
     override fun onCreate() = true
@@ -37,6 +38,7 @@ class FakeMediaProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?,
     ): Cursor? {
+        queryError?.let { throw it }
         requestedOrder = sortOrder
         val ids = rows ?: return null
         return MatrixCursor(arrayOf(MediaStore.Images.Media._ID)).apply { ids.forEach { addRow(arrayOf(it)) } }
@@ -70,6 +72,7 @@ class MediaStoreGalleryTest {
 
     private fun provide(ids: List<Long>?) {
         rows = ids
+        queryError = null
         Robolectric.setupContentProvider(FakeMediaProvider::class.java, MediaStore.AUTHORITY)
     }
 
@@ -86,6 +89,14 @@ class MediaStoreGalleryTest {
     @Test
     fun nullCursorIsAnError() {
         provide(null)
+
+        assertThrows(IOException::class.java) { kotlinx.coroutines.runBlocking { gallery.photoIds() } }
+    }
+
+    @Test
+    fun crashingProviderIsAnIoError() {
+        provide(emptyList())
+        queryError = NullPointerException()
 
         assertThrows(IOException::class.java) { kotlinx.coroutines.runBlocking { gallery.photoIds() } }
     }

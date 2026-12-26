@@ -22,6 +22,11 @@
     <string name="queue_status_retake">Yeniden çekilmeli</string>
     <string name="queue_status_failed">İşlenemedi</string>
     <string name="queue_retry">Yeniden dene</string>
+    <string name="queue_unsaved">%1$d fotoğraf eklenemedi</string>
+    <string name="queue_unsaved_delete">Sil</string>
+    <string name="queue_unsaved_delete_title">Fotoğraflar silinsin mi?</string>
+    <string name="queue_unsaved_delete_message">Eklenemeyen %1$d fotoğraf telefondan silinecek.</string>
+    <string name="queue_unsaved_cancel">Vazgeç</string>
     <string name="queue_retry_failed">Yeniden denenemedi. Biraz sonra bir daha dokun.</string>
     <string name="queue_empty_title">Sırada fotoğraf yok</string>
     <string name="queue_empty_message">Eklediğin fotoğraflar burada sırayla işlenir.</string>

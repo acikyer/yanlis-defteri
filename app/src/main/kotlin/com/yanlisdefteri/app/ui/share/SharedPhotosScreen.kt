@@ -22,7 +22,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.share.ablativeSuffix
 import com.yanlisdefteri.app.ui.components.AppButton
@@ -44,6 +47,10 @@ fun SharedPhotosScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { viewModel.takeShared() }
+    }
     LaunchedEffect(state.finished) {
         val summary = state.finished ?: return@LaunchedEffect
         if (summary.unreadableCount > 0) {

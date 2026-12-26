@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.queue
 import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yanlisdefteri.app.capture.CaptureOutbox
 import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.capture.QueueItem
 import com.yanlisdefteri.app.capture.QueueStatus
@@ -26,6 +27,8 @@ data class QueueUiState(
     val askNotification: Boolean = false,
     val retrying: Set<Long> = emptySet(),
     val retryFailed: Boolean = false,
+    /** Çekilmiş ama sıraya yazılamamış fotoğraflar. */
+    val unsavedCount: Int = 0,
 ) {
     val readyCount: Int get() = items.count { it.status == QueueStatus.READY || it.status == QueueStatus.LABEL_PENDING }
     val retakeCount: Int get() = items.count { it.status == QueueStatus.RETAKE }
@@ -42,16 +45,23 @@ private data class Local(
     val retryFailed: Boolean = false,
 )
 
+class UnsavedActions(
+    val retry: () -> Unit = {},
+    val delete: () -> Unit = {},
+)
+
 class QueueViewModel(
     private val queue: PhotoQueue,
     connectivity: Connectivity,
     private val notifications: NotificationPermission,
+    private val outbox: CaptureOutbox,
 ) : ViewModel() {
     private val local = MutableStateFlow(Local(notifications.isEnabled(), notifications.shouldRequest()))
 
     val state: StateFlow<QueueUiState> =
-        combine(queue.items, connectivity.online.onStart { emit(true) }, local, ::toState)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), QueueUiState())
+        combine(queue.items, connectivity.online.onStart { emit(true) }, local, outbox.state) { items, online, current, unsaved ->
+            toState(items, online, current).copy(unsavedCount = unsaved.failed.size)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), QueueUiState())
 
     fun onRetry(photoId: Long) {
         if (photoId in local.value.retrying) return
@@ -67,6 +77,22 @@ class QueueViewModel(
                 local.update { it.copy(retrying = it.retrying - photoId) }
             }
         }
+    }
+
+    fun onScreenResumed() {
+        refreshNotifications()
+        outbox.resume()
+    }
+
+    fun onRetryUnsaved() {
+        outbox.retry()
+    }
+
+    fun onDeleteUnsaved() {
+        outbox.discard(
+            outbox.state.value.failed
+                .map { it.id },
+        )
     }
 
     fun onNotificationRequested() {

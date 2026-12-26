@@ -60,10 +60,11 @@ fun QueueScreen(
         }
     }
     LifecycleResumeEffect(viewModel) {
-        viewModel.refreshNotifications()
+        viewModel.onScreenResumed()
         onPauseOrDispose {}
     }
-    QueueContent(state, onBack, onAddPhotos, onOpenResults, onOpenOffline, viewModel::onRetry)
+    val unsaved = UnsavedActions(viewModel::onRetryUnsaved, viewModel::onDeleteUnsaved)
+    QueueContent(state, onBack, onAddPhotos, onOpenResults, onOpenOffline, viewModel::onRetry, unsaved = unsaved)
 }
 
 @Composable
@@ -75,6 +76,7 @@ fun QueueContent(
     onOpenOffline: () -> Unit,
     onRetry: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    unsaved: UnsavedActions = UnsavedActions(),
 ) {
     Column(modifier.fillMaxSize()) {
         when {
@@ -83,13 +85,13 @@ fun QueueContent(
             }
 
             state.items.isEmpty() -> {
-                EmptyQueue(onBack, onAddPhotos)
+                EmptyQueue(state.unsavedCount, unsaved, onBack, onAddPhotos)
             }
 
             else -> {
                 StatusBarIcons(darkIcons = false)
                 HeroStatusStrip()
-                QueueList(state, onBack, onOpenResults, onOpenOffline, onRetry, Modifier.weight(1f))
+                QueueList(state, onBack, onOpenResults, onOpenOffline, onRetry, unsaved, Modifier.weight(1f))
                 QueueActions(state, onAddPhotos, onOpenResults)
             }
         }
@@ -104,10 +106,13 @@ private fun Loading(onBack: () -> Unit) {
 
 @Composable
 private fun EmptyQueue(
+    unsavedCount: Int,
+    unsaved: UnsavedActions,
     onBack: () -> Unit,
     onAddPhotos: () -> Unit,
 ) {
     TopHeader(title = stringResource(R.string.queue_title_empty), onBack = onBack)
+    UnsavedStrip(unsavedCount, unsaved)
     EmptyState(
         icon = AppIcons.Picture,
         title = stringResource(R.string.queue_empty_title),
@@ -125,10 +130,14 @@ private fun QueueList(
     onOpenResults: () -> Unit,
     onOpenOffline: () -> Unit,
     onRetry: (Long) -> Unit,
+    unsaved: UnsavedActions,
     modifier: Modifier,
 ) {
     LazyColumn(modifier.fillMaxWidth()) {
         item(key = "header") { QueueHeader(state, onBack) }
+        if (state.unsavedCount > 0) {
+            item(key = "unsaved") { UnsavedStrip(state.unsavedCount, unsaved) }
+        }
         if (!state.online && state.labelPendingCount > 0) {
             item(key = "offline") { OfflineStrip(state.labelPendingCount, onOpenOffline) }
         }

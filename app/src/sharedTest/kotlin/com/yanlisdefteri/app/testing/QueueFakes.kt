@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import com.yanlisdefteri.app.capture.CaptureOutbox
+import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.capture.QueueItem
 import com.yanlisdefteri.app.capture.QueueStatus
@@ -17,10 +19,14 @@ import com.yanlisdefteri.app.ui.queue.Connectivity
 import com.yanlisdefteri.app.ui.queue.NotificationPermission
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.time.Instant
+import java.util.UUID
 
 class FakeQueue(
     items: List<QueueItem> = emptyList(),
@@ -63,6 +69,14 @@ class FakeNotificationPermission(
     }
 
     override fun isEnabled(): Boolean = enabled
+}
+
+/** Boş klasörle kurulan gerçek bekleme alanı. */
+fun testOutbox(intake: PhotoIntake = FakeIntake()): CaptureOutbox {
+    val context: Context = ApplicationProvider.getApplicationContext()
+    val directory = File(context.cacheDir, "outbox-${UUID.randomUUID()}")
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    return CaptureOutbox(directory, intake, scope, Dispatchers.Main.immediate, Dispatchers.Main.immediate)
 }
 
 fun queueItem(

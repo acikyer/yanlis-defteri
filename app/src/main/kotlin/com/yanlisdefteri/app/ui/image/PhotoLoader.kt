@@ -13,6 +13,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.exifinterface.media.ExifInterface
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -45,6 +46,7 @@ fun rememberPhoto(
 }
 
 /** Uzun kenarı en az [maxSidePx] kalacak kadar küçültür, EXIF yönünü uygular; açılamazsa null döner. */
+@Suppress("TooGenericExceptionCaught") // Yabancı sağlayıcı hataları açılamayan görsel sayılır.
 fun decodePhoto(
     context: Context,
     uri: Uri,
@@ -58,14 +60,10 @@ fun decodePhoto(
         decoded?.let { rotate(it, readRotation(context, uri)) }
     } catch (e: IOException) {
         unreadable(e)
-    } catch (e: SecurityException) {
-        unreadable(e)
-    } catch (e: IllegalArgumentException) {
-        // Başka uygulamanın içerik sağlayıcısı kendi hatasını bu türlerle iletebilir.
-        unreadable(e)
-    } catch (e: IllegalStateException) {
-        unreadable(e)
-    } catch (e: UnsupportedOperationException) {
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RuntimeException) {
+        // Başka uygulamanın içerik sağlayıcısı kendi hatasını herhangi bir çalışma zamanı türüyle iletebilir.
         unreadable(e)
     }
 

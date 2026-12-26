@@ -56,7 +56,7 @@ class CameraActions(
     val retry: () -> Unit = {},
     val requestPermission: () -> Unit = {},
     val openSettings: () -> Unit = {},
-    val discard: () -> Unit = {},
+    val closeAnyway: () -> Unit = {},
 )
 
 @Composable
@@ -84,15 +84,14 @@ fun CameraContent(
         }
         CameraBottomBar(state, ready, actions)
     }
-    if (state.discardCount > 0) {
+    if (state.exitWarningCount > 0) {
         ConfirmDialog(
-            title = stringResource(R.string.camera_discard_title),
-            message = stringResource(R.string.camera_discard_message, state.discardCount),
-            confirmText = stringResource(R.string.camera_discard_confirm),
+            title = stringResource(R.string.camera_exit_title),
+            message = stringResource(R.string.camera_exit_message, state.exitWarningCount),
+            confirmText = stringResource(R.string.camera_exit_confirm),
             dismissText = stringResource(R.string.camera_retry),
-            onConfirm = actions.discard,
+            onConfirm = actions.closeAnyway,
             onDismiss = actions.retry,
-            destructive = true,
         )
     }
 }

@@ -4,6 +4,7 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
@@ -65,7 +66,14 @@ class PhotoProviderFailureTest {
     fun foreignProviderFailuresGiveNullAndAreLogged() {
         val provider = Robolectric.buildContentProvider(ThrowingProvider::class.java).create(AUTHORITY).get()
         val errors =
-            listOf(IllegalArgumentException(), IllegalStateException(), UnsupportedOperationException(), SecurityException())
+            listOf(
+                IllegalArgumentException(),
+                IllegalStateException(),
+                UnsupportedOperationException(),
+                SecurityException(),
+                NullPointerException(),
+                SQLiteException(),
+            )
 
         errors.forEach { error ->
             provider.error = error

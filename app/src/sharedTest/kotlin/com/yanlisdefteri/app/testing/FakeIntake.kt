@@ -15,6 +15,7 @@ class FakeIntake : PhotoIntake {
         val subject: Subject?,
         val replacesPhotoId: Long?,
         val contents: List<String>,
+        val requestKey: String? = null,
     ) {
         val file: File get() = File(requireNotNull(images.single().path))
         val bytes: String get() = contents.single()
@@ -31,12 +32,13 @@ class FakeIntake : PhotoIntake {
         images: List<Uri>,
         subject: Subject?,
         replacesPhotoId: Long?,
+        requestKey: String?,
     ): IntakeSummary {
         val contents =
             images.filter { it.scheme == "file" }.map { uri ->
                 File(requireNotNull(uri.path)).takeIf { it.exists() }?.readText().orEmpty()
             }
-        calls.add(Call(images, subject, replacesPhotoId, contents))
+        calls.add(Call(images, subject, replacesPhotoId, contents, requestKey))
         gate?.await()
         failure?.let { throw it }
         val added = (images.size - unreadable).coerceAtLeast(0)

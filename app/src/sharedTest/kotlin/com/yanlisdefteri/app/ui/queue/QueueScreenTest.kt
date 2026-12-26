@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.capture.QueueStatus
+import com.yanlisdefteri.app.testing.testOutbox
 import com.yanlisdefteri.app.testing.FakeConnectivity
 import com.yanlisdefteri.app.testing.FakeNotificationPermission
 import com.yanlisdefteri.app.testing.FakeQueue
@@ -31,7 +32,7 @@ class QueueScreenTest {
     private val events = mutableListOf<String>()
 
     private fun show(queue: PhotoQueue) {
-        val viewModel = QueueViewModel(queue, connectivity, permission)
+        val viewModel = QueueViewModel(queue, connectivity, permission, testOutbox())
         compose.setContent {
             YanlisDefteriTheme {
                 QueueScreen(

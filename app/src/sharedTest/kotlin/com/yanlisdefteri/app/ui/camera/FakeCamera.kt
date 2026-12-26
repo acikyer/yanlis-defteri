@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.yanlisdefteri.app.camera.FrameHint
 import com.yanlisdefteri.app.camera.FramePoint
 import com.yanlisdefteri.app.camera.FrameReport
+import com.yanlisdefteri.app.capture.CaptureOutbox
 import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.ui.navigation.CameraRoute
 import com.yanlisdefteri.core.model.Subject
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import java.io.File
+import java.util.UUID
 
 class FakeCamera(
     private val status: CameraStatus = CameraStatus.Ready(hasFlash = true),
@@ -104,13 +106,17 @@ fun cameraViewModel(
     intake: PhotoIntake,
     route: CameraRoute = CameraRoute(),
     savedState: SavedStateHandle = SavedStateHandle(),
-    directory: File = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "capture"),
-) = CameraViewModel(
-    savedState = savedState,
-    route = route,
-    intake = intake,
-    appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
-    captureDir = directory,
-    loadThumbnail = { null },
-    ioDispatcher = Dispatchers.Main,
-)
+): CameraViewModel {
+    // Cihazda dosyalar testten teste kaldığından her kurulum boş klasörle başlar.
+    val root = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "test-${UUID.randomUUID()}")
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    return CameraViewModel(
+        savedState = savedState,
+        route = route,
+        outbox = CaptureOutbox(File(root, "queue"), intake, scope, Dispatchers.Main, Dispatchers.Main),
+        appScope = scope,
+        singleShotDir = File(root, "single"),
+        loadThumbnail = { null },
+        ioDispatcher = Dispatchers.Main,
+    )
+}

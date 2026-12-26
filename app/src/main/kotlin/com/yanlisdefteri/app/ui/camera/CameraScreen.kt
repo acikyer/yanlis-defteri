@@ -51,7 +51,7 @@ fun CameraScreen(
             CameraActions(
                 close = { viewModel.requestExit(CameraExit.CLOSE) },
                 done = { viewModel.requestExit(CameraExit.DONE) },
-                discard = viewModel::discardAndExit,
+                closeAnyway = viewModel::closeAnyway,
                 shutter = {
                     viewModel.startCapture()?.let { file ->
                         camera.takePhoto(file) { saved ->

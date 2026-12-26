@@ -14,6 +14,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+private const val WARNING = "1 fotoğraf eklenemedi. Fotoğraflar telefonda durur, sonra yeniden denenir."
+
 /** Çekim sürerken ve eklenemeyen fotoğraf varken ekrandan çıkış. */
 @RunWith(AndroidJUnit4::class)
 class CameraExitTest {
@@ -70,12 +72,12 @@ class CameraExitTest {
 
         compose.onNodeWithContentDescription("Kapat").performClick()
 
-        compose.onNodeWithText("Eklenemeyen 1 fotoğraf silinecek").assertIsDisplayed()
+        compose.onNodeWithText(WARNING).assertIsDisplayed()
         assertEquals(0, closed)
         compose.onNodeWithText("Yine de kapat").performClick()
         compose.waitForIdle()
         assertEquals(1, closed)
-        assertTrue(intake.calls.none { it.file.exists() })
-        compose.onNodeWithText("Eklenemeyen 1 fotoğraf silinecek").assertDoesNotExist()
+        assertTrue(intake.calls.single().file.exists())
+        compose.onNodeWithText(WARNING).assertDoesNotExist()
     }
 }

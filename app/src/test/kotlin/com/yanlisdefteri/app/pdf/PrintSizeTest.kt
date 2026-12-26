@@ -26,4 +26,15 @@ class PrintSizeTest {
     fun degeneratePageStillHasAPixel() {
         assertEquals(PixelSize(1, 1), printSize(0, 0))
     }
+
+    @Test
+    fun previewKeepsTheRequestedWidthForNormalPages() {
+        assertEquals(PixelSize(300, 425), previewSize(595, 842, 300))
+    }
+
+    @Test
+    fun previewLongSideIsLimited() {
+        assertEquals(PixelSize(1, 2048), previewSize(1, 14400, 300))
+        assertEquals(PixelSize(2048, 1), previewSize(14400, 1, 4000))
+    }
 }

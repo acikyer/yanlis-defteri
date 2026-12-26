@@ -3,7 +3,6 @@ package com.yanlisdefteri.app.ui.share
 import android.database.SQLException
 import android.net.Uri
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.yanlisdefteri.app.capture.IntakeSummary
 import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.share.SharedContent
@@ -40,12 +39,11 @@ class SharedPhotosViewModel(
     private val mutableState = MutableStateFlow(SharedPhotosUiState())
     val state: StateFlow<SharedPhotosUiState> = mutableState.asStateFlow()
 
-    init {
-        viewModelScope.launch {
-            val busy = mutableState.map { it.importing }.distinctUntilChanged()
-            combine(inbox.content, busy) { content, importing -> content.takeUnless { importing } }
-                .collect { content -> if (content is SharedContent.Images) show(content) }
-        }
+    /** Yalnız ekran görünürken çağrılır; altta kalan ekran yeni paylaşımı tüketmesin. */
+    suspend fun takeShared() {
+        val busy = mutableState.map { it.importing }.distinctUntilChanged()
+        combine(inbox.content, busy) { content, importing -> content.takeUnless { importing } }
+            .collect { content -> if (content is SharedContent.Images) show(content) }
     }
 
     fun onSubjectSelected(subject: Subject?) {

@@ -9,9 +9,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import android.util.LruCache
 import android.util.Size
 import com.yanlisdefteri.app.ui.image.decodePhoto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+private const val TAG = "MediaStoreGallery"
 private const val BYTES_PER_KB = 1024
 private const val CACHE_FRACTION = 8
 private const val THUMBNAIL_PARALLELISM = 4
@@ -42,17 +45,30 @@ class MediaStoreGallery(
             ): Int = value.byteCount / BYTES_PER_KB
         }
 
+    @Suppress("TooGenericExceptionCaught") // Cihazın medya sağlayıcısı her türden çalışma zamanı hatası iletebilir.
     override suspend fun photoIds(): List<Long> =
         withContext(io) {
-            val order = "${MediaStore.Images.Media.DATE_ADDED} DESC, ${MediaStore.Images.Media._ID} DESC"
-            val cursor =
-                context.contentResolver.query(collection, arrayOf(MediaStore.Images.Media._ID), null, null, order)
-                    ?: throw IOException("MediaStore sorgusu boş döndü")
-            cursor.use {
-                val column = it.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
-                buildList(it.count) { while (it.moveToNext()) add(it.getLong(column)) }
+            try {
+                queryIds()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SecurityException) {
+                throw e
+            } catch (e: RuntimeException) {
+                throw IOException("MediaStore sorgusu başarısız", e)
             }
         }
+
+    private fun queryIds(): List<Long> {
+        val order = "${MediaStore.Images.Media.DATE_ADDED} DESC, ${MediaStore.Images.Media._ID} DESC"
+        val cursor =
+            context.contentResolver.query(collection, arrayOf(MediaStore.Images.Media._ID), null, null, order)
+                ?: throw IOException("MediaStore sorgusu boş döndü")
+        return cursor.use {
+            val column = it.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+            buildList(it.count) { while (it.moveToNext()) add(it.getLong(column)) }
+        }
+    }
 
     override fun uriFor(id: Long): Uri = ContentUris.withAppendedId(collection, id)
 
@@ -64,9 +80,21 @@ class MediaStoreGallery(
                         trySend(Unit)
                     }
                 }
-            context.contentResolver.registerContentObserver(collection, true, observer)
+            register(observer)
             awaitClose { context.contentResolver.unregisterContentObserver(observer) }
         }.conflate()
+
+    // Bildirim alınamazsa liste yine açılır; yalnız kendiliğinden yenilenmez.
+    @Suppress("TooGenericExceptionCaught") // Sağlayıcı kaydı farklı çalışma zamanı hataları verebilir.
+    private fun register(observer: ContentObserver) {
+        try {
+            context.contentResolver.registerContentObserver(collection, true, observer)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Galeri değişiklikleri izlenemiyor", e)
+        }
+    }
 
     override suspend fun thumbnail(
         uri: Uri,
@@ -77,6 +105,7 @@ class MediaStoreGallery(
             ?: withContext(thumbnailDispatcher) { load(uri, sizePx) }?.also { cache.put(key, it) }
     }
 
+    @Suppress("TooGenericExceptionCaught") // Küçük görsel üretilemezse hücre açılamadı diye gösterilir.
     private fun load(
         uri: Uri,
         sizePx: Int,
@@ -86,7 +115,10 @@ class MediaStoreGallery(
             context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null)
         } catch (_: IOException) {
             decodePhoto(context, uri, sizePx)
-        } catch (_: SecurityException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Küçük görsel alınamadı: ${e.javaClass.simpleName}")
             null
         }
     }

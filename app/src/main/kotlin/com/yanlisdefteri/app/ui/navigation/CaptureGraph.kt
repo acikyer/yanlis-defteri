@@ -2,10 +2,7 @@ package com.yanlisdefteri.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -13,8 +10,6 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.yanlisdefteri.app.share.SharedContent
-import com.yanlisdefteri.app.share.SharedInbox
 import com.yanlisdefteri.app.ui.camera.CameraScreen
 import com.yanlisdefteri.app.ui.camera.CameraViewModel
 import com.yanlisdefteri.app.ui.gallery.GalleryScreen
@@ -43,36 +38,6 @@ fun NavGraphBuilder.captureGraph(
     composable<OfflineQueueRoute> { OfflineQueueDestination(navController, dependencies, onLabelManually) }
 }
 
-/** Paylaşımla gelen içeriği ilgili ekrana götürür; fotoğrafları o ekranın ViewModel'i tüketir. */
-@Composable
-fun SharedContentNavigator(
-    inbox: SharedInbox,
-    navController: NavController,
-) {
-    val content by inbox.content.collectAsStateWithLifecycle()
-    LaunchedEffect(content) {
-        when (val shared = content) {
-            is SharedContent.Images -> {
-                navController.navigate(SharedPhotosRoute) { launchSingleTop = true }
-            }
-
-            is SharedContent.Pdf -> {
-                navController.openPdf(shared.uri.toString())
-                inbox.consume(shared)
-            }
-
-            null -> {
-                Unit
-            }
-        }
-    }
-}
-
-// launchSingleTop aynı girdinin ViewModel'ini korur; yeni PDF için eski ekran yığından çıkarılır.
-private fun NavController.openPdf(uri: String) {
-    navigate(PdfPagesRoute(uri)) { popUpTo<PdfPagesRoute> { inclusive = true } }
-}
-
 /** Yığında sıra ekranı varsa ona dönülür, yoksa açılır. */
 private fun NavController.openQueue() {
     if (!popBackStack<QueueRoute>(inclusive = false)) navigate(QueueRoute) { launchSingleTop = true }
@@ -89,9 +54,9 @@ private fun CameraDestination(
             CameraViewModel(
                 savedState = createSavedStateHandle(),
                 route = entry.toRoute<CameraRoute>(),
-                intake = dependencies.intake,
+                outbox = dependencies.outbox,
                 appScope = dependencies.appScope,
-                captureDir = dependencies.captureDir,
+                singleShotDir = dependencies.singleShotDir,
                 loadThumbnail = dependencies.loadThumbnail,
             )
         }
@@ -192,10 +157,15 @@ private fun QueueDestination(
     dependencies: CaptureDependencies,
     onOpenResults: () -> Unit,
 ) {
-    val model = viewModel { QueueViewModel(dependencies.queue, dependencies.connectivity, dependencies.notifications) }
+    val model =
+        viewModel {
+            QueueViewModel(dependencies.queue, dependencies.connectivity, dependencies.notifications, dependencies.outbox)
+        }
+    val goHome: () -> Unit = { navController.popBackStack<HomeRoute>(inclusive = false) }
+    BackHandler(onBack = goHome)
     QueueScreen(
         viewModel = model,
-        onBack = { navController.popBackStack<QueueRoute>(inclusive = true) },
+        onBack = goHome,
         onAddPhotos = { navController.navigate(GalleryRoute) { launchSingleTop = true } },
         onOpenResults = onOpenResults,
         onOpenOffline = { navController.navigate(OfflineQueueRoute) { launchSingleTop = true } },
@@ -209,9 +179,11 @@ private fun OfflineQueueDestination(
     onLabelManually: (Long) -> Unit,
 ) {
     val model = viewModel { OfflineQueueViewModel(dependencies.queue, dependencies.connectivity, dependencies.clock) }
+    val goHome: () -> Unit = { navController.popBackStack<HomeRoute>(inclusive = false) }
+    BackHandler(onBack = goHome)
     OfflineQueueScreen(
         viewModel = model,
-        onBack = { navController.popBackStack<OfflineQueueRoute>(inclusive = true) },
+        onBack = goHome,
         onLabelManually = onLabelManually,
         onOpenCamera = { navController.navigate(CameraRoute()) { launchSingleTop = true } },
     )

@@ -2,11 +2,21 @@ package com.yanlisdefteri.app.share
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Parcel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.io.Serializable
+
+private class ForeignPayload : Serializable {
+    companion object {
+        private const val serialVersionUID = 1L
+    }
+}
 
 @RunWith(AndroidJUnit4::class)
 class SharedInboxTest {
@@ -44,6 +54,31 @@ class SharedInboxTest {
         assertEquals(ShareResult.IGNORED, inbox.accept(replayed, null))
         assertEquals(ShareResult.IGNORED, inbox.accept(Intent(Intent.ACTION_MAIN), null))
         assertNull(inbox.content.value)
+    }
+
+    // API 33 altında bilinmeyen Serializable, extra'lar açılırken düz RuntimeException atar.
+    @Test
+    @Config(sdk = [32])
+    fun unknownSerializableExtraIsUnreadable() {
+        val intent = foreignIntent(share().putExtra("yabanci", ForeignPayload()))
+
+        assertEquals(ShareResult.UNREADABLE, inbox.accept(intent, null))
+        assertNull(inbox.content.value)
+    }
+
+    private fun foreignIntent(source: Intent): Intent {
+        val written = Parcel.obtain()
+        source.writeToParcel(written, 0)
+        val name = ForeignPayload::class.java.name.toByteArray()
+        val bytes = written.marshall()
+        val starts = (0..bytes.size - name.size).filter { at -> name.indices.all { bytes[at + it] == name[it] } }
+        assertTrue(starts.isNotEmpty())
+        starts.forEach { bytes[it + name.size - 1] = 'X'.code.toByte() }
+        written.recycle()
+        val read = Parcel.obtain()
+        read.unmarshall(bytes, 0, bytes.size)
+        read.setDataPosition(0)
+        return Intent.CREATOR.createFromParcel(read).apply { setExtrasClassLoader(javaClass.classLoader) }
     }
 
     @Test

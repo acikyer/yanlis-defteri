@@ -85,8 +85,8 @@ class SharedPhotosScreenTest {
 
         compose.onNodeWithText("12 fotoğraf geldi").assertIsDisplayed()
         button("12 fotoğrafı işle").assertIsDisplayed()
-        // Açılamayan adresler yer tutucuyla gösterilir.
-        compose.waitUntil(TIMEOUT_MS) { count("Gelen fotoğraf 3 açılamadı") == 1 }
+        // Açılamayan üç görsel arka planda ayrı ayrı yer tutucuya döner; bitiş sırası belli değildir.
+        compose.waitUntil(TIMEOUT_MS) { (1..3).all { count("Gelen fotoğraf $it açılamadı") == 1 } }
         compose.onNodeWithContentDescription("Gelen fotoğraf 1 açılamadı").assertExists()
         assertEquals(0, count("Gelen fotoğraf 4 açılamadı") + count("Gelen fotoğraf 4"))
     }

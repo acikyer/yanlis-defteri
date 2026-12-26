@@ -111,7 +111,8 @@ class CameraXDevice(
                 unbind()
             }
         }
-        LaunchedEffect(owner) { bind(owner, previewView, { status.value(it) }, { frames.value(it) }) }
+        val torch = rememberUpdatedState(torchOn)
+        LaunchedEffect(owner) { bind(owner, previewView, { torch.value }, { status.value(it) }, { frames.value(it) }) }
         val bound = camera
         LaunchedEffect(bound, torchOn) { bound?.cameraControl?.enableTorch(torchOn) }
         AndroidView(factory = { previewView.also(::enableGestures) }, modifier = modifier)
@@ -136,6 +137,7 @@ class CameraXDevice(
     private suspend fun bind(
         owner: LifecycleOwner,
         previewView: PreviewView,
+        torchWanted: () -> Boolean,
         onStatus: (CameraStatus) -> Unit,
         onFrame: (FrameReport) -> Unit,
     ) {
@@ -151,7 +153,11 @@ class CameraXDevice(
             provider.unbindAll()
             val bound = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture, analysis)
             camera = bound
-            bound.cameraInfo.cameraState.observe(owner) { onStatus(statusOf(it, bound.cameraInfo.hasFlashUnit())) }
+            bound.cameraInfo.cameraState.observe(owner) {
+                // Arka plandan dönünce kamera yeniden açılır ve ışık sönük gelir.
+                applyTorchOnOpen(it.type, torchWanted(), bound.cameraControl::enableTorch)
+                onStatus(statusOf(it, bound.cameraInfo.hasFlashUnit()))
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -239,6 +245,14 @@ class CameraXDevice(
         val point = previewView.meteringPointFactory.createPoint(x, y)
         camera?.cameraControl?.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
     }
+}
+
+internal fun applyTorchOnOpen(
+    type: CameraState.Type,
+    wanted: Boolean,
+    enable: (Boolean) -> Unit,
+) {
+    if (type == CameraState.Type.OPEN) enable(wanted)
 }
 
 internal fun statusOf(

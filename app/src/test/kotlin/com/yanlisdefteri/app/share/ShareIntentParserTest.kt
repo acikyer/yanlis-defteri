@@ -102,4 +102,17 @@ class ShareIntentParserTest {
 
         assertNull((content as SharedContent.Images).sourceName)
     }
+
+    @Test
+    fun failingLabelLookupLeavesTheSourceUnnamed() {
+        val parser = ShareIntentParser("com.yanlisdefteri.app") { throw IllegalStateException("paket yöneticisi") }
+        val intent =
+            Intent(Intent.ACTION_SEND)
+                .setType("image/jpeg")
+                .putExtra(Intent.EXTRA_STREAM, Uri.parse("content://baska/1"))
+
+        val parsed = parser.parse(intent, Uri.parse("android-app://com.whatsapp"))
+
+        assertEquals(SharedContent.Images(listOf(Uri.parse("content://baska/1"))), parsed)
+    }
 }

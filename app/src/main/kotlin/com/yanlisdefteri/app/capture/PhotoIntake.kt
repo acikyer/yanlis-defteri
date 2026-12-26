@@ -10,9 +10,11 @@ data class IntakeSummary(
 
 /** Görselleri uygulama klasörüne kopyalayıp işlem sırasına yazar; dönünce kaynak dosyalar silinebilir. */
 interface PhotoIntake {
+    /** Aynı [requestKey] ile ikinci çağrı yeni kayıt açmaz, ilk çağrının kimliklerini döndürür. */
     suspend fun add(
         images: List<Uri>,
         subject: Subject? = null,
         replacesPhotoId: Long? = null,
+        requestKey: String? = null,
     ): IntakeSummary
 }

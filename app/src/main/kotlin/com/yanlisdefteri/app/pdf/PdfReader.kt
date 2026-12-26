@@ -7,6 +7,7 @@ import kotlin.math.roundToInt
 private const val DPI = 300
 private const val POINTS_PER_INCH = 72
 private const val MAX_SIDE_PX = 4096
+private const val MAX_PREVIEW_SIDE_PX = 2048
 private const val A4_SHORT_PT = 595
 private const val A4_LONG_PT = 842
 private const val A4_SHORT_PX = 2480
@@ -58,13 +59,32 @@ fun printSize(
         else -> scaledSize(widthPt, heightPt)
     }
 
+/** İstenen genişlik; çok uzun ya da dar sayfada uzun kenar sınırlanır. */
+fun previewSize(
+    widthPt: Int,
+    heightPt: Int,
+    widthPx: Int,
+): PixelSize {
+    val requested = widthPx.toDouble() / maxOf(widthPt, 1)
+    return scaled(widthPt, heightPt, minOf(requested, longSideScale(widthPt, heightPt, MAX_PREVIEW_SIDE_PX)))
+}
+
+private fun longSideScale(
+    widthPt: Int,
+    heightPt: Int,
+    maxSidePx: Int,
+): Double = maxSidePx.toDouble() / maxOf(widthPt, heightPt, 1)
+
+private fun scaled(
+    widthPt: Int,
+    heightPt: Int,
+    scale: Double,
+): PixelSize = PixelSize((widthPt * scale).roundToInt().coerceAtLeast(1), (heightPt * scale).roundToInt().coerceAtLeast(1))
+
 private fun scaledSize(
     widthPt: Int,
     heightPt: Int,
-): PixelSize {
-    val scale = minOf(DPI.toDouble() / POINTS_PER_INCH, MAX_SIDE_PX.toDouble() / maxOf(widthPt, heightPt, 1))
-    return PixelSize((widthPt * scale).roundToInt().coerceAtLeast(1), (heightPt * scale).roundToInt().coerceAtLeast(1))
-}
+): PixelSize = scaled(widthPt, heightPt, minOf(DPI.toDouble() / POINTS_PER_INCH, longSideScale(widthPt, heightPt, MAX_SIDE_PX)))
 
 private fun isNear(
     value: Int,

@@ -247,4 +247,35 @@ class PdfPagesViewModelTest {
             assertNull(model.preview(1, 100))
             assertNotNull(model.preview(0, 100))
         }
+
+    @Test
+    fun crashingProviderWhileOpeningBecomesAProblem() {
+        reader.failure = NullPointerException()
+
+        val state = viewModel().state.value
+
+        assertEquals(PdfProblem.MISSING to false, state.problem to state.loading)
+    }
+
+    @Test
+    fun crashingPreviewIsNull() =
+        runTest {
+            file.previewFailure = NullPointerException()
+
+            assertNull(viewModel().preview(0, 100))
+        }
+
+    @Test
+    fun crashingPrintAndAddAreReported() {
+        file.printFailure = NullPointerException()
+        val model = viewModel()
+        model.toggle(0)
+        model.submit()
+        assertEquals(PdfFailure.NOT_PREPARED, model.state.value.failure)
+
+        file.printFailure = null
+        intake.failure = IllegalStateException()
+        model.submit()
+        assertEquals(PdfFailure.NOT_PREPARED to PdfImport.Idle, model.state.value.failure to model.state.value.import)
+    }
 }

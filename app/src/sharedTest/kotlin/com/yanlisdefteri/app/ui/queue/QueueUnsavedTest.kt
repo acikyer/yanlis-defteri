@@ -1,0 +1,105 @@
+package com.yanlisdefteri.app.ui.queue
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.capture.CaptureOutbox
+import com.yanlisdefteri.app.capture.QueueStatus
+import com.yanlisdefteri.app.testing.FakeConnectivity
+import com.yanlisdefteri.app.testing.FakeIntake
+import com.yanlisdefteri.app.testing.FakeNotificationPermission
+import com.yanlisdefteri.app.testing.FakeQueue
+import com.yanlisdefteri.app.testing.captureScreen
+import com.yanlisdefteri.app.testing.queueItem
+import com.yanlisdefteri.app.testing.testOutbox
+import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.IOException
+
+private const val TITLE = "2 fotoğraf eklenemedi"
+
+/** Sıraya yazılamayan çekimlerin şeridi. */
+@RunWith(AndroidJUnit4::class)
+class QueueUnsavedTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val intake = FakeIntake()
+    private val queue = FakeQueue()
+
+    private fun failing(): CaptureOutbox {
+        intake.failure = IOException("disk")
+        val outbox = testOutbox(intake)
+        compose.runOnUiThread {
+            listOf<Long?>(null, 5).forEach { replaces ->
+                val shot = requireNotNull(outbox.open(replaces))
+                shot.file.writeText("a")
+                outbox.commit(shot)
+            }
+        }
+        return outbox
+    }
+
+    private fun show(outbox: CaptureOutbox) {
+        val model = QueueViewModel(queue, FakeConnectivity(), FakeNotificationPermission(), outbox)
+        compose.setContent {
+            YanlisDefteriTheme { QueueScreen(model, {}, {}, {}, {}) }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun emptyQueueShowsTheStripAndRetryAddsThem() {
+        val outbox = failing()
+        show(outbox)
+        compose.onNodeWithText(TITLE).assertIsDisplayed()
+        compose.onNodeWithText("Sırada fotoğraf yok").assertIsDisplayed()
+
+        intake.failure = null
+        intake.calls.clear()
+        compose.onNodeWithText("Yeniden dene").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf<Long?>(null, 5), intake.calls.map { it.replacesPhotoId })
+        compose.onNodeWithText(TITLE).assertDoesNotExist()
+    }
+
+    @Test
+    fun deletingAsksFirst() {
+        queue.items.value = listOf(queueItem(1, QueueStatus.READY))
+        val outbox = failing()
+        show(outbox)
+        val files = intake.calls.map { it.file }
+
+        compose.onNodeWithText("Sil").performClick()
+        compose.onNodeWithText("Eklenemeyen 2 fotoğraf telefondan silinecek.").assertIsDisplayed()
+        compose.onNodeWithText("Vazgeç").performClick()
+        compose.waitForIdle()
+        assertTrue(files.all { it.exists() })
+
+        compose.onNodeWithText("Sil").performClick()
+        compose.onAllNodesWithText("Sil")[1].performClick()
+        compose.waitForIdle()
+
+        assertFalse(files.any { it.exists() })
+        compose.onNodeWithText(TITLE).assertDoesNotExist()
+    }
+
+    @Test
+    fun stripScreenshot() {
+        val items = listOf(queueItem(1, QueueStatus.READY), queueItem(2, QueueStatus.PROCESSING))
+
+        compose.captureScreen("queue-unsaved") {
+            QueueContent(QueueUiState(loading = false, items = items, unsavedCount = 2), {}, {}, {}, {}, {})
+        }
+        compose.onNodeWithText(TITLE).assertIsDisplayed()
+    }
+}

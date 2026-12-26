@@ -2,7 +2,8 @@ package com.yanlisdefteri.app.share
 
 import android.content.Intent
 import android.net.Uri
-import android.os.BadParcelableException
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,13 +19,17 @@ class SharedInbox(
     private val pending = MutableStateFlow<SharedContent?>(null)
     val content: StateFlow<SharedContent?> = pending.asStateFlow()
 
+    @Suppress("TooGenericExceptionCaught") // API 33 altında bozuk extra düz RuntimeException atar.
     fun accept(
         intent: Intent,
         referrer: Uri?,
     ): ShareResult =
         try {
             if (isNewShare(intent)) take(intent, referrer) else ShareResult.IGNORED
-        } catch (_: BadParcelableException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            Log.w("SharedInbox", "Paylaşım okunamadı: ${e.javaClass.simpleName}")
             ShareResult.UNREADABLE
         }
 

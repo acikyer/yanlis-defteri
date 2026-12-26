@@ -12,6 +12,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -34,7 +35,10 @@ class SharedPhotosViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = SharedPhotosViewModel(inbox, intake, CoroutineScope(Dispatchers.Main))
+    private fun viewModel(): SharedPhotosViewModel {
+        val scope = CoroutineScope(Dispatchers.Main)
+        return SharedPhotosViewModel(inbox, intake, scope).also { scope.launch { it.takeShared() } }
+    }
 
     @Test
     fun takingContentConsumesItAndNewShareResetsChoice() {

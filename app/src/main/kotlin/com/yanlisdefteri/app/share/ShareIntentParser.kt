@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.util.Log
 import androidx.core.content.IntentCompat
+import kotlinx.coroutines.CancellationException
 
 private const val APP_REFERRER_SCHEME = "android-app"
 private const val PDF_TYPE = "application/pdf"
@@ -58,8 +60,20 @@ class ShareIntentParser(
     private fun sourceName(referrer: Uri?): String? {
         val source = referrer?.takeIf { it.scheme == APP_REFERRER_SCHEME }?.host
         val foreign = source?.takeIf { it.isNotEmpty() && it != ownPackage }
-        return foreign?.let(appLabel)?.takeIf { it.isNotBlank() }
+        return foreign?.let(::labelOrNull)?.takeIf { it.isNotBlank() }
     }
+
+    // Ad yalnız alt başlıktır; paket sorgusu patlarsa genel metin yazılır.
+    @Suppress("TooGenericExceptionCaught") // Paket yöneticisi çağrısı her türden çalışma zamanı hatası verebilir.
+    private fun labelOrNull(source: String): String? =
+        try {
+            appLabel(source)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            Log.w("ShareIntentParser", "Paylaşan uygulamanın adı okunamadı", e)
+            null
+        }
 
     companion object {
         fun from(context: Context): ShareIntentParser {
