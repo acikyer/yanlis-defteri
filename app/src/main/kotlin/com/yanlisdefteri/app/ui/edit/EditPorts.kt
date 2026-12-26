@@ -35,7 +35,7 @@ interface PhotoRequeue {
         regions: List<NormRect>,
     ): Boolean
 
-    /** Eskilere dokunmadan ekler, fotoğraf DONE durumundan çıkmalı; ya hep ya hiç: hatada çerçeve eklenmez. */
+    /** Eski sorulara dokunmadan ekler; ya hep ya hiç: hatada çerçeve eklenmez. */
     suspend fun addRegions(
         photoId: String,
         regions: List<NormRect>,

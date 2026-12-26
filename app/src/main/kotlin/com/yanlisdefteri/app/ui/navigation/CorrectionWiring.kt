@@ -57,13 +57,7 @@ private fun editGateway(
 ): DataEditGateway {
     val data = container.data
     val opener = StoredPhotoOpener(engine::load)
-    val requeue =
-        QueuePhotoRequeue(
-            photoQueue = data.photoQueue,
-            files = data.files,
-            requeue = { photoId, regions -> processing.importService.reprocess(photoId, regions) },
-            startProcessing = { processing.scheduler.startProcessing() },
-        )
+    val requeue = QueuePhotoRequeue(data.photoQueue) { processing.importService }
     val writer =
         QuestionImageWriter { image, recipe ->
             withContext(Dispatchers.IO) { processing.imageWriter.write(image, recipe) }
