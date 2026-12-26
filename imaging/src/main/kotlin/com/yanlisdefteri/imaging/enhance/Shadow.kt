@@ -58,28 +58,38 @@ private fun shadeMask(
 
 private fun ellipse(m: Mats): Mat = m.track(Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, Size(STROKE_SPAN, STROKE_SPAN)))
 
-/** 255 where the closed image shows the paper itself, lit or in shadow; null when no shadow falls on the page. */
-internal fun shadowedPaper(
+/** A cast shadow: [bare] is the paper itself, lit or not; [side] everything the shadow covers, whatever its colour. */
+internal class Shadow(
+    val closed: ByteArray,
+    val bare: ByteArray,
+    val side: ByteArray,
+)
+
+private fun dimmed(
+    value: Int,
+    bright: Int,
+): Boolean = value < LIT * bright && value > DARK * bright
+
+/** Null when no shadow falls on the page. */
+internal fun shadowOn(
     closed: ByteArray,
     rows: Int,
     cols: Int,
     exclude: ByteArray?,
     m: Mats,
-): ByteArray? {
+): Shadow? {
     val level = ByteArray(rows * cols) { brightest(closed, it).toByte() }
     val bright = percentile(level, 0.85)
-    val dim =
-        ByteArray(level.size) {
-            val value = level[it].toInt() and 0xff
-            if (value < LIT * bright && value > DARK * bright && neutral(closed, it)) -1 else 0
-        }
-    val shade = shadeMask(dim, rows, cols, m)
+    val dim = BooleanArray(level.size) { dimmed(level[it].toInt() and 0xff, bright) }
+    val shade = shadeMask(ByteArray(level.size) { if (dim[it] && neutral(closed, it)) -1 else 0 }, rows, cols, m)
     if (shade.count { it.toInt() != 0 } < SHADE_SHARE * level.size) return null
-    return ByteArray(level.size) {
-        val lit = (level[it].toInt() and 0xff) >= LIT * bright || shade[it].toInt() != 0
-        val excluded = exclude != null && exclude[it].toInt() != 0
-        if (lit && !excluded && neutral(closed, it)) -1 else 0
-    }
+    val bare =
+        ByteArray(level.size) {
+            val lit = (level[it].toInt() and 0xff) >= LIT * bright || shade[it].toInt() != 0
+            val excluded = exclude != null && exclude[it].toInt() != 0
+            if (lit && !excluded && neutral(closed, it)) -1 else 0
+        }
+    return Shadow(closed, bare, shadeMask(ByteArray(level.size) { if (dim[it]) -1 else 0 }, rows, cols, m))
 }
 
 /** The small image with print closed away; unlike a blur it keeps the edge of a shadow where it is. */

@@ -112,10 +112,11 @@ private fun evenlyLit(
 /** Paper-normalized copy of a small BGR image. */
 private fun roughlyFlat(
     small: Mat,
+    shadowAware: Boolean,
     m: Mats,
 ): ByteArray {
-    val closed = closedPaper(small, m).bytes()
-    if (shadowedPaper(closed, small.rows(), small.cols(), null, m) == null) return evenlyLit(small, m)
+    val shadowed = shadowAware && shadowOn(closedPaper(small, m).bytes(), small.rows(), small.cols(), null, m) != null
+    if (!shadowed) return evenlyLit(small, m)
     val paper = m.track(paperBackground(small, null, 1.0)).bytes()
     val pixels = small.bytes()
     return ByteArray(pixels.size) {
@@ -123,14 +124,15 @@ private fun roughlyFlat(
     }
 }
 
-/** Picture outlines from the raw crop; [scale] is output text size relative to the reference. */
+/** Picture outlines; block finding reads the crop as it looks, only cleaning must not tone a shadow edge as a picture. */
 fun figureHulls(
     bgr: Mat,
     scale: Double,
+    shadowAware: Boolean = false,
 ): Mat =
     withMats { m ->
         val small = m.track(resized(bgr, 0.1 / scale.coerceIn(0.3, 3.0)))
-        val (colored, dark) = inkyMask(roughlyFlat(small, m), small.size(), 0.2f, (NORM * 0.76).toInt(), m)
+        val (colored, dark) = inkyMask(roughlyFlat(small, shadowAware, m), small.size(), 0.2f, (NORM * 0.76).toInt(), m)
         Imgproc.morphologyEx(dark, dark, Imgproc.MORPH_OPEN, kernel(m, 9))
         val union = m.mat()
         Core.bitwise_or(colored, dark, union)

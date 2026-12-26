@@ -70,7 +70,7 @@ fun enhance(
         val scale = (textHeight / REFERENCE_HEIGHT).coerceIn(0.3, 2.5)
         val settings = ToneSettings(recipe.shadow, recipe.contrast, recipe.sharpness)
         val factor = (0.12 / scale).coerceIn(0.06, 0.3)
-        val hulls = m.track(figureHulls(bgr, scale))
+        val hulls = m.track(figureHulls(bgr, scale, shadowAware = true))
         // pale fills must neither count as paper nor be bleached with it
         val pale = m.track(paleMask(bgr, textHeight))
         Core.bitwise_or(hulls, pale, hulls)

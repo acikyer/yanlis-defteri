@@ -32,7 +32,7 @@ private fun tintOf(
     val light = ByteArray(n) { pixels[3 * it] }
     val bright = percentile(light, 0.6)
     // the shaded half of a fill is as much part of it as the lit half
-    val shaded = shadowedPaper(closedPaper(small, m).bytes(), small.rows(), small.cols(), null, m) != null
+    val shaded = shadowOn(closedPaper(small, m).bytes(), small.rows(), small.cols(), null, m) != null
     val floor = if (shaded) 0.35 else 0.75
     // fills are darker than bare paper, so the brightest pixels tell the cast of the light
     val top = percentile(light, 0.85)
