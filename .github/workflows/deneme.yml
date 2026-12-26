@@ -1,0 +1,51 @@
+name: deneme
+on:
+  push:
+    branches: [claude/project-thread-f8mjvq]
+permissions:
+  contents: write
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Imza anahtari
+        if: always()
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          FP: DA:FC:EB:3B:59:DF:49:BB:74:56:6A:8A:97:CE:5A:3B:5D:0E:EE:BA:20:C2:6A:BB:F9:62:A6:9C:28:1C:76:EF
+        run: |
+          set +e; fail=0; umask 077
+          K="$RUNNER_TEMP/k.jks"; trap 'rm -f "$K" "$K.p12"' EXIT
+          c() { if [ "$2" = 0 ]; then echo "$1: evet"; else echo "$1: HAYIR"; fail=1; fi; }
+          [ -n "$KEYSTORE_BASE64" ]; c "KEYSTORE_BASE64 dolu" $?
+          [ -n "$KEYSTORE_PASSWORD" ]; c "KEYSTORE_PASSWORD dolu" $?
+          printf %s "$KEYSTORE_BASE64" | base64 -d > "$K" 2>/dev/null; c "base64 cozuluyor" $?
+          out=$(keytool -list -v -keystore "$K" -storepass:env KEYSTORE_PASSWORD -alias yanlisdefteri 2>/dev/null); c "sifre ve takma ad" $?
+          printf %s "$out" | grep -qF "$FP"; c "parmak izi ayni" $?
+          keytool -importkeystore -srckeystore "$K" -srcstorepass:env KEYSTORE_PASSWORD -srckeypass:env KEYSTORE_PASSWORD -srcalias yanlisdefteri -destkeystore "$K.p12" -deststoretype PKCS12 -deststorepass:env KEYSTORE_PASSWORD >/dev/null 2>&1; c "ozel anahtar aciliyor" $?
+          exit $fail
+      - name: KVM
+        if: always()
+        run: |
+          [ -e /dev/kvm ] && echo "kvm var: evet" || { echo "kvm var: HAYIR"; exit 1; }
+          sudo chmod 666 /dev/kvm && [ -r /dev/kvm ] && [ -w /dev/kvm ] && echo "kvm kullanilabilir: evet"
+      - name: Taslak surum ac ve sil
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name=deneme-taslak -f name=deneme -F draft=true --jq .id)
+          echo "taslak surum acildi: evet"
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          echo "taslak surum silindi: evet"
+      - name: Artifact dosyasi
+        if: always()
+        run: echo tamam > deneme.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deneme
+          path: deneme.txt
+          retention-days: 1
