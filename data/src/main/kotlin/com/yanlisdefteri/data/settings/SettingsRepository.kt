@@ -6,9 +6,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.yanlisdefteri.core.ai.AiSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 interface SettingsRepository {
@@ -40,7 +43,8 @@ internal class DataStoreSettingsRepository(
     private val store: DataStore<Preferences>,
     private val cipher: KeyCipher,
 ) : SettingsRepository {
-    override val settings: Flow<AppSettings> = store.data.map(::read)
+    // Anahtar çözme Keystore'a gider; ana iş parçacığında yapılmaz.
+    override val settings: Flow<AppSettings> = store.data.map(::read).flowOn(Dispatchers.IO)
 
     override suspend fun updatePreferences(change: (UserPreferences) -> UserPreferences) {
         store.edit { it[PREFERENCES] = json.encodeToString(change(preferences(it))) }
@@ -58,8 +62,9 @@ internal class DataStoreSettingsRepository(
 
     override suspend fun setApiKey(apiKey: String) {
         val trimmed = apiKey.trim()
+        val encrypted = withContext(Dispatchers.IO) { trimmed.takeIf { it.isNotEmpty() }?.let(cipher::encrypt) }
         store.edit {
-            if (trimmed.isEmpty()) it.remove(API_KEY) else it[API_KEY] = cipher.encrypt(trimmed)
+            if (encrypted == null) it.remove(API_KEY) else it[API_KEY] = encrypted
         }
     }
 
@@ -68,7 +73,8 @@ internal class DataStoreSettingsRepository(
         val url = values[API_URL].orEmpty()
         val model = values[MODEL].orEmpty()
         if (url.isEmpty() || model.isEmpty()) return null
-        return AiSettings(url, apiKey(values).orEmpty(), model)
+        val key = withContext(Dispatchers.IO) { apiKey(values) }
+        return AiSettings(url, key.orEmpty(), model)
     }
 
     override suspend fun markBackedUp(at: Long) {

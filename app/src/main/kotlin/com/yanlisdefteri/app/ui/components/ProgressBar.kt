@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -22,6 +23,8 @@ fun ProgressBar(
     progress: Float?,
     modifier: Modifier = Modifier,
     label: String? = null,
+    trackColor: Color = AppTheme.colors.tint,
+    fillColor: Color = AppTheme.colors.accent,
 ) {
     if (progress == null) {
         LinearProgressIndicator(
@@ -40,12 +43,12 @@ fun ProgressBar(
         modifier
             .fillMaxWidth()
             .height(6.dp)
-            .background(AppTheme.colors.tint, shape)
+            .background(trackColor, shape)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                 if (label != null) contentDescription = label
             },
     ) {
-        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(AppTheme.colors.accent, shape))
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(fillColor, shape))
     }
 }

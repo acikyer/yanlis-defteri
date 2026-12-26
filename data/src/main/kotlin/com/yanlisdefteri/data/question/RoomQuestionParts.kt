@@ -77,9 +77,12 @@ internal class RoomDuplicates(
     override suspend fun markDuplicate(
         questionId: String,
         ofId: String,
-    ) {
-        store.editQuestion(questionId) { it.copy(duplicateOfId = ofId) }
-    }
+    ): Boolean =
+        store.transaction {
+            questionId != ofId &&
+                store.db.questions().get(ofId) != null &&
+                store.editQuestion(questionId) { it.copy(duplicateOfId = ofId) }
+        }
 
     override suspend fun keepBoth(questionId: String) {
         store.editQuestion(questionId) { it.copy(duplicateDecision = DuplicateDecision.KEEP_BOTH) }

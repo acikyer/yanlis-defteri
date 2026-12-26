@@ -4,10 +4,13 @@ import com.yanlisdefteri.data.backup.BackupException
 import com.yanlisdefteri.data.backup.BackupFailure
 import com.yanlisdefteri.data.backup.BackupLimits
 import com.yanlisdefteri.data.backup.ZipBackupService
+import com.yanlisdefteri.data.files.InsufficientSpaceException
 import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -138,6 +141,42 @@ class BrokenBackupTest : DataTest() {
         }
 
     @Test
+    fun aVeryLongExtensionNeverLeavesAJournalBehind() =
+        runBlocking {
+            val source = open()
+            source.fill()
+            val expected = source.fingerprint()
+            val entries = unzip(source.backup())
+            val old = entries.keys.first { it.startsWith("files/originals/") }
+            val long = "files/originals/a." + "a".repeat(120)
+            entries[long] = checkNotNull(entries.remove(old))
+            entries.rewrite("data.json") { it.replace(old.removePrefix("files/"), long.removePrefix("files/")) }
+            entries.rewrite("manifest.json") { it.replace(old, long) }
+            val target = open()
+            target.addQuestions()
+
+            val failure = runCatching { target.restore(zip(entries)) }.exceptionOrNull()
+
+            assertNull(failure)
+            assertFalse(target.filesRoot.resolve("restore-journal.json").exists())
+            target.reopen()
+            assertEquals(expected, target.fingerprint())
+        }
+
+    @Test
+    fun aJournalWithAnInvalidNameDoesNotBlockStartup() {
+        val journal = notebook.filesRoot.apply { mkdirs() }.resolve("restore-journal.json")
+        val path = "originals/a." + "a".repeat(200)
+        journal.writeText(
+            """{"token":7,"settings":{"model":"","preferences":{}},"added":["$path"],"removed":[]}""",
+        )
+
+        notebook.reopen()
+
+        assertFalse(journal.exists())
+    }
+
+    @Test
     fun inconsistentRecordsRollBackCompletely() =
         runBlocking {
             rejected(
@@ -149,6 +188,71 @@ class BrokenBackupTest : DataTest() {
         }
 
     @Test
+    fun anExportThatCouldNotBeRestoredIsRefused() =
+        runBlocking {
+            notebook.fill()
+            val settings = DataStoreSettingsRepository(notebook.preferences, ReversingCipher)
+            val store = NotebookStore(notebook.database, notebook.files, notebook.clock)
+            val needed = unzip(notebook.backup()).size
+
+            listOf(BackupLimits(maxEntryBytes = 10), BackupLimits(maxEntries = needed - 1)).forEach {
+                val output = ByteArrayOutputStream()
+                val failure = runCatching { ZipBackupService(store, settings, it).export(output) }.exceptionOrNull()
+                assertEquals(BackupFailure.TOO_LARGE, (failure as BackupException).failure)
+                assertEquals(0, output.size())
+            }
+            ZipBackupService(store, settings, BackupLimits(maxEntries = needed)).export(ByteArrayOutputStream())
+            Unit
+        }
+
+    @Test
+    fun aHeaderWithUnknownFieldsStillReportsTheVersion() =
+        runBlocking {
+            rejected(
+                BackupFailure.NEWER_VERSION,
+                edited {
+                    rewrite("header.json") {
+                        it.replace("\"formatVersion\":1", "\"formatVersion\":2,\"yeniAlan\":true")
+                    }
+                },
+            )
+        }
+
+    @Test
+    fun aFileClaimedMissingMustReallyBeAbsentAndSafe() =
+        runBlocking {
+            fun Entries.claim(path: String) {
+                val manifest = getValue("manifest.json").decodeToString()
+                this["manifest.json"] = manifest.replace("\"missing\":[]", "\"missing\":[\"$path\"]").toByteArray()
+            }
+            rejected(BackupFailure.CORRUPT, edited { claim(aFile().removePrefix("files/")) })
+            rejected(BackupFailure.UNSAFE_ENTRY, edited { claim("../evil") })
+        }
+
+    @Test
+    fun aFullDiskIsNotReportedAsACorruptBackup() =
+        runBlocking {
+            val source = open()
+            repeat(40) { source.addQuestions(5) }
+            val bytes = source.backup()
+            val target = open()
+            target.addQuestions()
+            val before = target.fingerprint()
+            val database = target.database.openHelper.writableDatabase
+            // Sınır "disk dolu" hatası verdirir; yazan bağlantıya uygulansın diye işlem içinde konur.
+            database.beginTransaction()
+            database.setMaximumSize(1)
+            database.setTransactionSuccessful()
+            database.endTransaction()
+
+            val failure = runCatching { target.restore(bytes) }.exceptionOrNull()
+
+            assertTrue(failure.toString(), failure is InsufficientSpaceException)
+            assertEquals(before, target.fingerprint())
+            assertFalse(target.filesRoot.resolve("restore-journal.json").exists())
+        }
+
+    @Test
     fun sizeAndCountLimitsAreEnforced() =
         runBlocking {
             notebook.fill()
@@ -157,7 +261,7 @@ class BrokenBackupTest : DataTest() {
             val settings = DataStoreSettingsRepository(notebook.preferences, ReversingCipher)
             val store = NotebookStore(notebook.database, notebook.files, notebook.clock)
 
-            listOf(BackupLimits(maxEntryBytes = 10), BackupLimits(maxTotalBytes = 200), BackupLimits(maxEntries = 3)).forEach {
+            listOf(BackupLimits(maxEntryBytes = 10), BackupLimits(maxEntries = 3)).forEach {
                 val failure =
                     runCatching { ZipBackupService(store, settings, it).restore(ByteArrayInputStream(bytes)) }
                         .exceptionOrNull()

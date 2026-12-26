@@ -22,6 +22,11 @@ internal data class EntryRow(
     val streak: Int,
 )
 
+internal data class TestNameRow(
+    val id: String,
+    val testName: String,
+)
+
 @Dao
 internal interface QuestionListDao {
     @Query("SELECT * FROM questions WHERE status = :status ORDER BY createdAt DESC, rowid DESC")
@@ -38,6 +43,9 @@ internal interface QuestionListDao {
 
     @Query("SELECT * FROM questions WHERE askTeacher = 1 AND status = 'SAVED' ORDER BY createdAt DESC, rowid DESC")
     fun observeTeacherList(): Flow<List<QuestionEntity>>
+
+    @Query("SELECT id, testName FROM questions WHERE bookId IS :bookId AND testName IS NOT NULL ORDER BY rowid")
+    suspend fun testNames(bookId: String?): List<TestNameRow>
 
     @Query("SELECT id, contentHash FROM questions WHERE status = 'SAVED' AND id != :excludeId ORDER BY createdAt, rowid")
     suspend fun hashes(excludeId: String): List<HashRow>

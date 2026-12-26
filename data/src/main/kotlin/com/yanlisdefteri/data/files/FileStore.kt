@@ -72,7 +72,7 @@ class FileStore(
         directory: String,
         extension: String,
     ): String {
-        val suffix = extension.lowercase(java.util.Locale.ROOT).filter { it in 'a'..'z' || it in '0'..'9' }
+        val suffix = extension.lowercase(java.util.Locale.ROOT).filter { it in 'a'..'z' || it in '0'..'9' }.take(MAX_EXTENSION)
         val name = UUID.randomUUID().toString()
         return if (suffix.isEmpty()) "$directory/$name" else "$directory/$name.$suffix"
     }
@@ -111,6 +111,19 @@ class FileStore(
         return removed
     }
 
+    internal val restoreJournal: File
+        get() = File(root, "restore-journal.json")
+
+    internal fun writeRestoreJournal(text: String) {
+        ensureDirectory(root)
+        val temporary = File(root, "${restoreJournal.name}.tmp")
+        FileOutputStream(temporary).use {
+            it.write(text.toByteArray())
+            it.fd.sync()
+        }
+        move(temporary, restoreJournal)
+    }
+
     fun newStagingDirectory(): File = File(root, "staging/${UUID.randomUUID()}").apply { ensureDirectory(this) }
 
     /** Yarıda kalmış geri yüklemelerin artıkları. */
@@ -120,6 +133,7 @@ class FileStore(
 
     companion object {
         private const val RESERVE_BYTES = 10L * 1024 * 1024
+        private const val MAX_EXTENSION = 10
         private val storePath =
             Regex("(${StoreFolder.entries.joinToString("|") { it.directory }})/[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}")
 
