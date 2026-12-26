@@ -75,6 +75,17 @@ class CropActionTest : CropScreenFixture() {
     }
 
     @Test
+    fun staleSplitExplainsAndStays() {
+        gateway.stale = true
+        show()
+        compose.onNodeWithText("3 soruyu ayrı ayrı kes").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Sorular bu arada hazırlandı", substring = true).assertExists()
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
     fun missingPhotoSaysSo() {
         gateway.cropSource = null
         show()

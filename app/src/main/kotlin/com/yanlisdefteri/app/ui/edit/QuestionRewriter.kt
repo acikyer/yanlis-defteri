@@ -15,6 +15,7 @@ internal class QuestionRewriter(
     private val imaging: ImagingEngine,
     private val opener: PhotoOpener,
     private val writer: QuestionImageWriter,
+    private val automatic: AutomaticRecipes,
 ) {
     suspend fun <T> withFullPhoto(
         originalPath: String,
@@ -33,6 +34,7 @@ internal class QuestionRewriter(
         photo: PhotoInput,
         recipe: EditRecipe,
     ) {
+        automatic.remember(question, questions)
         val image = imaging.render(photo, recipe, question.sourceDpi)
         val written =
             try {

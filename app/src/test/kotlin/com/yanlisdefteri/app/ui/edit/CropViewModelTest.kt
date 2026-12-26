@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.edit
 
 import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -12,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -144,5 +146,64 @@ class CropViewModelTest {
             model.onEvent(CropEvent.Edit(CropDraft::endDrag))
 
             assertNotEquals(before, saved.get<String>("edit_crop_draft"))
+        }
+
+    @Test
+    fun savedDraftIsDroppedWhileSplittingAndRestoredOnFailure() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            gateway.saveGate = gate
+            gateway.failSave = true
+            val model = model()
+            advanceUntilIdle()
+            model.onEvent(CropEvent.Edit(CropDraft::add))
+
+            model.onEvent(CropEvent.Split)
+            advanceUntilIdle()
+            assertNull(saved.get<String>("edit_crop_draft"))
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertNotNull(saved.get<String>("edit_crop_draft"))
+            val recreated = model()
+            advanceUntilIdle()
+            assertEquals(model.ready().draft, recreated.ready().draft)
+        }
+
+    @Test
+    fun staleSplitReloadsWithNewQuestionsAndDropsTheDraft() =
+        runTest(dispatcher) {
+            gateway.cropSource = CropSource(pageImage(), emptyList())
+            val model = model()
+            advanceUntilIdle()
+            model.onEvent(CropEvent.Edit(CropDraft::add))
+            gateway.stale = true
+            gateway.cropSource = CropSource(pageImage(), THREE_FRAMES)
+
+            model.onEvent(CropEvent.Split)
+            advanceUntilIdle()
+
+            assertTrue(model.ready().stale)
+            assertFalse(model.ready().done)
+            assertEquals(THREE_FRAMES, model.ready().draft.toFrames())
+            assertNull(saved.get<String>("edit_crop_draft"))
+            model.onEvent(CropEvent.Edit(CropDraft::add))
+            assertFalse(model.ready().stale)
+        }
+
+    @Test
+    fun restoredDraftForOtherQuestionsIsDropped() =
+        runTest(dispatcher) {
+            gateway.cropSource = CropSource(pageImage(), emptyList())
+            val first = model()
+            advanceUntilIdle()
+            first.onEvent(CropEvent.Edit(CropDraft::add))
+            gateway.cropSource = CropSource(pageImage(), THREE_FRAMES)
+
+            val second = model()
+            advanceUntilIdle()
+
+            assertTrue(second.ready().stale)
+            assertEquals(THREE_FRAMES, second.ready().draft.toFrames())
         }
 }

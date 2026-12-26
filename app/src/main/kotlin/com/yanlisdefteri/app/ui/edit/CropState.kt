@@ -20,6 +20,8 @@ sealed interface CropUiState {
         val saveFailed: Boolean = false,
         val done: Boolean = false,
         val finished: Boolean = false,
+        /** Sorular bu arada değiştiği için eski taslak atıldı. */
+        val stale: Boolean = false,
     ) : CropUiState {
         val locked: Boolean get() = saving || finished
 

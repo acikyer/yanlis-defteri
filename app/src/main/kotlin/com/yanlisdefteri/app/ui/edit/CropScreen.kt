@@ -22,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -150,6 +152,14 @@ private fun CropPanel(
             style = AppTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal),
             color = AppTheme.colors.ink,
         )
+        if (state.stale) {
+            Text(
+                stringResource(R.string.edit_crop_stale),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = AppTheme.typography.titleSmall,
+                color = AppTheme.colors.ink,
+            )
+        }
         FrameButtons(state, onEvent)
         if (state.saveFailed) {
             Text(stringResource(R.string.edit_split_failed), color = AppTheme.colors.danger)

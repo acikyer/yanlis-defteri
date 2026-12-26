@@ -47,6 +47,7 @@ class FakeEditGateway : EditGateway {
     var failLoad = false
     var failPreview = false
     var failSave = false
+    var stale = false
 
     /** Doluysa önizleme/kayıt bu tamamlanana kadar bekler. */
     var previewGate: CompletableDeferred<Unit>? = null
@@ -89,9 +90,10 @@ class FakeEditGateway : EditGateway {
     override suspend fun split(
         photoId: String,
         frames: List<CropFrame>,
-    ) {
+    ): Boolean {
         splits += frames
         saveGate?.await()
         check(!failSave) { "yazılamadı" }
+        return !stale
     }
 }

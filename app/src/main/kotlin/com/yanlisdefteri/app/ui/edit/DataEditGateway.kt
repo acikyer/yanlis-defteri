@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
 
 @Suppress("LongParameterList")
 class DataEditGateway(
@@ -26,26 +25,26 @@ class DataEditGateway(
     opener: PhotoOpener,
     writer: QuestionImageWriter,
     requeue: PhotoRequeue,
+    private val automatic: AutomaticRecipes,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : EditGateway {
     private val mutex = Mutex()
     private val cache = PreviewCache(opener)
-    private val automatic = ConcurrentHashMap<String, EditRecipe>()
-    private val rewriter = QuestionRewriter(questions, files, imaging, opener, writer)
+    private val rewriter = QuestionRewriter(questions, files, imaging, opener, writer, automatic)
     private val splitter = PhotoSplitter(questions, requeue, rewriter)
 
-    override suspend fun load(questionId: String): EditSource? {
-        val question = questions.get(questionId) ?: return null
-        val recipe = question.recipe
-        if (!recipe.isOriginal() && !recipe.cropExact) automatic.putIfAbsent(questionId, recipe)
-        val remembered = automatic[questionId] ?: EditRecipe(quarterTurns = recipe.quarterTurns)
-        return EditSource(
-            photoId = question.photoId,
-            settings = settingsOf(recipe),
-            automaticSettings = settingsOf(remembered),
-            aiAdjusted = question.tagState == TagState.DONE && !recipe.cropExact,
-        )
-    }
+    override suspend fun load(questionId: String): EditSource? =
+        withContext(dispatcher) {
+            val question = questions.get(questionId) ?: return@withContext null
+            val recipe = question.recipe
+            val original = automatic.of(question)
+            EditSource(
+                photoId = question.photoId,
+                settings = settingsOf(recipe),
+                automaticSettings = settingsOf(original ?: EditRecipe(quarterTurns = recipe.quarterTurns)),
+                aiAdjusted = question.tagState == TagState.DONE && recipe == original,
+            )
+        }
 
     override suspend fun preview(
         questionId: String,
@@ -102,12 +101,13 @@ class DataEditGateway(
     override suspend fun split(
         photoId: String,
         frames: List<CropFrame>,
-    ) = locked {
-        // Yarıda iptal, soruların bir kısmını eski çerçevede bırakmasın.
-        withContext(NonCancellable) {
-            splitter.split(photoId, originalPath(photoId), questions.ofPhoto(photoId), frames)
+    ): Boolean =
+        locked {
+            // Yarıda iptal, soruların bir kısmını eski çerçevede bırakmasın.
+            withContext(NonCancellable) {
+                splitter.split(photoId, originalPath(photoId), questions.ofPhoto(photoId), frames)
+            }
         }
-    }
 
     /** Önbellekteki küçük görüntüyü bırakır. */
     suspend fun close() = mutex.withLock { cache.clear() }
@@ -117,13 +117,10 @@ class DataEditGateway(
         settings: EditSettings,
     ): EditRecipe {
         val stored = question.recipe
+        // Otomatik ayar geri getirilirken onun kontrast ve renk seçimi de döner.
         val tones =
-            if (stored.isOriginal()) {
-                // Otomatik düzeltme geri getirilirken onun kontrast ve renk seçimi de döner.
-                automatic[question.id]?.takeIf { settingsOf(it) == settings } ?: EditRecipe()
-            } else {
-                stored
-            }
+            automatic.of(question)?.takeIf { settingsOf(it) == settings }
+                ?: if (stored.isOriginal()) EditRecipe() else stored
         return recipeFor(stored, tones, settings)
     }
 

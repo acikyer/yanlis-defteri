@@ -27,6 +27,10 @@ fun interface QuestionImageWriter {
     ): QuestionImage
 }
 
+/**
+ * [regions] EXIF uygulanmış ama çeyrek dönüş UYGULANMAMIŞ fotoğrafın 0..1 koordinatlarındadır;
+ * alan taraf kendi yönüne `QuarterTurn.box(region, turns)` ile çevirir.
+ */
 interface PhotoRequeue {
     /** Sorusu olmayan fotoğrafı bu çerçevelerle yeniden işler; yapamazsa false. */
     suspend fun reprocess(
@@ -34,7 +38,10 @@ interface PhotoRequeue {
         regions: List<NormRect>,
     ): Boolean
 
-    /** Var olan sorulara dokunmadan yeni soru çerçeveleri ekler; fotoğraf DONE durumundan çıkmalıdır. */
+    /**
+     * Var olan sorulara dokunmadan yeni soru çerçeveleri ekler; fotoğraf DONE durumundan çıkmalıdır.
+     * Ya hep ya hiç: hata fırlatırsa hiçbir çerçeve eklenmemiştir.
+     */
     suspend fun addRegions(
         photoId: String,
         regions: List<NormRect>,

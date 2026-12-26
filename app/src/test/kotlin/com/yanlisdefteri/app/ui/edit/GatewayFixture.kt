@@ -1,5 +1,7 @@
 package com.yanlisdefteri.app.ui.edit
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.edit.NormRect
@@ -10,7 +12,9 @@ import com.yanlisdefteri.data.db.TagState
 import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.question.QuestionImage
+import com.yanlisdefteri.data.question.QuestionRepository
 import com.yanlisdefteri.data.queue.NewPhoto
+import com.yanlisdefteri.imaging.ImagingEngine
 import com.yanlisdefteri.imaging.OpenCvImagingEngine
 import com.yanlisdefteri.imaging.PhotoInput
 import com.yanlisdefteri.imaging.ProcessedImage
@@ -58,7 +62,8 @@ internal class GatewayFixture {
     var deleteBeforeReplace: String? = null
     var reprocessAnswer = true
     var failAddRegions = false
-    var failAfterAdd = false
+    var failDelete = false
+    var detectedTurns: Int? = null
     var fullOpens = 0
     var smallOpens = 0
     val opened = mutableListOf<Mat>()
@@ -82,19 +87,38 @@ internal class GatewayFixture {
             ) {
                 check(!failAddRegions) { "eklenemedi" }
                 added += regions
-                check(!failAfterAdd) { "yarıda kaldı" }
             }
         }
 
-    val gateway =
+    private val questions =
+        object : QuestionRepository by data.questions {
+            override suspend fun delete(questionIds: List<String>) {
+                check(!failDelete) { "silinemedi" }
+                data.questions.delete(questionIds)
+            }
+        }
+
+    val engine: ImagingEngine =
+        object : ImagingEngine by imaging {
+            override fun detectQuarterTurns(photo: PhotoInput): Int = detectedTurns ?: imaging.detectQuarterTurns(photo)
+        }
+
+    val preferences: SharedPreferences =
+        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("automatic", Context.MODE_PRIVATE)
+
+    val gateway = newGateway()
+
+    /** Aynı kalıcı verilerle yeni örnek: uygulamanın yeniden açılması. */
+    fun newGateway() =
         DataEditGateway(
-            questions = data.questions,
+            questions = questions,
             files = data.files,
-            imaging = imaging,
+            imaging = engine,
             photos = { originals[it] },
             opener = { path, maxEdge -> open(path, maxEdge) },
             writer = { image, recipe -> write(image, recipe) },
             requeue = requeue,
+            automatic = PreferencesAutomaticRecipes(preferences),
         )
 
     private fun open(
@@ -139,14 +163,14 @@ internal class GatewayFixture {
         originals[photoId] = original
         check(data.photoQueue.claimNext()?.id == photoId)
         if (recipes.isEmpty()) return photoId to emptyList()
-        val questions =
-            recipes.map {
-                val file = data.files.write(StoreFolder.QUESTIONS, "png") { out -> out.write(1) }
-                val thumb = data.files.write(StoreFolder.THUMBS, "png") { out -> out.write(1) }
-                val image = QuestionImage(it, file, thumb, 100, 50, 30.0, 320, false, false, byteArrayOf(1))
-                NewQuestion(image, tagState = TagState.DONE)
-            }
-        return photoId to data.photoQueue.complete(photoId, questions)
+        return photoId to data.photoQueue.complete(photoId, recipes.map { newQuestion(it) })
+    }
+
+    suspend fun newQuestion(recipe: EditRecipe): NewQuestion {
+        val file = data.files.write(StoreFolder.QUESTIONS, "png") { out -> out.write(1) }
+        val thumb = data.files.write(StoreFolder.THUMBS, "png") { out -> out.write(1) }
+        val image = QuestionImage(recipe, file, thumb, 100, 50, 30.0, 320, false, false, byteArrayOf(1))
+        return NewQuestion(image, tagState = TagState.DONE)
     }
 
     suspend fun question(id: String): QuestionEntity = checkNotNull(data.questions.get(id))

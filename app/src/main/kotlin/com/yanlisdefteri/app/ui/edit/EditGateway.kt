@@ -22,9 +22,12 @@ interface EditGateway {
     /** Fotoğraf yoksa null. */
     suspend fun loadPhoto(photoId: String): CropSource?
 
-    /** Kimlikli çerçeve o soruyu günceller, kimliksiz yeni soru açar, listede olmayan soru silinir. */
+    /**
+     * Kimlikli çerçeve o soruyu günceller, kimliksiz yeni soru açar, listede olmayan soru silinir.
+     * false: fotoğrafın soruları [loadPhoto] sonrasında hazırlanmış; hiçbir şey değişmedi, yeniden yüklenmeli.
+     */
     suspend fun split(
         photoId: String,
         frames: List<CropFrame>,
-    )
+    ): Boolean
 }

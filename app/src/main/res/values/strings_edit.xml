@@ -54,6 +54,7 @@
     <string name="edit_frame">%1$d. çerçeve</string>
     <string name="edit_crop_found">%1$d soru bulundu.</string>
     <string name="edit_crop_hint">Köşesinden tutup düzelt, her biri ayrı kaydedilir.</string>
+    <string name="edit_crop_stale">Sorular bu arada hazırlandı, çerçeveleri yeniden kontrol et.</string>
     <string name="edit_add_frame">Çerçeve ekle</string>
     <string name="edit_delete_frame">Çerçeveyi sil</string>
     <string name="edit_split_one">1 soruyu kes</string>
