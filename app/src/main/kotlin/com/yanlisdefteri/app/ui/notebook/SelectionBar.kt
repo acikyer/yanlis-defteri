@@ -28,7 +28,7 @@ private const val DARK_LUMINANCE = 0.5f
 
 @Composable
 fun SelectionBar(
-    selection: List<Long>,
+    selection: List<String>,
     actions: NotebookActions,
     modifier: Modifier = Modifier,
 ) {

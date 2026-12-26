@@ -12,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -25,9 +24,9 @@ import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.notebook.BulkStatus
 import com.yanlisdefteri.app.ui.notebook.BulkTagScreen
 import com.yanlisdefteri.app.ui.notebook.FilterScreen
+import com.yanlisdefteri.app.ui.notebook.LocalFilterDispatcher
 import com.yanlisdefteri.app.ui.notebook.NotebookActions
 import com.yanlisdefteri.app.ui.notebook.NotebookError
-import com.yanlisdefteri.app.ui.notebook.NotebookFilter
 import com.yanlisdefteri.app.ui.notebook.NotebookLoading
 import com.yanlisdefteri.app.ui.notebook.NotebookScreen
 import com.yanlisdefteri.app.ui.notebook.NotebookSource
@@ -39,23 +38,24 @@ import com.yanlisdefteri.app.ui.notebook.TeacherListScreen
 import com.yanlisdefteri.app.ui.notebook.TeacherListViewModel
 import com.yanlisdefteri.app.ui.notebook.decodeFilter
 import com.yanlisdefteri.app.ui.notebook.encode
+import com.yanlisdefteri.core.notebook.EntryFilter
 import java.time.Clock
 
-private val FilterSaver = listSaver<NotebookFilter, String>(save = { it.encode() }, restore = { decodeFilter(it) })
+private val FilterSaver = listSaver<EntryFilter, String>(save = { it.encode() }, restore = { decodeFilter(it) })
 
 private class NotebookGraph(
     val navController: NavHostController,
     val source: NotebookSource,
     val clock: Clock,
-    val onOpenQuestion: (Long) -> Unit,
+    val onOpenQuestion: (String) -> Unit,
 )
 
 fun NavGraphBuilder.notebookGraph(
     navController: NavHostController,
     source: NotebookSource,
-    onOpenQuestion: (Long) -> Unit,
-    onMakeA4: (List<Long>) -> Unit,
-    onSendAsPdf: (List<Long>) -> Unit = onMakeA4,
+    onOpenQuestion: (String) -> Unit,
+    onMakeA4: (List<String>) -> Unit,
+    onSendAsPdf: (List<String>) -> Unit = onMakeA4,
     clock: Clock = Clock.systemDefaultZone(),
 ) {
     val graph = NotebookGraph(navController, source, clock, onOpenQuestion)
@@ -69,20 +69,17 @@ fun NavGraphBuilder.notebookGraph(
 @Composable
 private fun NotebookGraph.sharedViewModel(entry: NavBackStackEntry): NotebookViewModel {
     val owner = remember(entry) { navController.getBackStackEntry<NotebookRoute>() }
-    return viewModel(owner) { NotebookViewModel(createSavedStateHandle(), source, clock) }
+    val dispatcher = LocalFilterDispatcher.current
+    return viewModel(owner) { NotebookViewModel(createSavedStateHandle(), source, clock, dispatcher) }
 }
 
 @Composable
 private fun NotebookGraph.Notebook(
     entry: NavBackStackEntry,
-    onMakeA4: (List<Long>) -> Unit,
+    onMakeA4: (List<String>) -> Unit,
 ) {
     val model = sharedViewModel(entry)
     val state by model.state.collectAsStateWithLifecycle()
-    LifecycleResumeEffect(model) {
-        model.refreshToday()
-        onPauseOrDispose {}
-    }
     NotebookScreen(
         state = state,
         actions =
@@ -141,7 +138,7 @@ private fun NotebookGraph.Filter(entry: NavBackStackEntry) {
                 leave()
             },
             onBack = leave,
-            topics = ready.topics,
+            curriculum = ready.curriculum,
         )
     }
 }
@@ -153,6 +150,7 @@ private fun NotebookGraph.Search(entry: NavBackStackEntry) {
     model.WhenReady(stringResource(R.string.notebook_search), leave) { ready ->
         SearchScreen(
             questions = ready.all,
+            curriculum = ready.curriculum,
             today = ready.today,
             onOpenQuestion = onOpenQuestion,
             onBack = leave,
@@ -177,7 +175,7 @@ private fun NotebookGraph.BulkTag(entry: NavBackStackEntry) {
         BulkTagScreen(
             selected = selected,
             all = ready.all,
-            topics = ready.topics,
+            curriculum = ready.curriculum,
             status = status,
             onApply = model::applyTags,
             onBack = leave,
@@ -186,7 +184,7 @@ private fun NotebookGraph.BulkTag(entry: NavBackStackEntry) {
 }
 
 @Composable
-private fun NotebookGraph.TeacherList(onSendAsPdf: (List<Long>) -> Unit) {
+private fun NotebookGraph.TeacherList(onSendAsPdf: (List<String>) -> Unit) {
     val model = viewModel { TeacherListViewModel(createSavedStateHandle(), source, clock) }
     val state by model.state.collectAsStateWithLifecycle()
     TeacherListScreen(

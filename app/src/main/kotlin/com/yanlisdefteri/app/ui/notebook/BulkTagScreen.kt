@@ -29,6 +29,8 @@ import com.yanlisdefteri.app.ui.components.BottomActionBar
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.components.ValueRow
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
 
 private enum class BulkSheet { NONE, TOPIC, BOOK, TEST }
@@ -51,7 +53,7 @@ private val PatchSaver =
 fun BulkTagScreen(
     selected: List<NotebookQuestion>,
     all: List<NotebookQuestion>,
-    topics: Map<Subject, List<NotebookTopic>>,
+    curriculum: Curriculum,
     status: BulkStatus,
     onApply: (TagPatch) -> Unit,
     onBack: () -> Unit,
@@ -74,7 +76,7 @@ fun BulkTagScreen(
                 items(selected, key = { it.id }) { Thumbnail(it.imagePath) }
             }
             SubjectSection(patch.subject) { patch = patch.copy(subject = it, topicId = null) }
-            BulkRows(patch, topics) { sheet = it }
+            BulkRows(patch, curriculum) { sheet = it }
             SectionTitle(stringResource(R.string.bulk_reason))
             ReasonChips(
                 isSelected = { it == patch.reason },
@@ -98,17 +100,17 @@ fun BulkTagScreen(
             )
         }
     }
-    BulkSheets(sheet, patch, all, topics, { patch = it }) { sheet = BulkSheet.NONE }
+    BulkSheets(sheet, patch, all, curriculum, { patch = it }) { sheet = BulkSheet.NONE }
 }
 
 @Composable
 private fun BulkRows(
     patch: TagPatch,
-    topics: Map<Subject, List<NotebookTopic>>,
+    curriculum: Curriculum,
     onOpen: (BulkSheet) -> Unit,
 ) {
     val unchanged = stringResource(R.string.bulk_unchanged)
-    val topic = topics[patch.subject].orEmpty().firstOrNull { it.id == patch.topicId }?.name
+    val topic = patch.topicId?.let { curriculum.topic(it)?.topic?.name }
     Column(Modifier.padding(top = 10.dp)) {
         if (patch.subject != null) {
             ValueRow(stringResource(R.string.filter_topic), topic ?: unchanged, { onOpen(BulkSheet.TOPIC) })
@@ -123,7 +125,7 @@ private fun BulkSheets(
     sheet: BulkSheet,
     patch: TagPatch,
     all: List<NotebookQuestion>,
-    topics: Map<Subject, List<NotebookTopic>>,
+    curriculum: Curriculum,
     onChange: (TagPatch) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -133,7 +135,8 @@ private fun BulkSheets(
         }
 
         BulkSheet.TOPIC -> {
-            BulkTopicSheet(topics[patch.subject].orEmpty(), patch.topicId, { onChange(patch.copy(topicId = it)) }, onClose)
+            val topics = patch.subject?.let { curriculum.subject(it)?.topics }.orEmpty()
+            BulkTopicSheet(topics, patch.topicId, { onChange(patch.copy(topicId = it)) }, onClose)
         }
 
         BulkSheet.BOOK -> {

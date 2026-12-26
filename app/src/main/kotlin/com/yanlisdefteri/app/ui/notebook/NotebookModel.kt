@@ -1,30 +1,28 @@
 package com.yanlisdefteri.app.ui.notebook
 
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.model.MistakeReason
+import com.yanlisdefteri.core.model.NotebookEntry
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
-enum class MistakeReason { MISSING_KNOWLEDGE, CALCULATION, CARELESSNESS, MISUNDERSTANDING, TIME }
-
 data class NotebookQuestion(
-    val id: Long,
+    val entry: NotebookEntry,
     val imagePath: String,
-    val subject: Subject,
-    val topicId: String?,
     val topicName: String?,
-    val bookName: String?,
-    val testName: String?,
-    val reason: MistakeReason?,
-    val addedOn: LocalDate,
     val nextReviewOn: LocalDate?,
-    val learned: Boolean,
     val askTeacher: Boolean,
-)
-
-data class NotebookTopic(
-    val id: String,
-    val name: String,
-)
+) {
+    val id: String get() = entry.id
+    val subject: Subject? get() = entry.subject
+    val topicId: String? get() = entry.topicId
+    val bookName: String? get() = entry.book.ifEmpty { null }
+    val testName: String? get() = entry.test.ifEmpty { null }
+    val reason: MistakeReason? get() = entry.mistakeReason
+    val addedOn: LocalDate get() = entry.createdOn
+    val learned: Boolean get() = entry.learned
+}
 
 /** Boş (null) alana dokunulmaz. */
 data class TagPatch(
@@ -38,17 +36,18 @@ data class TagPatch(
 }
 
 interface NotebookSource {
+    /** En yeni önce. */
     val questions: Flow<List<NotebookQuestion>>
-    val topics: Map<Subject, List<NotebookTopic>>
+    val curriculum: Flow<Curriculum>
 
-    /** Hepsini tek işlemde yazar; ders değişen ve `topicId` verilmeyen sorunun eski konusu silinir. */
+    /** Etiketler tek işlemde yazılır, yeni kitap önce ayrı eklenir; ders değişir ve konu verilmezse eski konu silinir. */
     suspend fun applyTags(
-        ids: Set<Long>,
+        ids: Set<String>,
         patch: TagPatch,
     )
 
     suspend fun setAskTeacher(
-        id: Long,
+        id: String,
         ask: Boolean,
     )
 }

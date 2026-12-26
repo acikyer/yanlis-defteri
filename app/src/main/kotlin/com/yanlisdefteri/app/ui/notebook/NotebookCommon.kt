@@ -36,16 +36,6 @@ import kotlinx.coroutines.delay
 
 private const val NOTICE_MILLIS = 6_000L
 
-val MistakeReason.labelRes: Int
-    get() =
-        when (this) {
-            MistakeReason.MISSING_KNOWLEDGE -> R.string.reason_missing_knowledge
-            MistakeReason.CALCULATION -> R.string.reason_calculation
-            MistakeReason.CARELESSNESS -> R.string.reason_carelessness
-            MistakeReason.MISUNDERSTANDING -> R.string.reason_misunderstanding
-            MistakeReason.TIME -> R.string.reason_time
-        }
-
 @Composable
 fun SectionTitle(
     text: String,

@@ -25,6 +25,7 @@ import com.yanlisdefteri.app.ui.navigation.NotebookRoute
 import com.yanlisdefteri.app.ui.navigation.NotebookSearchRoute
 import com.yanlisdefteri.app.ui.navigation.notebookGraph
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -113,7 +114,7 @@ class NotebookGraphTest {
         shown("2 soru güncellendi")
         shown("4 soru")
         compose.onNodeWithText("2 soru seçili").assertDoesNotExist()
-        assertEquals(listOf(setOf(1L, 2L) to TagPatch(reason = MistakeReason.CARELESSNESS)), source.applied)
+        assertEquals(listOf(setOf("1", "2") to TagPatch(reason = MistakeReason.CARELESSNESS)), source.applied)
     }
 
     @Test
@@ -127,7 +128,7 @@ class NotebookGraphTest {
 
         shown("1 soru seçili")
         click("A4 yap")
-        assertEquals(emptyList<Pair<Set<Long>, TagPatch>>(), source.applied)
+        assertEquals(emptyList<Pair<Set<String>, TagPatch>>(), source.applied)
         assertEquals(listOf("a4 [2]"), events)
     }
 
@@ -182,7 +183,7 @@ class NotebookGraphTest {
         repeat(60) { compose.mainClock.advanceTimeByFrame() }
     }
 
-    private fun question(id: Long) = source.data.value.first { it.id == id }
+    private fun question(id: String) = source.data.value.first { it.id == id }
 
     @Test
     fun systemBackIsIgnoredWhileSaving() {
@@ -210,7 +211,7 @@ class NotebookGraphTest {
 
         apply("1 soruya uygula")
 
-        assertEquals(Subject.SCIENCE to "Basınç", question(2).subject to question(2).topicId)
+        assertEquals(Subject.SCIENCE to "Basınç", question("2").subject to question("2").topicId)
     }
 
     @Test
@@ -220,8 +221,8 @@ class NotebookGraphTest {
 
         apply("1 soruya uygula")
 
-        assertEquals(Subject.SCIENCE, question(2).subject)
-        assertEquals(null, question(2).topicId)
+        assertEquals(Subject.SCIENCE, question("2").subject)
+        assertEquals(null, question("2").topicId)
         shown("Konusuz soru")
     }
 

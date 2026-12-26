@@ -27,7 +27,8 @@ import com.yanlisdefteri.app.ui.components.CheckMark
 import com.yanlisdefteri.app.ui.components.CheckboxRow
 import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.theme.AppTheme
-import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.notebook.EntryFilter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,13 +90,13 @@ private fun NoOptions() {
 
 @Composable
 fun TopicSheet(
-    filter: NotebookFilter,
+    filter: EntryFilter,
     questions: List<NotebookQuestion>,
-    catalog: Map<Subject, List<NotebookTopic>>,
-    onFilterChange: (NotebookFilter) -> Unit,
+    curriculum: Curriculum,
+    onFilterChange: (EntryFilter) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val topics = topicOptions(questions, filter.subject, catalog, filter.topicIds)
+    val topics = topicOptions(questions, filter.subject, curriculum, filter.topicIds)
     val done = stringResource(R.string.filter_done)
     SelectionSheet(stringResource(R.string.filter_topic), onDismiss) {
         if (topics.isEmpty()) item { NoOptions() }
@@ -115,15 +116,15 @@ fun TopicSheet(
 
 @Composable
 fun BookSheet(
-    filter: NotebookFilter,
+    filter: EntryFilter,
     questions: List<NotebookQuestion>,
-    onFilterChange: (NotebookFilter) -> Unit,
+    onFilterChange: (EntryFilter) -> Unit,
     onDismiss: () -> Unit,
 ) {
     SingleChoiceSheet(
         title = stringResource(R.string.filter_book),
         options = bookOptions(questions),
-        selected = filter.bookName,
+        selected = filter.book,
         onSelect = { onFilterChange(filter.withBook(it)) },
         onDismiss = onDismiss,
     )
@@ -131,16 +132,16 @@ fun BookSheet(
 
 @Composable
 fun TestSheet(
-    filter: NotebookFilter,
+    filter: EntryFilter,
     questions: List<NotebookQuestion>,
-    onFilterChange: (NotebookFilter) -> Unit,
+    onFilterChange: (EntryFilter) -> Unit,
     onDismiss: () -> Unit,
 ) {
     SingleChoiceSheet(
         title = stringResource(R.string.filter_test),
-        options = testOptions(questions, filter.bookName),
-        selected = filter.testName,
-        onSelect = { onFilterChange(filter.copy(testName = it)) },
+        options = testOptions(questions, filter.book),
+        selected = filter.test,
+        onSelect = { onFilterChange(filter.copy(test = it)) },
         onDismiss = onDismiss,
     )
 }

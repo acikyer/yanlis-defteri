@@ -14,24 +14,30 @@ import com.yanlisdefteri.app.testing.TODAY
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.drawnQuestion
 import com.yanlisdefteri.app.testing.sampleQuestions
+import com.yanlisdefteri.app.testing.testCurriculum
 import com.yanlisdefteri.app.ui.components.LocalImageDispatcher
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.core.notebook.EntryFilter
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertTrue
 
-fun drawnSamples(): List<NotebookQuestion> = sampleQuestions { drawnQuestion("soru-$it", if (it == 2L) 1200 else 320) }
+fun drawnSamples(): List<NotebookQuestion> = sampleQuestions { drawnQuestion("soru-$it", if (it == "2") 1200 else 320) }
 
 fun readyState(
     all: List<NotebookQuestion> = drawnSamples(),
-    filter: NotebookFilter = NotebookFilter(),
-    selection: List<Long> = emptyList(),
-) = NotebookUiState.Ready(all, filter.apply(all, TODAY), filter, selection, TODAY)
+    filter: EntryFilter = EntryFilter(),
+    selection: List<String> = emptyList(),
+) = NotebookUiState.Ready(all, filter.matching(all, TODAY), filter, selection, TODAY, curriculum = testCurriculum)
 
 /** Görseller eşzamanlı çözülür ki ekran görüntüsünde boş kalmasın. */
 @Composable
 fun SynchronousImages(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalImageDispatcher provides Dispatchers.Unconfined, content = content)
+    CompositionLocalProvider(
+        LocalImageDispatcher provides Dispatchers.Unconfined,
+        LocalFilterDispatcher provides Dispatchers.Unconfined,
+        content = content,
+    )
 }
 
 fun ComposeContentTestRule.capture(

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.yanlisdefteri.app.ui.Loaded
 import com.yanlisdefteri.app.ui.RetryableFlow
 import com.yanlisdefteri.app.ui.reportFailure
+import com.yanlisdefteri.app.ui.todayFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,7 +27,7 @@ sealed interface TeacherUiState {
     data class Ready(
         val questions: List<NotebookQuestion>,
         val today: LocalDate,
-        val undoId: Long? = null,
+        val undoId: String? = null,
         val writeFailed: Boolean = false,
     ) : TeacherUiState
 }
@@ -38,10 +39,14 @@ class TeacherListViewModel(
 ) : ViewModel() {
     private val questions = RetryableFlow(source.questions)
     private val writeFailed = MutableStateFlow(false)
-    private val today = LocalDate.now(clock)
 
     val state: StateFlow<TeacherUiState> =
-        combine(questions.flow, handle.getStateFlow<Long?>(UNDO_KEY, null), writeFailed) { loaded, undoId, failed ->
+        combine(
+            questions.flow,
+            handle.getStateFlow<String?>(UNDO_KEY, null),
+            writeFailed,
+            todayFlow(clock),
+        ) { loaded, undoId, failed, today ->
             when (loaded) {
                 Loaded.Pending -> {
                     TeacherUiState.Loading
@@ -52,16 +57,16 @@ class TeacherListViewModel(
                 }
 
                 is Loaded.Value -> {
-                    val waiting = loaded.value.filter { it.askTeacher }.newestFirst()
+                    val waiting = loaded.value.filter { it.askTeacher }
                     TeacherUiState.Ready(waiting, today, undoId, failed)
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), TeacherUiState.Loading)
 
-    fun markAsked(id: Long) = write(id, ask = false) { handle[UNDO_KEY] = id }
+    fun markAsked(id: String) = write(id, ask = false) { handle[UNDO_KEY] = id }
 
     fun undo() {
-        val id = handle.get<Long?>(UNDO_KEY) ?: return
+        val id = handle.get<String?>(UNDO_KEY) ?: return
         write(id, ask = true) { handle[UNDO_KEY] = null }
     }
 
@@ -77,7 +82,7 @@ class TeacherListViewModel(
 
     @Suppress("TooGenericExceptionCaught")
     private fun write(
-        id: Long,
+        id: String,
         ask: Boolean,
         onSuccess: () -> Unit,
     ) {

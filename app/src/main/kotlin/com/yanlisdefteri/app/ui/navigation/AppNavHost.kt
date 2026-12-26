@@ -17,12 +17,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.yanlisdefteri.app.ui.home.HomeSource
 import com.yanlisdefteri.app.ui.home.homeGraph
+import com.yanlisdefteri.app.ui.notebook.NotebookSource
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import java.time.Clock
 
-/** `destinations` ana ekran dışındaki ekranların kayıtlarını ekler. */
+/** `destinations` ana ekran ve defter dışındaki ekranların kayıtlarını ekler. */
 @Composable
 fun AppNavHost(
     homeSource: HomeSource,
+    notebookSource: NotebookSource,
+    clock: Clock,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     destinations: NavGraphBuilder.(NavHostController) -> Unit = {},
@@ -36,6 +40,13 @@ fun AppNavHost(
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
             homeGraph(navController, homeSource)
+            notebookGraph(
+                navController = navController,
+                source = notebookSource,
+                onOpenQuestion = { navController.openScreen(QuestionInfoRoute(it)) },
+                onMakeA4 = { navController.openScreen(A4Route(it)) },
+                clock = clock,
+            )
             destinations(navController)
         }
         AppBottomBar(navController)

@@ -14,10 +14,11 @@ import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.AppTextField
+import com.yanlisdefteri.core.curriculum.Topic
 
 @Composable
 fun BulkTopicSheet(
-    topics: List<NotebookTopic>,
+    topics: List<Topic>,
     selectedId: String?,
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit,

@@ -2,8 +2,10 @@ package com.yanlisdefteri.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertFalse
@@ -12,15 +14,29 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+private const val WAIT_MS = 5_000L
+
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
+    private fun waitFor(text: String) =
+        compose.waitUntil(WAIT_MS) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
     @Test
     fun launchOpensWelcomeHomeWithBottomBar() {
+        waitFor("İlk yanlışını ekle")
         compose.onNodeWithText("İlk yanlışını ekle").assertIsDisplayed()
         compose.onNodeWithContentDescription("Soru ekle").assertIsDisplayed()
+    }
+
+    @Test
+    fun notebookTabReadsTheEmptyStoredNotebook() {
+        compose.onNodeWithText("Defter").performClick()
+
+        waitFor("Defterin boş")
+        compose.onNodeWithText("0 soru").assertIsDisplayed()
     }
 
     @Test

@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "subjects": [
+    {"id": "MATH", "units": [
+      {"id": "mat.u1", "name": "1. Ünite", "topics": [
+        {"id": "mat.carpanlar-ve-katlar", "name": "Çarpanlar ve Katlar"},
+        {"id": "mat.uslu-ifadeler", "name": "Üslü İfadeler"}
+      ]},
+      {"id": "mat.u2", "name": "2. Ünite", "topics": [
+        {"id": "mat.karekoklu-ifadeler", "name": "Kareköklü İfadeler"},
+        {"id": "mat.veri-analizi", "name": "Veri Analizi"}
+      ]},
+      {"id": "mat.u3", "name": "3. Ünite", "topics": [
+        {"id": "mat.basit-olaylarin-olma-olasiligi", "name": "Basit Olayların Olma Olasılığı"},
+        {"id": "mat.cebirsel-ifadeler-ve-ozdeslikler", "name": "Cebirsel İfadeler ve Özdeşlikler"}
+      ]},
+      {"id": "mat.u4", "name": "4. Ünite", "topics": [
+        {"id": "mat.dogrusal-denklemler", "name": "Doğrusal Denklemler"},
+        {"id": "mat.esitsizlikler", "name": "Eşitsizlikler"}
+      ]},
+      {"id": "mat.u5", "name": "5. Ünite", "topics": [
+        {"id": "mat.ucgenler", "name": "Üçgenler"},
+        {"id": "mat.eslik-ve-benzerlik", "name": "Eşlik ve Benzerlik"}
+      ]},
+      {"id": "mat.u6", "name": "6. Ünite", "topics": [
+        {"id": "mat.donusum-geometrisi", "name": "Dönüşüm Geometrisi"},
+        {"id": "mat.geometrik-cisimler", "name": "Geometrik Cisimler"}
+      ]}
+    ]},
+    {"id": "SCIENCE", "units": [
+      {"id": "fen.u1", "name": "Mevsimler ve İklim", "topics": [
+        {"id": "fen.mevsimlerin-olusumu", "name": "Mevsimlerin Oluşumu"},
+        {"id": "fen.iklim-ve-hava-hareketleri", "name": "İklim ve Hava Hareketleri"}
+      ]},
+      {"id": "fen.u2", "name": "DNA ve Genetik Kod", "topics": [
+        {"id": "fen.dna-ve-genetik-kod", "name": "DNA ve Genetik Kod"},
+        {"id": "fen.kalitim", "name": "Kalıtım"},
+        {"id": "fen.mutasyon-ve-modifikasyon", "name": "Mutasyon ve Modifikasyon"},
+        {"id": "fen.adaptasyon", "name": "Adaptasyon"},
+        {"id": "fen.biyoteknoloji", "name": "Biyoteknoloji"}
+      ]},
+      {"id": "fen.u3", "name": "Basınç", "topics": [
+        {"id": "fen.basinc", "name": "Basınç"}
+      ]},
+      {"id": "fen.u4", "name": "Madde ve Endüstri", "topics": [
+        {"id": "fen.periyodik-sistem", "name": "Periyodik Sistem"},
+        {"id": "fen.fiziksel-ve-kimyasal-degisimler", "name": "Fiziksel ve Kimyasal Değişimler"},
+        {"id": "fen.kimyasal-tepkimeler", "name": "Kimyasal Tepkimeler"},
+        {"id": "fen.asitler-ve-bazlar", "name": "Asitler ve Bazlar"},
+        {"id": "fen.maddenin-isi-ile-etkilesimi", "name": "Maddenin Isı ile Etkileşimi"},
+        {"id": "fen.turkiyede-kimya-endustrisi", "name": "Türkiye’de Kimya Endüstrisi"}
+      ]},
+      {"id": "fen.u5", "name": "Basit Makineler", "topics": [
+        {"id": "fen.basit-makineler", "name": "Basit Makineler"}
+      ]},
+      {"id": "fen.u6", "name": "Enerji Dönüşümleri ve Çevre Bilimi", "topics": [
+        {"id": "fen.besin-zinciri-ve-enerji-akisi", "name": "Besin Zinciri ve Enerji Akışı"},
+        {"id": "fen.enerji-donusumleri", "name": "Enerji Dönüşümleri"},
+        {"id": "fen.madde-donguleri-ve-cevre-sorunlari", "name": "Madde Döngüleri ve Çevre Sorunları"},
+        {"id": "fen.surdurulebilir-kalkinma", "name": "Sürdürülebilir Kalkınma"}
+      ]},
+      {"id": "fen.u7", "name": "Elektrik Yükleri ve Elektrik Enerjisi", "topics": [
+        {"id": "fen.elektrik-yukleri-ve-elektriklenme", "name": "Elektrik Yükleri ve Elektriklenme"},
+        {"id": "fen.elektrik-yuklu-cisimler", "name": "Elektrik Yüklü Cisimler"},
+        {"id": "fen.elektrik-enerjisinin-donusumu", "name": "Elektrik Enerjisinin Dönüşümü"}
+      ]}
+    ]},
+    {"id": "TURKISH", "units": [
+      {"id": "tur.u1", "name": "Sözcük ve cümle", "topics": [
+        {"id": "tur.baglamdan-anlam", "name": "Bağlamdan anlam"},
+        {"id": "tur.deyim-ve-atasozu", "name": "Deyim ve atasözü"},
+        {"id": "tur.soz-sanatlari", "name": "Söz sanatları"},
+        {"id": "tur.gecis-ve-baglanti-ifadeleri", "name": "Geçiş ve bağlantı ifadeleri"}
+      ]},
+      {"id": "tur.u2", "name": "Paragraf", "topics": [
+        {"id": "tur.konu", "name": "Konu"},
+        {"id": "tur.ana-fikir-ve-ana-duygu", "name": "Ana fikir ve ana duygu"},
+        {"id": "tur.yardimci-fikir", "name": "Yardımcı fikir"},
+        {"id": "tur.baslik", "name": "Başlık"},
+        {"id": "tur.cikarim", "name": "Çıkarım"},
+        {"id": "tur.hikaye-unsurlari", "name": "Hikâye unsurları"}
+      ]},
+      {"id": "tur.u3", "name": "Metin bilgisi", "topics": [
+        {"id": "tur.metin-turleri", "name": "Metin türleri"},
+        {"id": "tur.anlatim-bicimleri", "name": "Anlatım biçimleri"},
+        {"id": "tur.dusunceyi-gelistirme-yollari", "name": "Düşünceyi geliştirme yolları"}
+      ]},
+      {"id": "tur.u4", "name": "Görsel ve tablo", "topics": [
+        {"id": "tur.grafik-tablo-ve-gorsel-yorumlama", "name": "Grafik, tablo ve görsel yorumlama"}
+      ]},
+      {"id": "tur.u5", "name": "Dil bilgisi", "topics": [
+        {"id": "tur.fiilimsi", "name": "Fiilimsi"},
+        {"id": "tur.cumlenin-ogeleri", "name": "Cümlenin ögeleri"},
+        {"id": "tur.cumle-turleri", "name": "Cümle türleri"},
+        {"id": "tur.fiilde-cati", "name": "Fiilde çatı"},
+        {"id": "tur.anlatim-bozuklugu", "name": "Anlatım bozukluğu"}
+      ]},
+      {"id": "tur.u6", "name": "Yazım", "topics": [
+        {"id": "tur.yazim-kurallari", "name": "Yazım kuralları"},
+        {"id": "tur.noktalama-isaretleri", "name": "Noktalama işaretleri"}
+      ]}
+    ]},
+    {"id": "HISTORY", "units": [
+      {"id": "ink.u1", "name": "Bir Kahraman Doğuyor", "topics": [
+        {"id": "ink.20-yuzyil-basinda-osmanli-devleti", "name": "20. yüzyıl başında Osmanlı Devleti"},
+        {"id": "ink.mustafa-kemalin-cocukluk-ve-ogrenim-hayati", "name": "Mustafa Kemal’in çocukluk ve öğrenim hayatı"},
+        {"id": "ink.mustafa-kemalin-fikir-hayati", "name": "Mustafa Kemal’in fikir hayatı"},
+        {"id": "ink.mustafa-kemalin-askerlik-hayati", "name": "Mustafa Kemal’in askerlik hayatı"}
+      ]},
+      {"id": "ink.u2", "name": "Millî Uyanış: Bağımsızlık Yolunda Atılan Adımlar", "topics": [
+        {"id": "ink.birinci-dunya-savasinin-sebepleri", "name": "Birinci Dünya Savaşı’nın sebepleri"},
+        {"id": "ink.birinci-dunya-savasinda-osmanli-devleti", "name": "Birinci Dünya Savaşı’nda Osmanlı Devleti"},
+        {"id": "ink.mondros-ateskes-antlasmasi", "name": "Mondros Ateşkes Antlaşması"},
+        {"id": "ink.kuva-yi-milliye", "name": "Kuvâ-yı Millîye"},
+        {"id": "ink.milli-mucadeleye-hazirlik", "name": "Millî Mücadele’ye hazırlık"},
+        {"id": "ink.misakimilli-ve-buyuk-millet-meclisi", "name": "Misakımillî ve Büyük Millet Meclisi"},
+        {"id": "ink.buyuk-millet-meclisine-karsi-ayaklanmalar", "name": "Büyük Millet Meclisine karşı ayaklanmalar"},
+        {"id": "ink.sevr-antlasmasi", "name": "Sevr Antlaşması"}
+      ]},
+      {"id": "ink.u3", "name": "Millî Bir Destan: Ya İstiklal Ya Ölüm!", "topics": [
+        {"id": "ink.dogu-ve-guney-cepheleri", "name": "Doğu ve Güney Cepheleri"},
+        {"id": "ink.bati-cephesi", "name": "Batı Cephesi"},
+        {"id": "ink.maarif-kongresi", "name": "Maarif Kongresi"},
+        {"id": "ink.tekalif-i-milliye-emirleri", "name": "Tekalif-i Millîye Emirleri"},
+        {"id": "ink.sakarya-meydan-savasi-ve-buyuk-taarruz", "name": "Sakarya Meydan Savaşı ve Büyük Taarruz"},
+        {"id": "ink.lozan-antlasmasi", "name": "Lozan Antlaşması"},
+        {"id": "ink.milli-mucadelenin-sanat-ve-edebiyata-yansimalari", "name": "Millî Mücadele’nin sanat ve edebiyata yansımaları"}
+      ]},
+      {"id": "ink.u4", "name": "Atatürkçülük ve Çağdaşlaşan Türkiye", "topics": [
+        {"id": "ink.ataturk-ilkeleri", "name": "Atatürk ilkeleri"},
+        {"id": "ink.siyasi-alanda-gelismeler", "name": "Siyasi alanda gelişmeler"},
+        {"id": "ink.hukuk-alaninda-gelismeler", "name": "Hukuk alanında gelişmeler"},
+        {"id": "ink.egitim-ve-kultur-alaninda-inkilaplar", "name": "Eğitim ve kültür alanında inkılaplar"},
+        {"id": "ink.toplumsal-alanda-inkilaplar", "name": "Toplumsal alanda inkılaplar"},
+        {"id": "ink.ekonomi-alaninda-gelismeler", "name": "Ekonomi alanında gelişmeler"},
+        {"id": "ink.saglik-alaninda-calismalar", "name": "Sağlık alanında çalışmalar"},
+        {"id": "ink.cumhuriyetin-kazanimlari-ve-ataturkun-hedefleri", "name": "Cumhuriyet’in kazanımları ve Atatürk’ün hedefleri"},
+        {"id": "ink.ataturk-ilke-ve-inkilaplarinin-esaslari", "name": "Atatürk ilke ve inkılaplarının esasları"}
+      ]},
+      {"id": "ink.u5", "name": "Demokratikleşme Çabaları", "topics": [
+        {"id": "ink.demokratiklesme-yolunda-atilan-adimlar", "name": "Demokratikleşme yolunda atılan adımlar"},
+        {"id": "ink.mustafa-kemale-suikast-girisimi", "name": "Mustafa Kemal’e suikast girişimi"},
+        {"id": "ink.cumhuriyete-yonelik-tehditler", "name": "Cumhuriyete yönelik tehditler"}
+      ]},
+      {"id": "ink.u6", "name": "Atatürk Dönemi Türk Dış Politikası", "topics": [
+        {"id": "ink.dis-politikanin-temel-ilkeleri", "name": "Dış politikanın temel ilkeleri"},
+        {"id": "ink.dis-politikada-gelismeler", "name": "Dış politikada gelişmeler"},
+        {"id": "ink.hatayin-ana-vatana-katilmasi", "name": "Hatay’ın ana vatana katılması"}
+      ]},
+      {"id": "ink.u7", "name": "Atatürk’ün Ölümü ve Sonrası", "topics": [
+        {"id": "ink.ataturkun-olumu-ve-yankilari", "name": "Atatürk’ün ölümü ve yankıları"},
+        {"id": "ink.ataturkun-eserleri", "name": "Atatürk’ün eserleri"},
+        {"id": "ink.ikinci-dunya-savasi-oncesi-ve-denge-siyaseti", "name": "İkinci Dünya Savaşı öncesi ve denge siyaseti"},
+        {"id": "ink.ikinci-dunya-savasinin-turkiyeye-etkileri", "name": "İkinci Dünya Savaşı’nın Türkiye’ye etkileri"},
+        {"id": "ink.cok-partili-hayata-gecis", "name": "Çok partili hayata geçiş"}
+      ]}
+    ]},
+    {"id": "RELIGION", "units": [
+      {"id": "din.u1", "name": "Kader İnancı", "topics": [
+        {"id": "din.kader-ve-kaza-inanci", "name": "Kader ve Kaza İnancı"},
+        {"id": "din.insanin-iradesi-ve-kader", "name": "İnsanın İradesi ve Kader"},
+        {"id": "din.kaderle-ilgili-kavramlar", "name": "Kaderle İlgili Kavramlar"},
+        {"id": "din.hz-musa", "name": "Hz. Musa"},
+        {"id": "din.ayet-el-kursi", "name": "Ayet el-Kürsi"}
+      ]},
+      {"id": "din.u2", "name": "Zekât ve Sadaka", "topics": [
+        {"id": "din.paylasma-ve-yardimlasma", "name": "Paylaşma ve Yardımlaşma"},
+        {"id": "din.zekat-ve-sadaka-ibadeti", "name": "Zekât ve Sadaka İbadeti"},
+        {"id": "din.bireysel-ve-toplumsal-faydalari", "name": "Bireysel ve Toplumsal Faydaları"},
+        {"id": "din.hz-suayb", "name": "Hz. Şuayb"},
+        {"id": "din.maun-suresi", "name": "Maûn Suresi"}
+      ]},
+      {"id": "din.u3", "name": "Din ve Hayat", "topics": [
+        {"id": "din.din-birey-ve-toplum", "name": "Din, Birey ve Toplum"},
+        {"id": "din.dinin-temel-gayesi", "name": "Dinin Temel Gayesi"},
+        {"id": "din.hz-yusuf", "name": "Hz. Yusuf"},
+        {"id": "din.asr-suresi", "name": "Asr Suresi"}
+      ]},
+      {"id": "din.u4", "name": "Hz. Muhammed’in Örnekliği", "topics": [
+        {"id": "din.dogrulugu-ve-guvenilirligi", "name": "Doğruluğu ve Güvenilirliği"},
+        {"id": "din.merhameti-ve-affediciligi", "name": "Merhameti ve Affediciliği"},
+        {"id": "din.istisareye-onem-vermesi", "name": "İstişareye Önem Vermesi"},
+        {"id": "din.cesaret-ve-kararliligi", "name": "Cesaret ve Kararlılığı"},
+        {"id": "din.hakki-gozetmesi", "name": "Hakkı Gözetmesi"},
+        {"id": "din.insanlara-deger-vermesi", "name": "İnsanlara Değer Vermesi"},
+        {"id": "din.kureys-suresi", "name": "Kureyş Suresi"}
+      ]},
+      {"id": "din.u5", "name": "Kur’an-ı Kerim ve Özellikleri", "topics": [
+        {"id": "din.islam-dininin-temel-kaynaklari", "name": "İslam Dininin Temel Kaynakları"},
+        {"id": "din.ana-konulari", "name": "Ana Konuları"},
+        {"id": "din.temel-ozellikleri", "name": "Temel Özellikleri"},
+        {"id": "din.hz-nuh", "name": "Hz. Nuh"}
+      ]}
+    ]},
+    {"id": "ENGLISH", "units": [
+      {"id": "ing.u1", "name": "Friendship", "topics": [
+        {"id": "ing.friendship", "name": "Friendship"}
+      ]},
+      {"id": "ing.u2", "name": "Teen Life", "topics": [
+        {"id": "ing.teen-life", "name": "Teen Life"}
+      ]},
+      {"id": "ing.u3", "name": "In the Kitchen", "topics": [
+        {"id": "ing.in-the-kitchen", "name": "In the Kitchen"}
+      ]},
+      {"id": "ing.u4", "name": "On the Phone", "topics": [
+        {"id": "ing.on-the-phone", "name": "On the Phone"}
+      ]},
+      {"id": "ing.u5", "name": "The Internet", "topics": [
+        {"id": "ing.the-internet", "name": "The Internet"}
+      ]},
+      {"id": "ing.u6", "name": "Adventures", "topics": [
+        {"id": "ing.adventures", "name": "Adventures"}
+      ]},
+      {"id": "ing.u7", "name": "Tourism", "topics": [
+        {"id": "ing.tourism", "name": "Tourism"}
+      ]},
+      {"id": "ing.u8", "name": "Chores", "topics": [
+        {"id": "ing.chores", "name": "Chores"}
+      ]},
+      {"id": "ing.u9", "name": "Science", "topics": [
+        {"id": "ing.science", "name": "Science"}
+      ]},
+      {"id": "ing.u10", "name": "Natural Forces", "topics": [
+        {"id": "ing.natural-forces", "name": "Natural Forces"}
+      ]}
+    ]}
+  ]
+}
