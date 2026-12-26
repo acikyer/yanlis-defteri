@@ -18,9 +18,11 @@ fun NavGraphBuilder.paperGraph(
     onPrint: (PaperPdf) -> Unit,
 ) {
     composable<A4Route> { entry ->
+        val route = entry.toRoute<A4Route>()
         A4Destination(
             dependencies = dependencies,
-            routeIds = entry.toRoute<A4Route>().questionIds,
+            routeIds = route.questionIds,
+            arrivalId = route.arrivalId,
             onAddQuestions = onAddQuestions,
             onOpenSettings = { navController.navigate(PaperSettingsRoute) { launchSingleTop = true } },
             onOpenPreview = { navController.navigate(PaperPreviewRoute()) { launchSingleTop = true } },

@@ -124,6 +124,21 @@ class PreviewViewModelTest {
         }
 
     @Test
+    fun unreadableSettingsFailThePreviewAndRetryRecovers() =
+        runTest {
+            val fixture = PaperFixture()
+            val store = BrokenSettingsStore(fixture.store)
+            val model = PreviewViewModel(fixture.dependencies.copy(settingsStore = store), emptyList())
+            assertEquals(PreviewContent.Failed(), model.state.value.content)
+
+            store.failing = false
+            model.retry()
+
+            assertTrue(model.state.value.content is PreviewContent.Ready)
+            assertEquals(1, fixture.maker.requests.size)
+        }
+
+    @Test
     fun fixedIdsIgnoreTheDraft() =
         runTest {
             val fixture = PaperFixture(queued = listOf("1"))
@@ -145,8 +160,8 @@ class PreviewViewModelTest {
         runTest {
             val model = model(PaperFixture())
 
-            model.permissionDenied(blocked = false)
-            assertEquals(PreviewMessage.PermissionDenied(blocked = false), model.state.value.message)
+            model.permissionDenied(SaveKind.PDF, blocked = false)
+            assertEquals(PreviewMessage.PermissionDenied(SaveKind.PDF, blocked = false), model.state.value.message)
             model.shareFailed()
             assertEquals(PreviewMessage.ShareFailed, model.state.value.message)
         }

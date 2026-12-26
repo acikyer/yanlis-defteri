@@ -24,7 +24,8 @@ class A4ViewModelTest {
         fixture: PaperFixture,
         ids: List<String> = emptyList(),
         saved: SavedStateHandle = SavedStateHandle(),
-    ) = A4ViewModel(fixture.dependencies, ids, saved)
+        arrival: String = "ilk",
+    ) = A4ViewModel(fixture.dependencies, saved).apply { receive(arrival, ids) }
 
     @Test
     fun routeIdsAreAddedOnceEvenAfterRecreation() =
@@ -37,6 +38,35 @@ class A4ViewModelTest {
             model(fixture, listOf("1", "2"), saved)
 
             assertEquals(listOf("1"), fixture.queuedIds())
+        }
+
+    @Test
+    fun aNewArrivalOnTheOpenScreenAddsItsIdsOnce() =
+        runTest {
+            val fixture = PaperFixture(queued = listOf("1"))
+            val model = model(fixture, listOf("2"))
+
+            model.receive("ikinci", listOf("3"))
+            assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
+            model.remove("3")
+            model.receive("ikinci", listOf("3"))
+            assertEquals(listOf("1", "2"), fixture.queuedIds())
+            model.receive("üçüncü", listOf("3"))
+            assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
+        }
+
+    @Test
+    fun unreadableSettingsAreSaidAndCanBeRetried() =
+        runTest {
+            val fixture = PaperFixture()
+            val store = BrokenSettingsStore(fixture.store)
+            val model = A4ViewModel(fixture.dependencies.copy(settingsStore = store), SavedStateHandle())
+            assertTrue(model.state.value.settingsUnreadable)
+
+            store.failing = false
+            model.refresh()
+
+            assertFalse(model.state.value.settingsUnreadable)
         }
 
     @Test

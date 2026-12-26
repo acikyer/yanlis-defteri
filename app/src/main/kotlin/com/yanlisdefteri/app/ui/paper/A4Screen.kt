@@ -79,7 +79,7 @@ fun A4Screen(
                 text = stringResource(R.string.paper_preview_action),
                 onClick = actions.onPreview,
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.loading && state.items.isNotEmpty(),
+                enabled = !state.loading && !state.settingsUnreadable && state.items.isNotEmpty(),
             )
         }
     }
@@ -124,8 +124,11 @@ private fun OrderContent(
     }
     when {
         state.loadFailed -> {
-            Notice(stringResource(R.string.paper_load_failed), Modifier.padding(vertical = 8.dp), error = true)
-            AppButton(stringResource(R.string.paper_retry), actions.onRetry, Modifier.fillMaxWidth(), ButtonKind.TONAL)
+            ReadFailure(stringResource(R.string.paper_load_failed), actions.onRetry)
+        }
+
+        state.settingsUnreadable -> {
+            ReadFailure(stringResource(R.string.paper_settings_unreadable), actions.onRetry)
         }
 
         state.loading -> {

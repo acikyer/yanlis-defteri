@@ -31,6 +31,7 @@ data class PaperSettingsState(
     val saving: Boolean = false,
     val saveFailed: Boolean = false,
     val saved: Boolean = false,
+    val loadFailed: Boolean = false,
 )
 
 class PaperSettingsViewModel(
@@ -45,8 +46,18 @@ class PaperSettingsViewModel(
     val state: StateFlow<PaperSettingsState> = mutable.asStateFlow()
 
     init {
+        load()
+    }
+
+    /** Açılışta ve okuma hatasında yeniden denemede çağrılır. */
+    fun load() {
+        mutable.update { it.copy(loadFailed = false) }
         viewModelScope.launch {
-            val current = store.settings.first()
+            val current = attempt("Ayarlar okunamadı") { store.settings.first() }
+            if (current == null) {
+                mutable.update { it.copy(loadFailed = true) }
+                return@launch
+            }
             val draft = handle.draftSettings(current)
             unsavedLogo = draft.logo?.takeIf { it != current.logo }
             mutable.update { it.copy(settings = draft, title = handle.draftTitle(current)) }
@@ -69,6 +80,8 @@ class PaperSettingsViewModel(
         mutable.update { it.copy(importingLogo = true, logoFailed = false) }
         importJob =
             viewModelScope.launch {
+                // Süreç ölümünden sonra seçici sonucu ayarlar okunmadan gelebilir.
+                state.first { it.settings != null }
                 val file = attempt("Logo alınamadı") { store.importLogo(source) }
                 if (file != null) replaceUnsavedLogo(file)
                 mutable.update { it.copy(importingLogo = false, logoFailed = file == null) }

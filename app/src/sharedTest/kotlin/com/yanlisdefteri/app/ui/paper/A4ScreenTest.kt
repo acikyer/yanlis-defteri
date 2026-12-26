@@ -58,6 +58,7 @@ class A4ScreenTest {
                 A4Destination(
                     dependencies = fixture.dependencies,
                     routeIds = emptyList(),
+                    arrivalId = "test",
                     onAddQuestions = { opened += "add" },
                     onOpenSettings = { opened += "settings" },
                     onOpenPreview = { opened += "preview" },
@@ -91,6 +92,32 @@ class A4ScreenTest {
         compose.onNode(isHeading() and hasText("A4 hazırla")).assertIsDisplayed()
         compose.onNodeWithText("3 soru seçili").assertIsDisplayed()
         listOf("1", "2", "3", "Olasılık", "Üçgenler", "Özdeşlikler").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText("Önizle").assertIsEnabled()
+    }
+
+    @Test
+    fun unreadableSettingsOfferRetryAndBlockPreview() {
+        val fixture = PaperFixture()
+        val store = BrokenSettingsStore(fixture.store)
+        compose.captureScreen("a4-settings-failed-large-font") {
+            LargeFont {
+                A4Destination(
+                    dependencies = fixture.dependencies.copy(settingsStore = store),
+                    routeIds = emptyList(),
+                    arrivalId = "test",
+                    onAddQuestions = {},
+                    onOpenSettings = {},
+                    onOpenPreview = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Ayarlar okunamadı.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Önizle").assertIsNotEnabled()
+
+        store.failing = false
+        compose.onNodeWithText("Yeniden dene").performScrollTo().performClick()
+
+        compose.onNodeWithText("Ayarlar okunamadı.").assertDoesNotExist()
         compose.onNodeWithText("Önizle").assertIsEnabled()
     }
 

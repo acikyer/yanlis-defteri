@@ -58,16 +58,12 @@ internal fun PreviewPanel(
         if (ready != null && ready.lowQualityCount > 0) {
             Notice(stringResource(R.string.paper_low_quality, ready.lowQualityCount), error = true)
         }
+        if (ready != null && ready.pdf.shrunkCount > 0) {
+            Notice(stringResource(R.string.paper_shrunk, ready.pdf.shrunkCount))
+        }
         if (state.saving) Notice(stringResource(R.string.paper_saving))
         state.message?.let { Message(it) }
-        if ((state.message as? PreviewMessage.PermissionDenied)?.blocked == true) {
-            AppButton(
-                text = stringResource(R.string.paper_open_app_settings),
-                onClick = actions.onOpenSettings,
-                modifier = Modifier.fillMaxWidth(),
-                kind = ButtonKind.OUTLINED,
-            )
-        }
+        (state.message as? PreviewMessage.PermissionDenied)?.let { PermissionAction(it, actions) }
         AppButton(
             text = stringResource(R.string.paper_send_whatsapp),
             onClick = actions.onWhatsApp,
@@ -85,6 +81,19 @@ internal fun PreviewPanel(
             SmallAction(R.string.paper_save_images, AppIcons.Picture, enabled, button) { actions.onSave(SaveKind.IMAGES) }
         }
     }
+}
+
+@Composable
+private fun PermissionAction(
+    denial: PreviewMessage.PermissionDenied,
+    actions: PreviewActions,
+) {
+    AppButton(
+        text = stringResource(if (denial.blocked) R.string.paper_open_app_settings else R.string.paper_allow),
+        onClick = { if (denial.blocked) actions.onOpenSettings() else actions.onSave(denial.kind) },
+        modifier = Modifier.fillMaxWidth(),
+        kind = ButtonKind.OUTLINED,
+    )
 }
 
 @Composable

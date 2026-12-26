@@ -21,6 +21,7 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.paper.PaperPdf
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeRenderer
 import com.yanlisdefteri.app.testing.LargeFont
 import com.yanlisdefteri.app.testing.PaperFixture
@@ -39,6 +40,9 @@ class PreviewPermissionTest {
 
     private val application: Application = ApplicationProvider.getApplicationContext()
     private var canAskAgain = false
+    private var granted = false
+    private var requests = 0
+    private lateinit var fixture: PaperFixture
 
     private val registry =
         object : ActivityResultRegistryOwner {
@@ -52,13 +56,14 @@ class PreviewPermissionTest {
                     ) {
                         shadowOf(application.packageManager)
                             .setShouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE, canAskAgain)
-                        dispatchResult(requestCode, false)
+                        requests++
+                        dispatchResult(requestCode, granted)
                     }
                 }
         }
 
     private fun show() {
-        val fixture = PaperFixture()
+        fixture = PaperFixture()
         fixture.needsPermission = true
         compose.captureScreen("preview-permission") {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry) {
@@ -85,6 +90,54 @@ class PreviewPermissionTest {
     }
 
     @Test
+    @Covers("ONI-09")
+    fun permanentDenialOpensSettingsNotAnotherRequest() {
+        show()
+        compose.onNodeWithText("PDF").performClick()
+
+        compose.onNodeWithText("İzin ver").assertDoesNotExist()
+        compose.onNodeWithText("Ayarları aç").performScrollTo().performClick()
+
+        assertEquals(1, requests)
+    }
+
+    @Test
+    @Covers("ONI-08")
+    fun firstDenialAsksAgainForTheSameKindOfSave() {
+        canAskAgain = true
+        show()
+        compose.onNodeWithText("Görsel").performClick()
+        granted = true
+
+        compose
+            .onNodeWithText("İzin ver")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+
+        assertEquals(2, requests)
+        assertEquals(1, fixture.exporter.savedImages.size)
+        assertEquals(0, fixture.exporter.savedPdfs.size)
+    }
+
+    @Test
+    fun firstDenialAtLargeFontShowsTheAllowButton() {
+        val message = PreviewMessage.PermissionDenied(SaveKind.PDF, blocked = false)
+        val ready = PreviewContent.Ready(PaperPdf(File("sayfa.pdf"), "Matematik.pdf", 1, 1L, shrunkCount = 2), 1, 1)
+        compose.captureScreen("preview-allow-large-font") {
+            LargeFont {
+                PreviewScreen(
+                    PreviewState(ready, message = message),
+                    FakeRenderer(),
+                    PreviewActions({}, {}, {}, {}, {}, {}, {}),
+                )
+            }
+        }
+
+        compose.onNodeWithText("İzin ver").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun firstDenialDoesNotOfferSettings() {
         canAskAgain = true
         show()
@@ -102,7 +155,7 @@ class PreviewPermissionTest {
         val actions = PreviewActions({}, {}, {}, {}, {}, {}, {})
         compose.captureScreen("preview-permission-blocked-large-font") {
             LargeFont {
-                val message = PreviewMessage.PermissionDenied(blocked = true).takeIf { content == ready }
+                val message = PreviewMessage.PermissionDenied(SaveKind.PDF, blocked = true).takeIf { content == ready }
                 PreviewScreen(PreviewState(content, message = message), FakeRenderer(), actions)
             }
         }

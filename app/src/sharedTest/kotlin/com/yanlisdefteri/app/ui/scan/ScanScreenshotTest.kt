@@ -26,6 +26,9 @@ class ScanScreenshotTest {
     fun found() {
         val question = sampleQuestion()
         capture("scan-found") { TestScanScreen(ScanState.Found(question)) }
+
+        listOf("Olasılık", "Matematik soru bankası, 25 Aralık", "Çözüldü", "Çözülemedi")
+            .forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
 
     @Test
@@ -40,7 +43,12 @@ class ScanScreenshotTest {
     }
 
     @Test
-    fun foreignCode() = capture("scan-foreign") { TestScanScreen(ScanState.Searching(ScanNotice.FOREIGN_CODE)) }
+    fun foreignCode() {
+        capture("scan-foreign") { TestScanScreen(ScanState.Searching(ScanNotice.FOREIGN_CODE)) }
+
+        compose.onNodeWithText("Bu karekod bu uygulamaya ait değil").assertIsDisplayed()
+        compose.onNodeWithText("Karekod oku").assertIsDisplayed()
+    }
 
     @Test
     fun permissionDeniedWithLargeFont() =

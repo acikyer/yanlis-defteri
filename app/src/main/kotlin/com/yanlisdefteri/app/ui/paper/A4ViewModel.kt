@@ -12,19 +12,20 @@ import com.yanlisdefteri.app.paper.PaperQuestion
 import com.yanlisdefteri.app.paper.PaperSettings
 import com.yanlisdefteri.core.sheet.QuestionSize
 import com.yanlisdefteri.core.sheet.SheetLayout
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-private const val ROUTE_IDS_ADDED = "routeIdsAdded"
+private const val LAST_ARRIVAL = "lastArrival"
 
 data class A4Item(
     val id: String,
@@ -42,6 +43,7 @@ data class A4State(
     val showQrCode: Boolean = true,
     val loadFailed: Boolean = false,
     val saveFailed: Boolean = false,
+    val settingsUnreadable: Boolean = false,
 )
 
 private data class Loaded(
@@ -51,8 +53,7 @@ private data class Loaded(
 
 class A4ViewModel(
     private val dependencies: PaperDependencies,
-    routeIds: List<String>,
-    savedState: SavedStateHandle,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
     private val draft = dependencies.draft
     private val store = dependencies.settingsStore
@@ -60,19 +61,28 @@ class A4ViewModel(
     private val reload = MutableStateFlow(0)
     private val settingsFailed = MutableStateFlow(false)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val settings = reload.flatMapLatest { store.settings.orNullOnFailure("Ayarlar okunamadı") }
+
     val state: StateFlow<A4State> =
-        combine(draft.entries, loaded, store.settings, settingsFailed, dependencies.draftSaveFailed, ::toState)
+        combine(draft.entries, loaded, settings, settingsFailed, dependencies.draftSaveFailed, ::toState)
             .stateIn(viewModelScope, SharingStarted.Eagerly, A4State())
 
     init {
-        if (savedState.get<Boolean>(ROUTE_IDS_ADDED) != true) {
-            draft.add(routeIds)
-            savedState[ROUTE_IDS_ADDED] = true
-        }
         viewModelScope.launch {
             val ids = draft.entries.map { entries -> entries.map { it.questionId }.toSet() }.distinctUntilChanged()
             combine(ids, reload) { current, _ -> current }.collectLatest(::load)
         }
+    }
+
+    /** Her yeni gelişin soruları bir kez eklenir; döndürme ve geri dönüş yeniden eklemez. */
+    fun receive(
+        arrivalId: String,
+        ids: List<String>,
+    ) {
+        if (savedState.get<String>(LAST_ARRIVAL) == arrivalId) return
+        draft.add(ids)
+        savedState[LAST_ARRIVAL] = arrivalId
     }
 
     /** Ekrana her dönüşte çağrılır; defterde silinen ya da değişen sorular yansır. */
@@ -120,45 +130,43 @@ class A4ViewModel(
     private fun toState(
         entries: List<PaperEntry>,
         loaded: Loaded,
-        settings: PaperSettings,
+        settings: PaperSettings?,
         settingsFailed: Boolean,
         draftFailed: Boolean,
     ): A4State =
         A4State(
             loading = !loaded.failed && entries.any { it.questionId !in loaded.questions },
             items = items(entries, loaded.questions),
-            layout = settings.layout,
-            showQrCode = settings.showQrCode,
+            layout = (settings ?: PaperSettings()).layout,
+            showQrCode = (settings ?: PaperSettings()).showQrCode,
+            settingsUnreadable = settings == null,
             loadFailed = loaded.failed,
             saveFailed = settingsFailed || draftFailed,
         )
 
-    private fun items(
-        entries: List<PaperEntry>,
-        questions: Map<String, PaperQuestion>,
-    ): List<A4Item> {
-        val known = entries.mapNotNull { entry -> questions[entry.questionId]?.let { it to entry.size } }
-        val repeated =
-            known
-                .groupingBy { it.first.title }
-                .eachCount()
-                .filterValues { it > 1 }
-                .keys
-        return known.mapIndexed { index, (question, size) ->
-            val name = question.title
-            val spoken = if (name in repeated) "$name, ${index + 1}. soru" else name
-            A4Item(question.id, name, spoken, question, size)
-        }
-    }
-
     companion object {
-        fun factory(
-            dependencies: PaperDependencies,
-            routeIds: List<String>,
-        ): ViewModelProvider.Factory =
+        fun factory(dependencies: PaperDependencies): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { A4ViewModel(dependencies, routeIds, createSavedStateHandle()) }
+                initializer { A4ViewModel(dependencies, createSavedStateHandle()) }
             }
+    }
+}
+
+private fun items(
+    entries: List<PaperEntry>,
+    questions: Map<String, PaperQuestion>,
+): List<A4Item> {
+    val known = entries.mapNotNull { entry -> questions[entry.questionId]?.let { it to entry.size } }
+    val repeated =
+        known
+            .groupingBy { it.first.title }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+    return known.mapIndexed { index, (question, size) ->
+        val name = question.title
+        val spoken = if (name in repeated) "$name, ${index + 1}. soru" else name
+        A4Item(question.id, name, spoken, question, size)
     }
 }
 

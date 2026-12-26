@@ -45,7 +45,7 @@ class QrFrameReaderTest {
         val near = PlacedCode("YD1:2", 700f, 520f, side = 105f)
 
         assertEquals(listOf("YD1:2", "YD1:1"), reader.read(frameOf(far, near)).map { it.content })
-        assertEquals(listOf("YD1:2", "YD1:1"), reader.read(frameOf(near, far)).map { it.content })
+        assertEquals(listOf("YD1:2", "YD1:1"), QrFrameReader().read(frameOf(near, far)).map { it.content })
     }
 
     @Test

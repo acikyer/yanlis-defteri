@@ -138,6 +138,7 @@ class FakeMaker : PaperPdfMaker {
     var pageCount = 3
     var sizeBytes = 912_000L
     var softQuestionIds = emptySet<String>()
+    var shrunkCount = 0
 
     /** İstek sırasına göre; kapı açılana kadar üretim bitmez. */
     val gates = mutableMapOf<Int, CompletableDeferred<Unit>>()
@@ -149,7 +150,7 @@ class FakeMaker : PaperPdfMaker {
         error?.let { throw it }
         if (failing) throw IOException("üretilemedi")
         val name = "${request.title} 25.12.2026.pdf"
-        return PaperPdf(File("sayfa-$number.pdf"), name, pageCount, sizeBytes, softQuestionIds)
+        return PaperPdf(File("sayfa-$number.pdf"), name, pageCount, sizeBytes, softQuestionIds, shrunkCount)
     }
 }
 

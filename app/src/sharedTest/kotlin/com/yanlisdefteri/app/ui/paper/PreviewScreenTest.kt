@@ -297,6 +297,7 @@ class PreviewScreenTest {
     }
 
     @Test
+    @Covers("ONI-07")
     fun makingFailureCanBeRetried() {
         val fixture = PaperFixture()
         fixture.maker.failing = true
@@ -352,6 +353,24 @@ class PreviewScreenTest {
         show(PaperFixture(questions = questions), "preview-low-quality")
 
         button("2 soru baskıda yumuşak çıkabilir").assertIsDisplayed()
+    }
+
+    @Test
+    fun shrunkQuestionsAreCountedInASecondNotice() {
+        val questions = FakeQuestions(listOf(question("1", "Olasılık", lowQuality = true)))
+        val fixture = PaperFixture(questions = questions)
+        fixture.maker.shrunkCount = 2
+        show(fixture, "preview-shrunk")
+
+        button("1 soru baskıda yumuşak çıkabilir").assertIsDisplayed()
+        button("2 soru sayfaya sığması için küçültüldü").assertIsDisplayed()
+    }
+
+    @Test
+    fun noShrinkNoNotice() {
+        show(PaperFixture())
+
+        compose.onNodeWithText("küçültüldü", substring = true).assertDoesNotExist()
     }
 
     @Test

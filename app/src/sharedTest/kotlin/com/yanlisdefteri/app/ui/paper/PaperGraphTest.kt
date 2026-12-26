@@ -1,7 +1,9 @@
 package com.yanlisdefteri.app.ui.paper
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -28,12 +30,15 @@ class PaperGraphTest {
     private lateinit var navigation: NavHostController
 
     private fun show(fixture: PaperFixture) {
-        compose.setContent {
-            YanlisDefteriTheme {
-                navigation = rememberNavController()
-                NavHost(navigation, startDestination = A4Route(listOf("2", "3", "2"))) {
-                    paperGraph(navigation, fixture.dependencies, onAddQuestions = {}, onPrint = {})
-                }
+        compose.setContent { Graph(fixture) }
+    }
+
+    @Composable
+    private fun Graph(fixture: PaperFixture) {
+        YanlisDefteriTheme {
+            navigation = rememberNavController()
+            NavHost(navigation, startDestination = A4Route(listOf("2", "3", "2"))) {
+                paperGraph(navigation, fixture.dependencies, onAddQuestions = {}, onPrint = {})
             }
         }
     }
@@ -58,6 +63,39 @@ class PaperGraphTest {
 
         compose.onNodeWithText("2 soru seçili").assertIsDisplayed()
         assertEquals(listOf("1", "3"), fixture.queuedIds())
+    }
+
+    @Test
+    @Covers("KAG-05")
+    fun idsArrivingOnTheOpenScreenAreAddedOnceAndNotAfterReturning() {
+        val fixture = PaperFixture(queued = emptyList())
+        show(fixture)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Üçgenler, çıkar").performClick()
+
+        compose.runOnUiThread { navigation.navigate(A4Route(listOf("1", "2"))) { launchSingleTop = true } }
+        compose.waitForIdle()
+        assertEquals(listOf("3", "1", "2"), fixture.queuedIds())
+
+        compose.onNodeWithContentDescription("Üçgenler, çıkar").performClick()
+        compose.onNodeWithContentDescription("Başlık, tarih ve logo").performClick()
+        compose.onNodeWithContentDescription("Geri").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("3", "1"), fixture.queuedIds())
+    }
+
+    @Test
+    fun recreationDoesNotAddRouteIdsAgain() {
+        val fixture = PaperFixture(queued = emptyList())
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { Graph(fixture) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Üçgenler, çıkar").performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+
+        assertEquals(listOf("3"), fixture.queuedIds())
     }
 
     @Test

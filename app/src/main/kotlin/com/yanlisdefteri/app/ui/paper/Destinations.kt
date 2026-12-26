@@ -29,13 +29,15 @@ private const val TAG = "PaperDestinations"
 fun A4Destination(
     dependencies: PaperDependencies,
     routeIds: List<String>,
+    arrivalId: String,
     onAddQuestions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPreview: () -> Unit,
-    model: A4ViewModel = viewModel(factory = A4ViewModel.factory(dependencies, routeIds)),
+    model: A4ViewModel = viewModel(factory = A4ViewModel.factory(dependencies)),
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.refresh() }
+    LaunchedEffect(model, arrivalId) { model.receive(arrivalId, routeIds) }
     A4Screen(
         state = state,
         actions =
@@ -77,6 +79,7 @@ fun PaperSettingsDestination(
                 onRemoveLogo = model::removeLogo,
                 onChange = model::change,
                 onSave = model::save,
+                onRetry = model::load,
             ),
     )
 }
@@ -107,7 +110,7 @@ fun PreviewDestination(
                 val canAskAgain =
                     activity != null &&
                         ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                model.permissionDenied(blocked = !canAskAgain)
+                model.permissionDenied(kind, blocked = !canAskAgain)
             }
         }
     PreviewScreen(

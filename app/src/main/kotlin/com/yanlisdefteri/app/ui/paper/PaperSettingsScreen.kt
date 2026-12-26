@@ -49,6 +49,7 @@ fun PaperSettingsScreen(
                 .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
         ) {
             state.settings?.let { SettingsForm(state, it, actions) }
+            if (state.loadFailed) ReadFailure(stringResource(R.string.paper_settings_unreadable), actions.onRetry)
         }
         BottomActionBar {
             if (state.saveFailed) Notice(stringResource(R.string.paper_save_failed), error = true)

@@ -22,6 +22,7 @@ data class PaperSettingsActions(
     val onRemoveLogo: () -> Unit,
     val onChange: ((PaperSettings) -> PaperSettings) -> Unit,
     val onSave: () -> Unit,
+    val onRetry: () -> Unit,
 )
 
 data class PreviewActions(

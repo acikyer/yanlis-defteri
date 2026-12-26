@@ -103,6 +103,36 @@ class PaperSettingsScreenTest {
     }
 
     @Test
+    fun unreadableSettingsOfferRetry() {
+        val fixture = PaperFixture()
+        val store = BrokenSettingsStore(fixture.store)
+        compose.captureScreen("settings-failed-large-font") {
+            LargeFont { PaperSettingsDestination(fixture.dependencies.copy(settingsStore = store), onBack = {}) }
+        }
+        compose.onNodeWithText("Ayarlar okunamadı.").assertIsDisplayed()
+        compose.onNodeWithText("Kaydet").assertIsNotEnabled()
+
+        store.failing = false
+        compose.onNodeWithText("Yeniden dene").performClick()
+
+        compose.onNodeWithText("Ayarlar okunamadı.").assertDoesNotExist()
+        compose.onNodeWithText("Kaydet").assertIsEnabled()
+    }
+
+    @Test
+    @Covers("AYK-11")
+    fun removingTheLogoIsSaved() {
+        val fixture = PaperFixture(store = FakeSettingsStore(PaperSettings(logo = syntheticImage("L"))))
+        show(fixture)
+
+        compose.onNodeWithText("Kaldır").performScrollTo().performClick()
+        compose.onNodeWithText("Kaldır").assertDoesNotExist()
+        compose.onNodeWithText("Kaydet").performClick()
+
+        assertNull(fixture.store.settings.value.logo)
+    }
+
+    @Test
     @Covers("AYK-10")
     fun saveKeepsTemplateAndQrAndGoesBack() {
         val fixture = PaperFixture()
