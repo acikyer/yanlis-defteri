@@ -29,7 +29,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ANA-06 | Bugün tekrar edilecek | Kart modu bugünün sorularıyla açılır; bekleyen yoksa satır bunu yazar ve dokunulmaz |
 | ANA-07 | {konu} konusunda bu ay {n}. yanlış | O konunun soruları açılır |
 | ANA-08 | A4 hazırla | A4 hazırlama açılır |
-| ANA-09 | Süreli deneme | Deneme kurma açılır |
+| ANA-09 | Süreli deneme | Deneme kurma açılır; yarım deneme varsa o deneme sürer |
 | ANA-10 | {n} soru hazır | Sonuçlar açılır; kontrol bekleyen soru yokken görünmez |
 | ANA-11 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
@@ -42,6 +42,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | CEK-03 | Fotoğraf çek | Fotoğraf sıraya girer, "{n} soru çekildi" sayısı bir artar, kamera açık kalır |
 | CEK-04 | Bitti | İşleniyor ekranı açılır; hiç çekim yoksa geri döner |
 | CEK-05 | Ayarları aç | Kamera izni kalıcı reddedilince görünür, telefonun uygulama ayarını açar |
+| CEK-06 | İzin ver | Kamera izni istenir |
+| CEK-07 | Yeniden dene | Sıraya eklenemeyen fotoğraf yeniden eklenir; kapatma onayında da aynı işi yapar |
+| CEK-08 | Yine de kapat | Eklenemeyen fotoğraf bırakılır, geldiği ekrana döner |
 
 ## Fotoğraf seçme
 
@@ -52,6 +55,11 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | EKL-03 | Kamerayı aç | Çekim açılır |
 | EKL-04 | Fotoğraf {n} | Fotoğraf seçilir ve sıra numarası alır; ikinci dokunuş seçimi kaldırır, numaralar yeniden dizilir |
 | EKL-05 | {n} fotoğrafı işle | Seçilenler sıraya girer, İşleniyor açılır; seçim yokken pasiftir |
+| EKL-06 | İzin ver | Fotoğraf izni istenir |
+| EKL-07 | Ayarları aç | İzin kalıcı reddedilince görünür, telefonun uygulama ayarını açar |
+| EKL-08 | Sistem galerisinden seç | Android fotoğraf seçicisi açılır, seçilenler sıraya girebilir |
+| EKL-09 | Başka fotoğraf seç | Kısmi izinde görünür, izin verilen fotoğraflar yeniden seçilir |
+| EKL-10 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## PDF’ten soru alma
 
@@ -60,6 +68,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | PDF-01 | Geri | Fotoğraf seçmeye döner |
 | PDF-02 | Sayfa {n} | Sayfa seçilir, ikinci dokunuş kaldırır |
 | PDF-03 | {n} sayfadaki soruları ayır | Seçili sayfalar kırpma ekranına ya da işlem sırasına gider; seçim yokken pasiftir |
+| PDF-04 | Başka PDF seç | Dosya seçici açılır, yeni PDF’in sayfaları gelir |
 
 ## Paylaşımla gelenler
 
@@ -77,6 +86,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ISL-01 | Geri | Ana ekrana döner, işlem sürer |
 | ISL-02 | Sıraya fotoğraf ekle | Fotoğraf seçme açılır, yeni fotoğraflar sıranın sonuna girer |
 | ISL-03 | Fotoğraf {n} | Hazır olan sonuçlara, yeniden çekilmesi gereken nedenine götürür; dokunulabilir değilse düğme gibi görünmez |
+| ISL-04 | Sonuçları gör | Hepsi bitince görünür, Sonuçlar açılır |
+| ISL-05 | Yeniden dene | İşlenemeyen fotoğraf yeniden sıraya girer |
+| ISL-06 | İnternet yok, {n} soru etiket bekliyor | İnternet yokken ekranı açılır |
 
 ## İnternet yokken
 
@@ -318,6 +330,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | AYK-08 | Azalt | Boşluk azalır, en alt değerde pasiftir |
 | AYK-09 | Artır | Boşluk artar, en üst değerde pasiftir |
 | AYK-10 | Kaydet | Ayarlar kalıcı olur, A4 hazırlamaya döner |
+| AYK-11 | Kaldır | Logo varken görünür, logo örnekten ve PDF’ten çıkar |
 
 ## Önizleme ve gönderme
 
@@ -329,6 +342,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ONI-04 | PDF | PDF kaydedilir, nereye kaydedildiği yazılır |
 | ONI-05 | Görsel | Her sayfa 2480 × 3508 görsel olarak kaydedilir, nereye kaydedildiği yazılır |
 | ONI-06 | Gri baskı | Önizleme gri görünür, ikinci dokunuş renkliye döner |
+| ONI-07 | Yeniden dene | Hatada görünür, önizleme yeniden hazırlanır |
+| ONI-08 | İzin ver | Depolama izni istenir |
+| ONI-09 | Ayarları aç | İzin kalıcı reddedilince görünür, telefonun uygulama ayarını açar |
 
 ## Kart modu
 
@@ -338,6 +354,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KAR-02 | Çözüm fotoğrafı | Kartın arkası açılır; çözüm fotoğrafı yoksa düğme görünmez |
 | KAR-03 | Çözemedim | Soru yarına alınır, sıradaki kart gelir, ilerleme artar; sola kaydırmak aynı işi yapar |
 | KAR-04 | Çözdüm | Soru bir üst aralığa geçer, sıradaki kart gelir, ilerleme artar; sağa kaydırmak aynı işi yapar |
+| KAR-05 | Devam et | Oturum bitince bekleyen tekrar varsa yeni kartlar gelir |
+| KAR-06 | Ana ekrana dön | Oturum bitince ya da tekrar yokken görünür, ana ekran açılır |
+| KAR-07 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Kartın arkası
 
@@ -364,8 +383,11 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | DEN-01 | Bitir | Onay sorulur, onaylanınca işaretleme açılır |
 | DEN-02 | Önceki | Önceki soru gelir, ilk soruda pasiftir |
-| DEN-03 | Sonraki soru | Sonraki soru gelir; son soruda işaretlemeye götürür ya da pasiftir |
+| DEN-03 | Sonraki soru | Sonraki soru gelir; son soruda pasiftir |
 | DEN-04 | {n}. soru | O soru gelir |
+| DEN-05 | Denemeyi bitir | Bitirme onayında: işaretleme açılır |
+| DEN-06 | Devam et | Onay kapanır, süre işlemeyi sürdürür |
+| DEN-07 | Kaydetmeden çık | Geri hareketinde sorulur; yarım deneme silinir, ana ekran açılır |
 
 ## Deneme sonrası işaretleme
 
@@ -374,6 +396,8 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ISR-01 | {n}. soru çözemedim | İşaret konur, sayaç güncellenir; karşı işaret kalkar |
 | ISR-02 | {n}. soru çözdüm | İşaret konur, sayaç güncellenir; karşı işaret kalkar |
 | ISR-03 | Sonucu kaydet | Sonuç tekrar takvimine ve konu haritasına işlenir; işaretsiz soru varsa kaç soru kaldığı söylenir |
+| ISR-04 | Kaydetmeden çık | Geri hareketinde sorulur; deneme silinir, tekrar takvimi değişmez |
+| ISR-05 | Devam et | Onay kapanır, işaretler durur |
 
 ## Konu haritası
 
@@ -406,6 +430,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | KRL-01 | Geri | Ayarlara döner |
 | KRL-02 | {hafta} | O haftanın karnesi açılır |
+| KRL-03 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Haftalık karne
 
@@ -415,6 +440,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KRN-02 | PDF olarak paylaş | Paylaşma penceresi karne PDF’iyle açılır |
 | KRN-03 | {konu} | O konunun soruları ya da konu haritası açılır |
 | KRN-04 | Karneyi PDF yap | PDF kaydedilir, nereye kaydedildiği yazılır |
+| KRN-05 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Karekod okuma
 
@@ -425,6 +451,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KRK-03 | Çözülemedi | Bulunan soru yarına alınır, okuma yeniden başlar |
 | KRK-04 | Çözüldü | Bulunan soru bir üst aralığa geçer, okuma yeniden başlar |
 | KRK-05 | {soru} | Soru bilgisi açılır; dokunulabilir değilse düğme gibi görünmez |
+| KRK-06 | Vazgeç | Bulunan soru işaretlenmeden kapanır, okuma sürer |
+| KRK-07 | İzin ver | Kamera izni istenir |
+| KRK-08 | Ayarları aç | İzin kalıcı reddedilince görünür, telefonun uygulama ayarını açar |
 
 ## Ayarlar
 
@@ -440,6 +469,14 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | AYR-08 | Haftalık karneler | Eski karneler açılır |
 | AYR-09 | Yedek al | Kaydetme yeri seçilir, dosya oluşur, son yedek tarihi güncellenir |
 | AYR-10 | Yedekten geri yükle | Dosya seçilir, onay sorulur, defter yedekteki haline döner; bozuk dosyada defter değişmez |
+| AYR-11 | Telefona uy | Görünüm telefonun temasına uyar, seçim kalıcıdır |
+| AYR-12 | Açık | Açık tema hemen uygulanır, seçim kalıcıdır |
+| AYR-13 | Koyu | Koyu tema hemen uygulanır, seçim kalıcıdır |
+| AYR-14 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
+| AYR-15 | İptal | Yedek alma durur, yarım dosya kalmaz |
+| AYR-16 | Geri yükle | Geri yükleme onayında: defter yedekteki haline döner |
+| AYR-17 | Vazgeç | Onay kapanır, defter değişmez |
+| AYR-18 | Tamam | Sonuç penceresi kapanır |
 
 ## Tekrar hedefi ve bildirim
 
@@ -451,3 +488,6 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | TEK-04 | Günlük bildirim | Bildirim açılıp kapanır; izin yoksa istenir |
 | TEK-05 | Saat | Saat seçici açılır, seçilen saat satırda görünür |
 | TEK-06 | Kaydet | Hedef ana ekranda ve widget’ta görünür, bildirim yeni saate kurulur |
+| TEK-07 | Ayarları aç | Bildirim izni reddedilince görünür, telefonun uygulama ayarını açar |
+| TEK-08 | Tamam | Saat penceresinde: seçilen saat satırda görünür |
+| TEK-09 | Vazgeç | Saat değişmeden pencere kapanır |
