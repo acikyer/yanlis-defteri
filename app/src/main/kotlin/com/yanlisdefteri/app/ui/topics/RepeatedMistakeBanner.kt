@@ -51,8 +51,11 @@ fun RepeatedMistakeBanner(
                 rememberWidestWord(listOf(title), AppTheme.typography.titleMedium),
                 rememberWidestWord(listOf(action), AppTheme.typography.bodyMedium),
             )
-        val others = BELL_WIDTH + NEXT_SIZE + GAP * 2
-        val stacked = with(LocalDensity.current) { widest > constraints.maxWidth - others.roundToPx() }
+        val stacked =
+            with(LocalDensity.current) {
+                val others = BELL_WIDTH.roundToPx() + NEXT_SIZE.roundToPx() + 2 * GAP.roundToPx()
+                widest > constraints.maxWidth - others
+            }
         if (stacked) {
             Column {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {

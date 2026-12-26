@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
@@ -28,6 +29,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val FRACTIONAL_DENSITY = 2.625f
 
 @RunWith(AndroidJUnit4::class)
 class TopicMapWordWrapTest {
@@ -47,13 +50,17 @@ class TopicMapWordWrapTest {
 
     private var fontScale by mutableFloatStateOf(1f)
 
-    private fun showOnSmallPhone(screen: @Composable () -> Unit) {
+    private fun showOnSmallPhone(
+        width: Dp = 360.dp,
+        fixedDensity: Float? = null,
+        screen: @Composable () -> Unit,
+    ) {
         compose.setContent {
-            val density = LocalDensity.current.density
+            val density = fixedDensity ?: LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
                 YanlisDefteriTheme {
                     // Uzun kutu, listedeki bütün satırların çizilmesini sağlar.
-                    Box(Modifier.requiredWidth(360.dp).requiredHeight(3000.dp)) { screen() }
+                    Box(Modifier.requiredWidth(width).requiredHeight(3000.dp)) { screen() }
                 }
             }
         }
@@ -112,5 +119,32 @@ class TopicMapWordWrapTest {
         showOnSmallPhone { RepeatedMistakeBanner(mistake, {}, Modifier.padding(horizontal = 20.dp)) }
 
         assertNoSplit(listOf("Değerlendirmeleri konusunda bu ay 5. yanlış", "Konudaki sorulara bak"), listOf(1f, 1.3f, 2f))
+    }
+
+    private fun showAtFractionalDensity(
+        widthPx: Int,
+        screen: @Composable () -> Unit,
+    ) {
+        val width = with(Density(FRACTIONAL_DENSITY)) { widthPx.toDp() }
+        showOnSmallPhone(width, FRACTIONAL_DENSITY, screen)
+    }
+
+    @Test
+    fun rankingSplitsNoWordWhenEachSizeRoundsUp() {
+        val topic = TopicInfo("uzun", Subject.MATH, "Değerlendirme")
+        val state = content(records(1, topic.id), listOf(topic))
+        showAtFractionalDensity(867) { TopicRankingScreen(state, {}, {}) }
+
+        assertNoSplit(listOf(topic.name), listOf(1.3f))
+    }
+
+    @Test
+    fun bookHeaderSplitsNoWordWhenEachSizeRoundsUp() {
+        val name = "Değerlendirme"
+        val state = content(listOf(record(book = name, test = "1")))
+        showAtFractionalDensity(731) { TopicsScreen(state, {}, { _, _ -> }, {}) }
+        compose.onNodeWithText("Kitaplar").performClick()
+
+        assertNoSplit(listOf(name), listOf(1.3f))
     }
 }

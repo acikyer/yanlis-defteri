@@ -116,7 +116,9 @@ private fun namesFitColumn(
             AppTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
         )
     return with(LocalDensity.current) {
-        val others = (SIDE_PADDING * 2 + ROW_GAP * 2 + BAR_WIDTH).roundToPx() + maxOf(count, COUNT_MIN_WIDTH.roundToPx())
+        // Compose her ölçüyü ayrı yuvarlar; toplamı yuvarlamak birkaç piksel sapar.
+        val fixed = 2 * (SIDE_PADDING.roundToPx() + ROW_GAP.roundToPx()) + BAR_WIDTH.roundToPx()
+        val others = fixed + maxOf(count, COUNT_MIN_WIDTH.roundToPx())
         maxOf(name, subject) <= width - others
     }
 }

@@ -114,7 +114,10 @@ private fun BookHeader(
             rememberWidestWord(listOf(subjects), AppTheme.typography.bodyMedium),
         )
     val count = rememberWidestWord(listOf(book.total.toString()), AppTheme.typography.headlineMedium)
-    val stacked = with(LocalDensity.current) { widest > rowWidth - (COVER_WIDTH + HEADER_GAP * 2).roundToPx() - count }
+    val stacked =
+        with(LocalDensity.current) {
+            widest > rowWidth - COVER_WIDTH.roundToPx() - 2 * HEADER_GAP.roundToPx() - count
+        }
     val modifier =
         Modifier
             .fillMaxWidth()
