@@ -27,6 +27,10 @@ class FlakyExams(
 
     @Volatile var unmarkBroken = false
 
+    @Volatile var stopBroken = false
+
+    @Volatile var stopGate: CompletableDeferred<Unit>? = null
+
     @Volatile var startGate: CompletableDeferred<Unit>? = null
 
     @Volatile var markGate: CompletableDeferred<Unit>? = null
@@ -36,6 +40,8 @@ class FlakyExams(
     @Volatile var startCalls = 0
 
     @Volatile var finishCalls = 0
+
+    @Volatile var markCalls = 0
 
     private fun broken(on: Boolean) {
         if (on) throw IOException("bozuk")
@@ -75,9 +81,16 @@ class FlakyExams(
         position: Int,
         solved: Boolean?,
     ) {
+        markCalls++
         markGate?.await()
         broken(unmarkBroken && solved == null)
         real.mark(examId, position, solved)
+    }
+
+    override suspend fun stop(examId: String) {
+        stopGate?.await()
+        broken(stopBroken)
+        real.stop(examId)
     }
 
     override suspend fun finish(examId: String) {

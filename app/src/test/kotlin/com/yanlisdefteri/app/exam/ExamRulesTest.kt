@@ -1,9 +1,5 @@
 package com.yanlisdefteri.app.exam
 
-import com.yanlisdefteri.app.testing.MutableClock
-import com.yanlisdefteri.core.model.Subject
-import com.yanlisdefteri.data.db.ExamEntity
-import com.yanlisdefteri.data.db.ExamState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,20 +22,10 @@ class ExamRulesTest {
     }
 
     @Test
-    fun remainingTimeStaysBetweenZeroAndTotal() {
-        val clock = MutableClock()
-        val start = clock.now
-        val exam =
-            ExamEntity("e", Subject.MATH, 1, 5400, start.toEpochMilli(), start.toEpochMilli() + 5_400_000, ExamState.RUNNING)
-
-        assertEquals(5400, remainingSeconds(exam, clock))
-        clock.now = start.plusMillis(1)
-        assertEquals(5400, remainingSeconds(exam, clock))
-        clock.now = start.plusSeconds(5399).plusMillis(1)
-        assertEquals(1, remainingSeconds(exam, clock))
-        clock.now = start.plusSeconds(20_000)
-        assertEquals(0, remainingSeconds(exam, clock))
-        clock.now = start.minusSeconds(3600)
-        assertEquals(5400, remainingSeconds(exam, clock))
+    fun remainingSecondsAreRoundedUp() {
+        assertEquals(0, secondsRoundedUp(0))
+        assertEquals(1, secondsRoundedUp(1))
+        assertEquals(1, secondsRoundedUp(1000))
+        assertEquals(5400, secondsRoundedUp(5_399_001))
     }
 }

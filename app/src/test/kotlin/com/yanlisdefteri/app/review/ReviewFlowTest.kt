@@ -44,7 +44,7 @@ class ReviewFlowTest {
             val context = LocalContext.current
             YanlisDefteriTheme {
                 AppNavHost(home, notebook, stored.clock, navController = rememberNavController()) { controller ->
-                    dataReviewGraph(context, dependencies, stored.clock) { controller.popBackStack() }
+                    dataReviewGraph(context, dependencies, stored.clock, {}) { controller.popBackStack() }
                 }
             }
         }

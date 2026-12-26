@@ -18,6 +18,7 @@ import com.yanlisdefteri.app.ui.exam.DataExamSource
 import com.yanlisdefteri.app.ui.exam.appExamGraph
 import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppNavHost
+import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.navigation.TopicsSources
 import com.yanlisdefteri.app.ui.navigation.topicsDestinations
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
@@ -42,8 +43,10 @@ class MainActivity : ComponentActivity() {
             YanlisDefteriTheme {
                 val navController = rememberNavController()
                 AppNavHost(homeSource, notebookSource, container.clock, navController = navController) { controller ->
-                    dataReviewGraph(app, app, container.clock) { controller.popBackStack() }
-                    appExamGraph(controller, examSource, container.clock)
+                    dataReviewGraph(app, app, container.clock, { controller.popBackStack<HomeRoute>(inclusive = false) }) {
+                        controller.popBackStack()
+                    }
+                    appExamGraph(controller, examSource)
                     topicsDestinations(controller, topicsSources)
                 }
                 OpenReviewEffect(navController, reviewRequested) { reviewRequested = false }

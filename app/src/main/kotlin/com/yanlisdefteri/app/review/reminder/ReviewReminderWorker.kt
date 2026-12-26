@@ -15,14 +15,13 @@ class ReviewReminderWorker(
     context: Context,
     params: WorkerParameters,
     private val dependencies: ReviewDependencies,
-    private val now: () -> ZonedDateTime,
+    private val now: () -> ZonedDateTime = { ZonedDateTime.now(dependencies.clock) },
 ) : CoroutineWorker(context, params) {
     /** WorkManager'ın varsayılan fabrikası bu imzayı arar. */
     constructor(context: Context, params: WorkerParameters) : this(
         context,
         params,
         requireNotNull(context.applicationContext as? ReviewDependencies) { "Application ReviewDependencies uygulamıyor" },
-        { ZonedDateTime.now() },
     )
 
     override suspend fun doWork(): Result {

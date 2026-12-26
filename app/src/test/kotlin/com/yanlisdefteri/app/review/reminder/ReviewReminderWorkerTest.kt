@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -110,6 +111,8 @@ class ReviewReminderWorkerTest {
         val intent = shadowOf(notification.contentIntent).savedIntent
         assertTrue(intent.getBooleanExtra(EXTRA_OPEN_REVIEW, false))
         assertEquals("com.yanlisdefteri.app.MainActivity", intent.component?.className)
+        assertEquals(Intent.ACTION_MAIN, intent.action)
+        assertEquals(setOf(Intent.CATEGORY_LAUNCHER), intent.categories)
         assertEquals(millis("2040-05-11T18:00"), pending().nextScheduleTimeMillis)
     }
 

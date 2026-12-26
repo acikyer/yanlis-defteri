@@ -75,7 +75,7 @@ private fun HomeButton(
     actions: ReviewActions,
     kind: ButtonKind,
 ) {
-    AppButton(stringResource(R.string.review_go_home), actions.onClose, Modifier.fillMaxWidth(), kind)
+    AppButton(stringResource(R.string.review_go_home), actions.onHome, Modifier.fillMaxWidth(), kind)
 }
 
 @Composable

@@ -33,4 +33,6 @@ data class ReviewActions(
     val onTurn: (showBack: Boolean) -> Unit,
     val onRetry: () -> Unit,
     val onContinue: () -> Unit,
+    /** "Ana ekrana dön"; Kapat ise altta kalan ekrana döner. */
+    val onHome: () -> Unit = onClose,
 )

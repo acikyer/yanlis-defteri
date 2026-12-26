@@ -1,5 +1,8 @@
 package com.yanlisdefteri.app.testing
 
+import android.content.Context
+import android.provider.Settings
+import androidx.test.core.app.ApplicationProvider
 import com.yanlisdefteri.app.ui.exam.DataExamSource
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.db.Exam
@@ -7,6 +10,8 @@ import com.yanlisdefteri.data.db.QuestionEntity
 import com.yanlisdefteri.data.question.AiTags
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 /** Gerçek depoda kurulan deneme ve sonuçlarının okunması. */
 class ExamScenario(
@@ -45,6 +50,16 @@ class ExamScenario(
         }
 
     fun delete(vararg ids: String) = runBlocking { stored.data.questions.delete(ids.toList()) }
+
+    /** Gerçek cihazdaki gibi: açılış sayacı bilinince süre duvar saatine bakmaz. Denemeden önce çağrılır. */
+    fun countBoot() {
+        val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+        Settings.Global.putInt(resolver, Settings.Global.BOOT_COUNT, 1)
+    }
+
+    fun passBootMillis(millis: Long) {
+        ShadowSystemClock.advanceBy(Duration.ofMillis(millis))
+    }
 
     fun passSeconds(seconds: Long) {
         stored.clock.now = stored.clock.now.plusSeconds(seconds)

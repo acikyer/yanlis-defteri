@@ -5,35 +5,41 @@ import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavController
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import com.yanlisdefteri.app.review.reminder.EXTRA_OPEN_REVIEW
 import com.yanlisdefteri.app.review.reminder.ReviewDependencies
 import com.yanlisdefteri.app.review.reminder.ReviewReminderScheduler
 import com.yanlisdefteri.app.ui.navigation.CardReviewRoute
-import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.reportFailure
 import com.yanlisdefteri.core.review.ReviewSchedule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Clock
+import java.time.ZonedDateTime
 import kotlin.coroutines.cancellation.CancellationException
 
 fun NavGraphBuilder.dataReviewGraph(
     context: Context,
     dependencies: ReviewDependencies,
     clock: Clock,
+    onHome: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val scheduler = ReviewReminderScheduler(context, dependencies.reviewSettingsGateway)
+    val scheduler = reminderScheduler(context, dependencies)
     reviewGraph(
         dependencies = dependencies,
         rescheduleReminder = scheduler::sync,
         intervalDays = ReviewSchedule.intervalsInDays.map { it.toInt() },
         clock = clock,
         onClose = onClose,
+        onHome = onHome,
     )
 }
+
+private fun reminderScheduler(
+    context: Context,
+    dependencies: ReviewDependencies,
+) = ReviewReminderScheduler(context, dependencies.reviewSettingsGateway) { ZonedDateTime.now(dependencies.clock) }
 
 /** Açılışta bildirim işini ayara uydurur; hata uygulamayı düşürmez. */
 @Suppress("TooGenericExceptionCaught") // WorkManager ve ayar deposunun hata türleri sözleşmede yok.
@@ -42,7 +48,7 @@ suspend fun syncReviewReminder(
     dependencies: ReviewDependencies,
 ) = withContext(Dispatchers.IO) {
     try {
-        ReviewReminderScheduler(context, dependencies.reviewSettingsGateway).sync()
+        reminderScheduler(context, dependencies).sync()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -62,9 +68,9 @@ fun OpenReviewEffect(
 ) {
     LaunchedEffect(requested) {
         if (!requested) return@LaunchedEffect
-        // Açık kart oturumu yeniden kurulmaz; kapatınca ana ekrana dönülür.
-        if (navController.currentDestination?.hasRoute<CardReviewRoute>() != true) {
-            navController.navigate(CardReviewRoute) { popUpTo<HomeRoute> { saveState = true } }
+        // Yığındaki kart oturumuna dönülür; yoksa deneme ya da ayar ekranı kaybolmasın diye üstüne açılır.
+        if (!navController.popBackStack<CardReviewRoute>(inclusive = false)) {
+            navController.navigate(CardReviewRoute) { launchSingleTop = true }
         }
         onOpened()
     }

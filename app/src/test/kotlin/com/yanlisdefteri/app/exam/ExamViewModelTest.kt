@@ -8,12 +8,18 @@ import com.yanlisdefteri.app.testing.await
 import com.yanlisdefteri.app.testing.flakySource
 import com.yanlisdefteri.data.db.ExamState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val SEVERAL_TICKS_MS = 800L
+private const val WAIT_MS = 10_000L
 
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")
@@ -24,8 +30,7 @@ class ExamViewModelTest {
     private val scenario = ExamScenario()
     private val source = flakySource(scenario.source, scenario.flaky)
 
-    private fun model(saved: SavedStateHandle = SavedStateHandle()) =
-        main.create { ExamViewModel(saved, source, scenario.stored.clock) }
+    private fun model(saved: SavedStateHandle = SavedStateHandle()) = main.create { ExamViewModel(saved, source) }
 
     private inline fun <reified T : ExamUiState> ExamViewModel.await(crossinline condition: (T) -> Boolean = { true }): T =
         state.await { it is T && condition(it) } as T
@@ -67,16 +72,74 @@ class ExamViewModelTest {
         scenario.start()
         val model = model()
         assertEquals(540, model.solving().remainingSeconds)
+        scenario.passSeconds(100)
+        model.await<ExamUiState.Solving> { it.remainingSeconds == 440L }
 
         scenario.passSeconds(-3600)
-        assertEquals(540, model.solving().remainingSeconds)
-        scenario.passSeconds(3600 + 539)
+        model.await<ExamUiState.Solving> { it.remainingSeconds == 540L }
+        scenario.passSeconds(3600 + 439)
         model.await<ExamUiState.Solving> { it.remainingSeconds == 1L }
 
         scenario.passSeconds(1)
 
         assertEquals(true, model.await<ExamUiState.Marking>().timeUp)
         assertEquals(ExamState.MARKING, scenario.active()?.exam?.state)
+    }
+
+    @Test
+    fun wallClockChangesDoNotMoveTheTimerWithinOneBoot() {
+        scenario.countBoot()
+        scenario.start()
+        val model = model()
+        model.solving()
+        scenario.passBootMillis(100_000)
+        model.await<ExamUiState.Solving> { it.remainingSeconds == 440L }
+
+        for (jump in listOf(3600L, -7200L)) {
+            scenario.passSeconds(jump)
+            Thread.sleep(SEVERAL_TICKS_MS)
+            assertEquals(440, model.solving().remainingSeconds)
+            assertEquals(ExamState.RUNNING, scenario.active()?.exam?.state)
+        }
+        // Yarım saniye kala hâlâ 00:01 görünür.
+        scenario.passBootMillis(439_500)
+        model.await<ExamUiState.Solving> { it.remainingSeconds == 1L }
+        scenario.passBootMillis(500)
+
+        assertEquals(true, model.await<ExamUiState.Marking>().timeUp)
+    }
+
+    @Test
+    fun earlyFinishIsNotCalledTimeUpWhenTheWallClockIsAhead() {
+        scenario.countBoot()
+        scenario.start()
+        val model = model()
+        model.solving()
+        scenario.passSeconds(3600)
+
+        main.run { model.finish() }
+
+        assertEquals(false, model.await<ExamUiState.Marking>().timeUp)
+        assertEquals(false, model().await<ExamUiState.Marking>().timeUp)
+    }
+
+    @Test
+    fun countdownKeepsRunningAfterAFailedQuit() {
+        scenario.start()
+        val model = model()
+        model.solving()
+        val gate = CompletableDeferred<Unit>()
+        scenario.flaky.stopGate = gate
+        scenario.flaky.stopBroken = true
+
+        main.run { model.quit() }
+        // Sayaç çıkış sürerken durur; hata sonrası yeniden başlamalı.
+        Thread.sleep(SEVERAL_TICKS_MS)
+        gate.complete(Unit)
+        model.await<ExamUiState.Solving> { it.error == ExamError.STORE }
+        scenario.passSeconds(100)
+
+        model.await<ExamUiState.Solving> { it.remainingSeconds == 440L }
     }
 
     @Test
@@ -205,6 +268,7 @@ class ExamViewModelTest {
             model.mark(question, true)
             model.quit()
         }
+        runBlocking { withTimeout(WAIT_MS) { while (scenario.flaky.markCalls == 0) delay(10) } }
         scenario.flaky.markGate = null
         gate.complete(Unit)
         model.await<ExamUiState.Closed>()

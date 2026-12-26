@@ -19,7 +19,6 @@ import com.yanlisdefteri.app.exam.ExamSource
 import com.yanlisdefteri.app.exam.ExamUiState
 import com.yanlisdefteri.app.exam.ExamViewModel
 import com.yanlisdefteri.app.ui.components.ConfirmDialog
-import java.time.Clock
 
 @Composable
 internal fun ExamSetupDestination(
@@ -52,12 +51,11 @@ internal fun ExamSetupDestination(
 @Composable
 internal fun ExamDestination(
     source: ExamSource,
-    clock: Clock,
     onBackToSetup: () -> Unit,
     onLeave: () -> Unit,
     onSaved: () -> Unit,
 ) {
-    val viewModel = viewModel { ExamViewModel(createSavedStateHandle(), source, clock) }
+    val viewModel = viewModel { ExamViewModel(createSavedStateHandle(), source) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LeaveWhenOver(state, onBackToSetup, onSaved)
     ExamBack(state, viewModel::quit, dropUnlessResumed(block = onBackToSetup), dropUnlessResumed(block = onLeave))

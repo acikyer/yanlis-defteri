@@ -18,6 +18,7 @@ fun NavGraphBuilder.reviewGraph(
     intervalDays: List<Int>,
     clock: Clock,
     onClose: () -> Unit,
+    onHome: () -> Unit = onClose,
 ) {
     val gateway = dependencies.reviewGateway
     val settings = dependencies.reviewSettingsGateway
@@ -26,7 +27,7 @@ fun NavGraphBuilder.reviewGraph(
             viewModelFactory {
                 initializer { CardReviewViewModel(createSavedStateHandle(), gateway, settings) { LocalDate.now(clock) } }
             }
-        CardReviewDestination(viewModel(factory = factory), onClose)
+        CardReviewDestination(viewModel(factory = factory), onHome, onClose)
     }
     composable<ReviewSettingsRoute> {
         val factory =

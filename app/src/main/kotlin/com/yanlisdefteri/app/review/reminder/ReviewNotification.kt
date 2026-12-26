@@ -44,6 +44,9 @@ internal fun showReviewNotification(
     )
     val open =
         Intent(context, MainActivity::class.java)
+            // Başlatıcıyla aynı eylem ve kategori: uygulama simgesi ikinci bir ekran açmasın.
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
             .putExtra(EXTRA_OPEN_REVIEW, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     val text =

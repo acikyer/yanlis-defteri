@@ -31,6 +31,7 @@ private fun rememberSingleClose(onClose: () -> Unit): () -> Unit {
 @Composable
 fun CardReviewDestination(
     viewModel: CardReviewViewModel,
+    onHome: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -43,6 +44,7 @@ fun CardReviewDestination(
         actions =
             ReviewActions(
                 onClose = rememberSingleClose(onClose),
+                onHome = rememberSingleClose(onHome ?: onClose),
                 onMark = viewModel::mark,
                 onTurn = viewModel::turn,
                 onRetry = viewModel::retry,

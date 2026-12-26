@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Clock
 
 private const val TICK_MILLIS = 250L
 private const val KEY_EXAM = "examId"
@@ -30,7 +29,6 @@ private const val KEY_TIME_UP = "timeUp"
 class ExamViewModel(
     private val saved: SavedStateHandle,
     private val source: ExamSource,
-    private val clock: Clock,
 ) : ViewModel() {
     private val exams = source.exams
     private val mutableState = MutableStateFlow<ExamUiState>(ExamUiState.Loading)
@@ -78,7 +76,7 @@ class ExamViewModel(
 
     fun finish() {
         val current = active(ExamState.RUNNING) ?: return
-        saved[KEY_TIME_UP] = remainingSeconds(current.exam, clock) == 0L
+        saved[KEY_TIME_UP] = source.remainingSeconds(current.exam) == 0L
         viewModelScope.launch {
             if (!write(ExamError.STORE) { exams.stop(current.exam.id) }) saved.remove<Boolean>(KEY_TIME_UP)
         }
@@ -208,7 +206,7 @@ class ExamViewModel(
     private suspend fun tick() {
         var running = active(ExamState.RUNNING)
         while (running != null) {
-            if (remainingSeconds(running.exam, clock) > 0) publish() else write(ExamError.STORE) { exams.expire() }
+            if (source.remainingSeconds(running.exam) > 0) publish() else write(ExamError.STORE) { exams.expire() }
             delay(TICK_MILLIS)
             running = active(ExamState.RUNNING)
         }
@@ -258,7 +256,7 @@ class ExamViewModel(
             subject = current.exam.subject,
             questions = items.map { it.second },
             position = if (index < 0) items.lastIndex else index,
-            remainingSeconds = remainingSeconds(current.exam, clock),
+            remainingSeconds = source.remainingSeconds(current.exam),
             totalMinutes = (current.exam.durationSeconds / SECONDS_PER_MINUTE).toInt(),
             error = error,
         )
@@ -268,8 +266,10 @@ class ExamViewModel(
         current: Exam,
         items: List<Pair<Int, ExamQuestion>>,
     ): ExamUiState.Marking {
-        // Erken bitirme bilinmiyorsa bir kez bitiş anına bakılır; sonra başlık değişmez.
-        val timeUp = saved.get<Boolean>(KEY_TIME_UP) ?: (clock.millis() >= current.exam.endsAt)
+        // Erken bitirme bilinmiyorsa kalan süreye bir kez bakılır; depo bunu yalnız süren deneme için hesaplar.
+        val timeUp =
+            saved.get<Boolean>(KEY_TIME_UP)
+                ?: (source.remainingSeconds(current.exam.copy(state = ExamState.RUNNING)) == 0L)
         saved[KEY_TIME_UP] = timeUp
         return ExamUiState.Marking(
             questions = items.map { it.second },

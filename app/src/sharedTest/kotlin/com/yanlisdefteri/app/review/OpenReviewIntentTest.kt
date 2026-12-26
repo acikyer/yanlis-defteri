@@ -1,6 +1,9 @@
 package com.yanlisdefteri.app.review
 
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.review.reminder.EXTRA_OPEN_REVIEW
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -81,6 +85,15 @@ class OpenReviewIntentTest {
 
             assertHome()
         }
+    }
+
+    @Test
+    fun launcherReusesTheActivityStartedByTheNotification() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        val info = context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), 0)
+
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
     }
 
     @Test

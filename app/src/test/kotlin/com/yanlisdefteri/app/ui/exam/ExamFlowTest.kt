@@ -30,11 +30,13 @@ import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val WAIT_MS = 10_000L
+private const val SETTLE_ROUNDS = 20
 
 /** Ana ekran, gerçek depo ve uygulamadaki deneme bağlaması; konu haritasını test kaydeder. */
 @RunWith(AndroidJUnit4::class)
@@ -56,7 +58,7 @@ class ExamFlowTest {
                 YanlisDefteriTheme {
                     navController = rememberNavController()
                     AppNavHost(home, notebook, stored.clock, navController = navController) {
-                        appExamGraph(it, source, stored.clock)
+                        appExamGraph(it, source)
                         composable<TopicsRoute> { Text("Konu haritası ekranı") }
                     }
                 }
@@ -227,8 +229,17 @@ class ExamFlowTest {
 
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.runOnUiThread { gate.complete(Unit) }
-        waitUntil { scenario.active() == null }
-        compose.onNodeWithText("Konu haritası ekranı").assertDoesNotExist()
+        // compose.waitForIdle STARTED iken ana iş parçacığını kilitler; kuyruk elle ve kare kare işletilir.
+        var settled = 0
+        val deadline = System.currentTimeMillis() + WAIT_MS
+        while (settled < SETTLE_ROUNDS) {
+            check(System.currentTimeMillis() < deadline) { "Deneme kapanmadı" }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            compose.mainClock.advanceTimeByFrame()
+            if (scenario.active() == null) settled++
+            Thread.sleep(10)
+        }
+        compose.runOnUiThread { assertTrue(navController.currentDestination?.hasRoute<ExamRoute>() == true) }
 
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         await("Konu haritası ekranı")

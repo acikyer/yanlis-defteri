@@ -9,14 +9,12 @@ import com.yanlisdefteri.app.ui.navigation.ExamSetupRoute
 import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.navigation.TopicsRoute
 import com.yanlisdefteri.app.ui.navigation.openTab
-import java.time.Clock
 
 /** [onClose] kurma ekranından çıkar; [onSaved] çağrıldığında deneme hedefleri yığından kalkmıştır. */
 @Suppress("LongParameterList")
 fun NavGraphBuilder.examGraph(
     navController: NavController,
     source: ExamSource,
-    clock: Clock,
     onClose: () -> Unit,
     onSaved: () -> Unit,
 ) {
@@ -30,7 +28,6 @@ fun NavGraphBuilder.examGraph(
     composable<ExamRoute> {
         ExamDestination(
             source = source,
-            clock = clock,
             onBackToSetup = { navController.popBackStack<ExamRoute>(inclusive = true) },
             onLeave = {
                 navController.popBackStack<ExamRoute>(inclusive = true)
@@ -48,11 +45,9 @@ fun NavGraphBuilder.examGraph(
 fun NavGraphBuilder.appExamGraph(
     navController: NavController,
     source: ExamSource,
-    clock: Clock,
 ) = examGraph(
     navController = navController,
     source = source,
-    clock = clock,
     onClose = { navController.popBackStack<HomeRoute>(inclusive = false) },
     onSaved = { navController.openTab(TopicsRoute) },
 )
