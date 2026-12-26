@@ -26,7 +26,7 @@ class AppContainer(
 
     val processing by lazy {
         val debuggable = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        ProcessingContainer(appContext, data, { imaging }, debuggable)
+        ProcessingContainer(appContext, data, { imaging }, curriculum, debuggable)
     }
 
     val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }

@@ -23,7 +23,13 @@ data class BatchEntity(
 @Entity(
     tableName = "photos",
     foreignKeys = [ForeignKey(BatchEntity::class, ["id"], ["batchId"])],
-    indices = [Index("batchId"), Index("state", "position"), Index("originalFile"), Index("replacesPhotoId")],
+    indices = [
+        Index("batchId"),
+        Index("state", "position"),
+        Index("originalFile"),
+        Index("replacesPhotoId"),
+        Index("requestKey"),
+    ],
 )
 data class PhotoEntity(
     @PrimaryKey val id: String,
@@ -42,6 +48,7 @@ data class PhotoEntity(
     val forceKeep: Boolean = false,
     val attempts: Int = 0,
     val replacesPhotoId: String? = null,
+    val requestKey: String? = null,
 ) {
     val retakeReason: RetakeReason?
         get() {

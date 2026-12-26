@@ -35,18 +35,22 @@ class ImportService(
     private val copier = ImageCopier(resolver, files)
     private val logger = Logger.getLogger(ImportService::class.java.name)
 
-    /** Yer yoksa InsufficientSpaceException, yazılamazsa IOException fırlatır. */
+    /**
+     * Yer yoksa InsufficientSpaceException, yazılamazsa IOException fırlatır.
+     * [requestKey] daha önce kaydedildiyse ilk eklemenin kimlikleri döner, bu çağrının kopyaları silinir.
+     */
     suspend fun importImages(
         images: List<Uri>,
         subject: Subject?,
         source: PhotoSource,
         replacesPhotoId: String? = null,
+        requestKey: String? = null,
     ): ImportSummary =
         withContext(dispatcher) {
             val copies = copyAll(images)
             val photos =
                 copies.map { NewPhoto(it, source, subjectHint = subject, replacesPhotoId = replacesPhotoId) }
-            val ids = if (photos.isEmpty()) emptyList() else enqueue(photos)
+            val ids = if (photos.isEmpty() && requestKey == null) emptyList() else enqueue(photos, requestKey)
             ImportSummary(ids, unreadableCount = images.size - copies.size)
         }
 
@@ -111,16 +115,21 @@ class ImportService(
         return copies
     }
 
-    private suspend fun enqueue(photos: List<NewPhoto>): List<String> =
+    private suspend fun enqueue(
+        photos: List<NewPhoto>,
+        requestKey: String?,
+    ): List<String> =
         withContext(NonCancellable) {
+            val copies = photos.map { it.originalFile }
             var saved = false
             val ids =
                 try {
-                    intake.enqueue(photos).also { saved = true }
+                    intake.enqueue(photos, requestKey).also { saved = true }
                 } finally {
-                    if (!saved) files.delete(photos.map { it.originalFile })
+                    if (!saved) files.delete(copies)
                 }
-            startQuietly()
+            if (ids.isNotEmpty()) startQuietly()
+            if (requestKey != null) intake.deleteUnreferenced(copies)
             ids
         }
 }

@@ -22,8 +22,20 @@ data class NewPhoto(
 )
 
 interface PhotoIntake {
-    /** İş sürüyorsa fotoğraflar süren partinin sonuna eklenir. Yeni kimlikleri döner. */
-    suspend fun enqueue(photos: List<NewPhoto>): List<String>
+    /**
+     * İş sürüyorsa fotoğraflar süren partinin sonuna eklenir. Yeni kimlikleri döner.
+     *
+     * [requestKey] taşıyan bir kayıt varsa hiçbir satır yazılmaz; o anahtarlı kayıtların kimlikleri eklenme
+     * sırasıyla döner. Kayıtlar silinmişse (kullanıcı sildi ya da yeni çekim yerini aldı) anahtar serbest kalır ve
+     * fotoğraflar yeniden eklenir; bir kısmı silinmişse yalnız kalanların kimlikleri döner.
+     */
+    suspend fun enqueue(
+        photos: List<NewPhoto>,
+        requestKey: String? = null,
+    ): List<String>
+
+    /** Verilen dosyalardan hiçbir kaydın göstermediklerini siler. */
+    suspend fun deleteUnreferenced(files: List<String>)
 
     /** Başarısız fotoğrafı deneme sayacını sıfırlayıp sıranın sonuna alır. */
     suspend fun retry(photoId: String): Boolean
