@@ -51,7 +51,7 @@ class CameraContentTest {
         name: String,
         content: @Composable () -> Unit,
     ) {
-        assertTrue(compose.captureScreen(name, content).all { it.length() > 0 })
+        assertTrue(compose.captureScreen(name, content = content).all { it.length() > 0 })
     }
 
     @Test

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,7 +33,7 @@ class ImportPhotoIntakeTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
     private val stored = StoredNotebook()
     private val processing =
-        ProcessingContainer(application, stored.data, { error("Alım görüntü motorunu kurmamalı") }, false)
+        ProcessingContainer(application, stored.data, { error("Alım görüntü motorunu kurmamalı") }, emptyFlow(), false)
     private val ledger = File(application.filesDir, "capture/test-keys-${UUID.randomUUID()}")
 
     init {

@@ -54,6 +54,7 @@ internal class RoomPhotoIntake(
                     importedAt = store.now(),
                     subjectHint = new.subjectHint,
                     regions = new.regions,
+                    regionTurns = new.regionTurns,
                     replacesPhotoId = new.replacesPhotoId,
                     requestKey = requestKey,
                 )
@@ -79,6 +80,7 @@ internal class RoomPhotoIntake(
     override suspend fun reprocess(
         photoId: String,
         regions: List<NormRect>?,
+        regionTurns: Int?,
     ): Boolean {
         val removed = mutableListOf<String>()
         val done =
@@ -91,7 +93,7 @@ internal class RoomPhotoIntake(
                         store.db.questions().delete(it.id)
                         removed += it.files
                     }
-                    requeue(photo.copy(regions = regions))
+                    requeue(photo.copy(regions = regions, regionTurns = regionTurns))
                 }
                 allowed
             }

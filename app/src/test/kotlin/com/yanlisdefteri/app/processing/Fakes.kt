@@ -243,11 +243,12 @@ class Harness {
         count: Int = 1,
         regions: List<NormRect>? = null,
         subject: Subject? = null,
+        regionTurns: Int? = null,
     ): List<String> =
         queue.enqueue(
             List(count) {
                 val file = data.files.write(StoreFolder.ORIGINALS, "jpg") { output -> output.write(1) }
-                NewPhoto(file, PhotoSource.CAMERA, subjectHint = subject, regions = regions)
+                NewPhoto(file, PhotoSource.CAMERA, subjectHint = subject, regions = regions, regionTurns = regionTurns)
             },
         )
 

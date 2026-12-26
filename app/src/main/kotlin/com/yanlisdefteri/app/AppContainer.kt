@@ -6,7 +6,9 @@ import com.yanlisdefteri.app.capture.DataPhotoQueue
 import com.yanlisdefteri.app.capture.ImportPhotoIntake
 import com.yanlisdefteri.app.processing.ProcessingContainer
 import com.yanlisdefteri.app.ui.navigation.CaptureDependencies
+import com.yanlisdefteri.app.ui.navigation.CorrectionDependencies
 import com.yanlisdefteri.app.ui.navigation.captureDependencies
+import com.yanlisdefteri.app.ui.navigation.correctionDependencies
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
@@ -49,4 +51,6 @@ class AppContainer(
             clock = clock,
         )
     }
+
+    val correction: CorrectionDependencies by lazy { correctionDependencies(this) }
 }

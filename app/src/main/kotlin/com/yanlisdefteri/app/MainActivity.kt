@@ -22,7 +22,9 @@ import com.yanlisdefteri.app.ui.exam.appExamGraph
 import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppRoot
 import com.yanlisdefteri.app.ui.navigation.HomeRoute
+import com.yanlisdefteri.app.ui.navigation.ReleaseCorrectionCaches
 import com.yanlisdefteri.app.ui.navigation.TopicsSources
+import com.yanlisdefteri.app.ui.navigation.correctionGraph
 import com.yanlisdefteri.app.ui.navigation.topicsDestinations
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             YanlisDefteriTheme {
                 val navController = rememberNavController()
+                ReleaseCorrectionCaches(navController, container.correction)
                 AppRoot(
                     homeSource = homeSource,
                     notebookSource = notebookSource,
@@ -60,6 +63,7 @@ class MainActivity : ComponentActivity() {
                     dataReviewGraph(app, app, container.clock, { controller.popBackStack<HomeRoute>(inclusive = false) }) {
                         controller.popBackStack()
                     }
+                    correctionGraph(controller, container.correction)
                     appExamGraph(controller, examSource)
                     topicsDestinations(controller, topicsSources)
                 }
