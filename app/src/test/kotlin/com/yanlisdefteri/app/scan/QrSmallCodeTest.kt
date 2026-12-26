@@ -46,9 +46,8 @@ class QrSmallCodeTest {
             }
         val full = times.filter { it >= 0 }.sorted()
         val quick = times.filter { it <= 0 }.map { -it }.sorted()
-        println(
-            "$label: $found/$SAMPLES, tam tarama ortanca ${full[full.size / 2]} ms, izleyen kare ortanca ${quick[quick.size / 2]} ms",
-        )
+        val first = full[full.size / 2]
+        println("$label: $found/$SAMPLES, ilk kare ortanca $first ms, izleyen kare ortanca ${quick[quick.size / 2]} ms")
         return found
     }
 
