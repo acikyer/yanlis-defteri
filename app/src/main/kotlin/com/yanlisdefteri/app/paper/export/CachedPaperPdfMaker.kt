@@ -19,7 +19,7 @@ import java.nio.file.StandardCopyOption
 import java.time.format.DateTimeFormatter
 
 /** FileProvider yalnız bu alt klasörü paylaşır (res/xml/file_paths.xml). */
-internal const val PDF_CACHE_DIR = "paper-pdf"
+internal const val PDF_CACHE_DIR = "shared/paper"
 
 private val PDF_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("'D:'yyyyMMdd'000000'")
 

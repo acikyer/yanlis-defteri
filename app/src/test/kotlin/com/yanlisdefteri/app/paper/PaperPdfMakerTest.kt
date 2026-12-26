@@ -27,7 +27,7 @@ class PaperPdfMakerTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private fun cacheFiles(cache: File): List<String> = File(cache, "paper-pdf").list().orEmpty().toList()
+    private fun cacheFiles(cache: File): List<String> = File(cache, "shared/paper").list().orEmpty().toList()
 
     @Test
     fun makesA4PagesWithExactCrossReference() =
