@@ -5,12 +5,16 @@ import android.content.pm.ApplicationInfo
 import com.yanlisdefteri.app.report.DataWeeklyReportSource
 import com.yanlisdefteri.app.report.PdfReportExporter
 import com.yanlisdefteri.app.review.syncReviewReminder
+import com.yanlisdefteri.app.scan.ScannedQuestions
+import com.yanlisdefteri.app.scan.scanDependencies
 import com.yanlisdefteri.app.settings.DataBackupGateway
 import com.yanlisdefteri.app.settings.DataConnectionStore
 import com.yanlisdefteri.app.settings.DataThemePreference
 import com.yanlisdefteri.app.settings.NoBackgroundProcessing
 import com.yanlisdefteri.app.settings.ThemePreference
 import com.yanlisdefteri.app.settings.VisionConnectionTester
+import com.yanlisdefteri.app.ui.paper.PaperDependencies
+import com.yanlisdefteri.app.ui.paper.paperDependencies
 import com.yanlisdefteri.app.ui.report.ReportDependencies
 import com.yanlisdefteri.app.ui.settings.SettingsDependencies
 import com.yanlisdefteri.app.ui.todayFlow
@@ -69,4 +73,8 @@ class AppContainer(
             clock = clock,
         )
     }
+
+    val paper: PaperDependencies by lazy { paperDependencies(data, appContext, clock, curriculum) }
+
+    val scannedQuestions: ScannedQuestions by lazy { scanDependencies(data, clock, curriculum) }
 }
