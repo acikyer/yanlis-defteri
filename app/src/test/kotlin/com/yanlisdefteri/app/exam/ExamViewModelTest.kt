@@ -180,6 +180,21 @@ class ExamViewModelTest {
         }
 
     @Test
+    fun failedQuitKeepsExamAndSaysWhy() =
+        exam {
+            store.save(session)
+            val model = model()
+            val file = File(directory, "exam-session.json")
+            // Dolu klasör silinemez.
+            file.delete()
+            File(file, "dolu").mkdirs()
+
+            model.quit()
+
+            assertEquals(ExamError.STORE, model.solving().error)
+        }
+
+    @Test
     fun deletedQuestionsDropAndEmptyExamCloses() =
         exam {
             store.save(session.copy(questionIds = listOf(1, 99, 3)))

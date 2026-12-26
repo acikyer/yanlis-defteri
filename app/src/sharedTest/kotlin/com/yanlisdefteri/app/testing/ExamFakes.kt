@@ -80,6 +80,7 @@ class FakeExamGateway(
     var candidatesFailure: IOException? = null
     var questionsFailure: IOException? = null
     var recordFailure: IOException? = null
+    var candidatesGone = false
     var recordGate: CompletableDeferred<Unit>? = null
     var candidateCalls = 0
     var recordCalls = 0
@@ -93,7 +94,7 @@ class FakeExamGateway(
     override suspend fun candidates(subject: Subject): List<ExamQuestion> {
         candidateCalls++
         candidatesFailure?.let { throw it }
-        return data.value[subject].orEmpty()
+        return if (candidatesGone) emptyList() else data.value[subject].orEmpty()
     }
 
     override suspend fun questions(ids: List<Long>): List<ExamQuestion> {

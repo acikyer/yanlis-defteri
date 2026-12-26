@@ -18,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -109,6 +110,19 @@ class ExamSetupViewModelTest {
             assertEquals(30, first?.durationMinutes)
             assertEquals(Subject.SCIENCE, first?.subject)
             assertNotEquals("", first?.examId)
+        }
+
+    @Test
+    fun questionsDeletedBeforeStartAreReported() =
+        runTest(dispatcher) {
+            val model = model()
+            gateway.candidatesGone = true
+
+            model.start()
+
+            assertEquals(SetupError.NO_QUESTIONS, model.state.value.error)
+            assertFalse(model.state.value.openExam)
+            assertNull(store.load())
         }
 
     @Test
