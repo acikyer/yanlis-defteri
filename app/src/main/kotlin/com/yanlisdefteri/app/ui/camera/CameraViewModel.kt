@@ -158,11 +158,11 @@ class CameraViewModel(
             try {
                 val summary = intake.add(listOf(Uri.fromFile(file)), replacesPhotoId = route.retakePhotoId)
                 if (summary.unreadableCount > 0 || summary.photoIds.isEmpty()) CaptureError.UNREADABLE else null
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: IOException) {
                 Log.w(TAG, "Fotoğraf kopyalanamadı", e)
                 CaptureError.STORAGE
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Fotoğraf sıraya eklenemedi", e)
                 CaptureError.ADD
