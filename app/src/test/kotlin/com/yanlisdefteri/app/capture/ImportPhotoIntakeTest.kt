@@ -74,7 +74,7 @@ class ImportPhotoIntakeTest {
         }
 
     @Test
-    fun sameKeyReturnsTheFirstSummaryWithoutASecondPhoto() =
+    fun sameKeyReturnsTheFirstIdsWithoutASecondPhoto() =
         runBlocking<Unit> {
             val intake = intake()
             val images = listOf(image(1), Uri.fromFile(File(application.cacheDir, "yok.jpg")))
@@ -83,7 +83,7 @@ class ImportPhotoIntakeTest {
             val second = intake.add(images, PhotoSource.CAMERA, requestKey = "anahtar-1")
 
             assertEquals(1, first.unreadableCount)
-            assertEquals(first, second)
+            assertEquals(IntakeSummary(first.photoIds, unreadableCount = 0), second)
             assertEquals(first.photoIds, photos().map { it.id })
         }
 
