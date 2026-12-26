@@ -95,7 +95,6 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.navigation.compose)
     implementation(libs.serialization.core)
-<<<<<<< HEAD
     implementation(project(":core"))
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
@@ -104,8 +103,6 @@ dependencies {
     implementation(libs.exifinterface)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
-=======
->>>>>>> origin/main
 
     debugImplementation(libs.compose.ui.test.manifest)
 
@@ -113,17 +110,11 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.compose.ui.test.junit4)
-<<<<<<< HEAD
     testImplementation(libs.coroutines.test)
-=======
->>>>>>> origin/main
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test.junit4)
-<<<<<<< HEAD
     androidTestImplementation(libs.coroutines.test)
-=======
->>>>>>> origin/main
 }
