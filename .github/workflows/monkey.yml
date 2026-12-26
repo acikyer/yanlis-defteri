@@ -1,0 +1,54 @@
+name: Monkey
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monkey-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  monkey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: KVM erişimi
+        run: sudo chmod 666 /dev/kvm
+      - name: Android SDK paketleri
+        run: |
+          set -o pipefail
+          yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"
+      - name: Debug APK derle
+        run: ./gradlew :app:assembleDebug
+      - name: Rastgele 5000 dokunuş
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          profile: pixel_6
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -camera-back virtualscene
+          # Eylem her satırı ayrı kabukta koşar; durum bu yüzden tek satırda taşınır.
+          script: |
+            mkdir -p build/monkey && adb install -r app/build/outputs/apk/debug/app-debug.apk && adb logcat -c
+            status=0; adb shell monkey -p com.yanlisdefteri.app --pct-syskeys 0 --throttle 100 -s 42 -v 5000 > build/monkey/monkey.txt 2>&1 || status=$?; adb logcat -d > build/monkey/logcat.txt; tail -20 build/monkey/monkey.txt; test "$status" -eq 0 && grep -q "Events injected: 5000" build/monkey/monkey.txt && ! grep -qE "ANR in com\.yanlisdefteri\.app|Process: com\.yanlisdefteri\.app" build/monkey/logcat.txt
+      - name: Kayıtlar
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: monkey-logs
+          path: build/monkey/
+          if-no-files-found: warn
