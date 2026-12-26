@@ -40,7 +40,7 @@ interface NotebookSource {
     val questions: Flow<List<NotebookQuestion>>
     val curriculum: Flow<Curriculum>
 
-    /** Soruları tek işlemde yazar; ders değişen ve `topicId` verilmeyen sorunun eski konusu silinir. */
+    /** Etiketler tek işlemde yazılır, yeni kitap önce ayrı eklenir; ders değişir ve konu verilmezse eski konu silinir. */
     suspend fun applyTags(
         ids: Set<String>,
         patch: TagPatch,

@@ -7,8 +7,11 @@ import com.yanlisdefteri.data.book.BookSave
 import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.question.Change
 import com.yanlisdefteri.data.question.QuestionPatch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 
 class DataNotebookSource(
     private val data: DataContainer,
@@ -32,7 +35,8 @@ class DataNotebookSource(
                     )
                 }
             }
-        }
+        }.distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 
     override suspend fun applyTags(
         ids: Set<String>,

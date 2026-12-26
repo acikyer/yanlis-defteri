@@ -24,6 +24,7 @@ import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.notebook.BulkStatus
 import com.yanlisdefteri.app.ui.notebook.BulkTagScreen
 import com.yanlisdefteri.app.ui.notebook.FilterScreen
+import com.yanlisdefteri.app.ui.notebook.LocalFilterDispatcher
 import com.yanlisdefteri.app.ui.notebook.NotebookActions
 import com.yanlisdefteri.app.ui.notebook.NotebookError
 import com.yanlisdefteri.app.ui.notebook.NotebookLoading
@@ -68,7 +69,8 @@ fun NavGraphBuilder.notebookGraph(
 @Composable
 private fun NotebookGraph.sharedViewModel(entry: NavBackStackEntry): NotebookViewModel {
     val owner = remember(entry) { navController.getBackStackEntry<NotebookRoute>() }
-    return viewModel(owner) { NotebookViewModel(createSavedStateHandle(), source, clock) }
+    val dispatcher = LocalFilterDispatcher.current
+    return viewModel(owner) { NotebookViewModel(createSavedStateHandle(), source, clock, dispatcher) }
 }
 
 @Composable
