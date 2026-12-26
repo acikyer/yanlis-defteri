@@ -59,16 +59,23 @@ class TopicStatsTest {
     }
 
     @Test
-    fun tieGoesToMostRecentPendingThenCurriculumOrder() {
+    fun tieGoesToMostRecentPending() {
         val older = List(3) { entry("a", createdOn = "2026-12-01") }
         val newer = List(3) { entry("b", createdOn = "2026-12-02") }
         // Öğrenilen yeni kayıt eşitliği etkilemez.
         val learned = entry("a", createdOn = "2026-12-20", learned = true)
 
-        assertEquals(TopicLevel.WEAKEST, levels(older + newer + learned)[1])
-        assertEquals(listOf("b", "a"), rankedIds(older + newer + learned))
-        assertEquals(TopicLevel.WEAKEST, levels(entries(3, "b") + entries(3, "a"))[0])
-        assertEquals(listOf("a", "b"), rankedIds(entries(3, "b") + entries(3, "a")))
+        assertEquals(TopicLevel.WEAKEST, levels(listOf(learned) + newer + older)[1])
+        assertEquals(listOf("b", "a"), rankedIds(listOf(learned) + newer + older))
+    }
+
+    @Test
+    fun sameDayTieGoesToTheNewestPendingEntry() {
+        // Liste yeniden eskiye: en yeni yanlış "b" konusunda.
+        val records = listOf(entry("a", learned = true), entry("b")) + entries(3, "a") + entries(2, "b")
+
+        assertEquals(listOf(TopicLevel.HIGH, TopicLevel.WEAKEST), levels(records).take(2))
+        assertEquals(listOf("b", "a"), rankedIds(records))
     }
 
     @Test

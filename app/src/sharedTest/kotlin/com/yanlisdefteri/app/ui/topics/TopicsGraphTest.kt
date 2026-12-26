@@ -15,8 +15,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.navigation.TopicRankingRoute
 import com.yanlisdefteri.app.ui.navigation.TopicsRoute
+import com.yanlisdefteri.app.ui.navigation.TopicsSources
 import com.yanlisdefteri.app.ui.navigation.topicsGraph
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.core.curriculum.CurriculumParser
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -38,7 +40,7 @@ class TopicsGraphTest {
             YanlisDefteriTheme {
                 NavHost(navController, startDestination = TopicsRoute) {
                     topicsGraph(
-                        entries = flowOf(fixtureEntries),
+                        sources = TopicsSources(flowOf(CurriculumParser.bundled()), flowOf(fixtureEntries)),
                         onOpenTopic = { events += "topic:$it" },
                         onOpenBook = { book, test ->
                             events += "book:$book:$test"

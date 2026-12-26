@@ -10,28 +10,28 @@ import com.yanlisdefteri.app.ui.topics.TopicRankingScreen
 import com.yanlisdefteri.app.ui.topics.TopicsScreen
 import com.yanlisdefteri.app.ui.topics.TopicsUiState
 import com.yanlisdefteri.app.ui.topics.TopicsViewModel
-import com.yanlisdefteri.core.curriculum.CurriculumParser
+import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.core.model.NotebookEntry
 import kotlinx.coroutines.flow.Flow
 
 fun NavGraphBuilder.topicsGraph(
-    entries: Flow<List<NotebookEntry>>,
+    sources: TopicsSources,
     onOpenTopic: (String) -> Unit,
     onOpenBook: (bookName: String, testName: String?) -> Unit,
     onOpenRanking: () -> Unit,
     onBack: () -> Unit,
 ) {
     composable<TopicsRoute> {
-        TopicsScreen(topicsState(entries), onOpenTopic, onOpenBook, onOpenRanking)
+        TopicsScreen(topicsState(sources), onOpenTopic, onOpenBook, onOpenRanking)
     }
     composable<TopicRankingRoute> {
-        TopicRankingScreen(topicsState(entries), onOpenTopic, onBack)
+        TopicRankingScreen(topicsState(sources), onOpenTopic, onBack)
     }
 }
 
 @Composable
-private fun topicsState(entries: Flow<List<NotebookEntry>>): TopicsUiState {
-    val viewModel = viewModel { TopicsViewModel(CurriculumParser::bundled, entries) }
+private fun topicsState(sources: TopicsSources): TopicsUiState {
+    val viewModel = viewModel { TopicsViewModel(sources.curriculum, sources.entries) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     return state
 }

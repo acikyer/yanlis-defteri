@@ -6,16 +6,15 @@ import com.yanlisdefteri.core.model.NotebookEntry
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.core.review.TopicStatus
 import com.yanlisdefteri.core.review.TopicStatuses
-import java.time.LocalDate
 
 private class MeasuredTopic(
     val topic: MapTopic,
-    val newestOpen: LocalDate,
+    val newestOpenIndex: Int,
 )
 
 // sortedWith kararlıdır: tam eşitlikte müfredat sırası korunur.
 private val mostPendingFirst =
-    compareByDescending<MeasuredTopic> { it.topic.pending }.thenByDescending { it.newestOpen }
+    compareByDescending<MeasuredTopic> { it.topic.pending }.thenBy { it.newestOpenIndex }
 
 /** Konular müfredat sırasında, sıralama bütün derslerde çoktan aza döner. */
 fun topicsContent(
@@ -44,18 +43,20 @@ private fun measuredTopics(
     entries: List<NotebookEntry>,
 ): List<MeasuredTopic> {
     val statuses = TopicStatuses.byTopic(entries)
-    val newestOpen =
+    // Kayıtlar yeniden eskiye gelir; createdOn yalnız gün tuttuğu için aynı günü ayıramaz.
+    val newestOpenIndexes =
         entries
-            .filterNot { it.learned }
-            .groupBy { it.topicId }
-            .mapValues { (_, open) -> open.maxOf { it.createdOn } }
+            .withIndex()
+            .filterNot { it.value.learned }
+            .groupBy { it.value.topicId }
+            .mapValues { (_, open) -> open.first().index }
     return curriculum.subjects.flatMap { own ->
         own.units.flatMap { unit ->
             unit.topics.map { topic ->
                 val summary = statuses[topic.id]
                 val level = levelOf(summary?.status ?: TopicStatus.NONE)
                 val item = MapTopic(TopicRef(own.subject, unit, topic), summary?.openCount ?: 0, level)
-                MeasuredTopic(item, newestOpen[topic.id] ?: LocalDate.MIN)
+                MeasuredTopic(item, newestOpenIndexes[topic.id] ?: Int.MAX_VALUE)
             }
         }
     }

@@ -15,7 +15,10 @@ fun isTestNumber(name: String): Boolean = name.isNotEmpty() && name.all { it.isD
 fun showsAsTestNumber(
     name: String,
     testNames: Collection<String>,
-): Boolean = isTestNumber(name) && "Test $name" !in testNames
+): Boolean {
+    val label = TurkishText.matchKey("Test $name")
+    return isTestNumber(name) && testNames.none { TurkishText.matchKey(it) == label }
+}
 
 fun bookSummaries(entries: List<NotebookEntry>): List<BookSummary> {
     val byBook = entries.groupBy { TurkishText.matchKey(it.book) }

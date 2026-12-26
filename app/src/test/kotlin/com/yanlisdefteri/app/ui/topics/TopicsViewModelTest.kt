@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.topics
 
+import com.yanlisdefteri.core.curriculum.Curriculum
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,17 +21,9 @@ import org.junit.Test
 class TopicsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val flow = MutableStateFlow(fixtureEntries)
-    private var loads = 0
+    private val curriculumFlow = MutableStateFlow(curriculum)
 
-    private fun viewModel() =
-        TopicsViewModel(
-            {
-                loads++
-                curriculum
-            },
-            flow,
-            dispatcher,
-        )
+    private fun viewModel() = TopicsViewModel(curriculumFlow, flow, dispatcher)
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -43,7 +36,6 @@ class TopicsViewModelTest {
         runTest(dispatcher) {
             val viewModel = viewModel()
             assertEquals(TopicsUiState.Loading, viewModel.state.value)
-            assertEquals(0, loads)
             val collector = launch { viewModel.state.collect {} }
             advanceUntilIdle()
             assertEquals(content(), viewModel.state.value)
@@ -52,7 +44,21 @@ class TopicsViewModelTest {
             advanceUntilIdle()
 
             assertEquals(content(emptyList()), viewModel.state.value)
-            assertEquals(1, loads)
+            collector.cancel()
+        }
+
+    @Test
+    fun followsTheCurriculumSource() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            val collector = launch { viewModel.state.collect {} }
+            advanceUntilIdle()
+            val changed = Curriculum(curriculum.version, curriculum.subjects.take(1))
+
+            curriculumFlow.value = changed
+            advanceUntilIdle()
+
+            assertEquals(topicsContent(changed, fixtureEntries), viewModel.state.value)
             collector.cancel()
         }
 
@@ -66,9 +72,11 @@ class TopicsViewModelTest {
 
             advanceTimeBy(4_999)
             assertEquals(1, flow.subscriptionCount.value)
+            assertEquals(1, curriculumFlow.subscriptionCount.value)
             advanceTimeBy(2)
             runCurrent()
 
             assertEquals(0, flow.subscriptionCount.value)
+            assertEquals(0, curriculumFlow.subscriptionCount.value)
         }
 }

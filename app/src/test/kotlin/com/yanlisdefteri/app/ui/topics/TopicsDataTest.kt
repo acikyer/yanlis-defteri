@@ -12,8 +12,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.navigation.TopicRankingRoute
 import com.yanlisdefteri.app.ui.navigation.TopicsRoute
+import com.yanlisdefteri.app.ui.navigation.TopicsSources
 import com.yanlisdefteri.app.ui.navigation.topicsGraph
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.DataContainer
@@ -26,6 +28,7 @@ import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.question.QuestionImage
 import com.yanlisdefteri.data.question.QuestionPatch
 import com.yanlisdefteri.data.queue.NewPhoto
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -79,7 +82,7 @@ class TopicsDataTest {
             YanlisDefteriTheme {
                 NavHost(navController, startDestination = TopicsRoute) {
                     topicsGraph(
-                        entries = data.questions.observeEntries(),
+                        sources = TopicsSources(flowOf(CurriculumParser.bundled()), data.questions.observeEntries()),
                         onOpenTopic = {},
                         onOpenBook = { _, _ -> },
                         onOpenRanking = { navController.navigate(TopicRankingRoute) },

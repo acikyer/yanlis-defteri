@@ -89,4 +89,11 @@ class BookStatsTest {
         assertFalse(showsAsTestNumber("62", listOf("62", "Test 62")))
         assertFalse(showsAsTestNumber("Test 62", listOf("62", "Test 62")))
     }
+
+    @Test
+    fun digitNameKeepsItsDigitsBesideAnySpellingOfItsLabel() {
+        listOf("test 62", "TEST  62", " Test 62 ").forEach {
+            assertFalse(it, showsAsTestNumber("62", listOf("62", it)))
+        }
+    }
 }
