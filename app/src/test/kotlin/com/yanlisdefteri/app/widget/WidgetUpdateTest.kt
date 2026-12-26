@@ -1,9 +1,11 @@
 package com.yanlisdefteri.app.widget
 
 import android.app.AlarmManager
+import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -13,6 +15,7 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.YanlisDefteriApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
@@ -26,11 +29,16 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.IOException
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
+// Gerçek uygulamanın widget izlemesi elle çizilen sayıların üstüne yazmasın.
 @RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
 class WidgetUpdateTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val manager = AppWidgetManager.getInstance(context)
@@ -183,6 +191,7 @@ class WidgetUpdateTest {
     }
 
     @Test
+    @Config(application = YanlisDefteriApplication::class)
     fun requestUpdateDrawsTheNumbersTheApplicationProvides() {
         val id = addWidget()
 
@@ -193,5 +202,31 @@ class WidgetUpdateTest {
             shadowOf(Looper.getMainLooper()).idle()
         } while (!description(id).contains("Defterin boş") && System.currentTimeMillis() < deadline)
         assertTrue(description(id), description(id).contains("Defterin boş"))
+    }
+
+    @Test
+    fun providerAsksForTheDayOfTheApplicationClock() {
+        val owner = FixedDayOwner(context)
+        addWidget()
+
+        ReviewWidgetProvider().onReceive(owner, Intent(ReviewWidgetProvider.ACTION_REFRESH))
+
+        val deadline = System.currentTimeMillis() + 5_000
+        while (owner.asked == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals(LocalDate.of(2030, 3, 4), owner.asked)
+    }
+
+    private inner class FixedDayOwner(
+        base: Context,
+    ) : ContextWrapper(base),
+        WidgetSummaryOwner {
+        @Volatile
+        var asked: LocalDate? = null
+
+        override val clock: Clock = Clock.fixed(Instant.parse("2030-03-04T12:00:00Z"), ZoneOffset.UTC)
+
+        override val widgetSummarySource = WidgetSummarySource { day -> pending.also { asked = day } }
+
+        override fun getApplicationContext(): Context = this
     }
 }

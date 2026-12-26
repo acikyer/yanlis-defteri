@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -59,7 +60,7 @@ class DataReportWidgetTest {
     }
 
     @Test
-    fun everyWeekSinceTheFirstActivityIsListedWithTopicNames() {
+    fun activeWeeksAndTheCurrentWeekAreListedWithTopicNames() {
         val id =
             runBlocking {
                 clock.moveTo("2026-12-08")
@@ -73,9 +74,9 @@ class DataReportWidgetTest {
 
         val weeks = reports()
 
-        assertEquals(listOf("2026-12-21", "2026-12-14", "2026-12-07"), weeks.map { it.weekStart.toString() })
-        assertEquals(listOf(1, 0, 1), weeks.map { it.newMistakes })
-        assertEquals(listOf(1, 0, 0), weeks.map { it.solvedInReview })
+        assertEquals(listOf("2026-12-21", "2026-12-07"), weeks.map { it.weekStart.toString() })
+        assertEquals(listOf(1, 1), weeks.map { it.newMistakes })
+        assertEquals(listOf(1, 0), weeks.map { it.solvedInReview })
         assertEquals(listOf(TopicCount("olmayan.konu", "Bilinmeyen konu", 1)), weeks.first().weakTopics)
         assertEquals(
             "Üslü İfadeler",
@@ -89,7 +90,34 @@ class DataReportWidgetTest {
 
         days.value = LocalDate.of(2026, 12, 28)
         assertEquals(LocalDate.of(2026, 12, 28), reports().first().weekStart)
-        assertEquals(4, reports().size)
+        assertEquals(3, reports().size)
+    }
+
+    @Test
+    fun activitySavedWhileTheClockWasAheadStillLeavesThisWeek() {
+        runBlocking {
+            clock.moveTo("2027-02-10")
+            data.addQuestion()
+        }
+
+        val week = reports().single()
+
+        assertEquals("2026-12-21", week.weekStart.toString())
+        assertEquals(0, week.newMistakes)
+        assertNull(week.previous)
+    }
+
+    @Test
+    fun oneVeryOldRecordDoesNotProduceThousandsOfWeeks() {
+        runBlocking {
+            clock.moveTo("1970-01-05")
+            data.addQuestion()
+        }
+
+        val weeks = reports()
+
+        assertEquals(listOf("2026-12-21", "1970-01-05"), weeks.map { it.weekStart.toString() })
+        assertEquals(WeekCounts(0, 0), weeks.first().previous)
     }
 
     @Test

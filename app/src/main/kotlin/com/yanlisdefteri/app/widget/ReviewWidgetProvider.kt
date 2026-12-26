@@ -5,10 +5,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.yanlisdefteri.app.time.SystemZoneClock
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZonedDateTime
 
 class ReviewWidgetProvider : AppWidgetProvider() {
     override fun onReceive(
@@ -21,13 +24,15 @@ class ReviewWidgetProvider : AppWidgetProvider() {
         }
         // Saat ve dilim yayınları widget yokken de gelir.
         if (!hasReviewWidgets(context)) return
-        scheduleNextDayRefresh(context)
         val application = context.applicationContext
-        val source = (application as? WidgetSummaryOwner)?.widgetSummarySource
+        val owner = application as? WidgetSummaryOwner
+        val clock = owner?.clock ?: SystemZoneClock()
+        scheduleNextDayRefresh(context, ZonedDateTime.now(clock))
+        val source = owner?.widgetSummarySource
         val pending = goAsync()
         val handler = CoroutineExceptionHandler { _, error -> Log.e("ReviewWidget", "Widget güncellenemedi", error) }
         CoroutineScope(Dispatchers.Default + handler)
-            .launch { updateReviewWidgets(application, source) }
+            .launch { updateReviewWidgets(application, source, LocalDate.now(clock)) }
             .invokeOnCompletion { pending?.finish() }
     }
 

@@ -7,6 +7,7 @@ import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
 import com.yanlisdefteri.app.documents.DocumentTarget
+import com.yanlisdefteri.app.time.SystemZoneClock
 import com.yanlisdefteri.data.backup.BackupException
 import com.yanlisdefteri.data.backup.BackupFailure
 import com.yanlisdefteri.data.backup.BackupService
@@ -21,7 +22,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -44,8 +48,18 @@ private const val WRITE_SHARE = 0.7f
 // data tarafında "hiç yedeklenmedi"ye dönüş yok; bu değer onu temsil eder.
 private const val NEVER = 0L
 
+// Açılış temizliği ve yedekler aynı klasörü kullanır; biri ötekinin dosyasını silmesin.
+private val temporaryLock = Mutex()
+
 /** Süreç yedek alırken öldüyse önbellekte kalan geçici dosyaları siler. */
-fun clearBackupLeftovers(context: Context) {
+suspend fun clearBackupLeftovers(
+    context: Context,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    temporaryLock.withLock { withContext(dispatcher) { deleteTemporaryDirectory(context) } }
+}
+
+private fun deleteTemporaryDirectory(context: Context) {
     val directory = File(context.cacheDir, TEMPORARY_DIRECTORY)
     if (directory.exists() && !directory.deleteRecursively()) Log.w(TAG, "Geçici yedek silinemedi")
 }
@@ -55,7 +69,7 @@ class DataBackupGateway(
     private val backup: BackupService,
     private val settings: SettingsRepository,
     private val gate: ProcessingGate,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock = SystemZoneClock(),
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BackupGateway {
     private val context = context.applicationContext
@@ -64,6 +78,7 @@ class DataBackupGateway(
         settings.settings
             .map { it.lastBackupAt?.takeIf { at -> at > NEVER }?.let(::dayOf) }
             .catch { error -> Log.e(TAG, "Son yedek tarihi okunamadı", error) }
+            .flowOn(dispatcher)
 
     override suspend fun create(
         target: Uri,
@@ -109,12 +124,18 @@ class DataBackupGateway(
         var writing = false
         var done = false
         try {
-            previous = settings.settings.first().lastBackupAt ?: NEVER
-            val archive = writeTemporary(onProgress)
-            currentCoroutineContext().ensureActive()
-            document.openForWrite().use { output ->
-                writing = true
-                copy(archive, output, onProgress)
+            temporaryLock.withLock {
+                previous = settings.settings.first().lastBackupAt ?: NEVER
+                try {
+                    val archive = writeTemporary(onProgress)
+                    currentCoroutineContext().ensureActive()
+                    document.openForWrite().use { output ->
+                        writing = true
+                        copy(archive, output, onProgress)
+                    }
+                } finally {
+                    deleteTemporaryDirectory(context)
+                }
             }
             // Son baytta gelen iptal de iptaldir; yoksa "iptal" denip dosya ve tarih kalır.
             currentCoroutineContext().ensureActive()
@@ -124,13 +145,12 @@ class DataBackupGateway(
                 if (writing || wasEmpty) document.delete()
                 previous?.let { withContext(NonCancellable) { rollBackLastBackup(it) } }
             }
-            clearBackupLeftovers(context)
         }
         return BackupResult.Success
     }
 
     private suspend fun writeTemporary(onProgress: (Float?) -> Unit): File {
-        clearBackupLeftovers(context)
+        deleteTemporaryDirectory(context)
         val directory = File(context.cacheDir, TEMPORARY_DIRECTORY)
         if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Geçici klasör açılamadı")
         val file = File(directory, "${UUID.randomUUID()}.zip")

@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.integration
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.report.DeletingProvider
@@ -11,13 +12,19 @@ import com.yanlisdefteri.app.settings.BackupResult
 import com.yanlisdefteri.app.settings.DataBackupGateway
 import com.yanlisdefteri.app.settings.ProcessingGate
 import com.yanlisdefteri.app.settings.clearBackupLeftovers
+import com.yanlisdefteri.data.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -32,6 +39,8 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -201,12 +210,59 @@ class DataBackupTest {
     }
 
     @Test
+    fun startupCleanupWaitsForABackupInProgress() {
+        runBlocking { data.addQuestion() }
+        val copying = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        writeTo(
+            object : ByteArrayOutputStream() {
+                override fun write(
+                    b: ByteArray,
+                    off: Int,
+                    len: Int,
+                ) {
+                    copying.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    super.write(b, off, len)
+                }
+            },
+        )
+
+        runBlocking {
+            val backup = async(Dispatchers.Default) { gateway.create(target) {} }
+            assertTrue(copying.await(5, TimeUnit.SECONDS))
+            val cleanup = launch(Dispatchers.Default) { clearBackupLeftovers(context) }
+
+            assertNull(withTimeoutOrNull(500) { cleanup.join() })
+            assertEquals(1, temporaryFiles().size)
+
+            release.countDown()
+            assertEquals(BackupResult.Success, backup.await())
+            cleanup.join()
+        }
+        assertTrue(temporaryFiles().isEmpty())
+    }
+
+    @Test
+    fun lastBackupIsReadAwayFromTheMainThread() {
+        var reader: Thread? = null
+        val watched =
+            object : SettingsRepository by data.settings {
+                override val settings = data.settings.settings.onEach { reader = Thread.currentThread() }
+            }
+
+        runBlocking { DataBackupGateway(context, data.backup, watched, gate, clock).lastBackup.first() }
+
+        assertNotEquals(Looper.getMainLooper().thread, checkNotNull(reader))
+    }
+
+    @Test
     fun leftoverTemporaryFilesAreRemovedAtStartup() {
         val leftover = File(context.cacheDir, "backup/yarim.zip")
         checkNotNull(leftover.parentFile).mkdirs()
         leftover.writeText("yarım")
 
-        clearBackupLeftovers(context)
+        runBlocking { clearBackupLeftovers(context) }
 
         assertFalse(leftover.exists())
     }

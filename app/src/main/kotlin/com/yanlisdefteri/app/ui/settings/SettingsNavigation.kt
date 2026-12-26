@@ -25,6 +25,7 @@ import com.yanlisdefteri.app.settings.BackupGateway
 import com.yanlisdefteri.app.settings.ConnectionStore
 import com.yanlisdefteri.app.settings.ConnectionTester
 import com.yanlisdefteri.app.settings.ThemePreference
+import com.yanlisdefteri.app.time.SystemZoneClock
 import com.yanlisdefteri.app.ui.navigation.SettingsRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +41,7 @@ class SettingsDependencies(
     val themePreference: ThemePreference,
     val backupGateway: BackupGateway,
     saveScope: CoroutineScope,
-    val clock: Clock = Clock.systemDefaultZone(),
+    val clock: Clock = SystemZoneClock(),
 ) {
     internal val connectionWrites = WriteQueue(saveScope)
     internal val themeWrites = WriteQueue(saveScope)

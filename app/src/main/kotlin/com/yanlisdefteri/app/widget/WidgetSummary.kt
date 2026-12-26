@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.widget
 
+import java.time.Clock
 import java.time.LocalDate
 
 data class WidgetSummary(
@@ -17,6 +18,9 @@ fun interface WidgetSummarySource {
 /** Uygulama sınıfı bunu gerçekleyince widget gerçek sayıları gösterir. */
 interface WidgetSummaryOwner {
     val widgetSummarySource: WidgetSummarySource
+
+    /** Widget'ın bugünü uygulamanın geri kalanıyla aynı saatten gelir. */
+    val clock: Clock
 }
 
 sealed interface WidgetState {

@@ -349,6 +349,28 @@ class ConnectionViewModelTest {
         }
 
     @Test
+    fun keysArrivingBeforeRecompositionNeverKeepTheDots() =
+        run {
+            val model = viewModel()
+
+            model.onKeyChange(KEY_MASK + "a")
+            model.onKeyChange(KEY_MASK + "ab")
+
+            assertEquals("ab", model.state.value.apiKey)
+        }
+
+    @Test
+    fun repeatedDeletesFromTheDotsLeaveTheFieldEmpty() =
+        run {
+            val model = viewModel()
+
+            model.onKeyChange(KEY_MASK.dropLast(1))
+            model.onKeyChange(KEY_MASK.dropLast(2))
+
+            assertEquals("", model.state.value.apiKey)
+        }
+
+    @Test
     fun failedKeyWriteIsRetried() =
         run {
             val model = viewModel()

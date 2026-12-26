@@ -49,12 +49,14 @@ class DataWeeklyReportSource(
         curriculum: Curriculum,
         today: LocalDate,
     ): List<WeeklyReport> {
-        val first = (entries.map { it.createdOn } + events.map { it.date }).minOrNull() ?: return emptyList()
-        val firstWeek = WeeklyReports.weekStart(first)
-        return generateSequence(WeeklyReports.weekStart(today)) { it.minusWeeks(1) }
-            .takeWhile { !it.isBefore(firstWeek) }
+        val activity = entries.map { it.createdOn } + events.map { it.date }
+        if (activity.isEmpty()) return emptyList()
+        val thisWeek = WeeklyReports.weekStart(today)
+        // Saat ileriyken kaydedilen haftalar henüz yaşanmadı sayılır.
+        val earlier = activity.map(WeeklyReports::weekStart).filter { it < thisWeek }.distinct()
+        return (earlier + thisWeek)
+            .sortedDescending()
             .map { WeeklyReports.build(entries, events, it).named(curriculum) }
-            .toList()
     }
 
     private fun CoreReport.named(curriculum: Curriculum) =

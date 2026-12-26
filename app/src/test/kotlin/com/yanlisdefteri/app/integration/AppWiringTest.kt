@@ -32,6 +32,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
+private const val SETTLE_MILLIS = 2_000L
+
 @RunWith(AndroidJUnit4::class)
 class AppWiringTest {
     @get:Rule
@@ -52,10 +54,11 @@ class AppWiringTest {
                 ?.toString()
                 .orEmpty()
 
-        awaitTrue {
-            ReviewWidgetProvider.requestUpdate(application)
-            description().contains("Defterin boş")
-        }
+        ReviewWidgetProvider.requestUpdate(application)
+        awaitTrue { description().contains("Defterin boş") }
+        // Açılışta kuyruğa giren yayınlar bitsin; aşağıdaki değişikliği yalnız izleme çizebilsin.
+        val settled = System.currentTimeMillis() + SETTLE_MILLIS
+        awaitTrue { System.currentTimeMillis() >= settled }
 
         runBlocking { application.container.data.addQuestion() }
 

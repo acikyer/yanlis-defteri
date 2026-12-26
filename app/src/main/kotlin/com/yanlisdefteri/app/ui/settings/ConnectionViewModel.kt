@@ -84,13 +84,11 @@ class ConnectionViewModel(
 
     fun onKeyChange(value: String) =
         edit {
-            when {
-                !it.keyMasked -> it.copy(apiKey = value)
-
-                value == KEY_MASK -> it
-
-                // Noktaların arasına yazılan ya da silinen metinden yalnız kullanıcının karakterleri kalır.
-                else -> it.copy(apiKey = value.replace(KEY_MASK.take(1), ""))
+            if (it.keyMasked && value == KEY_MASK) {
+                it
+            } else {
+                // Yeniden çizimden önce gelen tuş da noktaları taşır; anahtara yalnız kullanıcının karakterleri girer.
+                it.copy(apiKey = value.replace(KEY_MASK.take(1), ""))
             }
         }
 

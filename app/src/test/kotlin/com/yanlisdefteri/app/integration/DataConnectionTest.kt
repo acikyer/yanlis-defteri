@@ -2,8 +2,10 @@ package com.yanlisdefteri.app.integration
 
 import android.app.Application
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.settings.ConnectionSettings
 import com.yanlisdefteri.app.settings.DataConnectionStore
 import com.yanlisdefteri.app.settings.VisionConnectionTester
 import com.yanlisdefteri.app.ui.settings.ConnectionViewModel
@@ -11,23 +13,30 @@ import com.yanlisdefteri.app.ui.settings.KEY_MASK
 import com.yanlisdefteri.app.ui.settings.WriteQueue
 import com.yanlisdefteri.core.ai.AiError
 import com.yanlisdefteri.core.ai.AiResult
+import com.yanlisdefteri.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.SocketEffect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.io.IOException
+import java.security.ProviderException
 import java.util.concurrent.TimeUnit
 
 private const val URL = "https://ornek.test/v1"
@@ -117,10 +126,42 @@ class DataConnectionTest {
     }
 
     @Test
+    fun failedKeyEncryptionNeverPairsTheOldKeyWithTheNewAddress() {
+        configure()
+        val failing =
+            object : SettingsRepository by data.settings {
+                override suspend fun setApiKey(apiKey: String) {
+                    if (apiKey.isNotEmpty()) throw ProviderException("şifrelenemedi")
+                    data.settings.setApiKey(apiKey)
+                }
+            }
+        val changed = ConnectionSettings("https://yeni.ornek.test/v1", "yeni-anahtar", "ornek-model")
+
+        assertThrows(IOException::class.java) { runBlocking { DataConnectionStore(failing).save(changed) } }
+
+        val stored = runBlocking { checkNotNull(data.settings.aiSettings()) }
+        assertEquals(changed.apiUrl, stored.baseUrl)
+        assertEquals("", stored.apiKey)
+    }
+
+    @Test
+    fun settingsAreReadAwayFromTheMainThread() {
+        var reader: Thread? = null
+        val watched =
+            object : SettingsRepository by data.settings {
+                override val settings = data.settings.settings.onEach { reader = Thread.currentThread() }
+            }
+
+        runBlocking { DataConnectionStore(watched).settings.first() }
+
+        assertNotEquals(Looper.getMainLooper().thread, checkNotNull(reader))
+    }
+
+    @Test
     fun cancellingAHangingTestEndsPromptly() {
         MockWebServer().use { server ->
             server.start()
-            server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.Stall).build())
+            server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
             configure("http://localhost:${server.port}/v1")
             var finished = false
 
@@ -130,8 +171,8 @@ class DataConnectionTest {
                         tester.test()
                         finished = true
                     }
-                assertTrue(server.takeRequest(5, TimeUnit.SECONDS) != null || job.isActive)
-                job.cancelAndJoin()
+                assertNotNull(server.takeRequest(5, TimeUnit.SECONDS))
+                withTimeout(5_000) { job.cancelAndJoin() }
             }
 
             assertFalse(finished)

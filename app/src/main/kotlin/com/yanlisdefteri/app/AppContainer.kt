@@ -8,6 +8,7 @@ import com.yanlisdefteri.app.report.activeCurriculum
 import com.yanlisdefteri.app.settings.DataStoreThemePreference
 import com.yanlisdefteri.app.settings.ThemePreference
 import com.yanlisdefteri.app.settings.themeDataStore
+import com.yanlisdefteri.app.time.SystemZoneClock
 import com.yanlisdefteri.app.time.currentDays
 import com.yanlisdefteri.app.ui.report.ReportDependencies
 import com.yanlisdefteri.app.widget.DataWidgetSummarySource
@@ -24,7 +25,7 @@ import java.time.LocalDate
 /** Elle bağımlılık kurulumu; uygulama ömrü boyunca tek örnek. */
 class AppContainer(
     context: Context,
-    val clock: Clock = Clock.systemDefaultZone(),
+    val clock: Clock = SystemZoneClock(),
 ) {
     val appContext: Context = context.applicationContext
 

@@ -18,7 +18,7 @@ private const val READ_TIMEOUT_MILLIS = 8_000L
 suspend fun updateReviewWidgets(
     context: Context,
     source: WidgetSummarySource?,
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate,
 ) {
     val manager = AppWidgetManager.getInstance(context) ?: return
     val ids = manager.getAppWidgetIds(ComponentName(context, ReviewWidgetProvider::class.java))
