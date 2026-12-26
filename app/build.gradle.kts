@@ -102,6 +102,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.core)
+    implementation(libs.coroutines.core)
     implementation(libs.work.runtime)
     implementation(libs.exifinterface)
 
