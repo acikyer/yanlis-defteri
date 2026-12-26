@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Türkçede sayıdan sonra çoğul eki gelmez. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PluralsCandidate">
+    <string name="topics_title">Konular</string>
+    <string name="topics_tab_map">Konular</string>
+    <string name="topics_tab_books">Kitaplar</string>
+    <string name="topics_show_list">Liste olarak gör</string>
+    <string name="topics_loading">Yükleniyor</string>
+    <string name="topics_summary_pending">%1$d yanlış tekrar bekliyor.</string>
+    <string name="topics_summary_top">En çok %1$s.</string>
+    <string name="topics_summary_none">Bu derste henüz kayıt yok.</string>
+    <string name="topics_summary_done">Bu dersteki yanlışların hepsi öğrenildi.</string>
+    <string name="topics_tile_done">Öğrenildi</string>
+    <string name="topics_tile_none">Kayıt yok</string>
+    <string name="topics_state_pending">%1$d yanlış bekliyor</string>
+    <string name="topics_state_weakest">%1$d yanlış bekliyor, en zayıf konu</string>
+    <string name="topics_state_done">Bütün yanlışlar öğrenildi</string>
+    <string name="topics_legend_weakest">En zayıf</string>
+    <string name="topics_legend_high">3 ve üstü</string>
+    <string name="topics_legend_medium">1 veya 2</string>
+    <string name="topics_legend_done">Bitti</string>
+    <string name="topics_legend_none">Yok</string>
+    <string name="topics_ranking_title">Yanlış konular</string>
+    <string name="topics_ranking_subtitle">Çoktan aza, bütün dersler</string>
+    <string name="topics_ranking_empty_title">Bekleyen yanlış yok</string>
+    <string name="topics_ranking_empty_message">Tekrar bekleyen sorular konularına göre burada sıralanır.</string>
+    <string name="topics_books_empty_title">Henüz kitap yok</string>
+    <string name="topics_books_empty_message">Soruya kitap adı yazdığında kitapların burada görünür.</string>
+    <string name="topics_book_total">%1$d yanlış</string>
+    <string name="topics_test_number">Test %1$s</string>
+    <string name="topics_test_missing">Test yazılmamış</string>
+    <string name="topics_show_all_tests">%1$d testin hepsini göster</string>
+    <string name="topics_banner_title">%1$s konusunda bu ay %2$d. yanlış</string>
+    <string name="topics_banner_action">Konudaki sorulara bak</string>
+</resources>
