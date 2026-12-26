@@ -55,7 +55,7 @@ private const val HEADER_ITEMS = 1
 @Composable
 fun ExamMarkingScreen(
     state: ExamUiState.Marking,
-    onMark: (Long, Boolean) -> Unit,
+    onMark: (String, Boolean) -> Unit,
     onSave: () -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -72,7 +72,7 @@ fun ExamMarkingScreen(
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
             item { MarkingHeader(state) }
             itemsIndexed(state.questions, key = { _, question -> question.questionId }) { index, question ->
-                MarkRow(index + 1, question, state.marks[question.questionId], !state.saving && !state.recorded) { solved ->
+                MarkRow(index + 1, question, state.marks[question.questionId], !state.saving) { solved ->
                     onMark(question.questionId, solved)
                 }
             }
@@ -80,7 +80,7 @@ fun ExamMarkingScreen(
         BottomActionBar {
             MarkingNotice(state)
             AppButton(
-                text = stringResource(if (state.recorded) R.string.exam_retry else R.string.exam_save),
+                text = stringResource(R.string.exam_save),
                 onClick = onSave,
                 modifier = Modifier.fillMaxWidth(),
                 icon = AppIcons.Check,
@@ -124,10 +124,6 @@ private fun MarkingHeader(state: ExamUiState.Marking) {
 @Composable
 private fun MarkingNotice(state: ExamUiState.Marking) {
     when {
-        state.recorded -> {
-            if (!state.saving) ExamErrorText(stringResource(R.string.exam_clear_error))
-        }
-
         state.error == ExamError.SAVE -> {
             ExamErrorText(stringResource(R.string.exam_save_error))
         }
@@ -171,7 +167,12 @@ private fun MarkRow(
                     .border(BorderStroke(1.dp, colors.line), RoundedCornerShape(6.dp))
                     .clip(RoundedCornerShape(6.dp)),
         )
-        Text(question.topicName, Modifier.weight(1f), style = AppTheme.typography.titleSmall, color = colors.ink)
+        Text(
+            question.topicName ?: stringResource(R.string.exam_no_topic),
+            Modifier.weight(1f),
+            style = AppTheme.typography.titleSmall,
+            color = colors.ink,
+        )
         MarkButton(
             icon = AppIcons.Close,
             label = stringResource(R.string.exam_mark_unsolved, number),

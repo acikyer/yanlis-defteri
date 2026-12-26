@@ -38,8 +38,8 @@ class ExamMarkingScreenTest {
     val compose = createComposeRule()
 
     private val questions = examQuestions(10, questionImage(2))
-    private val marks = mapOf(1L to true, 2L to true, 3L to false, 4L to true, 5L to true, 6L to false, 7L to true)
-    private val marked = mutableListOf<Pair<Long, Boolean>>()
+    private val marks = mapOf("1" to true, "2" to true, "3" to false, "4" to true, "5" to true, "6" to false, "7" to true)
+    private val marked = mutableListOf<Pair<String, Boolean>>()
     private var saves = 0
     private val state = ExamUiState.Marking(questions, marks, timeUp = true)
 
@@ -76,7 +76,7 @@ class ExamMarkingScreenTest {
         compose.onNodeWithContentDescription("3. soru çözdüm").performClick()
         compose.onNodeWithText("Sonucu kaydet").performClick()
 
-        assertEquals(listOf(1L to false, 3L to true), marked)
+        assertEquals(listOf("1" to false, "3" to true), marked)
         assertEquals(1, saves)
     }
 
@@ -86,7 +86,7 @@ class ExamMarkingScreenTest {
     @Test
     fun blockedSaveSaysHowManyAndScrollsToFirstUnmarked() {
         val many = examQuestions(30)
-        var current by mutableStateOf(ExamUiState.Marking(many, (1L..20L).associateWith { true }, timeUp = false))
+        var current by mutableStateOf(ExamUiState.Marking(many, (1..20).associate { "$it" to true }, timeUp = false))
         show { current }
         compose.onNodeWithText("Deneme bitti").assertIsDisplayed()
 
@@ -112,7 +112,7 @@ class ExamMarkingScreenTest {
     @Test
     fun recreationDoesNotScrollAgainForTheSameBlockedSave() {
         val many = examQuestions(30)
-        var current by mutableStateOf(ExamUiState.Marking(many, (1L..20L).associateWith { true }, timeUp = false))
+        var current by mutableStateOf(ExamUiState.Marking(many, (1..20).associate { "$it" to true }, timeUp = false))
         val restoration = StateRestorationTester(compose)
         restoration.setContent { YanlisDefteriTheme { InlineImages { ExamMarkingScreen(current, { _, _ -> }, {}) } } }
         current = current.copy(blockedAttempts = 1)
@@ -127,14 +127,9 @@ class ExamMarkingScreenTest {
     }
 
     @Test
-    fun recordedResultLocksMarksAndOffersOnlyRetry() {
-        show { state.copy(recorded = true) }
+    fun questionWithoutTopicOrSubjectSaysSo() {
+        show { state.copy(questions = listOf(questions.first().copy(topicName = null))) }
 
-        compose.onNodeWithText("Sonuç kaydedildi ama yarım deneme silinmedi. Yeniden dene.").assertIsDisplayed()
-        compose.onNodeWithContentDescription("1. soru çözdüm").assertIsNotEnabled()
-        compose.onNodeWithText("Sonucu kaydet").assertDoesNotExist()
-        compose.onNodeWithText("Yeniden dene").performClick()
-
-        assertEquals(1, saves)
+        compose.onNodeWithText("Konu seçilmedi").assertIsDisplayed()
     }
 }

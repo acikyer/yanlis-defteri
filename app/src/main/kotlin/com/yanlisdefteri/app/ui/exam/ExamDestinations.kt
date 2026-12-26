@@ -14,24 +14,20 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yanlisdefteri.app.R
-import com.yanlisdefteri.app.exam.ExamGateway
 import com.yanlisdefteri.app.exam.ExamSetupViewModel
-import com.yanlisdefteri.app.exam.ExamStore
+import com.yanlisdefteri.app.exam.ExamSource
 import com.yanlisdefteri.app.exam.ExamUiState
 import com.yanlisdefteri.app.exam.ExamViewModel
 import com.yanlisdefteri.app.ui.components.ConfirmDialog
 import java.time.Clock
-import kotlin.random.Random
 
 @Composable
 internal fun ExamSetupDestination(
-    gateway: ExamGateway,
-    store: ExamStore,
-    clock: Clock,
+    source: ExamSource,
     onClose: () -> Unit,
     onOpenExam: () -> Unit,
 ) {
-    val viewModel = viewModel { ExamSetupViewModel(createSavedStateHandle(), gateway, store, clock, Random.Default) }
+    val viewModel = viewModel { ExamSetupViewModel(createSavedStateHandle(), source.exams) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.enter() }
     // Ekrandan çıkılırken gelen sonuç yeni hedef açmasın.
@@ -55,14 +51,13 @@ internal fun ExamSetupDestination(
 
 @Composable
 internal fun ExamDestination(
-    gateway: ExamGateway,
-    store: ExamStore,
+    source: ExamSource,
     clock: Clock,
     onBackToSetup: () -> Unit,
     onLeave: () -> Unit,
     onSaved: () -> Unit,
 ) {
-    val viewModel = viewModel { ExamViewModel(gateway, store, clock) }
+    val viewModel = viewModel { ExamViewModel(createSavedStateHandle(), source, clock) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LeaveWhenOver(state, onBackToSetup, onSaved)
     ExamBack(state, viewModel::quit, dropUnlessResumed(block = onBackToSetup), dropUnlessResumed(block = onLeave))
@@ -78,14 +73,13 @@ private fun ExamBack(
 ) {
     var askQuit by rememberSaveable { mutableStateOf(false) }
     val marking = state as? ExamUiState.Marking
-    val recorded = marking?.recorded == true
-    // Yazılan sonuç geri alınamaz; "kaydedilmez" sözü yalnız henüz yazılmamışken verilir.
-    val canQuit = state is ExamUiState.Solving || (marking != null && !marking.saving && !recorded)
+    // Kayıt sürerken "kaydedilmez" sözü verilemez.
+    val canQuit = state is ExamUiState.Solving || (marking != null && !marking.saving)
     // Kurma ekranı yarım denemeyi yeniden açacağı için buradan özelliğin tamamından çıkılır.
     BackHandler {
         when {
             canQuit -> askQuit = true
-            state == ExamUiState.LoadFailed || (recorded && marking?.saving == false) -> onLeave()
+            state == ExamUiState.LoadFailed -> onLeave()
             state == ExamUiState.AllDeleted -> onBackToSetup()
         }
     }

@@ -39,8 +39,8 @@
     <string name="exam_save">Sonucu kaydet</string>
     <string name="exam_unmarked">%1$d soru işaretlenmedi.</string>
     <string name="exam_save_error">Sonuç kaydedilemedi. İşaretlerin duruyor, yeniden dene.</string>
-    <string name="exam_clear_error">Sonuç kaydedildi ama yarım deneme silinmedi. Yeniden dene.</string>
     <string name="exam_store_error">Deneme telefona yazılamadı. Boş alanı denetle.</string>
+    <string name="exam_no_topic">Konu seçilmedi</string>
     <string name="exam_load_error">Deneme açılamadı.</string>
     <string name="exam_load_error_message">Yarım denemen duruyor.</string>
     <string name="exam_deleted_title">Deneme kapatıldı</string>
