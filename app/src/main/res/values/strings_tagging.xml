@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagging_subject_history">İnkılap Tarihi</string>
+    <string name="tagging_reason_knowledge">Bilgi eksiği</string>
+    <string name="tagging_reason_calculation">İşlem hatası</string>
+    <string name="tagging_reason_carelessness">Dikkatsizlik</string>
+    <string name="tagging_reason_misreading">Yanlış anlama</string>
+    <string name="tagging_reason_time">Süre</string>
+    <string name="tagging_book_last_used">Son kullandığın</string>
+</resources>
