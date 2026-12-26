@@ -1,6 +1,7 @@
 package com.yanlisdefteri.data
 
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.db.ExamEntity
 import com.yanlisdefteri.data.db.ExamState
 import com.yanlisdefteri.data.db.ReviewSource
 import com.yanlisdefteri.data.question.AiTags
@@ -65,6 +66,59 @@ class ReviewExamTest : DataTest() {
         }
 
     @Test
+    fun aFailureInBetweenDoesNotLetTheSameDayCountTwice() =
+        runBlocking {
+            val id = notebook.addQuestions().single()
+            answer(id, true)
+            answer(id, false)
+            val last = answer(id, true)
+
+            assertEquals(0, last.streak)
+            assertEquals(start.toEpochDay() + 1, last.nextDueDay)
+            assertEquals(start.toEpochDay(), last.lastSolvedDay)
+        }
+
+    private suspend fun startExam(): ExamEntity {
+        notebook.addQuestions(tags = math)
+        return checkNotNull(exams.start(Subject.MATH, 1, 600)).exam
+    }
+
+    private fun moveWallClock(seconds: Long) {
+        notebook.clock.instant = notebook.clock.instant.plusSeconds(seconds)
+    }
+
+    @Test
+    fun wallClockChangesDoNotTouchTheTimerInTheSameBoot() =
+        runBlocking {
+            val exam = startExam()
+            notebook.boot.elapsed += 100_000
+            moveWallClock(3_600)
+            exams.expire()
+            assertEquals(500_000L, exams.remainingMillis(exam))
+            moveWallClock(-7_200)
+            assertEquals(500_000L, exams.remainingMillis(exam))
+            notebook.boot.elapsed += 500_000
+            exams.expire()
+            val stopped = checkNotNull(exams.observe(exam.id).first()).exam
+            assertEquals(ExamState.MARKING, stopped.state)
+            assertEquals(0L, exams.remainingMillis(stopped))
+        }
+
+    @Test
+    fun afterARebootTheWallClockDecidesAndNeverGivesExtraTime() =
+        runBlocking {
+            val exam = startExam()
+            notebook.boot.count = 2
+            notebook.boot.elapsed = 5
+            moveWallClock(100)
+            assertEquals(500_000L, exams.remainingMillis(exam))
+            moveWallClock(-3_600)
+            assertEquals(600_000L, exams.remainingMillis(exam))
+            moveWallClock(7_200)
+            assertEquals(0L, exams.remainingMillis(exam))
+        }
+
+    @Test
     fun draftsCannotBeAnsweredAndAFailedEventWriteKeepsTheState() {
         runBlocking {
             val draft = notebook.addQuestions(saved = false).single()
@@ -111,7 +165,14 @@ class ReviewExamTest : DataTest() {
             assertEquals(exam.id, exams.start(Subject.MATH, 1, 60)?.exam?.id)
 
             val restarted =
-                DataContainer(notebook.database, notebook.files, notebook.preferences, ReversingCipher, notebook.clock)
+                DataContainer(
+                    notebook.database,
+                    notebook.files,
+                    notebook.preferences,
+                    ReversingCipher,
+                    notebook.clock,
+                    notebook.boot,
+                )
             assertEquals(
                 exam.endsAt,
                 restarted.exams
@@ -131,7 +192,7 @@ class ReviewExamTest : DataTest() {
                     ?.solved,
             )
 
-            notebook.clock.instant = notebook.clock.instant.plusSeconds(601)
+            notebook.boot.elapsed += 601_000
             restarted.exams.expire()
             assertEquals(
                 ExamState.MARKING,

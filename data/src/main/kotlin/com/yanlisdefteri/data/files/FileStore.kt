@@ -111,6 +111,19 @@ class FileStore(
         return removed
     }
 
+    internal val restoreJournal: File
+        get() = File(root, "restore-journal.json")
+
+    internal fun writeRestoreJournal(text: String) {
+        ensureDirectory(root)
+        val temporary = File(root, "${restoreJournal.name}.tmp")
+        FileOutputStream(temporary).use {
+            it.write(text.toByteArray())
+            it.fd.sync()
+        }
+        move(temporary, restoreJournal)
+    }
+
     fun newStagingDirectory(): File = File(root, "staging/${UUID.randomUUID()}").apply { ensureDirectory(this) }
 
     /** Yarıda kalmış geri yüklemelerin artıkları. */
