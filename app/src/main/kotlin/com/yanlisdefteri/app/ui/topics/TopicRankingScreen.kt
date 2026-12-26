@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.topics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,10 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -35,6 +38,11 @@ import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.components.topLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+
+private val SIDE_PADDING = 20.dp
+private val ROW_GAP = 12.dp
+private val BAR_WIDTH = 92.dp
+private val COUNT_MIN_WIDTH = 26.dp
 
 @Composable
 fun TopicRankingScreen(
@@ -74,21 +82,42 @@ private fun Ranking(
         return
     }
     val highest = ranking.firstOrNull()?.pending ?: 0
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp)) {
-        itemsIndexed(ranking, key = { _, item -> item.topic.id }) { index, item ->
-            val line = if (index == 0) Modifier.topLine(AppTheme.colors.line) else Modifier
-            RankingRow(item, item.pending.toFloat() / highest, index == 0, line) { onOpenTopic(item.topic.id) }
-        }
-        if (unassigned > 0) {
-            item {
-                Text(
-                    stringResource(R.string.topics_unassigned, unassigned),
-                    Modifier.padding(vertical = 12.dp),
-                    style = AppTheme.typography.bodyLarge,
-                    color = AppTheme.colors.ink,
-                )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val stacked = !namesFitColumn(ranking, constraints.maxWidth)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = SIDE_PADDING)) {
+            itemsIndexed(ranking, key = { _, item -> item.topic.id }) { index, item ->
+                val line = if (index == 0) Modifier.topLine(AppTheme.colors.line) else Modifier
+                RankingRow(item, item.pending.toFloat() / highest, index == 0, stacked, line) { onOpenTopic(item.topic.id) }
+            }
+            if (unassigned > 0) {
+                item {
+                    Text(
+                        stringResource(R.string.topics_unassigned, unassigned),
+                        Modifier.padding(vertical = 12.dp),
+                        style = AppTheme.typography.bodyLarge,
+                        color = AppTheme.colors.ink,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun namesFitColumn(
+    ranking: List<TopicSummary>,
+    width: Int,
+): Boolean {
+    val name = rememberWidestWord(ranking.map { it.topic.name }, LocalTextStyle.current.copy(fontWeight = FontWeight.Medium))
+    val subject = rememberWidestWord(ranking.map { it.topic.subject.displayName }, AppTheme.typography.bodyMedium)
+    val count =
+        rememberWidestWord(
+            ranking.map { it.pending.toString() },
+            AppTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+        )
+    return with(LocalDensity.current) {
+        val others = (SIDE_PADDING * 2 + ROW_GAP * 2 + BAR_WIDTH).roundToPx() + maxOf(count, COUNT_MIN_WIDTH.roundToPx())
+        maxOf(name, subject) <= width - others
     }
 }
 
@@ -97,35 +126,56 @@ private fun RankingRow(
     summary: TopicSummary,
     fraction: Float,
     highlighted: Boolean,
+    stacked: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val colors = AppTheme.colors
     val state = stringResource(R.string.topics_state_pending, summary.pending)
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .bottomLine(colors.line)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { stateDescription = state }
-                .heightIn(min = 64.dp)
-                .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(summary.topic.name, fontWeight = FontWeight.Medium, color = colors.ink)
-            Text(summary.topic.subject.displayName, style = AppTheme.typography.bodyMedium, color = colors.muted)
+    val rowModifier =
+        modifier
+            .fillMaxWidth()
+            .bottomLine(colors.line)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { stateDescription = state }
+            .heightIn(min = 64.dp)
+            .padding(vertical = 8.dp)
+    if (stacked) {
+        Column(rowModifier, verticalArrangement = Arrangement.Center) {
+            TopicTitle(summary.topic)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_GAP)) {
+                TopicBar(fraction, highlighted, Modifier.weight(1f))
+                PendingCount(summary.pending)
+            }
         }
-        TopicBar(fraction, highlighted, Modifier.width(92.dp))
-        Text(
-            summary.pending.toString(),
-            Modifier.widthIn(min = 26.dp).clearAndSetSemantics {},
-            style = AppTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = colors.ink,
-            textAlign = TextAlign.End,
-        )
+    } else {
+        Row(rowModifier, Arrangement.spacedBy(ROW_GAP), Alignment.CenterVertically) {
+            TopicTitle(summary.topic, Modifier.weight(1f))
+            TopicBar(fraction, highlighted, Modifier.width(BAR_WIDTH))
+            PendingCount(summary.pending)
+        }
     }
+}
+
+@Composable
+private fun TopicTitle(
+    topic: TopicInfo,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Text(topic.name, fontWeight = FontWeight.Medium, color = AppTheme.colors.ink)
+        Text(topic.subject.displayName, style = AppTheme.typography.bodyMedium, color = AppTheme.colors.muted)
+    }
+}
+
+@Composable
+private fun PendingCount(pending: Int) {
+    Text(
+        pending.toString(),
+        Modifier.widthIn(min = COUNT_MIN_WIDTH).clearAndSetSemantics {},
+        style = AppTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = AppTheme.colors.ink,
+        textAlign = TextAlign.End,
+    )
 }

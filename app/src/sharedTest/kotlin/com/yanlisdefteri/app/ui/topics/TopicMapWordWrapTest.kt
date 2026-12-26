@@ -1,7 +1,10 @@
 package com.yanlisdefteri.app.ui.topics
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -12,6 +15,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -40,23 +45,25 @@ class TopicMapWordWrapTest {
             .map { "${text.substring(0, it)}|${text.substring(it)}" }
     }
 
-    @Test
-    fun noWordIsSplitOnASmallPhone() {
-        var fontScale by mutableFloatStateOf(1f)
+    private var fontScale by mutableFloatStateOf(1f)
+
+    private fun showOnSmallPhone(screen: @Composable () -> Unit) {
         compose.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
                 YanlisDefteriTheme {
-                    Box(Modifier.requiredWidth(360.dp)) { TopicsScreen(content(), {}, { _, _ -> }, {}) }
+                    // Uzun kutu, listedeki bütün satırların çizilmesini sağlar.
+                    Box(Modifier.requiredWidth(360.dp).requiredHeight(3000.dp)) { screen() }
                 }
             }
         }
-        val labels =
-            Subject.entries.map { it.shortName } +
-                fixtureTopics.filter { it.subject == Subject.MATH }.map { it.name } +
-                listOf("Kayıt yok", "Öğrenildi")
+    }
 
-        listOf(1f, 1.15f, 1.3f, 1.5f, 2f).forEach { scale ->
+    private fun assertNoSplit(
+        labels: List<String>,
+        scales: List<Float>,
+    ) {
+        scales.forEach { scale ->
             compose.runOnIdle { fontScale = scale }
             val split =
                 labels.flatMap { label ->
@@ -67,5 +74,43 @@ class TopicMapWordWrapTest {
                 }
             assertTrue("$scale: $split", split.isEmpty())
         }
+    }
+
+    @Test
+    fun noWordIsSplitOnASmallPhone() {
+        showOnSmallPhone { TopicsScreen(content(), {}, { _, _ -> }, {}) }
+        val labels =
+            Subject.entries.map { it.shortName } +
+                fixtureTopics.filter { it.subject == Subject.MATH }.map { it.name } +
+                listOf("Kayıt yok", "Öğrenildi")
+
+        assertNoSplit(labels, listOf(1f, 1.15f, 1.3f, 1.5f, 2f))
+    }
+
+    @Test
+    fun booksTabSplitsNoWordOnASmallPhone() {
+        val tests = listOf("Değerlendirme 3", "Matematik 2", "Çarpanlar")
+        val book = "Değerlendirmeleri"
+        showOnSmallPhone { TopicsScreen(content(tests.map { record(book = book, test = it) }), {}, { _, _ -> }, {}) }
+        compose.onNodeWithText("Kitaplar").performClick()
+
+        assertNoSplit(tests + book, listOf(1f, 1.3f, 2f))
+    }
+
+    @Test
+    fun rankingSplitsNoWordOnASmallPhone() {
+        val topics = fixtureTopics + TopicInfo("uzun", Subject.MATH, "Değerlendirmeleri")
+        val records = topics.flatMap { records(1, it.id, it.subject) }
+        showOnSmallPhone { TopicRankingScreen(content(records, topics), {}, {}) }
+
+        assertNoSplit(topics.map { it.name }, listOf(1f, 1.3f, 2f))
+    }
+
+    @Test
+    fun bannerSplitsNoWordOnASmallPhone() {
+        val mistake = RepeatedMistake("uzun", "Değerlendirmeleri", 5)
+        showOnSmallPhone { RepeatedMistakeBanner(mistake, {}, Modifier.padding(horizontal = 20.dp)) }
+
+        assertNoSplit(listOf("Değerlendirmeleri konusunda bu ay 5. yanlış", "Konudaki sorulara bak"), listOf(1f, 1.3f, 2f))
     }
 }

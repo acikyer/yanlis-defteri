@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.topics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -23,6 +25,10 @@ import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
+private val BELL_WIDTH = 64.dp
+private val NEXT_SIZE = 22.dp
+private val GAP = 16.dp
+
 @Composable
 fun RepeatedMistakeBanner(
     mistake: RepeatedMistake,
@@ -30,28 +36,61 @@ fun RepeatedMistakeBanner(
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .bottomLine(colors.line)
-                .clickable(role = Role.Button, onClick = onClick)
-                .heightIn(min = 64.dp)
-                .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    val title = stringResource(R.string.topics_banner_title, mistake.topicName, mistake.count)
+    val action = stringResource(R.string.topics_banner_action)
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .bottomLine(colors.line)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 64.dp)
+            .padding(vertical = 12.dp),
     ) {
-        Box(Modifier.width(64.dp), contentAlignment = Alignment.Center) {
-            Icon(AppIcons.Bell, contentDescription = null, modifier = Modifier.size(28.dp), tint = colors.danger)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.topics_banner_title, mistake.topicName, mistake.count),
-                style = AppTheme.typography.titleMedium,
-                color = colors.ink,
+        val widest =
+            maxOf(
+                rememberWidestWord(listOf(title), AppTheme.typography.titleMedium),
+                rememberWidestWord(listOf(action), AppTheme.typography.bodyMedium),
             )
-            Text(stringResource(R.string.topics_banner_action), style = AppTheme.typography.bodyMedium, color = colors.muted)
+        val others = BELL_WIDTH + NEXT_SIZE + GAP * 2
+        val stacked = with(LocalDensity.current) { widest > constraints.maxWidth - others.roundToPx() }
+        if (stacked) {
+            Column {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Bell()
+                    Next()
+                }
+                BannerText(title, action)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                Bell()
+                BannerText(title, action, Modifier.weight(1f))
+                Next()
+            }
         }
-        Icon(AppIcons.Next, contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.muted)
+    }
+}
+
+@Composable
+private fun Bell() {
+    Box(Modifier.width(BELL_WIDTH), contentAlignment = Alignment.Center) {
+        Icon(AppIcons.Bell, contentDescription = null, modifier = Modifier.size(28.dp), tint = AppTheme.colors.danger)
+    }
+}
+
+@Composable
+private fun Next() {
+    Icon(AppIcons.Next, contentDescription = null, modifier = Modifier.size(NEXT_SIZE), tint = AppTheme.colors.muted)
+}
+
+@Composable
+private fun BannerText(
+    title: String,
+    action: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Text(title, style = AppTheme.typography.titleMedium, color = AppTheme.colors.ink)
+        Text(action, style = AppTheme.typography.bodyMedium, color = AppTheme.colors.muted)
     }
 }

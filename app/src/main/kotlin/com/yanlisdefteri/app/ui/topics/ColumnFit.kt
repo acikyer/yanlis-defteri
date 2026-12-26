@@ -26,13 +26,21 @@ internal fun rememberColumns(
     gap: Dp,
     padding: Dp,
 ): Int {
+    val widest = rememberWidestWord(labels, style)
+    return with(LocalDensity.current) { columnsThatFit(widest, available, gap.roundToPx(), padding.roundToPx()) }
+}
+
+/** Ölçü pikseldir. */
+@Composable
+internal fun rememberWidestWord(
+    labels: List<String>,
+    style: TextStyle,
+): Int {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    return remember(measurer, density, labels, style, available, gap, padding) {
-        val widest =
-            labels
-                .flatMap { it.split(whitespace) }
-                .maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
-        with(density) { columnsThatFit(widest, available, gap.roundToPx(), padding.roundToPx()) }
+    return remember(measurer, density, labels, style) {
+        labels
+            .flatMap { it.split(whitespace) }
+            .maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
     }
 }
