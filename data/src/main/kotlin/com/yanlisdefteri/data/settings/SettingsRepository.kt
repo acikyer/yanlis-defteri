@@ -62,8 +62,9 @@ internal class DataStoreSettingsRepository(
 
     override suspend fun setApiKey(apiKey: String) {
         val trimmed = apiKey.trim()
+        val encrypted = withContext(Dispatchers.IO) { trimmed.takeIf { it.isNotEmpty() }?.let(cipher::encrypt) }
         store.edit {
-            if (trimmed.isEmpty()) it.remove(API_KEY) else it[API_KEY] = cipher.encrypt(trimmed)
+            if (encrypted == null) it.remove(API_KEY) else it[API_KEY] = encrypted
         }
     }
 

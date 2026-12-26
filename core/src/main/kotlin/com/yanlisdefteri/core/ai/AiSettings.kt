@@ -14,6 +14,7 @@ class AiSettings(
 
 internal object AiEndpoint {
     private const val SUFFIX = "chat/completions"
+    private val versionSegment = Regex("v\\d.*")
     private val localHosts = setOf("localhost", "127.0.0.1", "::1")
 
     /** Kök adres, "/v1" ve tam yol biçimlerinin hepsini tek uç noktaya çevirir. */
@@ -40,7 +41,7 @@ internal object AiEndpoint {
     private fun completionsUrl(url: HttpUrl): HttpUrl {
         var path = url.pathSegments.filter { it.isNotEmpty() }.joinToString("/")
         path = path.removeSuffix(SUFFIX).trimEnd('/')
-        if (path.split('/').last() != "v1") path = if (path.isEmpty()) "v1" else "$path/v1"
+        if (path.split('/').none(versionSegment::matches)) path = if (path.isEmpty()) "v1" else "$path/v1"
         return url
             .newBuilder()
             .encodedPath("/")

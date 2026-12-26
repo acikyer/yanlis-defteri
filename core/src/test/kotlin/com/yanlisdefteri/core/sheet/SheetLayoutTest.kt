@@ -95,7 +95,7 @@ class SheetLayoutTest {
     }
 
     @Test
-    fun tallQuestionNarrowerThanAColumnSharesItsRow() {
+    fun tallQuestionNarrowerThanAColumnKeepsItsNeighbourBeside() {
         val plan = layout(question("a", width = 1200, height = 12000), question("b"))
         val (tall, other) = plan.placements
         assertFalse(tall.fullWidth)
@@ -122,17 +122,29 @@ class SheetLayoutTest {
     }
 
     @Test
-    fun qrIs12MmBelowTheImageAndCaptionAtTheBottom() {
-        val plan = layout(question("a", qr = true))
+    fun qrSharesTheCaptionBandWhenThereIsNoRoomBeside() {
+        val plan = layout(question("a", width = 900, qr = true))
         val image = plan.items<SheetItem.Image>().single().rect
         val qr = plan.items<SheetItem.Qr>().single().rect
         val caption = plan.items<SheetItem.Text>().single { it.kind == TextKind.CAPTION }.rect
-        assertEquals(12.0, qr.width, 0.0)
-        assertEquals(12.0, qr.height, 0.0)
-        assertTrue(qr.y - image.bottom >= 2.0 - 1e-9)
+        assertEquals(14.0, qr.width, 0.0)
+        assertEquals(14.0, qr.height, 0.0)
+        assertEquals(image.bottom + 0.5, qr.y, 1e-9)
         assertEquals(12.0 + 89.0, qr.right, 1e-9)
-        assertEquals(qr.bottom, caption.bottom, 1e-9)
+        assertEquals(image.bottom + 1.5, caption.y, 1e-9)
         assertTrue(caption.right <= qr.x)
+    }
+
+    @Test
+    fun qrSitsBesideANarrowImageAndCostsNoHeight() {
+        val plan = layout(question("a", width = 600, height = 400, qr = true), question("b", width = 600))
+        val image = plan.items<SheetItem.Image>().first().rect
+        val qr = plan.items<SheetItem.Qr>().single().rect
+        val caption = plan.items<SheetItem.Text>().first { it.kind == TextKind.CAPTION }.rect
+        assertEquals(image.bottom, qr.bottom, 1e-9)
+        assertTrue(qr.x >= image.right + 2.0 - 1e-9)
+        assertEquals(12.0 + 89.0, qr.right, 1e-9)
+        assertEquals(image.bottom + 1.5, caption.y, 1e-9)
     }
 
     @Test
@@ -176,13 +188,62 @@ class SheetLayoutTest {
     }
 
     @Test
-    fun freeSpaceIsSharedEquallyBetweenRows() {
-        val plan = layout(*(1..6).map { question("q$it", qr = true) }.toTypedArray())
+    fun columnsFillFromTheTopWithTheChosenGapAndBalance() {
+        val questions = (1..6).map { question("q$it", width = 900) }.toTypedArray()
+        val plan = layout(*questions, options = SheetOptions(gapMm = 10.0))
         val images = plan.items<SheetItem.Image>().map { it.rect }
-        val rows = images.map { it.y }.distinct()
-        assertEquals(3, rows.size)
-        assertEquals(rows[1] - rows[0], rows[2] - rows[1], 1e-9)
-        assertEquals(285.0, plan.items<SheetItem.Qr>().maxOf { it.rect.bottom }, 1e-9)
+        val (left, right) = images.partition { it.x < 100 }
+        assertEquals(3, left.size)
+        assertEquals(12.0, left.first().y, 1e-9)
+        assertEquals(left.map { it.y }, right.map { it.y })
+        assertEquals(left[1].y - left[0].y, left[2].y - left[1].y, 1e-9)
+        assertEquals(10.0, left[1].y - left[0].bottom - (1.5 + 3.5), 1e-9)
+    }
+
+    @Test
+    fun shortQuestionsFillTheColumnBesideATallOne() {
+        val plan =
+            layout(
+                question("tall", width = 600, height = 1200),
+                question("b", width = 600, height = 300),
+                question("c", width = 600, height = 300),
+                question("d", width = 600, height = 300),
+            )
+        val rects = plan.placements.map { it.imageRect }
+        val (tall, b, c) = rects
+        val d = rects.last()
+        assertEquals(tall.y, b.y, 1e-9)
+        assertEquals(b.x, c.x, 1e-9)
+        assertEquals(b.x, d.x, 1e-9)
+        assertTrue(c.y > b.bottom && d.y > c.bottom && c.y < tall.bottom)
+    }
+
+    @Test
+    fun separatorsSitInTheGapsExceptOnCutout() {
+        val questions = (1..4).map { question("q$it", width = 900) }.toTypedArray()
+
+        fun separators(layout: SheetLayout) =
+            layout(*questions, options = SheetOptions(layout = layout))
+                .items<SheetItem.Line>()
+                .filter { it.kind == LineKind.SEPARATOR }
+        assertEquals(2, separators(SheetLayout.TWO_COLUMN).size)
+        assertTrue(separators(SheetLayout.SOLUTION_SPACE).isNotEmpty())
+        assertTrue(separators(SheetLayout.CUTOUT).isEmpty())
+    }
+
+    /** Onaylı örnekteki üç gerçek sorunun boyutları. */
+    @Test
+    fun solutionLayoutPutsTwoMediumQuestionsOnAPage() {
+        val options = SheetOptions(layout = SheetLayout.SOLUTION_SPACE, title = "Matematik yanlışları", pageNumbers = true)
+        val plan =
+            layout(
+                question("a", width = 2817, height = 1689, text = 29.0, qr = true),
+                question("b", width = 2817, height = 1149, text = 34.0, qr = true),
+                question("c", width = 2800, height = 1452, text = 30.0, qr = true),
+                options = options,
+            )
+        assertEquals(2, plan.pages.size)
+        assertEquals(listOf(0, 1, 1), plan.placements.map { it.pageIndex })
     }
 
     @Test
@@ -207,7 +268,7 @@ class SheetLayoutTest {
         val plan = layout(question("a"), question("b"), options = options)
         assertTrue(plan.placements.all { it.fullWidth })
         val (a, b) = plan.placements.map { it.imageRect }
-        val lines = plan.items<SheetItem.Line>().map { it.rect }
+        val lines = plan.items<SheetItem.Line>().filter { it.kind == LineKind.SOLUTION }.map { it.rect }
         assertTrue(lines.count { it.y > a.bottom && it.y < b.y } >= 4)
         assertTrue(lines.count { it.y > b.bottom } >= 4)
         assertEquals(18.0, lines.first().x, 1e-9)
@@ -240,6 +301,27 @@ class SheetLayoutTest {
                 .imageRect.y,
             1e-9,
         )
+    }
+
+    @Test
+    fun titleNameAndDateShareOneBoldHeaderRow() {
+        val options = SheetOptions(title = "Matematik yanlışları", date = day("2026-12-25"), nameField = true)
+        val texts = layout(question("a"), options = options).items<SheetItem.Text>().associateBy { it.kind }
+        val title = texts.getValue(TextKind.TITLE)
+        val name = texts.getValue(TextKind.NAME_FIELD)
+        val date = texts.getValue(TextKind.DATE)
+        assertTrue(title.bold)
+        assertEquals(title.rect.y, name.rect.y, 1e-9)
+        assertEquals(title.rect.y, date.rect.y, 1e-9)
+        assertTrue(title.rect.right <= name.rect.x && name.rect.right <= date.rect.x)
+        assertEquals(198.0, date.rect.right, 1e-9)
+    }
+
+    @Test
+    fun longTitleSendsTheNameFieldToASecondRow() {
+        val options = SheetOptions(title = "Çok uzun bir başlık ".repeat(4), date = day("2026-12-25"), nameField = true)
+        val texts = layout(question("a"), options = options).items<SheetItem.Text>().associateBy { it.kind }
+        assertTrue(texts.getValue(TextKind.NAME_FIELD).rect.y >= texts.getValue(TextKind.TITLE).rect.bottom)
     }
 
     @Test
