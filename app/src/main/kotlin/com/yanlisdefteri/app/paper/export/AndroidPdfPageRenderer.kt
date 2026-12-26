@@ -26,7 +26,10 @@ class AndroidPdfPageRenderer(
         file: File,
         pageIndex: Int,
         widthPx: Int,
-    ): Bitmap = mutex.withLock { withContext(dispatcher) { draw(file, pageIndex, widthPx) } }
+    ): Bitmap =
+        mutex.withLock {
+            withContext(dispatcher) { memoryAsIo("Bellek yetmedi, sayfa çizilemedi") { draw(file, pageIndex, widthPx) } }
+        }
 
     private fun draw(
         file: File,

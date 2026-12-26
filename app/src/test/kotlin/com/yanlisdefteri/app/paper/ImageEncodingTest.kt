@@ -1,10 +1,13 @@
 package com.yanlisdefteri.app.paper
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import com.yanlisdefteri.app.paper.image.JpegCompressor
 import com.yanlisdefteri.app.paper.image.Raster
 import com.yanlisdefteri.app.paper.image.RowSource
 import com.yanlisdefteri.app.paper.image.androidJpeg
 import com.yanlisdefteri.app.paper.image.encodeForPrint
+import com.yanlisdefteri.app.paper.image.hasRealColor
 import com.yanlisdefteri.app.paper.image.loadForPrint
 import com.yanlisdefteri.app.paper.image.shrinkByArea
 import com.yanlisdefteri.app.paper.image.whitenPaper
@@ -12,6 +15,7 @@ import com.yanlisdefteri.app.paper.pdf.PdfImage
 import com.yanlisdefteri.app.paper.pdf.PdfImageFilter
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -156,6 +160,55 @@ class ImageEncodingTest {
 
         assertEquals(8, image.bitsPerComponent)
         assertEquals(List(SIDE) { 210 + it / 4 }, samples(image).drop(10 * SIDE).take(SIDE))
+    }
+
+    @Test
+    fun flatGreyFillOnAStepBoundaryKeepsEightBits() {
+        val random = Random(5)
+        // 221 ile 238'in tam ortası: 4 bitte benek benek iki tona ayrılırdı.
+        val input = raster { _, y -> if (y < 12) gray(229 + random.nextInt(2)) else WHITE }
+
+        assertEquals(8, encodeForPrint(input, noJpeg).bitsPerComponent)
+    }
+
+    @Test
+    fun antialiasedTextEdgesAloneStayFourBit() {
+        val input =
+            raster { x, _ ->
+                when (x % 8) {
+                    0 -> gray(150)
+                    1, 2 -> gray(20)
+                    3 -> gray(230)
+                    else -> WHITE
+                }
+            }
+
+        // Kenar tonları çok olsa da düz alan değildir; ara ton payı eşiğin altında tutulur.
+        val sparse = raster { x, y -> if (y % 4 == 0) input.pixels[y * SIDE + x] else WHITE }
+
+        assertEquals(4, encodeForPrint(sparse, noJpeg).bitsPerComponent)
+    }
+
+    @Test
+    fun smallRedDotInALargeImageStaysRed() {
+        val width = 3000
+        val height = 2500
+        val dot = { x: Int, y: Int -> (x - 1700) * (x - 1700) + (y - 900) * (y - 900) <= 15 * 15 }
+        val input = Raster(width, height, IntArray(width * height) { if (dot(it % width, it / width)) 0xD01020 else WHITE })
+
+        assertTrue(hasRealColor(input))
+    }
+
+    @Test
+    fun jpegSpeckleAroundBlackTextIsNotColour() {
+        val file = PaperFixtures.questionImage(folder.newFile("text.png"), seed = 1, colored = false, noise = 1)
+        val jpeg = folder.newFile("text.jpg")
+        jpeg.outputStream().use { BitmapFactory.decodeFile(file.path).compress(Bitmap.CompressFormat.JPEG, 60, it) }
+        val raster = loadForPrint(jpeg, printedWidthMm = 180f, questionId = "1")
+
+        whitenPaper(raster)
+
+        assertFalse(hasRealColor(raster))
     }
 
     @Test

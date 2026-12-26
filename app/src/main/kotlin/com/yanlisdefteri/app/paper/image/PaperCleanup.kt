@@ -23,6 +23,10 @@ private const val OWN_CHROMA_TO = 22f
 
 private const val STRONG_CHROMA = 48
 private const val STRONG_SHARE = 0.0002
+
+// Küçük bir kırmızı nokta büyük görselde paya takılmaz; bir karoda toplanan canlı piksel de renktir.
+private const val TILE = 32
+private const val TILE_STRONG = 100
 private const val MILD_CHROMA = 8
 private const val MILD_SHARE = 0.005
 
@@ -120,10 +124,31 @@ private fun lowest(color: Int): Int = minOf(red(color), green(color), blue(color
 fun hasRealColor(raster: Raster): Boolean {
     var strong = 0
     var mild = 0
-    for (color in raster.pixels) {
-        val value = chroma(color)
-        if (value > STRONG_CHROMA) strong++
+    val tiles = TileCounts(raster.width)
+    for (index in raster.pixels.indices) {
+        val value = chroma(raster.pixels[index])
         if (value >= MILD_CHROMA) mild++
+        if (value > STRONG_CHROMA) {
+            strong++
+            if (tiles.add(index) >= TILE_STRONG) return true
+        }
     }
     return strong > raster.pixels.size * STRONG_SHARE || mild > raster.pixels.size * MILD_SHARE
+}
+
+/** Yalnız içinde bulunulan karo sırasının sayaçları tutulur. */
+private class TileCounts(
+    private val width: Int,
+) {
+    private val counts = IntArray(width / TILE + 1)
+    private var band = 0
+
+    fun add(index: Int): Int {
+        val row = index / width / TILE
+        if (row != band) {
+            counts.fill(0)
+            band = row
+        }
+        return ++counts[index % width / TILE]
+    }
 }

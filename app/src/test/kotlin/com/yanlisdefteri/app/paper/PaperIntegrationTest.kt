@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.math.roundToInt
 
-private const val COUNT = 9
+private const val COUNT = 15
 private const val PIXELS_PER_POINT = 8
 private const val QUIET_POINTS = 6f
 private const val PAGE_WIDTH_PT = 595.3f
@@ -124,7 +124,8 @@ class PaperIntegrationTest {
                     .take(2)
                     .map { it.toFloat() }
             assertTrue(left > 0 && bottom > 0 && left + width < PAGE_WIDTH_PT && bottom + height < PAGE_HEIGHT_PT)
-            assertTrue("Karekod görselin altında", code.maxOf { it.bottom + it.height } <= bottom)
+            val clear = code.all { it.bottom + it.height <= bottom || it.left >= left + width }
+            assertTrue("Karekod görselin altında ya da sağında", clear)
             val id = decode(code)
             val dictionary = reading.objects.getValue(image.groupValues[5].toInt())
             val expected = images[saved.indexOf(id)]

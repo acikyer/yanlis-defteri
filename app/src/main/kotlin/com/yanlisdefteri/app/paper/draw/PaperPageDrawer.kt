@@ -59,7 +59,7 @@ internal class PaperPageDrawer(
         when (item) {
             is SheetItem.Image -> image(canvas, item, checkpoint)
             is SheetItem.Text -> text(canvas, item)
-            is SheetItem.Line -> canvas.line(item.rect, if (item.kind == LineKind.HEADER_RULE) HEADER_RULE else SOLUTION_LINE)
+            is SheetItem.Line -> canvas.line(item.rect, stroke(item.kind))
             is SheetItem.Qr -> canvas.qrCode(QrPayload.encode(item.questionId), item.rect)
             is SheetItem.Logo -> logo(canvas, item.rect)
             is SheetItem.CutBorder -> Unit
@@ -86,7 +86,8 @@ internal class PaperPageDrawer(
         val width = item.rect.width.toFloat()
         val wanted = item.sizePt.toFloat()
         val size = fitSize(item.text, font, wanted, wanted * MIN_SHRINK, width)
-        val shown = ellipsize(item.text, font, size, width)
+        val shorten = if (item.kind == TextKind.CAPTION) ::ellipsizeSource else ::ellipsize
+        val shown = shorten(item.text, font, size, width)
         val free = item.rect.width - font.widthMm(shown, size)
         val left =
             when (item.align) {
@@ -96,6 +97,13 @@ internal class PaperPageDrawer(
             }
         canvas.text(TextStyle(font, size, if (item.kind in MUTED_KINDS) MUTED else INK), left, baseline(item, size), shown)
     }
+
+    private fun stroke(kind: LineKind) =
+        when (kind) {
+            LineKind.HEADER_RULE -> HEADER_RULE
+            LineKind.SOLUTION -> SOLUTION_LINE
+            LineKind.SEPARATOR -> SEPARATOR
+        }
 
     // Soru numarasının tepesi görselin, yani sorunun ilk satırının tepesiyle hizalanır.
     private fun baseline(

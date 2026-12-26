@@ -87,7 +87,7 @@ class PaperPdfMakerTest {
     @Test
     fun makesA4PagesWithExactCrossReference() =
         runBlocking {
-            val request = PaperFixtures.request(images(folder.root, 7))
+            val request = PaperFixtures.request(images(folder.root, 11))
             val pdf = maker(folder.newFolder()).make(request)
             val reading = PdfReading(pdf.file)
 
@@ -123,7 +123,8 @@ class PaperPdfMakerTest {
             assertTrue(texts.any { it.startsWith("Ad soyad: __") })
             assertTrue("25.12.2026" in texts)
             assertTrue(texts.containsAll(listOf("1.", "2.", "1 / 1")))
-            assertTrue(texts.any { it.startsWith("HiperZeka") && it.endsWith("…") })
+            // Kaynak sığmayınca kitap adı kısalır, test adı ve soru numarası kalır.
+            assertTrue(texts.any { it.startsWith("HiperZeka") && it.endsWith("…, Yeni Nesil Deneme Testi 1, soru 176") })
             val expected = "\uFEFF$title".toByteArray(Charsets.UTF_16BE).joinToString("") { "%02X".format(it) }
             assertTrue("/Title <$expected>" in reading.text)
         }
@@ -170,7 +171,7 @@ class PaperPdfMakerTest {
             val pdf = maker(folder.newFolder()).make(PaperFixtures.request(noisy))
             println("20 soruluk PDF: ${pdf.sizeBytes} bayt, ${pdf.pageCount} sayfa")
 
-            assertEquals(4, pdf.pageCount)
+            assertEquals(3, pdf.pageCount)
             assertTrue(pdf.sizeBytes <= 10_000_000)
         }
 
@@ -276,5 +277,18 @@ class PaperPdfMakerTest {
             val pdf = maker(folder.newFolder()).make(request.copy(items = items))
 
             assertEquals(setOf("q-1001"), pdf.softQuestionIds)
+        }
+
+    @Test
+    fun shrunkQuestionsAreCounted() =
+        runBlocking {
+            val request = PaperFixtures.request(images(folder.root, 2))
+            val huge = request.items[1].question.copy(textHeightPx = 5.0)
+            val items = listOf(request.items[0], request.items[1].copy(question = huge))
+
+            val pdf = maker(folder.newFolder()).make(request.copy(items = items))
+
+            assertEquals(1, pdf.shrunkCount)
+            assertEquals(0, maker(folder.newFolder()).make(request).shrunkCount)
         }
 }

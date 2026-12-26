@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.paper.image
 import com.yanlisdefteri.app.paper.pdf.PdfImage
 import com.yanlisdefteri.app.paper.pdf.PdfImageFilter
 import com.yanlisdefteri.app.paper.pdf.pdfHex
+import kotlin.math.abs
 
 private const val PREDICTOR = 15
 private const val DEEP = 8
@@ -19,6 +20,10 @@ private const val TINT_HIGH = 246
 private const val TINT_SHARE = 0.03
 private const val TINT_LEVEL_SHARE = 0.001
 private const val TINT_DISTINCT = 8
+
+// Komşularıyla en çok bu kadar ayrışan ara ton "düz alan"dır; 4 bitte benek benek iki tona bölünür.
+private const val FLAT_STEP = 4
+private const val FLAT_SHARE = 0.005
 
 /** Yazı ağırlıklı gri görüntüde 16 ton yeter; tonlu çizim, açık gölge ve fotoğrafta 256 ton korunur. */
 fun encodeGray(
@@ -43,8 +48,32 @@ private fun needsDeepGray(raster: Raster): Boolean {
     val midtones = (MIDTONE_LOW..MIDTONE_HIGH).sumOf { histogram[it] }
     val tints = (MIDTONE_HIGH + 1..TINT_HIGH).map { histogram[it] }
     val gradient = tints.sum() >= total * TINT_SHARE && tints.count { it >= total * TINT_LEVEL_SHARE } >= TINT_DISTINCT
-    return midtones >= total * MIDTONE_SHARE || gradient
+    return midtones >= total * MIDTONE_SHARE || gradient || hasFlatTones(raster)
 }
+
+// Yazı kenarındaki yumuşatma pikselleri sağındaki ya da altındakinden keskin ayrılır; sayılmaz.
+private fun hasFlatTones(raster: Raster): Boolean {
+    val needed = raster.pixels.size * FLAT_SHARE
+    var flat = 0
+    for (y in 0 until raster.height - 1) {
+        for (x in 0 until raster.width - 1) {
+            val at = y * raster.width + x
+            val level = luminance(raster.pixels[at])
+            if (level in MIDTONE_LOW..TINT_HIGH && isNear(level, raster.pixels[at + 1]) &&
+                isNear(level, raster.pixels[at + raster.width])
+            ) {
+                flat++
+            }
+        }
+        if (flat >= needed) return true
+    }
+    return false
+}
+
+private fun isNear(
+    level: Int,
+    color: Int,
+): Boolean = abs(luminance(color) - level) <= FLAT_STEP
 
 /** En çok 256 renkli görüntüyü kayıpsız paletle kodlar; daha çok renk varsa null. */
 fun encodePalette(

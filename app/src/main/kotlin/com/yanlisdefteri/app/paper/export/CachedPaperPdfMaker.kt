@@ -42,12 +42,7 @@ class CachedPaperPdfMaker(
     override suspend fun make(request: PaperRequest): PaperPdf =
         mutex.withLock {
             withContext(dispatcher) {
-                try {
-                    write(request)
-                } catch (error: OutOfMemoryError) {
-                    // Arayüz yalnız istisnaları yakalar; "yeniden dene" durumu gösterilsin.
-                    throw IOException("Bellek yetmedi, kâğıt hazırlanamadı", error)
-                }
+                memoryAsIo("Bellek yetmedi, kâğıt hazırlanamadı") { write(request) }
             }
         }
 
@@ -71,7 +66,14 @@ class CachedPaperPdfMaker(
             if (!done) deleteTree(generation)
         }
         val soft = plan.placements.filter { placed -> placed.warnings.any { it in SOFT } }
-        return PaperPdf(target, displayName, plan.pages.size, target.length(), soft.map { it.questionId }.toSet())
+        return PaperPdf(
+            file = target,
+            displayName = displayName,
+            pageCount = plan.pages.size,
+            sizeBytes = target.length(),
+            softQuestionIds = soft.map { it.questionId }.toSet(),
+            shrunkCount = plan.placements.count { SheetWarning.SHRUNK_TO_FIT in it.warnings },
+        )
     }
 
     private suspend fun render(

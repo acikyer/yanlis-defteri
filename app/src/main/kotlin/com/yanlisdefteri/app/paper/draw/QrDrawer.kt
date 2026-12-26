@@ -13,7 +13,7 @@ internal fun PageCanvas.qrCode(
     content: String,
     rect: RectMm,
 ) {
-    val matrix: ByteMatrix = Encoder.encode(content, ErrorCorrectionLevel.M).matrix
+    val matrix: ByteMatrix = Encoder.encode(content, ErrorCorrectionLevel.L).matrix
     val module = minOf(rect.width, rect.height) / (matrix.width + 2 * QUIET_MODULES)
     val left = rect.x + (rect.width - module * matrix.width) / 2
     val top = rect.y + (rect.height - module * matrix.height) / 2
