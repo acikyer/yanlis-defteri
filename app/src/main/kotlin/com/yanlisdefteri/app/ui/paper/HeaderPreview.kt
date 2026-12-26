@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.paper.PaperSettings
+import com.yanlisdefteri.app.ui.components.LocalImageDispatcher
 import com.yanlisdefteri.app.ui.theme.AppTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -70,8 +70,9 @@ internal fun HeaderPreview(
 @Composable
 private fun Logo(settings: PaperSettings) {
     val file = settings.logo ?: return
+    val dispatcher = LocalImageDispatcher.current
     val logo by produceState<ImageBitmap?>(null, file) {
-        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }
+        value = withContext(dispatcher) { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }
     }
     logo?.let { Image(it, stringResource(R.string.paper_logo), Modifier.size(26.dp)) }
 }

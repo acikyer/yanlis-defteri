@@ -103,6 +103,7 @@ class PaperSettingsScreenTest {
     }
 
     @Test
+    @Covers("AYK-12")
     fun unreadableSettingsOfferRetry() {
         val fixture = PaperFixture()
         val store = BrokenSettingsStore(fixture.store)

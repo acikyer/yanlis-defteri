@@ -41,9 +41,9 @@ import com.yanlisdefteri.app.scan.ScannedQuestion
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.AppIconButton
 import com.yanlisdefteri.app.ui.components.ButtonKind
+import com.yanlisdefteri.app.ui.components.LocalImageDispatcher
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
@@ -131,8 +131,9 @@ private fun QuestionSummary(
 
 @Composable
 private fun Thumbnail(file: File) {
+    val dispatcher = LocalImageDispatcher.current
     val image by produceState<ImageBitmap?>(null, file) {
-        value = withContext(Dispatchers.IO) { loadThumbnail(file) }
+        value = withContext(dispatcher) { loadThumbnail(file) }
     }
     val shape = RoundedCornerShape(10.dp)
     Box(

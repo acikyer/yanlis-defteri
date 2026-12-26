@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.scan.ScanNotice
 import com.yanlisdefteri.app.scan.ScanState
 import com.yanlisdefteri.app.testing.Covers
+import com.yanlisdefteri.app.ui.notebook.SynchronousImages
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -39,7 +40,7 @@ class ScanScreenTest {
 
     private fun show() {
         compose.setContent {
-            YanlisDefteriTheme { TestScanScreen(state, camera, torchOn, recorded.actions) }
+            YanlisDefteriTheme { SynchronousImages { TestScanScreen(state, camera, torchOn, recorded.actions) } }
         }
     }
 

@@ -16,6 +16,7 @@ import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.PaperFixture
 import com.yanlisdefteri.app.ui.navigation.A4Route
 import com.yanlisdefteri.app.ui.navigation.PaperPreviewRoute
+import com.yanlisdefteri.app.ui.notebook.SynchronousImages
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -37,8 +38,10 @@ class PaperGraphTest {
     private fun Graph(fixture: PaperFixture) {
         YanlisDefteriTheme {
             navigation = rememberNavController()
-            NavHost(navigation, startDestination = A4Route(listOf("2", "3", "2"))) {
-                paperGraph(navigation, fixture.dependencies, onAddQuestions = {}, onPrint = {})
+            SynchronousImages {
+                NavHost(navigation, startDestination = A4Route(listOf("2", "3", "2"))) {
+                    paperGraph(navigation, fixture.dependencies, onAddQuestions = {}, onPrint = {})
+                }
             }
         }
     }

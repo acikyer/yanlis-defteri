@@ -287,6 +287,7 @@ class A4ScreenTest {
     }
 
     @Test
+    @Covers("KAG-11")
     fun loadFailureOffersRetry() {
         val fixture = PaperFixture()
         fixture.questions.failing = true

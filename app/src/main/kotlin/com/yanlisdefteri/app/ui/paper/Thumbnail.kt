@@ -20,9 +20,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.yanlisdefteri.app.ui.components.LocalImageDispatcher
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -38,8 +38,9 @@ internal fun Thumbnail(
     image: File,
     modifier: Modifier = Modifier,
 ) {
+    val dispatcher = LocalImageDispatcher.current
     val decoded by produceState<Decoded?>(null, image) {
-        value = Decoded(withContext(Dispatchers.IO) { decodeSmall(image) })
+        value = Decoded(withContext(dispatcher) { decodeSmall(image) })
     }
     val shape = RoundedCornerShape(6.dp)
     Box(

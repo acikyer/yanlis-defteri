@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.scan.ScanState
 import com.yanlisdefteri.app.testing.captureScreen
+import com.yanlisdefteri.app.ui.notebook.SynchronousImages
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,7 +51,7 @@ class ScanLandscapeTest {
             CompositionLocalProvider(LocalDensity provides Density(0.5f, 2f)) {
                 YanlisDefteriTheme {
                     Box(Modifier.requiredSize(640.dp, 320.dp)) {
-                        TestScanScreen(ScanState.Found(question), actions = recorded.actions)
+                        SynchronousImages { TestScanScreen(ScanState.Found(question), actions = recorded.actions) }
                     }
                 }
             }

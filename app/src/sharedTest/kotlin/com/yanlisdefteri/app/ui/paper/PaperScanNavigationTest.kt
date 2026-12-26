@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.ui.paper
 
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -23,6 +24,7 @@ import com.yanlisdefteri.app.testing.TestNotebook
 import com.yanlisdefteri.app.testing.testClock
 import com.yanlisdefteri.app.ui.navigation.A4Route
 import com.yanlisdefteri.app.ui.navigation.QrScanRoute
+import com.yanlisdefteri.app.ui.notebook.SynchronousImages
 import com.yanlisdefteri.app.ui.scan.CameraStatus
 import com.yanlisdefteri.app.ui.scan.ScanActions
 import com.yanlisdefteri.app.ui.scan.ScanScreen
@@ -52,31 +54,32 @@ class PaperScanNavigationTest {
     private val curriculum = flowOf(CurriculumParser.bundled())
     private lateinit var navigation: NavHostController
 
+    private fun showSynchronously(content: @Composable () -> Unit) =
+        compose.setContent { YanlisDefteriTheme { SynchronousImages(content) } }
+
     private fun show(ids: List<String>) {
         // Robolectric PdfRenderer'ı çalıştıramaz; gerçek çizim PaperRenderingTest'te denenir.
         val paper =
             paperDependencies(notebook.data, notebook.context, testClock, curriculum).copy(pageRenderer = FakeRenderer())
         val scan = scanDependencies(notebook.data, testClock, curriculum)
-        compose.setContent {
-            YanlisDefteriTheme {
-                navigation = rememberNavController()
-                NavHost(navigation, startDestination = A4Route(ids)) {
-                    paperGraph(navigation, paper, onAddQuestions = {}, onPrint = {})
-                    scanGraph(navigation, scan, onClose = { navigation.popBackStack() }, onOpenQuestion = {}) { model, close, _ ->
-                        val state = model.state.collectAsStateWithLifecycle()
-                        ScanScreen(
-                            camera = CameraStatus.READY,
-                            state = state.value,
-                            markers = null,
-                            torchOn = null,
-                            actions = ScanActions(close, {}, model::answer, model::dismiss, {}, {}, {}),
-                            preview = {
-                                Button(onClick = { model.onCodes(listOf(DetectedCode(QrPayload.encode(ids[0]), emptyList()))) }) {
-                                    Text("kod göster")
-                                }
-                            },
-                        )
-                    }
+        showSynchronously {
+            navigation = rememberNavController()
+            NavHost(navigation, startDestination = A4Route(ids)) {
+                paperGraph(navigation, paper, onAddQuestions = {}, onPrint = {})
+                scanGraph(navigation, scan, onClose = { navigation.popBackStack() }, onOpenQuestion = {}) { model, close, _ ->
+                    val state = model.state.collectAsStateWithLifecycle()
+                    ScanScreen(
+                        camera = CameraStatus.READY,
+                        state = state.value,
+                        markers = null,
+                        torchOn = null,
+                        actions = ScanActions(close, {}, model::answer, model::dismiss, {}, {}, {}),
+                        preview = {
+                            Button(onClick = { model.onCodes(listOf(DetectedCode(QrPayload.encode(ids[0]), emptyList()))) }) {
+                                Text("kod göster")
+                            }
+                        },
+                    )
                 }
             }
         }
