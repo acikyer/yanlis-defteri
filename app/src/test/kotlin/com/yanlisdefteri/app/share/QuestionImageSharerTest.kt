@@ -92,6 +92,19 @@ class QuestionImageSharerTest {
     }
 
     @Test
+    fun applicationContextOpensTheChooserInItsOwnTask() {
+        val application = activity.applicationContext
+
+        runBlocking {
+            QuestionImageSharer(application, Dispatchers.Unconfined)
+                .share(SharedQuestion("q", source("a.jpg").path, null, null))
+        }
+
+        val chooser = shadowOf(activity.application).nextStartedActivity
+        assertTrue(chooser.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
+
+    @Test
     fun missingImageOpensNothing() {
         assertThrows(FileNotFoundException::class.java) { share(File(activity.filesDir, "yok.jpg").path) }
         assertThrows(FileNotFoundException::class.java) { share(null) }

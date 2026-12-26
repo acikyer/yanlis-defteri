@@ -10,4 +10,5 @@ class CorrectionDependencies(
     val tagging: TaggingGateway,
     val results: ResultsGateway,
     val sharer: QuestionSharer,
+    val releaseCaches: suspend () -> Unit = {},
 )

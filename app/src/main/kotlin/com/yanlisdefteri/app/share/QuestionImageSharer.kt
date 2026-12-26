@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.share
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -32,7 +33,7 @@ fun interface QuestionSharer {
     suspend fun share(question: SharedQuestion)
 }
 
-/** [context] paylaşma penceresini açacak Activity'dir. */
+/** [context] Activity değilse paylaşma penceresi ayrı görevde açılır. */
 class QuestionImageSharer(
     private val context: Context,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -48,7 +49,9 @@ class QuestionImageSharer(
                 clipData = ClipData.newRawUri(name, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        context.startActivity(Intent.createChooser(send, null))
+        val chooser = Intent.createChooser(send, null)
+        if (context !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
     }
 
     private fun copyForSharing(
