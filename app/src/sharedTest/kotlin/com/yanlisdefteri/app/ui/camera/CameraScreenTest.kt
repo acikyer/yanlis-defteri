@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.camera
 
 import android.os.SystemClock
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,9 +13,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.camera.FrameHint
+import com.yanlisdefteri.app.testing.FakeIntake
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -71,13 +72,13 @@ class CameraScreenTest {
     }
 
     @Test
-    fun shutterAndDoneAreDisabledWhileCapturing() {
+    fun onlyTheShutterIsDisabledWhileCapturing() {
         camera.holdShots = true
         show(cameraViewModel(intake))
 
         shutter().performClick()
         shutter().assertIsNotEnabled().performClick()
-        compose.onNodeWithText("Bitti").assertIsNotEnabled()
+        compose.onNodeWithText("Bitti").assertIsEnabled()
 
         compose.runOnUiThread { camera.finishShot() }
         compose.onNodeWithText("1 soru çekildi").assertIsDisplayed()
@@ -89,13 +90,16 @@ class CameraScreenTest {
     fun doneClosesWithoutShotsAndFinishesAfterOne() {
         show(cameraViewModel(intake))
         compose.onNodeWithText("Bitti").performClick()
+        compose.waitForIdle()
         assertEquals(1, closed)
         assertEquals(0, finished)
 
         shutter().performClick()
         compose.onNodeWithText("Bitti").performClick()
+        compose.waitForIdle()
         assertEquals(1, finished)
         compose.onNodeWithContentDescription("Kapat").performClick()
+        compose.waitForIdle()
         assertEquals(2, closed)
         assertEquals(1, finished)
     }

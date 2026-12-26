@@ -1,6 +1,5 @@
 package com.yanlisdefteri.app.ui.share
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -32,6 +31,7 @@ import com.yanlisdefteri.app.ui.components.Chip
 import com.yanlisdefteri.app.ui.components.EmptyState
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.icons.AppIcons
+import com.yanlisdefteri.app.ui.system.showLongToast
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import com.yanlisdefteri.core.model.Subject
 
@@ -48,7 +48,7 @@ fun SharedPhotosScreen(
         val summary = state.finished ?: return@LaunchedEffect
         if (summary.unreadableCount > 0) {
             val message = resources.getString(R.string.share_some_unreadable, summary.unreadableCount)
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            showLongToast(context, message)
         }
         viewModel.onImportHandled()
         onImported()

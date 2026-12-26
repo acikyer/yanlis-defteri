@@ -7,8 +7,13 @@ enum class CameraMode { NORMAL, SINGLE_SHOT, RETAKE }
 
 enum class CaptureError { CAPTURE, STORAGE, UNREADABLE, ADD }
 
+/** Ekrandan çıkış isteği: Kapat ya da sistem geri [CLOSE], Bitti [DONE]. */
+enum class CameraExit { CLOSE, DONE }
+
 sealed interface CameraOutcome {
     data object Finished : CameraOutcome
+
+    data object Closed : CameraOutcome
 
     data class Captured(
         val path: String,
@@ -26,5 +31,7 @@ data class CameraUiState(
     val hint: FrameHint? = null,
     val error: CaptureError? = null,
     val canRetry: Boolean = false,
+    /** Sıfırdan büyükse çıkmadan önce bu kadar eklenemeyen fotoğrafın silineceği sorulur. */
+    val discardCount: Int = 0,
     val outcome: CameraOutcome? = null,
 )

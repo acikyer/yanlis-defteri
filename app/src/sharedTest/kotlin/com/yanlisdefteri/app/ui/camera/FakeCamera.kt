@@ -1,7 +1,6 @@
 package com.yanlisdefteri.app.ui.camera
 
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,44 +16,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.yanlisdefteri.app.camera.FrameHint
 import com.yanlisdefteri.app.camera.FramePoint
 import com.yanlisdefteri.app.camera.FrameReport
-import com.yanlisdefteri.app.capture.IntakeSummary
 import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.ui.navigation.CameraRoute
 import com.yanlisdefteri.core.model.Subject
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
-
-class FakeIntake : PhotoIntake {
-    data class Call(
-        val file: File,
-        val replacesPhotoId: Long?,
-        val bytes: String,
-    )
-
-    val calls = CopyOnWriteArrayList<Call>()
-    var failure: Exception? = null
-    var unreadable = false
-
-    /** Doluysa ekleme bu tamamlanana kadar bekler. */
-    var gate: CompletableDeferred<Unit>? = null
-
-    override suspend fun add(
-        images: List<Uri>,
-        subject: Subject?,
-        replacesPhotoId: Long?,
-    ): IntakeSummary {
-        val file = File(requireNotNull(images.single().path))
-        calls.add(Call(file, replacesPhotoId, file.readText()))
-        gate?.await()
-        failure?.let { throw it }
-        if (unreadable) return IntakeSummary(emptyList(), 1)
-        return IntakeSummary(listOf(calls.size.toLong()), 0)
-    }
-}
 
 class FakeCamera(
     private val status: CameraStatus = CameraStatus.Ready(hasFlash = true),

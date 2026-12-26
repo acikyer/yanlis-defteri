@@ -7,8 +7,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
-import com.yanlisdefteri.app.capture.IntakeSummary
-import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.capture.QueueItem
 import com.yanlisdefteri.app.capture.QueueStatus
@@ -65,25 +63,6 @@ class FakeNotificationPermission(
     }
 
     override fun isEnabled(): Boolean = enabled
-}
-
-class FakeIntake : PhotoIntake {
-    val calls = mutableListOf<Pair<List<Uri>, Subject?>>()
-    var gate: CompletableDeferred<Unit>? = null
-    var error: Exception? = null
-    var unreadable = 0
-
-    override suspend fun add(
-        images: List<Uri>,
-        subject: Subject?,
-        replacesPhotoId: Long?,
-    ): IntakeSummary {
-        calls += images to subject
-        gate?.await()
-        error?.let { throw it }
-        val added = (images.size - unreadable).coerceAtLeast(0)
-        return IntakeSummary(List(added) { it + 1L }, unreadable)
-    }
 }
 
 fun queueItem(

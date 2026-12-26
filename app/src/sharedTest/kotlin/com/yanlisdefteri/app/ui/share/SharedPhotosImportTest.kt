@@ -61,7 +61,7 @@ class SharedPhotosImportTest {
         button("3 fotoğrafı işle").performClick()
         compose.waitForIdle()
 
-        assertEquals(listOf(sharedUris(3) to Subject.MATH), intake.calls)
+        assertEquals(listOf(sharedUris(3) to Subject.MATH), intake.calls.map { it.images to it.subject })
         assertEquals(1, imports)
     }
 
@@ -72,7 +72,7 @@ class SharedPhotosImportTest {
         button("1 fotoğrafı işle").performClick()
         compose.waitForIdle()
 
-        assertNull(intake.calls.single().second)
+        assertNull(intake.calls.single().subject)
     }
 
     @Test
@@ -108,13 +108,13 @@ class SharedPhotosImportTest {
 
     @Test
     fun saveFailureStaysAndCanBeRetried() {
-        intake.error = IOException("disk dolu")
+        intake.failure = IOException("disk dolu")
         show(images(1))
 
         button("1 fotoğrafı işle").performClick()
         compose.onNodeWithText("Fotoğraflar kaydedilemedi. Telefonda yer açıp yeniden dene.").assertIsDisplayed()
 
-        intake.error = null
+        intake.failure = null
         button("1 fotoğrafı işle").performClick()
         compose.waitForIdle()
         assertEquals(1, imports)

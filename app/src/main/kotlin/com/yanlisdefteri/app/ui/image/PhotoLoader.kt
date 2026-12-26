@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.util.Log
 import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+private const val TAG = "PhotoLoader"
 private const val BYTES_PER_KB = 1024
 private const val CACHE_FRACTION = 8
 
@@ -54,11 +56,24 @@ fun decodePhoto(
         val options = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds, maxSidePx) }
         val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         decoded?.let { rotate(it, readRotation(context, uri)) }
-    } catch (_: IOException) {
-        null
-    } catch (_: SecurityException) {
-        null
+    } catch (e: IOException) {
+        unreadable(e)
+    } catch (e: SecurityException) {
+        unreadable(e)
+    } catch (e: IllegalArgumentException) {
+        // Başka uygulamanın içerik sağlayıcısı kendi hatasını bu türlerle iletebilir.
+        unreadable(e)
+    } catch (e: IllegalStateException) {
+        unreadable(e)
+    } catch (e: UnsupportedOperationException) {
+        unreadable(e)
     }
+
+// Adres kişisel veri taşıyabildiği için kayda yazılmaz.
+private fun unreadable(error: Exception): Bitmap? {
+    Log.w(TAG, "Fotoğraf açılamadı: ${error.javaClass.simpleName}")
+    return null
+}
 
 private fun sampleSize(
     bounds: BitmapFactory.Options,

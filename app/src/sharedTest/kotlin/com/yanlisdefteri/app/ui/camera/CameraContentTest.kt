@@ -135,6 +135,18 @@ class CameraContentTest {
     }
 
     @Test
+    fun discardDialogOffersRetryAndClose() {
+        val events = mutableListOf<String>()
+        val actions = CameraActions(retry = { events += "retry" }, discard = { events += "discard" })
+        capture("camera-discard") { Screen(CameraUiState(count = 2, discardCount = 2), actions = actions) }
+
+        compose.onNodeWithText("Eklenemeyen 2 fotoğraf silinecek").assertIsDisplayed()
+        compose.onNodeWithText("Yeniden dene").performClick()
+        compose.onNodeWithText("Yine de kapat").performClick()
+        assertEquals(listOf("retry", "discard"), events)
+    }
+
+    @Test
     fun largeFontKeepsEveryControlVisible() {
         capture("camera-large-font") {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.5f)) {

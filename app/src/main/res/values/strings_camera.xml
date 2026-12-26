@@ -11,6 +11,9 @@
     <string name="camera_done">Bitti</string>
     <string name="camera_count" tools:ignore="PluralsCandidate">%1$d soru çekildi</string>
     <string name="camera_retry">Yeniden dene</string>
+    <string name="camera_discard_title">Fotoğraf eklenemedi</string>
+    <string name="camera_discard_message" tools:ignore="PluralsCandidate">Eklenemeyen %1$d fotoğraf silinecek</string>
+    <string name="camera_discard_confirm">Yine de kapat</string>
     <string name="camera_allow">İzin ver</string>
     <string name="camera_open_settings">Ayarları aç</string>
     <string name="camera_permission_message">Sorularının fotoğrafını çekmek için kamera izni gerekiyor.</string>

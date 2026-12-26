@@ -202,7 +202,7 @@ class GalleryViewModelTest {
         model.submit()
         model.toggle(2L)
 
-        assertEquals(listOf(listOf(fakeUri(1), fakeUri(3))), intake.calls)
+        assertEquals(listOf(listOf(fakeUri(1), fakeUri(3))), intake.calls.map { it.images })
         assertTrue(model.state.value.importing)
         assertEquals(listOf(1L, 3L), model.state.value.selection)
 

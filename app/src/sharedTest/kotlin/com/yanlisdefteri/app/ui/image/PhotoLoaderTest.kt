@@ -52,4 +52,11 @@ class PhotoLoaderTest {
         assertNull(decodePhoto(context, Uri.fromFile(broken), 100))
         assertNull(decodePhoto(context, Uri.fromFile(File(context.cacheDir, "yok.jpg")), 100))
     }
+
+    @Test
+    fun largePhotoIsDecodedBelowTwiceTheRequestedSide() {
+        val bitmap = checkNotNull(decodePhoto(context, Uri.fromFile(jpeg(4000, 3000)), 240))
+
+        assertEquals(250 to 187, bitmap.width to bitmap.height)
+    }
 }

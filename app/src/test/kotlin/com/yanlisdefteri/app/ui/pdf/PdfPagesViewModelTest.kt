@@ -106,9 +106,26 @@ class PdfPagesViewModelTest {
         model.submit()
 
         assertEquals(listOf(0, 7), file.printed)
-        assertEquals(listOf("page-1.jpg", "page-8.jpg"), intake.calls.single().map { it.lastPathSegment })
-        assertTrue(intake.calls.single().all { it.scheme == "file" })
-        assertEquals(listOf(true, true), intake.existed)
+        assertEquals(
+            listOf("page-1.jpg", "page-8.jpg"),
+            intake.calls
+                .single()
+                .images
+                .map { it.lastPathSegment },
+        )
+        assertTrue(
+            intake.calls
+                .single()
+                .images
+                .all { it.scheme == "file" },
+        )
+        assertEquals(
+            listOf(true, true),
+            intake.calls
+                .single()
+                .contents
+                .map { it.isNotEmpty() },
+        )
         assertTrue(leftovers().isEmpty())
         assertEquals(PdfImport.Finished(0), model.state.value.import)
 

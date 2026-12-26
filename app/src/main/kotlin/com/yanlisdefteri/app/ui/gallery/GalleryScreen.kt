@@ -1,7 +1,6 @@
 package com.yanlisdefteri.app.ui.gallery
 
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -19,6 +18,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.ui.system.appSettingsIntent
+import com.yanlisdefteri.app.ui.system.launchOrExplain
+import com.yanlisdefteri.app.ui.system.showLongToast
 
 @Composable
 fun GalleryScreen(
@@ -52,7 +54,7 @@ fun GalleryScreen(
         val unreadable = state.finishedUnreadable ?: return@LaunchedEffect
         if (unreadable > 0) {
             val message = resources.getString(R.string.gallery_some_unreadable, unreadable)
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            showLongToast(context, message)
         }
         viewModel.onImportHandled()
         onImported()

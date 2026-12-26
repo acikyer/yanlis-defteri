@@ -89,7 +89,7 @@ class GalleryStatesTest {
         harness.show(GalleryUiState(access = GalleryAccess.FULL, loadFailed = true), name = "gallery-failed")
 
         compose.onNodeWithText("Fotoğraflar okunamadı. Yeniden dene.").assertIsDisplayed()
-        compose.onNodeWithText("Tekrar dene").performClick()
+        compose.onNodeWithText("Yeniden dene").performClick()
         assertEquals(listOf("retry"), events)
     }
 

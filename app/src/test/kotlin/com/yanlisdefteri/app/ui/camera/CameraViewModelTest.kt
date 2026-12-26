@@ -1,11 +1,9 @@
 package com.yanlisdefteri.app.ui.camera
 
-import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.capture.IntakeSummary
-import com.yanlisdefteri.app.capture.PhotoIntake
+import com.yanlisdefteri.app.testing.FakeIntake
 import com.yanlisdefteri.app.ui.navigation.CameraRoute
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
@@ -31,24 +29,6 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
 
-private class RecordingIntake : PhotoIntake {
-    val added = mutableListOf<String>()
-    var gate: CompletableDeferred<Unit>? = null
-    var failure: Exception? = null
-    var unreadable = 0
-
-    override suspend fun add(
-        images: List<Uri>,
-        subject: Subject?,
-        replacesPhotoId: Long?,
-    ): IntakeSummary {
-        added.add(File(requireNotNull(images.single().path)).readText())
-        gate?.await()
-        failure?.let { throw it }
-        return IntakeSummary(if (unreadable == 0) listOf(1L) else emptyList(), unreadable)
-    }
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class CameraViewModelTest {
@@ -56,7 +36,7 @@ class CameraViewModelTest {
     val folder = TemporaryFolder()
 
     private val dispatcher = UnconfinedTestDispatcher()
-    private val intake = RecordingIntake()
+    private val intake = FakeIntake()
     private val appScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     @Before
@@ -116,9 +96,9 @@ class CameraViewModelTest {
         val second = viewModel.shoot("b")
 
         assertEquals(2, viewModel.state.value.count)
-        assertEquals(listOf("a"), intake.added)
+        assertEquals(listOf("a"), intake.calls.map { it.bytes })
         gate.complete(Unit)
-        assertEquals(listOf("a", "b"), intake.added)
+        assertEquals(listOf("a", "b"), intake.calls.map { it.bytes })
         assertFalse(first.exists() || second.exists())
     }
 
@@ -144,7 +124,7 @@ class CameraViewModelTest {
         slow.complete(ImageBitmap(1, 1))
 
         assertEquals(newer, viewModel.state.value.thumbnail)
-        assertEquals(listOf("a", "b"), intake.added)
+        assertEquals(listOf("a", "b"), intake.calls.map { it.bytes })
     }
 
     @Test
@@ -231,5 +211,118 @@ class CameraViewModelTest {
         assertFalse(file.exists())
         assertFalse(viewModel.state.value.capturing)
         assertEquals(0, viewModel.state.value.count)
+    }
+
+    @Test
+    fun closeWaitsForTheRunningShot() {
+        val viewModel = viewModel()
+        val file = requireNotNull(viewModel.startCapture())
+
+        viewModel.requestExit(CameraExit.CLOSE)
+        assertNull(viewModel.state.value.outcome)
+        file.writeText("a")
+        viewModel.onPhotoSaved(file)
+
+        assertEquals(CameraOutcome.Closed, viewModel.state.value.outcome)
+        assertEquals(listOf("a"), intake.calls.map { it.bytes })
+    }
+
+    @Test
+    fun doneDuringTheFirstShotFinishesAfterItArrives() {
+        val viewModel = viewModel()
+        val file = requireNotNull(viewModel.startCapture())
+
+        viewModel.requestExit(CameraExit.DONE)
+        file.writeText("a")
+        viewModel.onPhotoSaved(file)
+
+        assertEquals(CameraOutcome.Finished, viewModel.state.value.outcome)
+    }
+
+    @Test
+    fun stuckShotIsAbandonedAfterFiveSeconds() {
+        val viewModel = viewModel()
+        viewModel.startCapture()
+
+        viewModel.requestExit(CameraExit.CLOSE)
+        viewModel.requestExit(CameraExit.CLOSE)
+        dispatcher.scheduler.advanceTimeBy(4_999)
+        dispatcher.scheduler.runCurrent()
+        assertNull(viewModel.state.value.outcome)
+        dispatcher.scheduler.advanceTimeBy(2)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(CameraOutcome.Closed, viewModel.state.value.outcome)
+    }
+
+    @Test
+    fun confirmedDiscardDeletesFailedFilesAndKeepsTheGoodCount() {
+        val viewModel = viewModel()
+        viewModel.shoot("a")
+        intake.failure = IOException("disk")
+        val second = viewModel.shoot("b")
+        val third = viewModel.shoot("c")
+
+        viewModel.requestExit(CameraExit.DONE)
+        assertEquals(2, viewModel.state.value.discardCount)
+        assertNull(viewModel.state.value.outcome)
+        viewModel.discardAndExit()
+
+        assertFalse(second.exists() || third.exists())
+        assertEquals(1, viewModel.state.value.count)
+        assertEquals(0, viewModel.state.value.discardCount)
+        assertEquals(CameraOutcome.Finished, viewModel.state.value.outcome)
+    }
+
+    @Test
+    fun doneWithOnlyFailedPhotosClosesInsteadOfOpeningTheQueue() {
+        intake.failure = IOException("disk")
+        val viewModel = viewModel()
+        viewModel.shoot("a")
+
+        viewModel.requestExit(CameraExit.DONE)
+        viewModel.discardAndExit()
+
+        assertEquals(CameraOutcome.Closed, viewModel.state.value.outcome)
+    }
+
+    @Test
+    fun retryFromTheDialogKeepsTheCameraOpen() {
+        intake.failure = IOException("disk")
+        val viewModel = viewModel()
+        val file = viewModel.shoot("a")
+        viewModel.requestExit(CameraExit.CLOSE)
+        intake.failure = null
+
+        viewModel.retry()
+
+        assertEquals(0, viewModel.state.value.discardCount)
+        assertNull(viewModel.state.value.outcome)
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun closeDuringARetakeShotStillReplacesThePhoto() {
+        val viewModel = viewModel(CameraRoute(retakePhotoId = 3))
+        val file = requireNotNull(viewModel.startCapture())
+        viewModel.requestExit(CameraExit.CLOSE)
+
+        file.writeText("a")
+        viewModel.onPhotoSaved(file)
+
+        assertEquals(CameraOutcome.Finished, viewModel.state.value.outcome)
+        assertEquals(3L, intake.calls.single().replacesPhotoId)
+    }
+
+    @Test
+    fun closeDuringASingleShotStillDeliversTheFrame() {
+        val viewModel = viewModel(CameraRoute(singleShot = true))
+        val file = requireNotNull(viewModel.startCapture())
+        viewModel.requestExit(CameraExit.CLOSE)
+
+        file.writeText("a")
+        viewModel.onPhotoSaved(file)
+
+        assertEquals(CameraOutcome.Captured(file.absolutePath), viewModel.state.value.outcome)
     }
 }

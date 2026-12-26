@@ -19,6 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -32,10 +36,13 @@ import com.yanlisdefteri.app.camera.FrameReport
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.AppIconButton
 import com.yanlisdefteri.app.ui.components.ButtonKind
+import com.yanlisdefteri.app.ui.components.ConfirmDialog
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import com.yanlisdefteri.app.ui.theme.DarkAppColors
 import com.yanlisdefteri.app.ui.theme.LightAppColors
+
+private const val CHROME_SPAN = 3
 
 /** Kamera ekranı vizör olduğu için iki temada da koyu kalır. */
 internal val chromeColor = DarkAppColors.background
@@ -49,6 +56,7 @@ class CameraActions(
     val retry: () -> Unit = {},
     val requestPermission: () -> Unit = {},
     val openSettings: () -> Unit = {},
+    val discard: () -> Unit = {},
 )
 
 @Composable
@@ -62,7 +70,7 @@ fun CameraContent(
     preview: @Composable () -> Unit,
 ) {
     val ready = permission == PermissionState.GRANTED && status is CameraStatus.Ready
-    Column(modifier.fillMaxSize().background(chromeColor)) {
+    Column(modifier.fillMaxSize().drawBehind { drawChrome() }) {
         CameraHeader(state, hasFlash = ready && (status as? CameraStatus.Ready)?.hasFlash == true, actions)
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (permission == PermissionState.GRANTED) {
@@ -76,6 +84,22 @@ fun CameraContent(
         }
         CameraBottomBar(state, ready, actions)
     }
+    if (state.discardCount > 0) {
+        ConfirmDialog(
+            title = stringResource(R.string.camera_discard_title),
+            message = stringResource(R.string.camera_discard_message, state.discardCount),
+            confirmText = stringResource(R.string.camera_discard_confirm),
+            dismissText = stringResource(R.string.camera_retry),
+            onConfirm = actions.discard,
+            onDismiss = actions.retry,
+            destructive = true,
+        )
+    }
+}
+
+// Uygulama kökü alt ve yan boşluk bırakır; lacivert oraya taşar, taşanı pencere keser.
+private fun DrawScope.drawChrome() {
+    drawRect(chromeColor, topLeft = Offset(-size.width, 0f), size = Size(size.width * CHROME_SPAN, size.height * 2))
 }
 
 @Composable

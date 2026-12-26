@@ -1,41 +1,36 @@
 package com.yanlisdefteri.app.ui.camera
 
-import android.net.Uri
-import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.yanlisdefteri.app.camera.FrameReport
 import com.yanlisdefteri.app.camera.HintStabilizer
 import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.ui.navigation.CameraRoute
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 
-private const val TAG = "CameraViewModel"
 private const val COUNT_KEY = "camera_count"
 private const val TORCH_KEY = "camera_torch"
 
 /** [appScope] ekran kapansa da süren eklemelerin yarıda kalmaması için ViewModel'den uzun ömürlüdür. */
+@Suppress("TooManyFunctions") // İşlevlerin çoğu ekranın ayrı bir olayıdır; dosya işleri CaptureWorkers ve ExitGate'tedir.
 class CameraViewModel(
     private val savedState: SavedStateHandle,
     private val route: CameraRoute,
-    private val intake: PhotoIntake,
+    intake: PhotoIntake,
     private val appScope: CoroutineScope,
     private val captureDir: File,
-    private val loadThumbnail: suspend (File) -> ImageBitmap?,
+    loadThumbnail: suspend (File) -> ImageBitmap?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val mode =
@@ -55,8 +50,11 @@ class CameraViewModel(
 
     private val stabilizer = HintStabilizer()
     private val failed = ArrayDeque<File>()
-    private var lastAdd: Job? = null
-    private var latestShot = 0
+    private val adder = CaptureAdder(intake, appScope, ioDispatcher, route.retakePhotoId)
+    private val thumbnails =
+        LatestThumbnail(appScope, ioDispatcher, loadThumbnail) { image -> mutableState.update { it.copy(thumbnail = image) } }
+    private val exits =
+        ExitGate(viewModelScope, onTimeout = { mutableState.update { it.copy(capturing = false) } }, onReady = ::leave)
 
     /** Çekimin yazılacağı dosyayı verir; çekim sürerken ya da klasör açılamazsa null döner. */
     fun startCapture(): File? {
@@ -72,11 +70,14 @@ class CameraViewModel(
     fun onCaptureFailed(file: File) {
         appScope.launch(ioDispatcher) { file.delete() }
         mutableState.update { it.copy(capturing = false, error = CaptureError.CAPTURE, canRetry = failed.isNotEmpty()) }
+        exits.open()
     }
 
     fun onPhotoSaved(file: File) {
         when (mode) {
             CameraMode.SINGLE_SHOT -> {
+                // Kapatma beklerken gelen kare kaybolmasın diye yine teslim edilir.
+                exits.clear()
                 mutableState.update {
                     it.copy(capturing = false, locked = true, error = null, outcome = CameraOutcome.Captured(file.absolutePath))
                 }
@@ -88,7 +89,7 @@ class CameraViewModel(
                 failed.clear()
                 appScope.launch(ioDispatcher) { old.forEach { it.delete() } }
                 mutableState.update { it.copy(capturing = false, locked = true, error = null, canRetry = false) }
-                enqueue(file)
+                adder.enqueue(file) { onAdded(file, it) }
             }
 
             CameraMode.NORMAL -> {
@@ -97,17 +98,35 @@ class CameraViewModel(
                 mutableState.update {
                     it.copy(capturing = false, count = count, error = it.error.takeIf { failed.isNotEmpty() })
                 }
-                enqueue(file, showThumbnail(file))
+                adder.enqueue(file, thumbnails.show(file)) { onAdded(file, it) }
+                exits.open()
             }
         }
     }
 
+    /** Çekim sürüyorsa kare kaybolmasın diye bitmesi beklenir. */
+    fun requestExit(exit: CameraExit) {
+        exits.request(exit, busy = mutableState.value.capturing)
+    }
+
+    fun discardAndExit() {
+        val files = failed.toList()
+        failed.clear()
+        appScope.launch(ioDispatcher) { files.forEach { it.delete() } }
+        val count = (mutableState.value.count - files.size).coerceAtLeast(0)
+        savedState[COUNT_KEY] = count
+        mutableState.update { it.copy(count = count, discardCount = 0, error = null, canRetry = false) }
+        exits.open()
+    }
+
     fun retry() {
+        exits.clear()
+        mutableState.update { it.copy(discardCount = 0) }
         val files = failed.toList()
         if (files.isEmpty()) return
         failed.clear()
         mutableState.update { it.copy(error = null, canRetry = false, locked = mode == CameraMode.RETAKE) }
-        files.forEach { enqueue(it) }
+        files.forEach { file -> adder.enqueue(file) { onAdded(file, it) } }
     }
 
     fun toggleTorch() {
@@ -129,50 +148,28 @@ class CameraViewModel(
         mutableState.update { it.copy(outcome = null) }
     }
 
-    /** Her ekleme bir öncekini bekler; böylece sorular çekildikleri sırayla kaydolur. */
-    private fun enqueue(
-        file: File,
-        thumbnail: Job? = null,
-    ) {
-        val previous = lastAdd
-        lastAdd =
-            appScope.launch(Dispatchers.Main.immediate) {
-                thumbnail?.join()
-                previous?.join()
-                add(file)
-            }
-    }
-
-    /** Yavaş çözülen eski bir görsel son çekiminkinin üstüne yazmaz. */
-    private fun showThumbnail(file: File): Job {
-        val shot = ++latestShot
-        return appScope.launch(Dispatchers.Main.immediate) {
-            val image = withContext(ioDispatcher) { loadThumbnail(file) }
-            if (image != null && shot == latestShot) mutableState.update { it.copy(thumbnail = image) }
+    /** Eklenemeyen fotoğraf varsa çıkmaz, silme onayı ister. */
+    private fun leave(exit: CameraExit): Boolean {
+        val leaving = failed.isEmpty()
+        mutableState.update {
+            val done = exit == CameraExit.DONE && it.count > 0
+            val outcome = if (done) CameraOutcome.Finished else CameraOutcome.Closed
+            if (leaving) it.copy(outcome = it.outcome ?: outcome) else it.copy(discardCount = failed.size)
         }
+        return leaving
     }
 
-    @Suppress("TooGenericExceptionCaught") // Veritabanı hataları dahil her hata kullanıcıya gösterilip yeniden denenmeli.
-    private suspend fun add(file: File) {
-        val error =
-            try {
-                val summary = intake.add(listOf(Uri.fromFile(file)), replacesPhotoId = route.retakePhotoId)
-                if (summary.unreadableCount > 0 || summary.photoIds.isEmpty()) CaptureError.UNREADABLE else null
-            } catch (e: IOException) {
-                Log.w(TAG, "Fotoğraf kopyalanamadı", e)
-                CaptureError.STORAGE
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Fotoğraf sıraya eklenemedi", e)
-                CaptureError.ADD
-            }
+    private fun onAdded(
+        file: File,
+        error: CaptureError?,
+    ) {
         if (error != null) {
             failed.addLast(file)
             mutableState.update { it.copy(error = error, canRetry = true, locked = false) }
-            return
+            if (!mutableState.value.capturing) exits.open()
+        } else if (mode == CameraMode.RETAKE) {
+            exits.clear()
+            mutableState.update { it.copy(outcome = CameraOutcome.Finished) }
         }
-        withContext(ioDispatcher) { file.delete() }
-        if (mode == CameraMode.RETAKE) mutableState.update { it.copy(outcome = CameraOutcome.Finished) }
     }
 }

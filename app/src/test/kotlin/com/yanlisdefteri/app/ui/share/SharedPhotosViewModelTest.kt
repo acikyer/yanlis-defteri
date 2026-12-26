@@ -64,7 +64,7 @@ class SharedPhotosViewModelTest {
 
     @Test
     fun databaseFailureIsReported() {
-        intake.error = SQLiteFullException()
+        intake.failure = SQLiteFullException()
         val viewModel = viewModel()
 
         viewModel.onImport()
@@ -74,7 +74,7 @@ class SharedPhotosViewModelTest {
 
     @Test
     fun lostPermissionIsReportedAsUnreadable() {
-        intake.error = SecurityException()
+        intake.failure = SecurityException()
         val viewModel = viewModel()
 
         viewModel.onImport()

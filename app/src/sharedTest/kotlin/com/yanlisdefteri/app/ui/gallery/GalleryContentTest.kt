@@ -71,7 +71,7 @@ class GalleryContentTest {
     fun measuringDoesNotBlockSubmit() {
         harness.show(galleryState(selection = listOf(1L), measured = emptyMap()))
 
-        compose.onNodeWithText("1 fotoğraf seçildi. Netlik bakılıyor.").assertIsDisplayed()
+        compose.onNodeWithText("1 fotoğraf seçildi. Netliğe bakılıyor.").assertIsDisplayed()
         compose.onNodeWithText("1 fotoğrafı işle").assertIsEnabled()
     }
 

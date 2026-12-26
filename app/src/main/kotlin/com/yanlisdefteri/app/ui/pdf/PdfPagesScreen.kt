@@ -1,8 +1,6 @@
 package com.yanlisdefteri.app.ui.pdf
 
-import android.content.ActivityNotFoundException
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -12,6 +10,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.ui.system.launchOrExplain
+import com.yanlisdefteri.app.ui.system.showLongToast
 
 @Composable
 fun PdfPagesScreen(
@@ -31,7 +31,7 @@ fun PdfPagesScreen(
         if (import !is PdfImport.Finished) return@LaunchedEffect
         if (import.unreadable > 0) {
             val message = resources.getString(R.string.pdf_some_unreadable, import.unreadable)
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            showLongToast(context, message)
         }
         viewModel.onImportHandled()
         onImported()
@@ -41,13 +41,7 @@ fun PdfPagesScreen(
         state = state,
         loadPreview = viewModel::preview,
         onBack = onBack,
-        onPickAnother = {
-            try {
-                picker.launch(arrayOf("application/pdf"))
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, R.string.gallery_no_app, Toast.LENGTH_LONG).show()
-            }
-        },
+        onPickAnother = { launchOrExplain(context) { picker.launch(arrayOf("application/pdf")) } },
         onToggle = viewModel::toggle,
         onSubmit = viewModel::submit,
     )

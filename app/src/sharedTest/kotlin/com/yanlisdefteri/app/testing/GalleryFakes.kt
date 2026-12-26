@@ -6,8 +6,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import androidx.core.net.toUri
-import com.yanlisdefteri.app.capture.IntakeSummary
-import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.gallery.MediaGallery
 import com.yanlisdefteri.app.gallery.SharpnessCheck
 import com.yanlisdefteri.app.pdf.PdfFile
@@ -15,7 +13,6 @@ import com.yanlisdefteri.app.pdf.PdfReader
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
-import java.io.File
 
 /** Koyu masa üstünde yazılı kâğıt; gerçek kitap görseli yerine kodla çizilir. */
 fun drawPaper(
@@ -95,28 +92,6 @@ class FakeSharpness(
 
     fun release(uri: Uri) {
         gates.getOrPut(uri) { CompletableDeferred() }.complete(Unit)
-    }
-}
-
-class FakeIntake : PhotoIntake {
-    val calls = mutableListOf<List<Uri>>()
-
-    /** Çağrı anında dosyaların var olup olmadığı. */
-    val existed = mutableListOf<Boolean>()
-    var gate: CompletableDeferred<Unit>? = null
-    var failure: Exception? = null
-    var unreadable = 0
-
-    override suspend fun add(
-        images: List<Uri>,
-        subject: Subject?,
-        replacesPhotoId: Long?,
-    ): IntakeSummary {
-        calls += images
-        existed += images.filter { it.scheme == "file" }.map { File(requireNotNull(it.path)).length() > 0 }
-        gate?.await()
-        failure?.let { throw it }
-        return IntakeSummary(List((images.size - unreadable).coerceAtLeast(0)) { it + 1L }, unreadable)
     }
 }
 

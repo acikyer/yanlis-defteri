@@ -151,7 +151,7 @@ class ScreenWiringTest {
         compose.onNodeWithText("2 fotoğrafı işle").performClick()
         compose.waitForIdle()
 
-        assertEquals(listOf(listOf(fakeUri(40), fakeUri(41))), intake.calls)
+        assertEquals(listOf(listOf(fakeUri(40), fakeUri(41))), intake.calls.map { it.images })
         assertEquals(listOf("imported"), events)
     }
 

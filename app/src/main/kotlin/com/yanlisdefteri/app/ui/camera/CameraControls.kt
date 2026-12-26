@@ -100,7 +100,6 @@ internal fun CameraBottomBar(
                     text = stringResource(R.string.camera_done),
                     onClick = actions.done,
                     kind = ButtonKind.LIGHT,
-                    enabled = !state.capturing,
                 )
             }
         }

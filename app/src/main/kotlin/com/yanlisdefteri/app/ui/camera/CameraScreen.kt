@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.camera
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,11 +30,14 @@ fun CameraScreen(
     var status by remember { mutableStateOf<CameraStatus>(CameraStatus.Starting) }
     val finished by rememberUpdatedState(onFinished)
     val captured by rememberUpdatedState(onCaptured)
+    val closed by rememberUpdatedState(onClose)
+    BackHandler { viewModel.requestExit(CameraExit.CLOSE) }
     LaunchedEffect(state.outcome) {
         val outcome = state.outcome ?: return@LaunchedEffect
         viewModel.onOutcomeHandled()
         when (outcome) {
             CameraOutcome.Finished -> finished()
+            CameraOutcome.Closed -> closed()
             is CameraOutcome.Captured -> captured(outcome.path)
         }
     }
@@ -45,8 +49,9 @@ fun CameraScreen(
         frame = { frame.value },
         actions =
             CameraActions(
-                close = onClose,
-                done = { if (state.count > 0) onFinished() else onClose() },
+                close = { viewModel.requestExit(CameraExit.CLOSE) },
+                done = { viewModel.requestExit(CameraExit.DONE) },
+                discard = viewModel::discardAndExit,
                 shutter = {
                     viewModel.startCapture()?.let { file ->
                         camera.takePhoto(file) { saved ->

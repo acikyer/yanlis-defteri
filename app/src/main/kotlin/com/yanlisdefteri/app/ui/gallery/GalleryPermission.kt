@@ -1,16 +1,9 @@
 package com.yanlisdefteri.app.ui.gallery
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
-import android.widget.Toast
-import androidx.core.content.ContextCompat
-import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.ui.system.hasPermission
 
 internal fun galleryPermissions(): Array<String> =
     when {
@@ -28,26 +21,10 @@ internal fun galleryPermissions(): Array<String> =
     }
 
 internal fun galleryAccess(context: Context): GalleryAccess {
-    fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     val permissions = galleryPermissions()
     return when {
-        granted(permissions.first()) -> GalleryAccess.FULL
-        permissions.drop(1).any(::granted) -> GalleryAccess.PARTIAL
+        context.hasPermission(permissions.first()) -> GalleryAccess.FULL
+        permissions.drop(1).any(context::hasPermission) -> GalleryAccess.PARTIAL
         else -> GalleryAccess.NONE
-    }
-}
-
-internal fun appSettingsIntent(context: Context): Intent =
-    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-
-/** Sistem penceresini açacak uygulama yoksa bunu kullanıcıya söyler. */
-internal fun launchOrExplain(
-    context: Context,
-    launch: () -> Unit,
-) {
-    try {
-        launch()
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, R.string.gallery_no_app, Toast.LENGTH_LONG).show()
     }
 }
