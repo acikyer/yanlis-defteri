@@ -69,11 +69,14 @@ DeadButtonProbe(compose, open = reset, allowed = mapOf("Ana ekran" to "Açık se
 FakeAiServer().use { server ->
     server.enqueue(AiReply(AiMode.UNAUTHORIZED), AiReply(AiMode.OK))
     // Ayarlara server.baseUrl, FakeAiServer.KEY ve FakeAiServer.MODEL yazılır.
-    // server.requests: yol, Authorization başlığı, model, görsel sayısı.
+    server.enqueueCheck(AiReply(answer = FakeAiAnswer.buildCheck(ok = false)))
+    // server.requests: yol, Authorization başlığı, model, görsel sayısı, istek türü.
 }
 ```
 
-Kipler: `OK`, `FENCED`, `MALFORMED`, `UNAUTHORIZED`, `RATE_LIMITED`, `SERVER_ERROR`, `DELAYED`, `DISCONNECT`, `OUT_OF_RANGE`. İç yanıtın alan adları yalnız `FakeAiAnswer` içindedir. Düz HTTP yalnız debug sürümünde ve yalnız `127.0.0.1`/`localhost` için açıktır.
+Kipler: `OK`, `FENCED`, `MALFORMED`, `UNAUTHORIZED`, `RATE_LIMITED`, `SERVER_ERROR`, `DELAYED`, `DISCONNECT`, `OUT_OF_RANGE`. İç yanıtın alan adları yalnız `FakeAiAnswer` içindedir.
+
+İstek türü yönergeden anlaşılır. Kontrol turu yalnız `enqueueCheck` sırasını ve `checkFallback` yedeğini tüketir; analiz, bağlantı denemesi ve model listesi `enqueue` sırasını ve `fallback` yedeğini kullanır. `answer` verilmezse türe uyan yanıt döner (analiz, kontrol ya da bağlantı denemesi için "Kırmızı"). Düz HTTP yalnız debug sürümünde ve yalnız `127.0.0.1`/`localhost` için açıktır.
 
 ## Örnek veri
 
