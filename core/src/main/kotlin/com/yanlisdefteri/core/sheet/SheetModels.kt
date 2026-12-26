@@ -54,7 +54,7 @@ enum class TextKind { TITLE, SUBJECT, NAME_FIELD, DATE, PAGE_NUMBER, QUESTION_NU
 
 enum class TextAlign { LEFT, CENTER, RIGHT }
 
-enum class LineKind { HEADER_RULE, SOLUTION }
+enum class LineKind { HEADER_RULE, SOLUTION, SEPARATOR }
 
 sealed interface SheetItem {
     val rect: RectMm

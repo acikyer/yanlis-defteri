@@ -202,8 +202,7 @@ class BrokenBackupTest : DataTest() {
             target.addQuestions()
             val before = target.fingerprint()
             val database = target.database.openHelper.writableDatabase
-            // Sınır şimdiki boyuta indirilir; fazladan satır "disk dolu" hatası verir.
-            // İşlem içinde çalışır ki sınır yazan bağlantıya uygulansın.
+            // Sınır "disk dolu" hatası verdirir; yazan bağlantıya uygulansın diye işlem içinde konur.
             database.beginTransaction()
             database.setMaximumSize(1)
             database.setTransactionSuccessful()

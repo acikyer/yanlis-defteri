@@ -19,4 +19,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "yanlisdefteri"
 
-include(":core", ":imaging", ":data", ":app")
+include(":core", ":data", ":app")
