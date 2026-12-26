@@ -7,8 +7,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.review.reminder.ReviewDependencies
 import com.yanlisdefteri.app.ui.navigation.CardReviewRoute
 import com.yanlisdefteri.app.ui.navigation.ReviewSettingsRoute
+import com.yanlisdefteri.app.testing.TEST_CLOCK
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Rule
 import org.junit.Test
@@ -23,6 +25,12 @@ class ReviewNavGraphTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    private val dependencies =
+        object : ReviewDependencies {
+            override val reviewGateway = FakeReviewGateway(emptyList())
+            override val reviewSettingsGateway = FakeSettingsGateway()
+        }
+
     @Test
     fun bothRoutesOpenTheirScreens() {
         lateinit var controller: NavHostController
@@ -30,7 +38,7 @@ class ReviewNavGraphTest {
             controller = rememberNavController()
             YanlisDefteriTheme {
                 NavHost(controller, startDestination = CardReviewRoute) {
-                    reviewGraph(FakeReviewGateway(emptyList()), FakeSettingsGateway(), {}, listOf(1, 3), {})
+                    reviewGraph(dependencies, {}, listOf(1, 3), TEST_CLOCK, {})
                 }
             }
         }

@@ -37,10 +37,10 @@ fun questionFile(
     return file
 }
 
-private fun solutionFile(id: Long) = questionFile("cozum-$id", "4 kırmızı + 6 mavi = 10", "mavi olma = 6/10 = 3/5")
+private fun solutionFile(id: String) = questionFile("cozum-$id", "4 kırmızı + 6 mavi = 10", "mavi olma = 6/10 = 3/5")
 
 fun reviewCard(
-    id: Long,
+    id: String,
     topic: String = "Konu $id",
     withSolution: Boolean = false,
     lastResult: LastResult? = null,
@@ -67,7 +67,7 @@ class FakeReviewGateway(
 ) : ReviewGateway {
     val stored = cards.associateBy { it.questionId }.toMutableMap()
     val due = cards.map { it.questionId }.toMutableList()
-    val records = mutableListOf<Pair<Long, Boolean>>()
+    val records = mutableListOf<Pair<String, Boolean>>()
     var failReads = false
     var failWrites = false
     var writeGate: CompletableDeferred<Unit>? = null
@@ -79,22 +79,24 @@ class FakeReviewGateway(
         return due.mapNotNull(stored::get)
     }
 
-    override suspend fun cards(ids: List<Long>): List<ReviewCard> {
+    override suspend fun cards(ids: List<String>): List<ReviewCard> {
         if (failReads) throw IOException("okunamadı")
         return ids.reversed().mapNotNull(stored::get)
     }
 
     override suspend fun recordResult(
-        questionId: Long,
+        questionId: String,
         solved: Boolean,
         today: LocalDate,
-    ) {
+    ): Boolean {
         writeGate?.await()
         if (failWrites) throw IOException("yazılamadı")
-        records += questionId to solved
         due -= questionId
+        val card = stored[questionId] ?: return false
+        records += questionId to solved
         doneToday++
-        stored[questionId]?.let { stored[questionId] = it.copy(lastResult = LastResult(solved, today)) }
+        stored[questionId] = card.copy(lastResult = LastResult(solved, today))
+        return true
     }
 
     override fun progress(today: LocalDate): Flow<ReviewProgress> = flow { emit(ReviewProgress(due.size, doneToday)) }

@@ -44,7 +44,7 @@
     <string name="review_schedule_title">Soru ne zaman yeniden gelir</string>
     <string name="review_day_unit">gün</string>
     <string name="review_schedule_rule">Çözdükçe ara uzar. Çözemezsen 1 güne döner.</string>
-    <string name="review_learned_rule">Üst üste 3 kez çözülen soru öğrenildi sayılır.</string>
+    <string name="review_learned_rule">Üst üste %1$d kez çözülen soru öğrenildi sayılır.</string>
     <string name="review_save">Kaydet</string>
     <string name="review_settings_save_failed">Ayar kaydedilemedi. Yeniden kaydet.</string>
     <string name="review_settings_reminder_failed">Ayar kaydedildi, bildirim kurulamadı. Yeniden kaydet.</string>
@@ -68,4 +68,5 @@
         <item>Kasım’da</item>
         <item>Aralık’ta</item>
     </string-array>
+    <string name="review_no_topic">Konu seçilmedi</string>
 </resources>

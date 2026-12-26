@@ -106,7 +106,7 @@ private fun CardShadow(
 @Composable
 private fun DeckFooter(
     state: ReviewUiState.Card,
-    onMark: (Long, Boolean) -> Unit,
+    onMark: (String, Boolean) -> Unit,
 ) {
     val colors = AppTheme.colors
     Column(
@@ -143,7 +143,7 @@ private fun DeckFooter(
 @Composable
 private fun MarkButtons(
     state: ReviewUiState.Card,
-    onMark: (Long, Boolean) -> Unit,
+    onMark: (String, Boolean) -> Unit,
 ) {
     val failed: @Composable (Modifier) -> Unit = { MarkButton(state, false, onMark, it) }
     val solved: @Composable (Modifier) -> Unit = { MarkButton(state, true, onMark, it) }
@@ -165,7 +165,7 @@ private fun MarkButtons(
 private fun MarkButton(
     state: ReviewUiState.Card,
     solved: Boolean,
-    onMark: (Long, Boolean) -> Unit,
+    onMark: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AppButton(

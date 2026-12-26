@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.review.reminder
 
 import com.yanlisdefteri.app.review.ReviewProgress
+import com.yanlisdefteri.core.review.DailyGoal
 import java.time.LocalTime
 import java.time.ZonedDateTime
 
@@ -22,4 +23,4 @@ fun reminderTimeReached(
 fun reminderCount(
     progress: ReviewProgress,
     dailyGoal: Int,
-): Int = minOf(progress.dueCount, dailyGoal - progress.doneToday).coerceAtLeast(0)
+): Int = DailyGoal.remainingToday(progress.dueCount, dailyGoal, progress.doneToday)

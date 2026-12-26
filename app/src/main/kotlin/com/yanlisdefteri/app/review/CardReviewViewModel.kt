@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.review
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yanlisdefteri.core.review.DailyGoal
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,7 +60,7 @@ class CardReviewViewModel(
     }
 
     fun mark(
-        questionId: Long,
+        questionId: String,
         solved: Boolean,
     ) {
         val current = mutableState.value as? ReviewUiState.Card ?: return
@@ -75,7 +76,7 @@ class CardReviewViewModel(
                 val latest = mutableState.value as? ReviewUiState.Card ?: current
                 mutableState.value = latest.copy(saving = false, saveFailed = true)
             } else {
-                session.advance(solved, today())
+                if (written) session.advance(solved, today()) else session.skip()
                 show(attempt("Sıradaki kartı gösterme") { present() } ?: ReviewUiState.LoadError)
             }
         }
@@ -104,8 +105,10 @@ class CardReviewViewModel(
     private suspend fun startNew(): ReviewUiState {
         val date = today()
         val goal = settings.settings.first().dailyGoal
-        val remaining = goal - gateway.progress(date).first().doneToday
-        val cards = gateway.dueCards(date).take(if (remaining > 0) remaining else goal)
+        val done = gateway.progress(date).first().doneToday
+        val due = gateway.dueCards(date)
+        val remaining = DailyGoal.remainingToday(due.size, goal, done)
+        val cards = due.take(if (remaining > 0) remaining else goal)
         if (cards.isEmpty()) {
             session.clear()
             return ReviewUiState.Empty

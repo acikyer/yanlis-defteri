@@ -23,7 +23,7 @@ class CardReviewMarkingTest : CardReviewTestBase() {
 
     @Test
     fun buttonsRecordResultsAndShowSummary() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2)))
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"), reviewCard("2")))
         show(gateway)
         waitFor("İlk tekrar")
         compose.onNodeWithText("Çözüm fotoğrafı").assertDoesNotExist()
@@ -36,13 +36,13 @@ class CardReviewMarkingTest : CardReviewTestBase() {
         compose.onNodeWithText("Çözdüğün: 1, çözemediğin: 1").assertIsDisplayed()
         compose.onNodeWithText("Devam et").assertDoesNotExist()
         compose.onNodeWithText("Ana ekrana dön").performClick()
-        assertEquals(listOf(1L to true, 2L to false), gateway.records)
+        assertEquals(listOf("1" to true, "2" to false), gateway.records)
         assertEquals(1, closed)
     }
 
     @Test
     fun secondMarkIsIgnoredWhileSaving() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2)))
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"), reviewCard("2")))
         val gate = CompletableDeferred<Unit>().also { gateway.writeGate = it }
         show(gateway)
         waitFor("1 / 2")
@@ -54,12 +54,12 @@ class CardReviewMarkingTest : CardReviewTestBase() {
         compose.runOnIdle { gate.complete(Unit) }
 
         waitFor("2 / 2")
-        assertEquals(listOf(1L to true), gateway.records)
+        assertEquals(listOf("1" to true), gateway.records)
     }
 
     @Test
     fun failedSaveKeepsCardAndAllowsRetry() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2))).apply { failWrites = true }
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"), reviewCard("2"))).apply { failWrites = true }
         show(gateway)
         waitFor("1 / 2")
 
@@ -71,12 +71,12 @@ class CardReviewMarkingTest : CardReviewTestBase() {
         compose.onNodeWithText("Çözdüm").assertIsEnabled().performClick()
         waitFor("2 / 2")
         compose.onNodeWithText("Kaydedilemedi. Yeniden işaretle.").assertDoesNotExist()
-        assertEquals(listOf(1L to true), gateway.records)
+        assertEquals(listOf("1" to true), gateway.records)
     }
 
     @Test
     fun reachedGoalOffersAnotherSession() {
-        val gateway = FakeReviewGateway((1L..3L).map { reviewCard(it) })
+        val gateway = FakeReviewGateway((1..3).map { reviewCard("$it") })
         show(gateway, goal = 2)
         waitFor("1 / 2")
         compose.onNodeWithText("Çözdüm").performClick()
@@ -92,12 +92,12 @@ class CardReviewMarkingTest : CardReviewTestBase() {
 
     @Test
     fun laterSessionEndSaysRoundIsOver() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2)))
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"), reviewCard("2")))
         show(gateway)
         waitFor("1 / 2")
         compose.onNodeWithText("Çözdüm").performClick()
         waitFor("2 / 2")
-        gateway.due += 9L
+        gateway.due += "9"
 
         compose.onNodeWithText("Çözdüm").performClick()
 
@@ -108,7 +108,7 @@ class CardReviewMarkingTest : CardReviewTestBase() {
 
     @Test
     fun saveFailureIsAnnounced() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1))).apply { failWrites = true }
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"))).apply { failWrites = true }
         show(gateway)
         waitFor("1 / 1")
 

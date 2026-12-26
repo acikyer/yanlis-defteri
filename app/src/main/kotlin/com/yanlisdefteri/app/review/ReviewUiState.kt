@@ -29,7 +29,7 @@ sealed interface ReviewUiState {
 
 data class ReviewActions(
     val onClose: () -> Unit,
-    val onMark: (questionId: Long, solved: Boolean) -> Unit,
+    val onMark: (questionId: String, solved: Boolean) -> Unit,
     val onTurn: (showBack: Boolean) -> Unit,
     val onRetry: () -> Unit,
     val onContinue: () -> Unit,

@@ -38,5 +38,5 @@ abstract class CardReviewTestBase {
         { compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty() }
 
     protected fun olasilik() =
-        reviewCard(1, "Olasılık", withSolution = true, lastResult = LastResult(false, TEST_DAY.minusDays(2)))
+        reviewCard("1", "Olasılık", withSolution = true, lastResult = LastResult(false, TEST_DAY.minusDays(2)))
 }

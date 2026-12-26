@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 class CardReviewGestureTest : CardReviewTestBase() {
     @Test
     fun swipeRightAndLeftMarkTheCard() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2), reviewCard(3)))
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"), reviewCard("2"), reviewCard("3")))
         show(gateway)
         waitFor("1 / 3")
 
@@ -34,28 +34,28 @@ class CardReviewGestureTest : CardReviewTestBase() {
         compose.onNodeWithTag(CARD_TAG).performTouchInput { swipeLeft() }
         waitFor("3 / 3")
 
-        assertEquals(listOf(1L to true, 2L to false), gateway.records)
+        assertEquals(listOf("1" to true, "2" to false), gateway.records)
     }
 
     @Test
     fun shortSwipeReturnsWithoutMarkingAndBackFaceSwipes() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1, withSolution = true), reviewCard(2)))
+        val gateway = FakeReviewGateway(listOf(reviewCard("1", withSolution = true), reviewCard("2")))
         show(gateway)
         waitFor("1 / 2")
 
         compose.onNodeWithTag(CARD_TAG).performTouchInput { swipeRight(startX = centerX, endX = centerX + width * 0.2f) }
         compose.waitForIdle()
-        assertEquals(emptyList<Pair<Long, Boolean>>(), gateway.records)
+        assertEquals(emptyList<Pair<String, Boolean>>(), gateway.records)
 
         compose.onNodeWithText("Çözüm fotoğrafı").performClick()
         compose.onNodeWithTag(CARD_TAG).performTouchInput { swipeRight() }
         waitFor("2 / 2")
-        assertEquals(listOf(1L to true), gateway.records)
+        assertEquals(listOf("1" to true), gateway.records)
     }
 
     @Test
     fun cancelledDragReturnsWithoutMarking() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2)))
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"), reviewCard("2")))
         show(gateway)
         waitFor("1 / 2")
 
@@ -66,13 +66,13 @@ class CardReviewGestureTest : CardReviewTestBase() {
         }
         compose.waitForIdle()
 
-        assertEquals(emptyList<Pair<Long, Boolean>>(), gateway.records)
+        assertEquals(emptyList<Pair<String, Boolean>>(), gateway.records)
         compose.onNodeWithText("1 / 2").assertIsDisplayed()
     }
 
     @Test
     fun newSwipeStopsTheReturnAnimation() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2)))
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"), reviewCard("2")))
         show(gateway)
         waitFor("1 / 2")
         compose.mainClock.autoAdvance = false
@@ -89,12 +89,12 @@ class CardReviewGestureTest : CardReviewTestBase() {
         compose.mainClock.autoAdvance = true
 
         waitFor("2 / 2")
-        assertEquals(listOf(1L to true), gateway.records)
+        assertEquals(listOf("1" to true), gateway.records)
     }
 
     @Test
     fun longQuestionScrollsInsideTheCard() {
-        val long = reviewCard(1).copy(image = File(drawnQuestion("uzun-soru", height = 3000)))
+        val long = reviewCard("1").copy(image = File(drawnQuestion("uzun-soru", height = 3000)))
         val gateway = FakeReviewGateway(listOf(long))
         show(gateway)
         compose.waitUntil(5_000) { imageShown("Soru görseli")() }
@@ -105,6 +105,6 @@ class CardReviewGestureTest : CardReviewTestBase() {
 
         val range = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
         assertTrue(range.value() > 0f)
-        assertEquals(emptyList<Pair<Long, Boolean>>(), gateway.records)
+        assertEquals(emptyList<Pair<String, Boolean>>(), gateway.records)
     }
 }

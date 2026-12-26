@@ -35,7 +35,7 @@ class ReviewSmallScreenTest {
 
     @Test
     fun cardButtonsStayVisible() {
-        val card = reviewCard(1, "Olasılık", withSolution = true, lastResult = LastResult(false, TEST_DAY.minusDays(2)))
+        val card = reviewCard("1", "Olasılık", withSolution = true, lastResult = LastResult(false, TEST_DAY.minusDays(2)))
         val state = ReviewUiState.Card(card, 4, 10, TEST_DAY, saveFailed = true)
         val actions = ReviewActions({}, { _, _ -> }, {}, {}, {})
 

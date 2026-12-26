@@ -30,7 +30,7 @@ class CardReviewViewModelTest {
         state: SavedStateHandle = handle,
     ) = CardReviewViewModel(state, gateway, FakeSettingsGateway()) { TEST_DAY }
 
-    private fun cards(count: Long) = (1L..count).map { reviewCard(it) }
+    private fun cards(count: Int) = (1..count).map { reviewCard("$it") }
 
     // Süreç ölümünde ViewModel gider, yalnız saklanan değerler yeni tutamağa geçer.
     private fun SavedStateHandle.copy() = SavedStateHandle(keys().associateWith { get<Any>(it) })
@@ -50,14 +50,14 @@ class CardReviewViewModelTest {
 
     @Test
     fun processDeathResumesAtSameCardAndFace() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2, withSolution = true), reviewCard(3)))
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"), reviewCard("2", withSolution = true), reviewCard("3")))
         val first = model(gateway)
-        first.mark(1, true)
+        first.mark("1", true)
         first.turn(true)
 
         val restored = model(gateway, handle.copy()).card()
 
-        assertEquals(2L, restored.card.questionId)
+        assertEquals("2", restored.card.questionId)
         assertEquals(2, restored.position)
         assertEquals(3, restored.total)
         assertTrue(restored.showBack)
@@ -68,27 +68,27 @@ class CardReviewViewModelTest {
         val gateway = FakeReviewGateway(cards(3))
         val first = model(gateway)
         val beforeMark = handle.copy()
-        first.mark(1, false)
+        first.mark("1", false)
 
         val restored = model(gateway, beforeMark)
 
-        assertEquals(2L, restored.card().card.questionId)
-        restored.mark(2, true)
-        restored.mark(3, true)
+        assertEquals("2", restored.card().card.questionId)
+        restored.mark("2", true)
+        restored.mark("3", true)
         assertEquals(ReviewUiState.Done(false, 2, 1, false), restored.state.value)
-        assertEquals(listOf(1L, 2L, 3L), gateway.records.map { it.first })
+        assertEquals(listOf("1", "2", "3"), gateway.records.map { it.first })
     }
 
     @Test
     fun deletedQuestionsDropOutAfterRestore() {
         val gateway = FakeReviewGateway(cards(4))
-        model(gateway).mark(1, true)
-        gateway.stored.remove(1)
-        gateway.stored.remove(3)
+        model(gateway).mark("1", true)
+        gateway.stored.remove("1")
+        gateway.stored.remove("3")
 
         val restored = model(gateway, handle.copy()).card()
 
-        assertEquals(2L, restored.card.questionId)
+        assertEquals("2", restored.card.questionId)
         assertEquals(1, restored.position)
         assertEquals(2, restored.total)
     }
@@ -107,11 +107,25 @@ class CardReviewViewModelTest {
         val gateway = FakeReviewGateway(cards(3))
         val viewModel = model(gateway)
 
-        viewModel.mark(1, true)
-        viewModel.mark(1, true)
+        viewModel.mark("1", true)
+        viewModel.mark("1", true)
 
-        assertEquals(listOf(1L to true), gateway.records)
+        assertEquals(listOf("1" to true), gateway.records)
         assertEquals(2, viewModel.card().position)
+    }
+
+    @Test
+    fun questionDeletedWhileOpenIsSkippedWithoutError() {
+        val gateway = FakeReviewGateway(cards(3))
+        val viewModel = model(gateway)
+        gateway.stored.remove("1")
+
+        viewModel.mark("1", true)
+
+        assertEquals("2", viewModel.card().card.questionId)
+        viewModel.mark("2", true)
+        viewModel.mark("3", false)
+        assertEquals(ReviewUiState.Done(false, 1, 1, false), viewModel.state.value)
     }
 
     @Test
@@ -134,7 +148,7 @@ class CardReviewViewModelTest {
     fun resumeOnANewDayKeepsHalfSessionAndRefreshesDate() {
         val gateway = FakeReviewGateway(cards(3))
         val viewModel = dated(gateway)
-        viewModel.mark(1, true)
+        viewModel.mark("1", true)
         day = TEST_DAY.plusDays(1)
 
         viewModel.onResume()
@@ -148,11 +162,11 @@ class CardReviewViewModelTest {
     fun resumeOnANewDayReplacesSummary() {
         val gateway = FakeReviewGateway(cards(1))
         val viewModel = dated(gateway)
-        viewModel.mark(1, true)
+        viewModel.mark("1", true)
         viewModel.onResume()
         assertTrue(viewModel.state.value is ReviewUiState.Done)
         day = TEST_DAY.plusDays(1)
-        gateway.due += 1L
+        gateway.due += "1"
 
         viewModel.onResume()
 
@@ -162,7 +176,7 @@ class CardReviewViewModelTest {
     @Test
     fun yesterdaysSummaryIsNotRestoredAfterProcessDeath() {
         val gateway = FakeReviewGateway(cards(1))
-        dated(gateway).mark(1, true)
+        dated(gateway).mark("1", true)
         assertTrue(dated(gateway, handle.copy()).state.value is ReviewUiState.Done)
         day = TEST_DAY.plusDays(1)
 
@@ -171,9 +185,9 @@ class CardReviewViewModelTest {
 
     @Test
     fun deletedOpenCardDoesNotPassItsBackFaceOn() {
-        val gateway = FakeReviewGateway((1L..2L).map { reviewCard(it, withSolution = true) })
+        val gateway = FakeReviewGateway((1..2).map { reviewCard("$it", withSolution = true) })
         model(gateway).turn(true)
-        gateway.stored.remove(1)
+        gateway.stored.remove("1")
 
         assertEquals(false, model(gateway, handle.copy()).card().showBack)
     }

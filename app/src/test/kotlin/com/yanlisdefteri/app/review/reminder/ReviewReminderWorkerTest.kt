@@ -43,7 +43,7 @@ class ReviewReminderWorkerTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val settings = FakeSettingsGateway()
-    private val gateway = FakeReviewGateway((1L..20L).map { reviewCard(it) }, doneToday = 4)
+    private val gateway = FakeReviewGateway((1..20).map { reviewCard("$it") }, doneToday = 4)
     private var now = at("2040-05-10T10:00")
 
     private val dependencies =

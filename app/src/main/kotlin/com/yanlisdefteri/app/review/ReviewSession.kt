@@ -18,7 +18,7 @@ internal class ReviewSession(
     var cards: List<ReviewCard> = emptyList()
         private set
 
-    val storedIds: List<Long>? get() = saved.get<LongArray>(KEY_IDS)?.toList()
+    val storedIds: List<String>? get() = saved.get<Array<String>>(KEY_IDS)?.toList()
 
     val index: Int get() = saved[KEY_INDEX] ?: 0
     val solved: Int get() = saved[KEY_SOLVED] ?: 0
@@ -74,12 +74,18 @@ internal class ReviewSession(
         showBack = false
     }
 
+    /** Silinen sorunun kartı sayıma girmeden geçilir. */
+    fun skip() {
+        saved[KEY_INDEX] = index + 1
+        showBack = false
+    }
+
     fun clear() {
         cards = emptyList()
-        saved.remove<LongArray>(KEY_IDS)
+        saved.remove<Array<String>>(KEY_IDS)
     }
 
     private fun storeIds() {
-        saved[KEY_IDS] = cards.map { it.questionId }.toLongArray()
+        saved[KEY_IDS] = cards.map { it.questionId }.toTypedArray()
     }
 }

@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 data class ReviewCard(
-    val questionId: Long,
+    val questionId: String,
     val topicName: String,
     val image: File,
     val solutionImage: File?,
@@ -35,13 +35,14 @@ interface ReviewGateway {
     suspend fun dueCards(today: LocalDate): List<ReviewCard>
 
     /** Silinmiş sorular sonuçta yer almaz. */
-    suspend fun cards(ids: List<Long>): List<ReviewCard>
+    suspend fun cards(ids: List<String>): List<ReviewCard>
 
+    /** Soru artık yoksa hiçbir şey yazmaz ve false döner. */
     suspend fun recordResult(
-        questionId: Long,
+        questionId: String,
         solved: Boolean,
         today: LocalDate,
-    )
+    ): Boolean
 
     fun progress(today: LocalDate): Flow<ReviewProgress>
 }

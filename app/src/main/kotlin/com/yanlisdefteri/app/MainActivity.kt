@@ -1,25 +1,50 @@
 package com.yanlisdefteri.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import androidx.navigation.compose.rememberNavController
+import com.yanlisdefteri.app.review.OpenReviewEffect
+import com.yanlisdefteri.app.review.asksForReview
+import com.yanlisdefteri.app.review.dataReviewGraph
+import com.yanlisdefteri.app.review.syncReviewReminder
 import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppNavHost
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var reviewRequested by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val container = (application as YanlisDefteriApplication).container
+        val app = application as YanlisDefteriApplication
+        val container = app.container
+        reviewRequested = savedInstanceState == null && intent.asksForReview()
+        lifecycleScope.launch { syncReviewReminder(app, app) }
         val homeSource = DataHomeSource(container.data, container.curriculum, container.clock)
         val notebookSource = DataNotebookSource(container.data, container.curriculum)
         setContent {
             YanlisDefteriTheme {
-                AppNavHost(homeSource, notebookSource, container.clock)
+                val navController = rememberNavController()
+                AppNavHost(homeSource, notebookSource, container.clock, navController = navController) { controller ->
+                    dataReviewGraph(app, app, container.clock) { controller.popBackStack() }
+                }
+                OpenReviewEffect(navController, reviewRequested) { reviewRequested = false }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.asksForReview()) reviewRequested = true
     }
 }

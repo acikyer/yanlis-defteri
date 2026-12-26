@@ -42,11 +42,10 @@ import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.components.topLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.review.ReviewSchedule
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-private const val LEARNED_STREAK = 3
 
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH.mm", Locale.forLanguageTag("tr-TR"))
 
@@ -213,12 +212,12 @@ private fun Schedule(intervalDays: List<Int>) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row {
-            repeat(LEARNED_STREAK) {
+            repeat(ReviewSchedule.LEARNED_STREAK) {
                 Icon(AppIcons.Check, contentDescription = null, modifier = Modifier.size(26.dp), tint = colors.success)
             }
         }
         Text(
-            text = stringResource(R.string.review_learned_rule),
+            text = stringResource(R.string.review_learned_rule, ReviewSchedule.LEARNED_STREAK),
             modifier = Modifier.weight(1f),
             style = AppTheme.typography.bodyMedium,
             color = colors.ink,

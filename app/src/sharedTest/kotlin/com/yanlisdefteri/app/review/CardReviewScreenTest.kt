@@ -26,7 +26,7 @@ class CardReviewScreenTest : CardReviewTestBase() {
 
     @Test
     fun frontAndBackMatchDrawing() {
-        val cards = listOf(olasilik()) + (2L..7L).map { reviewCard(it) }
+        val cards = listOf(olasilik()) + (2..7).map { reviewCard("$it") }
         val viewModel = model(FakeReviewGateway(cards))
         var suffix = "Soru görseli"
         compose.captureScreen("review-card", ready = { imageShown(suffix)() }) {
@@ -50,7 +50,7 @@ class CardReviewScreenTest : CardReviewTestBase() {
 
     @Test
     fun cardBackScreenshot() {
-        val viewModel = model(FakeReviewGateway(listOf(olasilik(), reviewCard(2))))
+        val viewModel = model(FakeReviewGateway(listOf(olasilik(), reviewCard("2"))))
         compose.waitUntil(5_000) { viewModel.state.value is ReviewUiState.Card }
         viewModel.turn(true)
 
@@ -63,7 +63,7 @@ class CardReviewScreenTest : CardReviewTestBase() {
 
     @Test
     fun closeButtonLeaves() {
-        show(FakeReviewGateway(listOf(reviewCard(1))))
+        show(FakeReviewGateway(listOf(reviewCard("1"))))
         waitFor("1 / 1")
 
         compose.onNodeWithContentDescription("Kapat").performClick()
@@ -83,7 +83,7 @@ class CardReviewScreenTest : CardReviewTestBase() {
 
     @Test
     fun loadFailureCanBeRetried() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1))).apply { failReads = true }
+        val gateway = FakeReviewGateway(listOf(reviewCard("1"))).apply { failReads = true }
         show(gateway)
         waitFor("Tekrar açılamadı")
 
@@ -95,7 +95,7 @@ class CardReviewScreenTest : CardReviewTestBase() {
 
     @Test
     fun secondCloseIsIgnored() {
-        show(FakeReviewGateway(listOf(reviewCard(1))))
+        show(FakeReviewGateway(listOf(reviewCard("1"))))
         waitFor("1 / 1")
 
         compose.onNodeWithContentDescription("Kapat").performClick()
@@ -145,9 +145,9 @@ class CardReviewScreenTest : CardReviewTestBase() {
             }
         }
         waitFor("Bugün tekrar yok")
-        val card = reviewCard(1)
-        gateway.stored[1L] = card
-        gateway.due += 1L
+        val card = reviewCard("1")
+        gateway.stored["1"] = card
+        gateway.due += "1"
         day = TEST_DAY.plusDays(1)
 
         compose.runOnUiThread {
