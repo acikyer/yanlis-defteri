@@ -39,6 +39,8 @@ fun ComposeContentTestRule.captureScreen(
     return listOf("light", "dark").map { theme ->
         runOnUiThread { dark = theme == "dark" }
         waitForIdle()
+        // Arka planda çözülen görseller boş çıkmasın.
+        waitUntil(timeoutMillis = 5_000, condition = ready)
         val bitmap = topRootBitmap()
         File(screenshotDirectory(), "$name-$theme.png").also { file ->
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

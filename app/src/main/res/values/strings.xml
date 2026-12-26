@@ -75,4 +75,48 @@
         <item>Kasım’da</item>
         <item>Aralık’ta</item>
     </string-array>
+    <string name="exam_setup_title">Süreli deneme</string>
+    <string name="exam_setup_subtitle">Kendi yanlışlarından hazırlanır</string>
+    <string name="exam_setup_subject">Ders</string>
+    <string name="exam_setup_count">Soru sayısı</string>
+    <string name="exam_setup_available">Defterde %1$d var</string>
+    <string name="exam_setup_duration">Süre</string>
+    <string name="exam_setup_per_question">Soru başına %1$s dk</string>
+    <string name="exam_setup_minutes">%1$d dk</string>
+    <string name="exam_setup_start">Denemeyi başlat</string>
+    <string name="exam_setup_empty">Bu derste kayıtlı soru yok. Önce deftere soru ekle.</string>
+    <string name="exam_setup_load_error">Defter okunamadı.</string>
+    <string name="exam_setup_start_error">Deneme başlatılamadı.</string>
+    <string name="exam_retry">Yeniden dene</string>
+    <string name="exam_subject_title">%1$s denemesi</string>
+    <string name="exam_finish">Bitir</string>
+    <string name="exam_time_left">kaldı, %1$d dakikadan</string>
+    <string name="exam_time_left_spoken">%1$d dakika kaldı, %2$d dakikadan</string>
+    <string name="exam_time_left_last_minute">1 dakikadan az kaldı, %1$d dakikadan</string>
+    <string name="exam_question_number">%1$d. soru</string>
+    <string name="exam_question_title">Soru %1$d</string>
+    <string name="exam_question_image">%1$d. sorunun fotoğrafı</string>
+    <string name="exam_hint">Kâğıtta çöz. Süre bitince her soruyu çözdüm ya da çözemedim diye işaretlersin.</string>
+    <string name="exam_previous">Önceki</string>
+    <string name="exam_next">Sonraki soru</string>
+    <string name="exam_finish_title">Denemeyi bitir?</string>
+    <string name="exam_finish_message">İşaretlemeye geçilir, süreye dönülmez.</string>
+    <string name="exam_finish_confirm">Denemeyi bitir</string>
+    <string name="exam_continue">Devam et</string>
+    <string name="exam_quit_title">Denemeden çıkılsın mı?</string>
+    <string name="exam_quit_message">Sonuç kaydedilmez, soruların tekrar günü değişmez.</string>
+    <string name="exam_quit_confirm">Kaydetmeden çık</string>
+    <string name="exam_time_up">Süre bitti</string>
+    <string name="exam_done">Deneme bitti</string>
+    <string name="exam_marking_message">Kâğıdına bak, her soruyu işaretle. %1$d / %2$d işaretlendi.</string>
+    <string name="exam_mark_unsolved">%1$d. soru çözemedim</string>
+    <string name="exam_mark_solved">%1$d. soru çözdüm</string>
+    <string name="exam_save">Sonucu kaydet</string>
+    <string name="exam_unmarked">%1$d soru işaretlenmedi.</string>
+    <string name="exam_save_error">Sonuç kaydedilemedi. İşaretlerin duruyor, yeniden dene.</string>
+    <string name="exam_store_error">Deneme telefona yazılamadı. Boş alanı denetle.</string>
+    <string name="exam_load_error">Deneme açılamadı.</string>
+    <string name="exam_load_error_message">Yarım denemen duruyor.</string>
+    <string name="exam_deleted_title">Deneme kapatıldı</string>
+    <string name="exam_deleted_message">Bu denemedeki soruların hepsi silinmiş.</string>
 </resources>
