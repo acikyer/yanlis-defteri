@@ -15,15 +15,13 @@ internal suspend fun NotebookStore.recordReview(
 ): QuestionEntity? {
     val row = db.questions().get(questionId)?.takeIf { it.status == QuestionStatus.SAVED } ?: return null
     val today = today()
-    // Aynı gün ikinci "çözdüm" (çift dokunma, kart sonrası karekod) aralığı yeniden uzatmaz.
-    val repeated = solved && row.lastSolvedDay == today.toEpochDay()
-    val state = if (repeated) row.reviewState else ReviewSchedule.answer(row.reviewState, solved, today)
+    val state = ReviewSchedule.answer(row.reviewState, solved, today)
     val updated =
         row.copy(
             streak = state.streak,
             nextDueDay = state.nextDue?.toEpochDay(),
             learnedAt = if (state.learned) row.learnedAt ?: now() else null,
-            lastSolvedDay = if (solved) today.toEpochDay() else null,
+            lastSolvedDay = state.lastSolvedOn?.toEpochDay(),
         )
     db.questions().update(updated)
     db.reviews().insert(ReviewEntity(questionId = row.id, at = now(), day = today.toEpochDay(), solved = solved, source = source))

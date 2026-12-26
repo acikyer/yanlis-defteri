@@ -6,6 +6,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
 import java.io.EOFException
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
@@ -17,6 +18,7 @@ internal class StagedBackup(
     val data: NotebookData,
     val settings: BackupSettings,
     val directory: File,
+    val missing: Set<String>,
 ) {
     val paths: List<String> = (data.files + settings.preferences.files).distinct()
 
@@ -64,15 +66,18 @@ internal class BackupReader(
             target.parentFile?.mkdirs()
             var size = 0L
             val sha =
-                target.outputStream().use { output ->
-                    zip.copyTracked(output) {
-                        context.ensureActive()
-                        size += it
-                        total += it
-                        ensureBackup(size <= limits.maxEntryBytes && total <= limits.maxTotalBytes, BackupFailure.TOO_LARGE)
-                        files.requireFreeSpace(it.toLong())
-                        progress.report(total, UNKNOWN_TOTAL)
-                    }
+                FileOutputStream(target).use { output ->
+                    val digest =
+                        zip.copyTracked(output) {
+                            context.ensureActive()
+                            size += it
+                            total += it
+                            ensureBackup(size <= limits.maxEntryBytes, BackupFailure.TOO_LARGE)
+                            files.requireFreeSpace(it.toLong())
+                            progress.report(total, UNKNOWN_TOTAL)
+                        }
+                    output.fd.sync()
+                    digest
                 }
             found[name] = ManifestEntry(name, size, sha)
             // Daha yeni yedek tanımadığımız girişler taşıyabilir; sürüm hemen denetlenir.
@@ -89,7 +94,7 @@ internal class BackupReader(
     }
 
     private fun checkVersion(header: File) {
-        val parsed = BackupNames.json.decodeFromString<BackupHeader>(header.readText())
+        val parsed = BackupNames.headerJson.decodeFromString<BackupHeader>(header.readText())
         val known = parsed.formatVersion <= BackupNames.FORMAT_VERSION && parsed.schemaVersion <= AppDatabase.VERSION
         ensureBackup(known, BackupFailure.NEWER_VERSION)
     }
@@ -110,8 +115,12 @@ internal class BackupReader(
                 BackupNames.json.decodeFromString<NotebookData>(File(directory, BackupNames.DATA).readText()),
                 BackupNames.json.decodeFromString<BackupSettings>(File(directory, BackupNames.SETTINGS).readText()),
                 directory,
+                manifest.missing.toSet(),
             )
-        ensureBackup(staged.paths.all { BackupNames.FILES + it in actual }, BackupFailure.MISSING_FILE)
+        ensureBackup(staged.missing.all(FileStore::isStorePath), BackupFailure.UNSAFE_ENTRY)
+        ensureBackup(staged.missing.none { BackupNames.FILES + it in actual }, BackupFailure.CORRUPT)
+        val complete = staged.paths.all { it in staged.missing || BackupNames.FILES + it in actual }
+        ensureBackup(complete, BackupFailure.MISSING_FILE)
         return staged
     }
 

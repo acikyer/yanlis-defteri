@@ -178,23 +178,17 @@ class Processor(
     ): ProcessedImage {
         // a hand made crop inside hand set corners is taken from the corrected plane as it is
         val bend = recipe.flatten && !(recipe.cropExact && source.asked != null)
-        val t0 = System.nanoTime()
         val flat = geometry(source, bend, focal, m)
-        System.err.println("DBG geometry " + (System.nanoTime() - t0) / 1000000)
         m.track(flat.image)
         flat.outline?.let { m.track(it) }
         if (bend && !flat.flattened) warnings.add(ProcessWarning.FLATTEN_SKIPPED)
         val height = textStats(flat.image).height
-        val t1 = System.nanoTime()
         val enhanced = enhance(flat.image, recipe, height)
-        System.err.println("DBG enhance " + (System.nanoTime() - t1) / 1000000)
-        val t2 = System.nanoTime()
         enhanced.image.releaseOnFailure {
             flat.outline?.let { clearOutside(enhanced.image, it) }
             if (flat.kept.isNotEmpty()) dropEdgeScraps(enhanced.image, flat.kept)
             if (!recipe.cropExact) tidyEdges(enhanced.image, flat.image, height)
         }
-        System.err.println("DBG rest " + (System.nanoTime() - t2) / 1000000)
         return finish(enhanced, recipe, Rendered(flat, source.scale, false), warnings)
     }
 
@@ -248,17 +242,25 @@ class Processor(
         if (!recipe.cropExact) image = trimToInk(image, stats.height, rendered.digital)
         return image.releaseOnFailure {
             val extra = recipe.fineRotation.takeIf { it.isFinite() } ?: 0.0
-            if (abs(extra) > 0.01) {
+            val turning = abs(extra) > 0.01
+            if (turning) {
                 val turned = rotated(image, -extra)
                 image.release()
                 image = turned
-                // only turning changes what the lines measure; trimming white borders does not
-                stats = textStats(image)
             }
+            // padding and turning can push a crop that fitted over the output limit again
+            val shrink = minOf(1.0, fitScale(image.total().toDouble()))
+            if (shrink < 1) {
+                val small = resized(image, shrink)
+                image.release()
+                image = small
+            }
+            // trimming white borders alone does not change what the lines measure
+            if (turning || shrink < 1) stats = textStats(image)
             val gray = toGray(image)
             val level = percentile(gray.bytes(), 0.5)
             gray.release()
-            val dpi = dpiOf(stats.height / (rendered.flat.sourceScale * rendered.scale))
+            val dpi = dpiOf(stats.height / (rendered.flat.sourceScale * rendered.scale * shrink))
             if (dpi < LOW_DPI) warnings.add(ProcessWarning.LOW_RESOLUTION)
             val tilt = tiltOf(stats)
             ProcessedImage(image, stats.height, dpi, enhanced.hasColor, rendered.flat.flattened, tilt, level, warnings)

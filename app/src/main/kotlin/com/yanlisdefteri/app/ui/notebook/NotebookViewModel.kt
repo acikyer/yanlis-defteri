@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.notebook
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,17 +11,23 @@ import com.yanlisdefteri.app.ui.todayFlow
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.core.notebook.EntryFilter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+
+/** Testler süzmeyi eşzamanlı çalıştırmak için değiştirir. */
+val LocalFilterDispatcher = staticCompositionLocalOf<CoroutineDispatcher> { Dispatchers.Default }
 
 private const val FILTER_KEY = "filter"
 private const val SELECTION_KEY = "selection"
@@ -50,6 +57,7 @@ class NotebookViewModel(
     private val handle: SavedStateHandle,
     private val source: NotebookSource,
     private val clock: Clock,
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val content = RetryableFlow(source.questions.combine(source.curriculum, ::Pair))
     private val updatedCount = MutableStateFlow<Int?>(null)
@@ -86,7 +94,8 @@ class NotebookViewModel(
                     ready(questions, decodeFilter(encoded), selected, day).copy(updatedCount = updated, curriculum = curriculum)
                 }
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), NotebookUiState.Loading)
+        }.flowOn(computeDispatcher)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), NotebookUiState.Loading)
 
     val filter: EntryFilter get() = decodeFilter(handle[FILTER_KEY] ?: initialFilter)
 
@@ -104,13 +113,16 @@ class NotebookViewModel(
 
     fun selectAll() {
         val ready = state.value as? NotebookUiState.Ready ?: return
-        select((ready.selection + ready.visible.map { it.id }).distinct())
+        // Ekran durumu arka planda hesaplandığı için süzgeç ve seçim kayıttan okunur.
+        val visible = filter.matching(ready.all, ready.today)
+        select((selection + visible.map { it.id }).distinct())
     }
 
     fun clearSelection() = select(emptyList())
 
     fun applyTags(patch: TagPatch) {
-        val ids = (state.value as? NotebookUiState.Ready)?.selection.orEmpty().toSet()
+        val ready = state.value as? NotebookUiState.Ready ?: return
+        val ids = selection.intersect(ready.all.mapTo(HashSet()) { it.id })
         if (ids.isEmpty() || patch.isEmpty || mutableBulk.value == BulkStatus.SAVING) return
         mutableBulk.value = BulkStatus.SAVING
         viewModelScope.launch {

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "95d6f6bf0b21b9fbfc2d716e3863fea2",
+    "identityHash": "54b232f8a49ce170c17629270b45efab",
     "entities": [
       {
         "tableName": "batches",
@@ -635,7 +635,7 @@
       },
       {
         "tableName": "exams",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `subject` TEXT NOT NULL, `questionCount` INTEGER NOT NULL, `durationSeconds` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endsAt` INTEGER NOT NULL, `state` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `subject` TEXT NOT NULL, `questionCount` INTEGER NOT NULL, `durationSeconds` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endsAt` INTEGER NOT NULL, `state` TEXT NOT NULL, `startedElapsed` INTEGER NOT NULL, `bootCount` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -677,6 +677,18 @@
             "fieldPath": "state",
             "columnName": "state",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedElapsed",
+            "columnName": "startedElapsed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bootCount",
+            "columnName": "bootCount",
+            "affinity": "INTEGER",
             "notNull": true
           }
         ],
@@ -772,7 +784,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '95d6f6bf0b21b9fbfc2d716e3863fea2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '54b232f8a49ce170c17629270b45efab')"
     ]
   }
 }

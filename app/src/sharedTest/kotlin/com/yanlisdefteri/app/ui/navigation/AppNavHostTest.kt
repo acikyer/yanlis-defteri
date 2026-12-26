@@ -33,6 +33,7 @@ import com.yanlisdefteri.app.testing.FakeNotebookSource
 import com.yanlisdefteri.app.testing.TEST_CLOCK
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.fullSummary
+import com.yanlisdefteri.app.ui.notebook.SynchronousImages
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,7 +68,7 @@ class AppNavHostTest {
         }
     }
 
-    private fun show() = compose.setContent { YanlisDefteriTheme { App() } }
+    private fun show() = compose.setContent { YanlisDefteriTheme { SynchronousImages { App() } } }
 
     private fun back() {
         compose.runOnIdle { controller.popBackStack() }

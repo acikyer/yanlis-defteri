@@ -33,7 +33,11 @@ fun readyState(
 /** Görseller eşzamanlı çözülür ki ekran görüntüsünde boş kalmasın. */
 @Composable
 fun SynchronousImages(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalImageDispatcher provides Dispatchers.Unconfined, content = content)
+    CompositionLocalProvider(
+        LocalImageDispatcher provides Dispatchers.Unconfined,
+        LocalFilterDispatcher provides Dispatchers.Unconfined,
+        content = content,
+    )
 }
 
 fun ComposeContentTestRule.capture(

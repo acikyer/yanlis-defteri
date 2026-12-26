@@ -47,16 +47,17 @@ fun colorize(
     image: Mat,
     mode: ColorMode,
     marked: Boolean = false,
-): Enhanced {
+): Enhanced =
     image.releaseOnFailure {
         val colored = mode != ColorMode.GRAY && (marked || hasColor(image))
-        val keep = mode == ColorMode.COLOR || colored
-        if (keep || image.channels() == 1) return Enhanced(image, colored)
-        val gray = toGray(image)
-        image.release()
-        return Enhanced(gray, false)
+        if (mode == ColorMode.COLOR || colored || image.channels() == 1) {
+            Enhanced(image, colored)
+        } else {
+            val gray = toGray(image)
+            image.release()
+            Enhanced(gray, false)
+        }
     }
-}
 
 /** Cleans a flattened photo crop: even paper, crisp ink, optional pen removal. Caller owns the result. */
 fun enhance(

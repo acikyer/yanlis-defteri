@@ -36,10 +36,11 @@ interface Duplicates {
         similarity: (ByteArray, ByteArray) -> Double,
     ): SimilarQuestion?
 
+    /** İki sorudan biri yoksa yazmaz, false döner. */
     suspend fun markDuplicate(
         questionId: String,
         ofId: String,
-    )
+    ): Boolean
 
     /** "Farklı soru, ikisi de kalsın". */
     suspend fun keepBoth(questionId: String)
@@ -80,11 +81,11 @@ interface QuestionRepository :
 
     suspend fun save(questionIds: List<String>)
 
-    /** Tek ve toplu etiketleme: yalnız [patch] içinde verilen alanlar değişir. */
+    /** Tek ve toplu etiketleme: yalnız [patch] içinde verilen alanlar değişir. Kitap silinmişse yazmaz, false döner. */
     suspend fun update(
         questionIds: List<String>,
         patch: QuestionPatch,
-    )
+    ): Boolean
 
     /** Kullanıcının elle ayarladığı görüntüyü yazar; yerini aldığı dosyaları siler. */
     suspend fun replaceImage(
