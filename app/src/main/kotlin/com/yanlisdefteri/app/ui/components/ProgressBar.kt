@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -18,6 +19,8 @@ import com.yanlisdefteri.app.ui.theme.AppTheme
 fun ProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
+    trackColor: Color = AppTheme.colors.tint,
+    fillColor: Color = AppTheme.colors.accent,
 ) {
     val fraction = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
     val shape = RoundedCornerShape(3.dp)
@@ -25,9 +28,9 @@ fun ProgressBar(
         modifier
             .fillMaxWidth()
             .height(6.dp)
-            .background(AppTheme.colors.tint, shape)
+            .background(trackColor, shape)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) },
     ) {
-        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(AppTheme.colors.accent, shape))
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(fillColor, shape))
     }
 }

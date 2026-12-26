@@ -142,6 +142,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.core)
+    implementation(libs.work.runtime)
     implementation(libs.coroutines.core)
 
     debugImplementation(libs.compose.ui.test.manifest)
@@ -158,6 +159,7 @@ dependencies {
     testImplementation(libs.zxing.core)
     testImplementation(libs.exifinterface)
     testImplementation(project(":core"))
+    testImplementation(libs.work.testing)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.test.junit)

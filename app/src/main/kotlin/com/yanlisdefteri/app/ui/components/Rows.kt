@@ -14,12 +14,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+
+private const val DISABLED_ALPHA = 0.45f
 
 /** Etiket, değer ve ilerleme oku. */
 @Composable
@@ -28,15 +31,17 @@ fun ValueRow(
     value: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .bottomLine(AppTheme.colors.line)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .heightIn(min = 54.dp)
-                .padding(vertical = 8.dp),
+                .padding(vertical = 8.dp)
+                .alpha(if (enabled) 1f else DISABLED_ALPHA),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.width(104.dp), style = AppTheme.typography.bodyMedium, color = AppTheme.colors.muted)
