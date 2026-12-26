@@ -91,7 +91,7 @@ class ImportService(
         withContext(dispatcher) {
             // Kayıt sıraya döndüyse iptal, işin başlatılmasını atlatmasın.
             withContext(NonCancellable) {
-                requeue().also { if (it) scheduler.startProcessing() }
+                requeue().also { if (it) startQuietly() }
             }
         }
 
@@ -120,7 +120,7 @@ class ImportService(
                 } finally {
                     if (!saved) files.delete(photos.map { it.originalFile })
                 }
-            scheduler.startProcessing()
+            startQuietly()
             ids
         }
 }

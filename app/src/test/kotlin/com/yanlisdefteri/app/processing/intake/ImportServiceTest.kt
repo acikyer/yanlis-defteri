@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.processing.intake
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.processing.work.ProcessingScheduler
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler.Companion.PROCESSING_WORK
 import com.yanlisdefteri.app.processing.work.WorkTestEnvironment
 import com.yanlisdefteri.core.edit.NormRect
@@ -47,6 +48,20 @@ class ImportServiceTest {
     private val directory = File(application.filesDir, "originals")
 
     private fun service(files: FileStore) = ImportService(resolver, files, intake, environment.scheduler, Dispatchers.Unconfined)
+
+    private fun serviceWithBrokenScheduler(): ImportService {
+        val scheduler = ProcessingScheduler({ error("WorkManager yok") }, harness.queue, harness.data.questions)
+        return ImportService(resolver, harness.data.files, intake, scheduler, Dispatchers.Unconfined)
+    }
+
+    private suspend fun failedPhoto(): String {
+        val id = harness.add().single()
+        repeat(3) {
+            harness.queue.claimNext()
+            harness.queue.fail(id)
+        }
+        return id
+    }
 
     private suspend fun import(
         images: List<Uri>,
@@ -360,5 +375,50 @@ class ImportServiceTest {
             assertEquals(1, summary.photoIds.size)
             assertEquals(broken.size, summary.unreadableCount)
             assertEquals(1, files().size)
+        }
+
+    @Test
+    fun schedulerFailureAfterImportEnqueueIsNotThrown() =
+        runBlocking<Unit> {
+            val summary =
+                serviceWithBrokenScheduler().importImages(listOf(registerImage(1)), null, PhotoSource.GALLERY)
+
+            assertEquals(PhotoState.QUEUED, harness.photo(summary.photoIds.single()).state)
+            assertEquals(1, files().size)
+        }
+
+    @Test
+    fun schedulerFailureAfterForceKeepIsNotThrown() =
+        runBlocking<Unit> {
+            val id = harness.add().single()
+            harness.queue.claimNext()
+            harness.queue.markRetake(id, RetakeReason.Blurry)
+
+            assertTrue(serviceWithBrokenScheduler().forceKeep(id))
+
+            assertEquals(PhotoState.QUEUED, harness.photo(id).state)
+            assertTrue(harness.photo(id).forceKeep)
+        }
+
+    @Test
+    fun schedulerFailureAfterRetryIsNotThrown() =
+        runBlocking<Unit> {
+            val id = failedPhoto()
+
+            assertTrue(serviceWithBrokenScheduler().retry(id))
+
+            assertEquals(PhotoState.QUEUED, harness.photo(id).state)
+        }
+
+    @Test
+    fun schedulerFailureAfterReprocessIsNotThrown() =
+        runBlocking<Unit> {
+            val id = failedPhoto()
+            val region = listOf(NormRect(0.0, 0.0, 1.0, 0.5))
+
+            assertTrue(serviceWithBrokenScheduler().reprocess(id, region))
+
+            assertEquals(PhotoState.QUEUED, harness.photo(id).state)
+            assertEquals(region, harness.photo(id).regions)
         }
 }
