@@ -64,8 +64,8 @@ private fun inkyMask(
     return colored to dark
 }
 
-/** Paper-normalized copy of a small BGR image; paper is taken from the less saturated bright pixels. */
-private fun roughlyFlat(
+/** Paper is taken from the less saturated bright pixels. */
+private fun evenlyLit(
     small: Mat,
     m: Mats,
 ): ByteArray {
@@ -106,6 +106,20 @@ private fun roughlyFlat(
         // too little paper nearby to divide by: leave the pixel as it is
         val level = if (d < 0.05f) 255f else maxOf((sums[it].toInt() and 0xff) / d, 15f)
         ((pixels[it].toInt() and 0xff) * NORM / level).toInt().coerceAtMost(255).toByte()
+    }
+}
+
+/** Paper-normalized copy of a small BGR image. */
+private fun roughlyFlat(
+    small: Mat,
+    m: Mats,
+): ByteArray {
+    val closed = closedPaper(small, m).bytes()
+    if (shadowedPaper(closed, small.rows(), small.cols(), null, m) == null) return evenlyLit(small, m)
+    val paper = m.track(paperBackground(small, null, 1.0)).bytes()
+    val pixels = small.bytes()
+    return ByteArray(pixels.size) {
+        ((pixels[it].toInt() and 0xff) * NORM / maxOf(paper[it].toInt() and 0xff, 15)).coerceAtMost(255).toByte()
     }
 }
 
