@@ -35,13 +35,13 @@ val AUTOMATIC = EditSettings(shadow = 70)
 
 val THREE_FRAMES =
     listOf(
-        CropFrame(1, CropBox(0.04f, 0.04f, 0.96f, 0.40f)),
-        CropFrame(2, CropBox(0.04f, 0.43f, 0.96f, 0.70f)),
+        CropFrame("1", CropBox(0.04f, 0.04f, 0.96f, 0.40f)),
+        CropFrame("2", CropBox(0.04f, 0.43f, 0.96f, 0.70f)),
         CropFrame(null, CropBox(0.04f, 0.73f, 0.96f, 0.95f)),
     )
 
 class FakeEditGateway : EditGateway {
-    var source: EditSource? = EditSource(7, AUTOMATIC, AUTOMATIC, aiAdjusted = true)
+    var source: EditSource? = EditSource("7", AUTOMATIC, AUTOMATIC, aiAdjusted = true)
     var cropSource: CropSource? = CropSource(pageImage(), THREE_FRAMES)
     var dpi = 320
     var failLoad = false
@@ -55,13 +55,13 @@ class FakeEditGateway : EditGateway {
     val applied = mutableListOf<EditSettings>()
     val splits = mutableListOf<List<CropFrame>>()
 
-    override suspend fun load(questionId: Long): EditSource? {
+    override suspend fun load(questionId: String): EditSource? {
         check(!failLoad) { "okunamadı" }
         return source
     }
 
     override suspend fun preview(
-        questionId: Long,
+        questionId: String,
         settings: EditSettings,
     ): EditPreview {
         previews += settings
@@ -73,7 +73,7 @@ class FakeEditGateway : EditGateway {
     }
 
     override suspend fun apply(
-        questionId: Long,
+        questionId: String,
         settings: EditSettings,
     ) {
         applied += settings
@@ -81,13 +81,13 @@ class FakeEditGateway : EditGateway {
         check(!failSave) { "yazılamadı" }
     }
 
-    override suspend fun loadPhoto(photoId: Long): CropSource? {
+    override suspend fun loadPhoto(photoId: String): CropSource? {
         check(!failLoad) { "okunamadı" }
         return cropSource
     }
 
     override suspend fun split(
-        photoId: Long,
+        photoId: String,
         frames: List<CropFrame>,
     ) {
         splits += frames

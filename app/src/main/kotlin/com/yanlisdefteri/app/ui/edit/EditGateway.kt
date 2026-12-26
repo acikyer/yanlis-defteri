@@ -6,25 +6,25 @@ package com.yanlisdefteri.app.ui.edit
  */
 interface EditGateway {
     /** Soru yoksa null. */
-    suspend fun load(questionId: Long): EditSource?
+    suspend fun load(questionId: String): EditSource?
 
     suspend fun preview(
-        questionId: Long,
+        questionId: String,
         settings: EditSettings,
     ): EditPreview
 
     /** Ayarları tam çözünürlükte uygulayıp kaydeder. */
     suspend fun apply(
-        questionId: Long,
+        questionId: String,
         settings: EditSettings,
     )
 
     /** Fotoğraf yoksa null. */
-    suspend fun loadPhoto(photoId: Long): CropSource?
+    suspend fun loadPhoto(photoId: String): CropSource?
 
     /** Kimlikli çerçeve o soruyu günceller, kimliksiz yeni soru açar, listede olmayan soru silinir. */
     suspend fun split(
-        photoId: Long,
+        photoId: String,
         frames: List<CropFrame>,
     )
 }

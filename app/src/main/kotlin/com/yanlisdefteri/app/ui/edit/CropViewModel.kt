@@ -18,8 +18,8 @@ private const val DRAFT_KEY = "edit_crop_draft"
 
 class CropViewModel(
     private val gateway: EditGateway,
-    private val photoId: Long,
-    private val questionId: Long?,
+    private val photoId: String,
+    private val questionId: String?,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<CropUiState>(CropUiState.Loading)
@@ -104,8 +104,8 @@ class CropViewModel(
     companion object {
         fun factory(
             gateway: EditGateway,
-            photoId: Long,
-            questionId: Long?,
+            photoId: String,
+            questionId: String?,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer { CropViewModel(gateway, photoId, questionId, createSavedStateHandle()) }

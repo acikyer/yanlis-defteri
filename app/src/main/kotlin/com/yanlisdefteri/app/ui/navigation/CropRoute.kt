@@ -4,6 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CropRoute(
-    val photoId: Long,
-    val questionId: Long? = null,
+    val photoId: String,
+    val questionId: String? = null,
 )

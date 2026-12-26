@@ -1,12 +1,12 @@
 package com.yanlisdefteri.app.ui.edit
 
+import com.yanlisdefteri.core.edit.EditRecipe
 import kotlin.math.roundToInt
 
 private const val PRINT_READY_DPI = 300
 private const val SOFT_PRINT_DPI = 200
 private const val MEDIUM_STRENGTH = 40
 private const val STRONG_STRENGTH = 75
-private const val DEFAULT_PEN_REMOVAL = 60
 private const val QUARTERS = 4
 
 enum class PrintQuality { READY, SOFT, POOR }
@@ -28,8 +28,8 @@ fun strengthOf(value: Int): Strength =
         else -> Strength.STRONG
     }
 
-/** Orijinaldeyken yapılan her değişiklik sıfır ayarlardan başlar. */
-private fun EditSettings.editable(): EditSettings = if (useOriginal) EditSettings() else this
+/** Orijinaldeyken yapılan her değişiklik standart ayarlardan başlar. */
+private fun EditSettings.editable(): EditSettings = if (useOriginal) settingsOf(EditRecipe(quarterTurns = quarterTurns)) else this
 
 fun EditSettings.rotated(): EditSettings = editable().let { it.copy(quarterTurns = (it.quarterTurns + 1) % QUARTERS) }
 
@@ -43,7 +43,7 @@ fun EditSettings.withValue(
         EditTool.ROTATE -> base.copy(tiltDegrees = value.coerceIn(-MAX_TILT, MAX_TILT))
         EditTool.SHADOW -> base.copy(shadow = strength)
         EditTool.SHARPNESS -> base.copy(sharpness = strength)
-        EditTool.PEN -> base.copy(penRemoval = strength)
+        EditTool.PEN -> base
     }
 }
 
@@ -52,7 +52,7 @@ fun EditSettings.valueOf(tool: EditTool): Float =
         EditTool.ROTATE -> tiltDegrees
         EditTool.SHADOW -> shadow.toFloat()
         EditTool.SHARPNESS -> sharpness.toFloat()
-        EditTool.PEN -> penRemoval.toFloat()
+        EditTool.PEN -> 0f
     }
 
 /** Araca dokunmanın görüntüye etkisi: Döndür çevirir, Kalem izi kapalıysa silmeyi açar. */
@@ -65,8 +65,8 @@ fun EditSettings.onToolTapped(
             rotated()
         }
 
-        tool == EditTool.PEN && !alreadySelected && editable().penRemoval == 0 -> {
-            editable().copy(penRemoval = DEFAULT_PEN_REMOVAL)
+        tool == EditTool.PEN && !alreadySelected && !erasePen -> {
+            editable().copy(erasePen = true)
         }
 
         else -> {
@@ -79,8 +79,9 @@ internal fun EditUiState.Ready.settingsAfter(event: EditEvent): EditSettings =
     when (event) {
         is EditEvent.SelectTool -> settings.onToolTapped(event.tool, tool == event.tool)
         is EditEvent.SetValue -> settings.withValue(tool, event.value)
+        is EditEvent.SetErasePen -> settings.editable().copy(erasePen = event.erase)
         EditEvent.Rotate -> settings.rotated()
-        EditEvent.ShowOriginal -> EditSettings(useOriginal = true)
+        EditEvent.ShowOriginal -> EditSettings(useOriginal = true, quarterTurns = settings.quarterTurns)
         EditEvent.RestoreAutomatic -> source.automaticSettings
         else -> settings
     }

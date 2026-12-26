@@ -12,7 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun EditDestination(
     viewModel: EditViewModel,
     onBack: () -> Unit,
-    onCrop: (photoId: Long) -> Unit,
+    onCrop: (photoId: String) -> Unit,
     onEdited: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

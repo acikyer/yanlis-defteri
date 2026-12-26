@@ -16,7 +16,7 @@ import com.yanlisdefteri.app.ui.edit.EditViewModel
 fun NavGraphBuilder.editGraph(
     navController: NavController,
     gateway: EditGateway,
-    onEdited: (questionId: Long) -> Unit,
+    onEdited: (questionId: String) -> Unit,
     onSplit: () -> Unit,
 ) {
     composable<EditRoute> { entry ->

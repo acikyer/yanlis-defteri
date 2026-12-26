@@ -13,11 +13,13 @@ class EditRulesTest {
     }
 
     @Test
-    fun changingAToolOnOriginalStartsFromUntouchedSettings() {
-        val original = EditSettings(useOriginal = true)
+    fun changingAToolOnOriginalStartsFromStandardSettingsAndKeepsDirection() {
+        val original = EditSettings(useOriginal = true, quarterTurns = 1)
+        val standard = EditSettings(quarterTurns = 1, shadow = 70, sharpness = 50, erasePen = true)
 
-        assertEquals(EditSettings(sharpness = 20), original.withValue(EditTool.SHARPNESS, 20f))
-        assertEquals(EditSettings(quarterTurns = 1), original.rotated())
+        assertEquals(standard.copy(sharpness = 20), original.withValue(EditTool.SHARPNESS, 20f))
+        assertEquals(standard.copy(quarterTurns = 2), original.rotated())
+        assertEquals(standard, original.onToolTapped(EditTool.PEN, alreadySelected = false))
     }
 
     @Test
@@ -26,14 +28,14 @@ class EditRulesTest {
 
         assertEquals(0, settings.rotated().quarterTurns)
         assertEquals(MAX_TILT, settings.withValue(EditTool.ROTATE, 40f).tiltDegrees)
-        assertEquals(MAX_STRENGTH, settings.withValue(EditTool.PEN, 140f).penRemoval)
+        assertEquals(MAX_STRENGTH, settings.withValue(EditTool.SHADOW, 140f).shadow)
     }
 
     @Test
-    fun penTapKeepsChosenStrength() {
-        val settings = EditSettings(penRemoval = 20)
+    fun penTapTurnsRemovalOnOnlyOnFirstTap() {
+        val off = EditSettings()
 
-        assertEquals(settings, settings.onToolTapped(EditTool.PEN, alreadySelected = false))
-        assertEquals(EditSettings(), EditSettings().onToolTapped(EditTool.PEN, alreadySelected = true))
+        assertEquals(off.copy(erasePen = true), off.onToolTapped(EditTool.PEN, alreadySelected = false))
+        assertEquals(off, off.onToolTapped(EditTool.PEN, alreadySelected = true))
     }
 }

@@ -19,7 +19,7 @@ internal const val PREVIEW_DELAY_MS = 300L
 
 class EditViewModel(
     private val gateway: EditGateway,
-    private val questionId: Long,
+    private val questionId: String,
     saved: SavedStateHandle,
 ) : ViewModel() {
     private val draft = EditDraft(saved)
@@ -173,7 +173,7 @@ class EditViewModel(
     companion object {
         fun factory(
             gateway: EditGateway,
-            questionId: Long,
+            questionId: String,
         ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer { EditViewModel(gateway, questionId, createSavedStateHandle()) }

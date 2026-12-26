@@ -34,7 +34,7 @@
     <string name="edit_title_tilt">Eğim</string>
     <string name="edit_title_shadow">Gölge alma</string>
     <string name="edit_title_sharpness">Netleştirme</string>
-    <string name="edit_title_pen">Kalem izi silme</string>
+    <string name="edit_erase_pen">Renkli kalemi sil</string>
     <string name="edit_rotate_quarter">90° döndür</string>
     <string name="edit_degrees">%1$d°</string>
     <string name="edit_strength_off">Kapalı</string>

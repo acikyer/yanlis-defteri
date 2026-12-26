@@ -6,14 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CropDraftTest {
-    private val top = CropFrame(1, CropBox(0.1f, 0.1f, 0.9f, 0.3f))
-    private val bottom = CropFrame(2, CropBox(0.1f, 0.5f, 0.9f, 0.7f))
-    private val draft = CropDraft.of(listOf(bottom, top), questionId = 2)
+    private val top = CropFrame("1", CropBox(0.1f, 0.1f, 0.9f, 0.3f))
+    private val bottom = CropFrame("2", CropBox(0.1f, 0.5f, 0.9f, 0.7f))
+    private val draft = CropDraft.of(listOf(bottom, top), questionId = "2")
 
     @Test
     fun startsSortedWithRequestedQuestionSelected() {
-        assertEquals(listOf(1L, 2L), draft.frames.map { it.questionId })
-        assertEquals(2L, draft.frames.first { it.key == draft.selected }.questionId)
+        assertEquals(listOf("1", "2"), draft.frames.map { it.questionId })
+        assertEquals("2", draft.frames.first { it.key == draft.selected }.questionId)
     }
 
     @Test

@@ -22,7 +22,7 @@ sealed interface EditUiState {
         val done: Boolean = false,
         /** Kayıttan ya da Kırp'tan sonra, ekrana dönülene kadar. */
         val leaving: Boolean = false,
-        val cropPhotoId: Long? = null,
+        val cropPhotoId: String? = null,
     ) : EditUiState {
         val locked: Boolean get() = saving || leaving
 
@@ -40,6 +40,10 @@ sealed interface EditEvent {
     ) : EditEvent
 
     data object CommitValue : EditEvent
+
+    data class SetErasePen(
+        val erase: Boolean,
+    ) : EditEvent
 
     data object Rotate : EditEvent
 
