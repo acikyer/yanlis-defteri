@@ -60,6 +60,9 @@ class CaptureOutbox(
     private val failed = mutableMapOf<String, Pair<StoredShot, FailedShot>>()
     private val added = mutableSetOf<String>()
     private val discarded = mutableSetOf<String>()
+
+    // Yeniden çekilen fotoğraf başına görülen en yeni çekimin sırası.
+    private val newest = mutableMapOf<String, Long>()
     private var active: String? = null
     private var draining = false
     private var attempts = 0
@@ -75,7 +78,8 @@ class CaptureOutbox(
         beforeAdd: (File) -> Job? = { null },
     ): Boolean {
         if (!store.commit(shot)) return false
-        shot.stored.replacesPhotoId?.let(::dropOlder)
+        note(shot.stored)
+        dropOlder(shot.stored)
         waiting.add(Waiting(shot.stored, beforeAdd(shot.stored.file)))
         publish()
         drain()
@@ -88,9 +92,15 @@ class CaptureOutbox(
     fun resume() {
         scope.launch(main) {
             val found = withContext(io) { store.scan() }
-            found.filter(::isIdle).forEach {
+            // En yeniden başlanır: aynı fotoğrafın eski çekimleri sıraya girmeden elenir.
+            found.filter(::isIdle).sortedByDescending { it.sequence }.forEach {
                 failed.remove(it.id)
-                waiting.add(Waiting(it))
+                if (isSuperseded(it)) {
+                    forget(it).delete()
+                } else {
+                    note(it)
+                    waiting.add(Waiting(it))
+                }
             }
             publish()
             drain()
@@ -110,12 +120,21 @@ class CaptureOutbox(
         publish()
     }
 
-    // Yeni yeniden çekim, sırası gelmemiş ya da eklenememiş eskisinin yerine geçer.
-    private fun dropOlder(photoId: String) {
-        val old = (waiting.map { it.shot } + failed.values.map { it.first }).filter { it.replacesPhotoId == photoId }
-        waiting.removeAll { it.shot in old }
-        old.forEach { failed.remove(it.id) }
-        delete(old.map(::forget))
+    private fun note(shot: StoredShot) {
+        val photoId = shot.replacesPhotoId ?: return
+        newest[photoId] = maxOf(shot.sequence, newest[photoId] ?: 0)
+    }
+
+    private fun isSuperseded(shot: StoredShot): Boolean = shot.sequence < (newest[shot.replacesPhotoId] ?: 0)
+
+    // Eskisi yeni kalıcı ad aldıktan sonra beklemeden silinir: süreç ölse de geri gelemez; eklenmekte olan [process] işidir.
+    private fun dropOlder(shot: StoredShot) {
+        if (shot.replacesPhotoId == null) return
+        val old = store.olderThan(shot).filter { it.id != active }
+        val ids = old.map { it.id }.toSet()
+        waiting.removeAll { it.shot.id in ids }
+        ids.forEach(failed::remove)
+        old.forEach { forget(it).delete() }
     }
 
     private fun forget(shot: StoredShot): File {
@@ -160,6 +179,9 @@ class CaptureOutbox(
         if (failure == null) {
             withContext(io) { shot.file.delete() }
             added.add(shot.id)
+        } else if (isSuperseded(shot)) {
+            // Daha yenisi varken yeniden denenirse onun üstüne yazar; sıradaki çekimden önce silinir.
+            withContext(io) { forget(shot).delete() }
         } else {
             failed[shot.id] = shot to FailedShot(shot.id, shot.replacesPhotoId, failure, ++attempts)
         }

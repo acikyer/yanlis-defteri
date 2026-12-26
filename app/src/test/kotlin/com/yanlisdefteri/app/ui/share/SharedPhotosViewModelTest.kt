@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.share
 
 import android.database.sqlite.SQLiteFullException
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.share.SharedContent
 import com.yanlisdefteri.app.testing.FakeIntake
@@ -114,5 +115,57 @@ class SharedPhotosViewModelTest {
             assertEquals(ImportError.SAVE_FAILED, viewModel.state.value.error)
             assertEquals(false, viewModel.state.value.importing)
         }
+    }
+
+    private fun failThenShare(
+        failure: Exception,
+        next: Int,
+    ): SharedPhotosViewModel {
+        intake.gate = CompletableDeferred()
+        val viewModel = viewModel()
+        viewModel.onSubjectSelected(Subject.SCIENCE)
+        viewModel.onImport()
+        inbox.offer(SharedContent.Images(sharedUris(next)))
+        intake.failure = failure
+        intake.gate?.complete(Unit)
+        return viewModel
+    }
+
+    @Test
+    fun aShareDuringAFailingImportIsAddedToTheOldPhotos() {
+        val state = failThenShare(IOException("disk"), next = 3).state.value
+
+        assertEquals(ImportError.SAVE_FAILED, state.error)
+        assertEquals(sharedUris(3), state.uris)
+        assertEquals(Subject.SCIENCE, state.subject)
+        assertEquals(0, state.lostUnreadable)
+    }
+
+    @Test
+    fun aShareAfterAFailureKeepsTheOldOnesFirst() {
+        intake.failure = IOException("disk")
+        val viewModel = viewModel()
+        viewModel.onImport()
+        val later = listOf(Uri.parse("content://baska.uygulama/foto/9"), sharedUris(1).single())
+
+        inbox.offer(SharedContent.Images(later))
+
+        assertEquals(sharedUris(2) + later.first(), viewModel.state.value.uris)
+        assertEquals(ImportError.SAVE_FAILED, viewModel.state.value.error)
+    }
+
+    @Test
+    fun unreadablePhotosAreNotCarriedOverButCounted() {
+        val viewModel = failThenShare(SecurityException(), next = 3)
+
+        assertEquals(sharedUris(3), viewModel.state.value.uris)
+        assertNull(viewModel.state.value.error)
+        assertEquals(2, viewModel.state.value.lostUnreadable)
+
+        intake.failure = null
+        intake.gate = null
+        viewModel.onImport()
+
+        assertEquals(0, viewModel.state.value.lostUnreadable)
     }
 }

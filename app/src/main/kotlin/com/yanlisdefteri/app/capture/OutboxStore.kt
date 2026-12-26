@@ -66,6 +66,10 @@ internal class OutboxStore(
         return stored()
     }
 
+    /** Aynı fotoğraf için [shot]'tan önce çekilip diskte duranlar. */
+    fun olderThan(shot: StoredShot): List<StoredShot> =
+        stored().filter { it.replacesPhotoId == shot.replacesPhotoId && it.sequence < shot.sequence }
+
     private fun stored(): List<StoredShot> = directory.listFiles().orEmpty().mapNotNull(::parse)
 
     private fun parse(file: File): StoredShot? {

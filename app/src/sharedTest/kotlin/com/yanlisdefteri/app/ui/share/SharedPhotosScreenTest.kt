@@ -16,6 +16,7 @@ import com.yanlisdefteri.app.share.SharedContent
 import com.yanlisdefteri.app.share.SharedInbox
 import com.yanlisdefteri.app.testing.FakeIntake
 import com.yanlisdefteri.app.testing.inboxWith
+import com.yanlisdefteri.app.testing.offer
 import com.yanlisdefteri.app.testing.sharedUris
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import com.yanlisdefteri.core.model.Subject
@@ -110,5 +111,20 @@ class SharedPhotosScreenTest {
         compose.onNodeWithText("Paylaşılan fotoğraf yok").assertIsDisplayed()
         compose.onNodeWithContentDescription("Geri").performClick()
         assertEquals(1, backs)
+    }
+
+    @Test
+    fun unreadableOldPhotosAreCountedWhenNewOnesArrive() {
+        intake.failure = SecurityException()
+        val inbox = images(2)
+        show(inbox)
+        button("2 fotoğrafı işle").performClick()
+        compose.waitForIdle()
+
+        compose.runOnUiThread { inbox.offer(SharedContent.Images(sharedUris(3))) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("3 fotoğraf geldi").assertIsDisplayed()
+        compose.onNodeWithText("Önceki 2 fotoğraf okunamadı. Onları yeniden paylaş.").assertIsDisplayed()
     }
 }

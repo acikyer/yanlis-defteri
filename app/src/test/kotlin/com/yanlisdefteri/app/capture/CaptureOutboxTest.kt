@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,6 +18,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 
 private const val HOUR_MS = 3_600_000L
 
@@ -261,5 +263,71 @@ class CaptureOutboxTest {
 
         listOf("", "x", "a/b", "..", "a_b", "a b", "a".repeat(65)).forEach { assertEquals(it, null, outbox.open(it)) }
         assertTrue(files().isEmpty())
+    }
+
+    @Test
+    fun aRunningOldRetakeThatFailsNeverComesBackOverTheNewOne() {
+        val first = CompletableDeferred<Unit>()
+        intake.gate = first
+        val outbox = outbox()
+        outbox.shoot("old", replaces = "4")
+        outbox.shoot("new", replaces = "4")
+        intake.failure = IOException("disk")
+        val second = CompletableDeferred<Unit>()
+        intake.gate = second
+        first.complete(Unit)
+        intake.failure = null
+        second.complete(Unit)
+        outbox.resume()
+
+        assertEquals(listOf("old", "new"), intake.calls.map { it.bytes })
+        assertTrue(
+            outbox.state.value.failed
+                .isEmpty(),
+        )
+        assertTrue(files().isEmpty())
+    }
+
+    // Sıra: önce yeni çekim kalıcı adını alır, sonra eskisi beklemeden silinir; arada ölünürse tarama yeniyi tutar.
+    @Test
+    fun olderFileIsGoneAsSoonAsTheNewRetakeIsCommitted() {
+        intake.failure = IOException("disk")
+        // Arka plan işleri hiç koşmaz: süreç commit'ten hemen sonra ölmüş gibidir.
+        val outbox =
+            CaptureOutbox(directory, intake, CoroutineScope(SupervisorJob() + dispatcher), StandardTestDispatcher(), dispatcher)
+        outbox.shoot("old", replaces = "4")
+
+        outbox.shoot("new", replaces = "4")
+
+        assertEquals(listOf("new"), files().map { it.readText() })
+    }
+
+    @Test
+    fun aRetakeAlsoRemovesTheOlderFileLeftByAnEarlierProcess() {
+        intake.failure = IOException("disk")
+        outbox().shoot("old", replaces = "4")
+        intake.failure = null
+
+        outbox().shoot("new", replaces = "4")
+        intake.calls.clear()
+        outbox().resume()
+
+        assertTrue(intake.calls.isEmpty())
+        assertTrue(files().isEmpty())
+    }
+
+    @Test
+    fun scanKeepsOnlyTheNewestShotOfTheSamePhoto() {
+        val old = "0000000001_${UUID.randomUUID()}_4.jpg"
+        val new = "0000000002_${UUID.randomUUID()}_4.jpg"
+        directory.mkdirs()
+        File(directory, old).writeText("old")
+        File(directory, new).writeText("new")
+        intake.failure = IOException("disk")
+
+        outbox().resume()
+
+        assertEquals(listOf("new"), intake.calls.map { it.bytes })
+        assertEquals(listOf(new), files().map { it.name })
     }
 }

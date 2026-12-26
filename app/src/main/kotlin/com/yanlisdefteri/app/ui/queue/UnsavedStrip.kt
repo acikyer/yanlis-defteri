@@ -8,10 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -31,7 +27,6 @@ internal fun UnsavedStrip(
     actions: UnsavedActions,
 ) {
     if (count == 0) return
-    var asking by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier =
             Modifier
@@ -47,21 +42,24 @@ internal fun UnsavedStrip(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppButton(stringResource(R.string.queue_retry), actions.retry, Modifier.weight(1f))
-            AppButton(stringResource(R.string.queue_unsaved_delete), { asking = true }, Modifier.weight(1f), ButtonKind.TONAL)
+            AppButton(stringResource(R.string.queue_unsaved_delete), actions.delete, Modifier.weight(1f), ButtonKind.TONAL)
         }
     }
-    if (asking) {
-        ConfirmDialog(
-            title = stringResource(R.string.queue_unsaved_delete_title),
-            message = stringResource(R.string.queue_unsaved_delete_message, count),
-            confirmText = stringResource(R.string.queue_unsaved_delete),
-            dismissText = stringResource(R.string.queue_unsaved_cancel),
-            onConfirm = {
-                asking = false
-                actions.delete()
-            },
-            onDismiss = { asking = false },
-            destructive = true,
-        )
-    }
+}
+
+@Composable
+internal fun UnsavedDeleteDialog(
+    count: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.queue_unsaved_delete_title),
+        message = stringResource(R.string.queue_unsaved_delete_message, count),
+        confirmText = stringResource(R.string.queue_unsaved_delete),
+        dismissText = stringResource(R.string.queue_unsaved_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+    )
 }

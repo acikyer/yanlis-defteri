@@ -137,6 +137,14 @@ private fun ImportBar(
     onImport: () -> Unit,
 ) {
     BottomActionBar {
+        if (state.lostUnreadable > 0) {
+            Text(
+                text = stringResource(R.string.share_previous_unreadable, state.lostUnreadable),
+                style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.danger,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         val error = state.error
         if (error != null) {
             val text =

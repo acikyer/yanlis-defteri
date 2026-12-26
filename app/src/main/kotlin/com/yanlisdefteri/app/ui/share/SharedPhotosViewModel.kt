@@ -27,6 +27,8 @@ data class SharedPhotosUiState(
     val subject: Subject? = null,
     val importing: Boolean = false,
     val error: ImportError? = null,
+    /** Yeni paylaşım gelince bırakılan, okunamayan eski fotoğraf sayısı. */
+    val lostUnreadable: Int = 0,
     /** İçe aktarma bitince dolar; ekran bir kez işleyip [SharedPhotosViewModel.onImportHandled] çağırır. */
     val finished: IntakeSummary? = null,
 )
@@ -53,7 +55,7 @@ class SharedPhotosViewModel(
     fun onImport() {
         val current = mutableState.value
         if (current.importing || current.uris.isEmpty()) return
-        mutableState.value = current.copy(importing = true, error = null)
+        mutableState.value = current.copy(importing = true, error = null, lostUnreadable = 0)
         // Ekran kapansa da kopyalama yarıda kalmasın diye uygulama kapsamı kullanılır.
         appScope.launch { import(current.uris, current.subject) }
     }
@@ -63,8 +65,32 @@ class SharedPhotosViewModel(
     }
 
     private fun show(content: SharedContent.Images) {
-        mutableState.value = SharedPhotosUiState(uris = content.uris, sourceName = content.sourceName)
+        mutableState.update { merged(it, content) }
         inbox.consume(content)
+    }
+
+    // Eklenemeyen fotoğraflar yeni paylaşımla kaybolmaz; hiç okunamayanlar ise yeniden denenemez.
+    private fun merged(
+        current: SharedPhotosUiState,
+        content: SharedContent.Images,
+    ): SharedPhotosUiState {
+        val fresh = SharedPhotosUiState(uris = content.uris, sourceName = content.sourceName)
+        return when (current.error) {
+            null -> {
+                fresh
+            }
+
+            ImportError.ALL_UNREADABLE -> {
+                fresh.copy(subject = current.subject, lostUnreadable = current.uris.size)
+            }
+
+            ImportError.SAVE_FAILED -> {
+                current.copy(
+                    uris = (current.uris + content.uris).distinct(),
+                    sourceName = current.sourceName.takeIf { it == content.sourceName },
+                )
+            }
+        }
     }
 
     @Suppress("TooGenericExceptionCaught") // Veritabanı ve depolama hataları her türden gelebilir; uygulama düşmemeli.

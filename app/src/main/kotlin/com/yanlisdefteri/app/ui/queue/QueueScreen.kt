@@ -22,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -78,6 +81,12 @@ fun QueueContent(
     modifier: Modifier = Modifier,
     unsaved: UnsavedActions = UnsavedActions(),
 ) {
+    // Soru şeridin içinde tutulmaz: şerit listeden kalkınca saklanan durum sonradan geri gelirdi.
+    var asking by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.loading, state.unsavedCount) {
+        if (!state.loading && state.unsavedCount == 0) asking = false
+    }
+    val stripActions = UnsavedActions(unsaved.retry) { asking = true }
     Column(modifier.fillMaxSize()) {
         when {
             state.loading -> {
@@ -85,16 +94,26 @@ fun QueueContent(
             }
 
             state.items.isEmpty() -> {
-                EmptyQueue(state.unsavedCount, unsaved, onBack, onAddPhotos)
+                EmptyQueue(state.unsavedCount, stripActions, onBack, onAddPhotos)
             }
 
             else -> {
                 StatusBarIcons(darkIcons = false)
                 HeroStatusStrip()
-                QueueList(state, onBack, onOpenResults, onOpenOffline, onRetry, unsaved, Modifier.weight(1f))
+                QueueList(state, onBack, onOpenResults, onOpenOffline, onRetry, stripActions, Modifier.weight(1f))
                 QueueActions(state, onAddPhotos, onOpenResults)
             }
         }
+    }
+    if (asking && state.unsavedCount > 0) {
+        UnsavedDeleteDialog(
+            count = state.unsavedCount,
+            onConfirm = {
+                asking = false
+                unsaved.delete()
+            },
+            onDismiss = { asking = false },
+        )
     }
 }
 

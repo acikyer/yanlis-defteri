@@ -94,6 +94,30 @@ class QueueUnsavedTest {
     }
 
     @Test
+    fun theQuestionClosesWithTheStripAndDoesNotReturn() {
+        queue.items.value = listOf(queueItem("1", QueueStatus.READY))
+        val outbox = failing()
+        show(outbox)
+        compose.onNodeWithText("Sil").performClick()
+
+        intake.failure = null
+        compose.runOnUiThread { outbox.retry() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Vazgeç").assertDoesNotExist()
+
+        intake.failure = IOException("disk")
+        compose.runOnUiThread {
+            val shot = requireNotNull(outbox.open(null))
+            shot.file.writeText("new")
+            outbox.commit(shot)
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("1 fotoğraf eklenemedi").assertIsDisplayed()
+        compose.onNodeWithText("Vazgeç").assertDoesNotExist()
+    }
+
+    @Test
     fun stripScreenshot() {
         val items = listOf(queueItem("1", QueueStatus.READY), queueItem("2", QueueStatus.PROCESSING))
 

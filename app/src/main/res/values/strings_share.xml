@@ -12,6 +12,7 @@
     <string name="share_photo_unreadable">Gelen fotoğraf %1$d açılamadı</string>
     <string name="share_some_unreadable">%1$d fotoğraf okunamadı, diğerleri sıraya girdi.</string>
     <string name="share_all_unreadable">Fotoğrafların hiçbiri okunamadı. Fotoğrafları yeniden paylaş.</string>
+    <string name="share_previous_unreadable">Önceki %1$d fotoğraf okunamadı. Onları yeniden paylaş.</string>
     <string name="share_save_failed">Fotoğraflar kaydedilemedi. Telefonda yer açıp yeniden dene.</string>
     <string name="share_unreadable">Paylaşılan dosya açılamadı. Dosyayı yeniden paylaş.</string>
     <string name="share_empty_title">Paylaşılan fotoğraf yok</string>
