@@ -33,6 +33,8 @@ object SheetFileName {
                 .replace(spaces, " ")
                 .trim(' ', '.')
                 .take(MAX_TITLE)
+                // Vekil çiftinin yarısı kalırsa dosya adı bozuk karakterle biter.
+                .dropLastWhile { it.isHighSurrogate() }
                 .trimEnd(' ', '.')
                 .ifEmpty { "Yanlışlar" }
         return "$clean ${date.format(on)}.$extension"

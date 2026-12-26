@@ -23,4 +23,11 @@ class SheetFileNameTest {
         assertEquals("Yanlışlar 25.12.2026.pdf", SheetFileName.of(" /. ", date))
         assertEquals("${"x".repeat(80)} 25.12.2026.pdf", SheetFileName.of("x".repeat(300), date))
     }
+
+    @Test
+    fun cuttingALongTitleNeverSplitsASurrogatePair() {
+        val name = SheetFileName.of("x".repeat(79) + "\uD83D\uDE00 son", date)
+
+        assertEquals("${"x".repeat(79)} 25.12.2026.pdf", name)
+    }
 }
