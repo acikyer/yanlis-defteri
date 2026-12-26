@@ -120,12 +120,14 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | SON-02 | Soru {n}, {konu} | O sorunun düzeltme ekranı açılır |
 | SON-03 | {n} soru defterde zaten var | Aynı soru ekranı açılır |
 | SON-04 | Yeniden çek | Çekim açılır; yeni çekim eski fotoğrafın yerine geçer |
-| SON-05 | Yine de kaydet | Fotoğraf düşük kalite işaretiyle hazır sorulara eklenir |
+| SON-05 | Yine de kaydet | Fotoğraf yeniden işlenir ve düşük kalite işaretiyle hazır sorulara eklenir |
 | SON-06 | {n} soruyu deftere kaydet | Sorular deftere girer, Defter açılır; ikinci dokunuş kopya oluşturmaz |
 | SON-07 | Soruları elle ayır | Olmayan fotoğraf için soruları ayır ekranı açılır |
 | SON-08 | Yine de ekle | Aynı soru varken sorulan onayda bütün sorular deftere girer |
 | SON-09 | Vazgeç | Onay kapanır, hiçbir soru kaydedilmez |
-| SON-10 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
+| SON-10 | Yeniden dene | İşlenemeyen fotoğraf yeniden sıraya girer; okuma hatasında bilgiler yeniden okunur |
+| SON-11 | Fotoğrafı sil | Onay sorulur |
+| SON-12 | Sil | Onay penceresinde: fotoğraf sonuçlardan çıkar |
 
 ## Düzeltme
 
@@ -138,8 +140,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | DUZ-05 | Döndür | Görüntü döner ve ayarı görünür |
 | DUZ-06 | Gölge | Gölge ayarı görünür, düğme seçili olur |
 | DUZ-07 | Netlik | Netlik ayarı görünür, düğme seçili olur |
-| DUZ-08 | Kalem izi | Kalem izi ayarı görünür, renkli kalem silinir |
+| DUZ-08 | Kalem izi | Kalem izi ayarı görünür, düğme seçili olur |
 | DUZ-09 | {araç} ayarı | Sürgü değişince görüntü yeni ayarla çizilir |
+| DUZ-15 | Renkli kalemi sil | Anahtar açılınca renkli kalem izi silinir, kapanınca geri gelir |
 | DUZ-10 | Tamam | Düzeltme kaydedilir, soru bilgisi açılır |
 | DUZ-11 | 90° döndür | Görüntü çeyrek tur döner |
 | DUZ-12 | Otomatik düzeltmeyi geri getir | Orijinal görünürken çıkar, otomatik düzeltme geri gelir |
@@ -194,7 +197,8 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | SOR-20 | Sil | Onay penceresinde: sorulan şey silinir |
 | SOR-21 | Vazgeç | Onay kapanır, hiçbir şey silinmez |
 | SOR-22 | Kaydetmeden çık | Değişiklikler atılır, geldiği ekrana döner |
-| SOR-23 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
+| SOR-23 | Yeniden dene | Okuma hatasında bilgiler yeniden okunur; eklenemeyen çözüm yeniden eklenir |
+| SOR-24 | Görseli düzelt | Soru görseline dokununca düzeltme ekranı açılır |
 
 ## Ders ve konu seçme
 
