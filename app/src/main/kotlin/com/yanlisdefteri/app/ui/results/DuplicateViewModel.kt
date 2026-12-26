@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,12 +21,15 @@ import java.time.LocalDate
 
 private const val KEY_CURRENT = "duplicate_current"
 private const val KEY_DECIDED = "duplicate_decided"
+private const val DECISION_LOCK_MILLIS = 500L
 
 data class DuplicateUiState(
+    val questionId: Long = 0,
     val pair: DuplicatePair? = null,
     val loadError: ResultsError? = null,
     val actionError: ResultsError? = null,
     val deciding: Boolean = false,
+    val locked: Boolean = false,
     val closed: Boolean = false,
     val today: LocalDate = LocalDate.now(),
 )
@@ -36,11 +40,12 @@ class DuplicateViewModel(
     firstQuestionId: Long,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(DuplicateUiState(today = today()))
-    val state: StateFlow<DuplicateUiState> = mutableState.asStateFlow()
-
     private var currentId: Long = saved[KEY_CURRENT] ?: firstQuestionId
     private var watching: Job? = null
+    private var unlocking: Job? = null
+
+    private val mutableState = MutableStateFlow(DuplicateUiState(questionId = currentId, today = today()))
+    val state: StateFlow<DuplicateUiState> = mutableState.asStateFlow()
 
     init {
         watch()
@@ -51,9 +56,9 @@ class DuplicateViewModel(
         watch()
     }
 
-    fun discardNew() = decide { gateway.discardDraft(it) }
+    fun discardNew(questionId: Long) = decide(questionId) { gateway.discardDraft(it) }
 
-    fun keepBoth() = decide { gateway.keepBoth(it) }
+    fun keepBoth(questionId: Long) = decide(questionId) { gateway.keepBoth(it) }
 
     private fun watch() {
         watching?.cancel()
@@ -69,12 +74,37 @@ class DuplicateViewModel(
     private fun show(pair: DuplicatePair?) {
         // Karar sürerken gelen boşluk kendi işlemimizin sonucudur; ekranı kapatmaz.
         if (mutableState.value.deciding) return
-        mutableState.update { it.copy(pair = pair, closed = pair == null, today = today()) }
+        if (pair == null) {
+            skip()
+            return
+        }
+        mutableState.update { it.copy(pair = pair, today = today()) }
+        if (mutableState.value.locked) unlockLater()
     }
 
-    private fun decide(action: suspend (Long) -> Unit) {
+    private fun skip() {
+        mutableState.update { it.copy(deciding = true) }
+        val id = currentId
+        viewModelScope.launch { advance(id) }
+    }
+
+    // Yeni çift, eskisine yönelik ikinci dokunuşla karara bağlanmasın.
+    private fun unlockLater() {
+        if (unlocking?.isActive == true) return
+        unlocking =
+            viewModelScope.launch {
+                delay(DECISION_LOCK_MILLIS)
+                mutableState.update { it.copy(locked = false) }
+            }
+    }
+
+    private fun decide(
+        questionId: Long,
+        action: suspend (Long) -> Unit,
+    ) {
         val current = mutableState.value
-        if (current.deciding || current.closed || current.pair == null) return
+        val busy = current.deciding || current.locked || current.closed
+        if (questionId != currentId || busy || current.pair == null) return
         mutableState.update { it.copy(deciding = true, actionError = null) }
         val id = currentId
         viewModelScope.launch {
@@ -102,7 +132,8 @@ class DuplicateViewModel(
         } else {
             currentId = next
             saved[KEY_CURRENT] = next
-            mutableState.value = DuplicateUiState(today = today())
+            unlocking?.cancel()
+            mutableState.value = DuplicateUiState(questionId = next, locked = true, today = today())
             watch()
         }
     }

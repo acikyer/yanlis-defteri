@@ -1,6 +1,11 @@
 package com.yanlisdefteri.app.ui.navigation
 
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +20,7 @@ import com.yanlisdefteri.app.ui.results.ResultsSnapshot
 import com.yanlisdefteri.app.ui.results.draft
 import com.yanlisdefteri.app.ui.results.pair
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -32,9 +38,11 @@ class ResultsGraphTest {
 
     private val events = mutableListOf<String>()
     private lateinit var navController: NavHostController
+    private lateinit var backOwner: OnBackPressedDispatcherOwner
 
     private fun start() {
         compose.setContent {
+            backOwner = checkNotNull(LocalOnBackPressedDispatcherOwner.current)
             YanlisDefteriTheme {
                 navController = rememberNavController()
                 NavHost(navController, startDestination = HomeRoute) {
@@ -65,6 +73,48 @@ class ResultsGraphTest {
     }
 
     @Test
+    fun son01DoubleTapOnBackKeepsHome() {
+        start()
+        val back = compose.onNodeWithContentDescription("Geri").fetchSemanticsNode()
+        val click = checkNotNull(back.config[SemanticsActions.OnClick].action)
+
+        compose.runOnUiThread {
+            click()
+            click()
+        }
+
+        compose.onNodeWithText("ana").assertExists()
+    }
+
+    @Test
+    fun son06SystemBackIsIgnoredWhileSaving() {
+        gateway.gate = CompletableDeferred()
+        start()
+        compose.onNodeWithText("3 soruyu deftere kaydet").performClick()
+        compose.onNodeWithText("Yine de ekle").performClick()
+
+        compose.waitForIdle()
+        compose.runOnUiThread { backOwner.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("3 soru hazır").assertExists()
+        compose.onNodeWithText("ana").assertDoesNotExist()
+    }
+
+    @Test
+    fun son06SavedOnceWhileTheListLags() {
+        gateway.snapshot.value = ResultsSnapshot(listOf(draft(1)))
+        gateway.delaySavedList = true
+        start()
+
+        compose.onNodeWithText("1 soruyu deftere kaydet").performClick()
+
+        compose.onNodeWithText("0 soruyu deftere kaydet").assertDoesNotExist()
+        compose.onNodeWithText("1 soruyu deftere kaydet").assertDoesNotExist()
+        assertEquals(listOf("saved"), events)
+    }
+
+    @Test
     fun ayn01BackLeavesDuplicateUndecided() {
         start()
         compose.onNodeWithText("2 soru defterde zaten var").performClick()
@@ -82,6 +132,9 @@ class ResultsGraphTest {
 
         compose.onNodeWithText("Yenisini ekleme").performClick()
         compose.onNodeWithText("12 Aralık, Basınç").assertExists()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Farklı soru, ikisi de kalsın") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Farklı soru, ikisi de kalsın").performClick()
 
         compose.onNodeWithText("2 soru hazır").assertExists()

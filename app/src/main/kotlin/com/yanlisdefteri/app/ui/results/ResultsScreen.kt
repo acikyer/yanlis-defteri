@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.results
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -25,7 +26,6 @@ import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.BottomActionBar
 import com.yanlisdefteri.app.ui.components.ConfirmDialog
 import com.yanlisdefteri.app.ui.components.EmptyState
-import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
@@ -38,8 +38,11 @@ fun ResultsScreen(
     val snapshot = state.snapshot
     val loaded = !state.loading && state.loadError == null
     val empty = snapshot.drafts.isEmpty() && snapshot.failed.isEmpty() && snapshot.processingCount == 0
+    val writing = state.saving || state.saved
+    // Kayıt yarıda kalmasın diye sistem geri hareketi yutulur.
+    BackHandler(enabled = writing) {}
     Column(modifier.fillMaxSize()) {
-        TopHeader(
+        ResultsHeader(
             title =
                 if (loaded && !empty) {
                     stringResource(R.string.results_ready_title, snapshot.drafts.size)
@@ -47,6 +50,7 @@ fun ResultsScreen(
                     stringResource(R.string.results_title)
                 },
             subtitle = if (loaded && snapshot.drafts.isNotEmpty()) stringResource(R.string.results_subtitle) else null,
+            backEnabled = !writing,
             onBack = actions.onBack,
         )
         when {
@@ -84,25 +88,8 @@ private fun ColumnScope.ResultsContent(
     val duplicates = snapshot.drafts.filter { it.duplicateOf != null }
     var confirming by rememberSaveable { mutableStateOf(false) }
     val saveAll = { actions.onSave(snapshot.drafts.map { it.id }) }
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-        val fontScale = LocalDensity.current.fontScale
-        val width = maxWidth - 40.dp
-        val columns = gridColumns(width, fontScale)
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
-            questionGrid(snapshot.drafts, columns, actions.onEdit)
-            if (duplicates.isNotEmpty()) {
-                item(key = "duplicate") {
-                    DuplicateRow(duplicates.size, state.duplicateHint, state.today) {
-                        actions.onDuplicate(duplicates.first().id)
-                    }
-                }
-            }
-            failedSection(snapshot.failed, state.busyPhotoIds, width / fontScale >= INLINE_RETAKE_WIDTH, actions)
-            if (snapshot.processingCount > 0) {
-                item(key = "processing") { ProcessingNote(snapshot.processingCount) }
-            }
-        }
-    }
+    val writing = state.saving || state.saved
+    ResultsList(state, actions, writing)
     BottomActionBar {
         state.actionError?.let { ErrorText(it) }
         AppButton(
@@ -110,15 +97,12 @@ private fun ColumnScope.ResultsContent(
             onClick = { if (duplicates.isEmpty()) saveAll() else confirming = true },
             modifier = Modifier.fillMaxWidth(),
             icon = AppIcons.Check,
-            enabled = snapshot.drafts.isNotEmpty() && !state.saving && !state.saved,
+            enabled = snapshot.drafts.isNotEmpty() && !writing,
         )
     }
     if (confirming && duplicates.isNotEmpty()) {
-        ConfirmDialog(
-            title = stringResource(R.string.results_confirm_title),
-            message = stringResource(R.string.results_confirm_message, duplicates.size),
-            confirmText = stringResource(R.string.results_confirm_add),
-            dismissText = stringResource(R.string.results_cancel),
+        DuplicateSaveDialog(
+            count = duplicates.size,
             onConfirm = {
                 confirming = false
                 saveAll()
@@ -126,6 +110,52 @@ private fun ColumnScope.ResultsContent(
             onDismiss = { confirming = false },
         )
     }
+}
+
+@Composable
+private fun ColumnScope.ResultsList(
+    state: ResultsUiState,
+    actions: ResultsActions,
+    writing: Boolean,
+) {
+    val snapshot = state.snapshot
+    val duplicates = snapshot.drafts.filter { it.duplicateOf != null }
+    val busyPhotoIds = if (writing) snapshot.failed.map { it.photoId }.toSet() else state.busyPhotoIds
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val fontScale = LocalDensity.current.fontScale
+        val width = maxWidth - 40.dp
+        val columns = gridColumns(width, fontScale)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+            questionGrid(snapshot.drafts, columns, !writing, actions.onEdit)
+            if (duplicates.isNotEmpty()) {
+                item(key = "duplicate") {
+                    DuplicateRow(duplicates.size, state.duplicateHint, state.today, !writing) {
+                        actions.onDuplicate(duplicates.first().id)
+                    }
+                }
+            }
+            failedSection(snapshot.failed, busyPhotoIds, width / fontScale >= INLINE_RETAKE_WIDTH, actions)
+            if (snapshot.processingCount > 0) {
+                item(key = "processing") { ProcessingNote(snapshot.processingCount) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DuplicateSaveDialog(
+    count: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.results_confirm_title),
+        message = stringResource(R.string.results_confirm_message, count),
+        confirmText = stringResource(R.string.results_confirm_add),
+        dismissText = stringResource(R.string.results_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable

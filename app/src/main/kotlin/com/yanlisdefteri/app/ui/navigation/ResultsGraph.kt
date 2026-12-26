@@ -3,8 +3,10 @@ package com.yanlisdefteri.app.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -26,8 +28,9 @@ fun NavGraphBuilder.resultsGraph(
     onSplit: (photoId: Long) -> Unit,
     onSaved: () -> Unit,
 ) {
-    composable<ResultsRoute> {
+    composable<ResultsRoute> { entry ->
         ResultsDestination(
+            entry = entry,
             viewModel = viewModel(factory = ResultsViewModel.factory(gateway)),
             navController = navController,
             onEdit = onEdit,
@@ -38,12 +41,13 @@ fun NavGraphBuilder.resultsGraph(
     }
     composable<DuplicateRoute> { entry ->
         val questionId = entry.toRoute<DuplicateRoute>().questionId
-        DuplicateDestination(viewModel(factory = DuplicateViewModel.factory(gateway, questionId)), navController)
+        DuplicateDestination(entry, viewModel(factory = DuplicateViewModel.factory(gateway, questionId)), navController)
     }
 }
 
 @Composable
 private fun ResultsDestination(
+    entry: NavBackStackEntry,
     viewModel: ResultsViewModel,
     navController: NavController,
     onEdit: (Long) -> Unit,
@@ -62,12 +66,12 @@ private fun ResultsDestination(
         state = state,
         actions =
             ResultsActions(
-                onBack = { if (!navController.popBackStack<HomeRoute>(inclusive = false)) navController.popBackStack() },
-                onEdit = onEdit,
-                onDuplicate = { navController.navigate(DuplicateRoute(it)) { launchSingleTop = true } },
-                onRetake = onRetake,
+                onBack = { entry.whenResumed { navController.backToHome() } },
+                onEdit = { entry.whenResumed { onEdit(it) } },
+                onDuplicate = { entry.whenResumed { navController.navigate(DuplicateRoute(it)) { launchSingleTop = true } } },
+                onRetake = { entry.whenResumed { onRetake(it) } },
                 onKeepAnyway = viewModel::keepAnyway,
-                onSplit = onSplit,
+                onSplit = { entry.whenResumed { onSplit(it) } },
                 onSave = viewModel::save,
                 onRetry = viewModel::retry,
             ),
@@ -76,6 +80,7 @@ private fun ResultsDestination(
 
 @Composable
 private fun DuplicateDestination(
+    entry: NavBackStackEntry,
     viewModel: DuplicateViewModel,
     navController: NavController,
 ) {
@@ -89,10 +94,26 @@ private fun DuplicateDestination(
         state = state,
         actions =
             DuplicateActions(
-                onBack = close,
+                onBack = { entry.whenResumed(close) },
                 onDiscardNew = viewModel::discardNew,
                 onKeepBoth = viewModel::keepBoth,
                 onRetry = viewModel::retry,
             ),
     )
+}
+
+// Geçiş sürerken gelen ikinci dokunuş yok sayılır.
+private fun NavBackStackEntry.whenResumed(action: () -> Unit) {
+    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) action()
+}
+
+private fun NavController.backToHome() {
+    val hasHome =
+        try {
+            getBackStackEntry<HomeRoute>()
+            true
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    if (hasHome) popBackStack<HomeRoute>(inclusive = false) else popBackStack()
 }

@@ -9,8 +9,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.yanlisdefteri.app.testing.QueueDispatcher
 import com.yanlisdefteri.app.ui.results.sampleImage
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +49,72 @@ class LocalImageTest {
 
         assertNull(decodeSampledBitmap(File(cache, "yok.png").absolutePath, 100, 100))
         assertNull(decodeSampledBitmap(broken.absolutePath, 100, 100))
+    }
+
+    @Test
+    fun oldImageIsNotShownWhileTheNewPathDecodes() {
+        val dispatcher = QueueDispatcher()
+        var path by mutableStateOf(sampleImage("ilk", listOf("Bir")))
+        val next = sampleImage("sonraki", listOf("İki"))
+        showQueued(dispatcher) { path }
+        decode(dispatcher)
+        compose.onNodeWithTag(LOCAL_IMAGE_LOADED_TAG).assertExists()
+
+        path = next
+
+        compose.onNodeWithTag(LOCAL_IMAGE_LOADED_TAG).assertDoesNotExist()
+        decode(dispatcher)
+        compose.onNodeWithTag(LOCAL_IMAGE_LOADED_TAG).assertExists()
+    }
+
+    @Test
+    fun rewrittenFileIsReadAgainWhenTheScreenResumes() {
+        val dispatcher = QueueDispatcher()
+        val owner = TestOwner()
+        val path = sampleImage("degisen", listOf("Bir"))
+        compose.runOnUiThread { owner.registry.currentState = Lifecycle.State.RESUMED }
+        showQueued(dispatcher, owner) { path }
+        decode(dispatcher)
+
+        resumeAgain(owner)
+        assertEquals(0, dispatcher.pending)
+
+        File(path).appendText("ek")
+        resumeAgain(owner)
+        assertEquals(1, dispatcher.pending)
+    }
+
+    private fun showQueued(
+        dispatcher: QueueDispatcher,
+        owner: LifecycleOwner = TestOwner(),
+        path: () -> String,
+    ) {
+        compose.setContent {
+            YanlisDefteriTheme {
+                CompositionLocalProvider(LocalImageContext provides dispatcher, LocalLifecycleOwner provides owner) {
+                    LocalImage(path(), Modifier.size(80.dp))
+                }
+            }
+        }
+    }
+
+    private fun decode(dispatcher: QueueDispatcher) {
+        compose.waitForIdle()
+        compose.runOnUiThread { dispatcher.runAll() }
+        compose.waitForIdle()
+    }
+
+    private fun resumeAgain(owner: TestOwner) {
+        compose.runOnUiThread {
+            owner.registry.currentState = Lifecycle.State.STARTED
+            owner.registry.currentState = Lifecycle.State.RESUMED
+        }
+        compose.waitForIdle()
+    }
+
+    private class TestOwner : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this)
+        override val lifecycle: Lifecycle get() = registry
     }
 
     @Test

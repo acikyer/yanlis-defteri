@@ -1,12 +1,8 @@
-@file:SuppressLint("ExifInterface")
-
 package com.yanlisdefteri.app.ui.components
 
-import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -14,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -28,10 +26,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.exifinterface.media.ExifInterface
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 
@@ -39,9 +41,7 @@ const val LOCAL_IMAGE_LOADED_TAG = "local-image-loaded"
 const val LOCAL_IMAGE_MISSING_TAG = "local-image-missing"
 
 private const val MAX_DECODED_PIXELS = 4_000_000L
-private const val QUARTER_TURN = 90
 private const val HALF_TURN = 180
-private const val THREE_QUARTER_TURN = 270
 
 /** Testler eşzamanlı çözebilsin diye değiştirilebilir. */
 val LocalImageContext = staticCompositionLocalOf<CoroutineContext> { Dispatchers.IO }
@@ -66,10 +66,16 @@ fun LocalImage(
 ) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     val context = LocalImageContext.current
-    val load by produceState<ImageLoad>(ImageLoad.Pending, path, size) {
-        if (size.width > 0 && size.height > 0) {
-            val bitmap = withContext(context) { decodeSampledBitmap(path, size.width, size.height) }
-            value = if (bitmap == null) ImageLoad.Missing else ImageLoad.Ready(bitmap)
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+    val version = remember(path, resumes) { File(path).let { it.lastModified() to it.length() } }
+    // Yol değişince eski görsel tek kare bile gösterilmez.
+    val load by key(path) {
+        produceState<ImageLoad>(ImageLoad.Pending, size, version) {
+            if (size.width > 0 && size.height > 0) {
+                val bitmap = withContext(context) { decodeSampledBitmap(path, size.width, size.height) }
+                value = if (bitmap == null) ImageLoad.Missing else ImageLoad.Ready(bitmap)
+            }
         }
     }
     Box(
@@ -111,7 +117,8 @@ fun decodeSampledBitmap(
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(path, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    val degrees = rotationDegrees(path)
+    val exif = readExif(path)
+    val degrees = exif?.rotationDegrees ?: 0
     val sideways = degrees % HALF_TURN != 0
     val options =
         BitmapFactory.Options().apply {
@@ -123,12 +130,20 @@ fun decodeSampledBitmap(
                     targetHeight = if (sideways) targetWidth else targetHeight,
                 )
         }
-    return BitmapFactory.decodeFile(path, options)?.rotated(degrees)
+    return BitmapFactory.decodeFile(path, options)?.oriented(degrees, exif?.isFlipped == true)
 }
 
-private fun Bitmap.rotated(degrees: Int): Bitmap {
-    if (degrees == 0) return this
-    val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
+// EXIF sırası: önce yatay ayna, sonra saat yönünde döndürme.
+private fun Bitmap.oriented(
+    degrees: Int,
+    flipped: Boolean,
+): Bitmap {
+    if (degrees == 0 && !flipped) return this
+    val matrix =
+        Matrix().apply {
+            if (flipped) postScale(-1f, 1f)
+            postRotate(degrees.toFloat())
+        }
     return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
 }
 
@@ -149,19 +164,10 @@ private fun sampleSize(
     return sample
 }
 
-// androidx.exifinterface uygulama bağımlılıklarında yok; minSdk 26'da platform sınıfı yön okumaya yeter.
-private fun rotationDegrees(path: String): Int {
-    val orientation =
-        try {
-            ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-        } catch (error: IOException) {
-            android.util.Log.w("LocalImage", "Görselin yönü okunamadı", error)
-            ExifInterface.ORIENTATION_NORMAL
-        }
-    return when (orientation) {
-        ExifInterface.ORIENTATION_ROTATE_90 -> QUARTER_TURN
-        ExifInterface.ORIENTATION_ROTATE_180 -> HALF_TURN
-        ExifInterface.ORIENTATION_ROTATE_270 -> THREE_QUARTER_TURN
-        else -> 0
+private fun readExif(path: String): ExifInterface? =
+    try {
+        ExifInterface(path)
+    } catch (error: IOException) {
+        android.util.Log.w("LocalImage", "Görselin yönü okunamadı", error)
+        null
     }
-}

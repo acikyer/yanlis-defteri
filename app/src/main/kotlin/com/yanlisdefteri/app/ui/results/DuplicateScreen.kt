@@ -77,16 +77,16 @@ private fun ColumnScope.Comparison(
     }
     BottomActionBar {
         state.actionError?.let { ErrorText(it) }
-        val enabled = !state.deciding && !state.closed
+        val enabled = !state.deciding && !state.locked && !state.closed
         AppButton(
             text = stringResource(R.string.results_discard_new),
-            onClick = actions.onDiscardNew,
+            onClick = { actions.onDiscardNew(state.questionId) },
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
         )
         AppButton(
             text = stringResource(R.string.results_keep_both),
-            onClick = actions.onKeepBoth,
+            onClick = { actions.onKeepBoth(state.questionId) },
             modifier = Modifier.fillMaxWidth(),
             kind = ButtonKind.TONAL,
             enabled = enabled,

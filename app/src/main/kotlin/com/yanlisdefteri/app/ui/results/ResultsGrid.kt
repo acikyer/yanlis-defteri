@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,13 +50,16 @@ internal fun gridColumns(
 internal fun LazyListScope.questionGrid(
     drafts: List<DraftQuestion>,
     columns: Int,
+    enabled: Boolean,
     onEdit: (Long) -> Unit,
 ) {
     val rows = drafts.withIndex().chunked(columns)
     items(rows.size, key = { "questions-${rows[it].first().value.id}" }) { index ->
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(cellGap)) {
             rows[index].forEach { (position, draft) ->
-                QuestionCell(position + 1, draft, { onEdit(draft.id) }, Modifier.weight(1f))
+                key(draft.id) {
+                    QuestionCell(position + 1, draft, enabled, { onEdit(draft.id) }, Modifier.weight(1f))
+                }
             }
             repeat(columns - rows[index].size) { Spacer(Modifier.weight(1f)) }
         }
@@ -66,6 +70,7 @@ internal fun LazyListScope.questionGrid(
 private fun QuestionCell(
     number: Int,
     draft: DraftQuestion,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -77,7 +82,7 @@ private fun QuestionCell(
     val shape = RoundedCornerShape(6.dp)
     Column(
         modifier
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 if (draft.lowQuality) stateDescription = quality
@@ -118,6 +123,7 @@ internal fun DuplicateRow(
     count: Int,
     hint: DuplicateHint?,
     today: LocalDate,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
@@ -127,7 +133,7 @@ internal fun DuplicateRow(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(AppTheme.colors.warningSurface)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .heightIn(min = 60.dp)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

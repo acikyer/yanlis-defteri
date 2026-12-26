@@ -30,12 +30,12 @@ class DuplicateScreenTest {
     private val actions =
         DuplicateActions(
             onBack = { events += "back" },
-            onDiscardNew = { events += "discard" },
-            onKeepBoth = { events += "keepBoth" },
+            onDiscardNew = { events += "discard $it" },
+            onKeepBoth = { events += "keepBoth $it" },
             onRetry = { events += "retry" },
         )
 
-    private val state = DuplicateUiState(pair = pair(), today = TODAY)
+    private val state = DuplicateUiState(questionId = 2, pair = pair(), today = TODAY)
 
     private fun show(state: DuplicateUiState) {
         compose.setContent { YanlisDefteriTheme { DuplicateScreen(state, actions) } }
@@ -52,7 +52,7 @@ class DuplicateScreenTest {
         compose.onNodeWithText("Yenisini ekleme").assertIsDisplayed().performClick()
         compose.onNodeWithText("Farklı soru, ikisi de kalsın").assertIsDisplayed().performClick()
 
-        assertEquals(listOf("back", "discard", "keepBoth"), events)
+        assertEquals(listOf("back", "discard 2", "keepBoth 2"), events)
     }
 
     @Test
@@ -65,6 +65,14 @@ class DuplicateScreenTest {
 
         current = state.copy(actionError = ResultsError.UNKNOWN)
         compose.onNodeWithText("Beklenmeyen bir hata oldu. Yeniden dene.").assertIsDisplayed()
+    }
+
+    @Test
+    fun decisionButtonsAreDisabledRightAfterANewPairAppears() {
+        show(state.copy(locked = true))
+
+        compose.onNodeWithText("Yenisini ekleme").assertIsNotEnabled()
+        compose.onNodeWithText("Farklı soru, ikisi de kalsın").assertIsNotEnabled()
     }
 
     @Test
