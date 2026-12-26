@@ -44,7 +44,14 @@ data class ExamEntity(
     val startedAt: Long,
     val endsAt: Long,
     val state: ExamState,
-)
+    /** Başlangıçta cihaz açılışından beri geçen süre; yalnız [bootCount] aynıyken anlamlıdır. */
+    val startedElapsed: Long = 0,
+    val bootCount: Int = UNKNOWN_BOOT,
+) {
+    companion object {
+        const val UNKNOWN_BOOT = -1
+    }
+}
 
 @Serializable
 @Entity(

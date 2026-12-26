@@ -20,17 +20,13 @@ data class NormPoint(
 @Serializable
 enum class ColorMode { AUTO, GRAY, COLOR }
 
-/**
- * [crop] and [corners] are both given on the upright photo. [corners] decide the geometry; [crop] decides
- * the question: with [cropExact] false it only points at it and the edges are found from the content, with
- * [cropExact] true it is carried into the corrected plane and applied as it is, without page flattening.
- */
+// corners give the geometry; an inexact crop only points at the question whose edges are then found
 @Serializable
 data class EditRecipe(
     val quarterTurns: Int = 0,
     val fineRotation: Double = 0.0,
     val crop: NormRect? = null,
-    // a crop drawn by hand is applied as it is; otherwise it only points at the question
+    // true: the hand drawn crop is applied as it is, without page flattening
     val cropExact: Boolean = false,
     val corners: List<NormPoint>? = null,
     val flatten: Boolean = true,
