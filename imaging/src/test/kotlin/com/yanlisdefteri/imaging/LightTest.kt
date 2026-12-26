@@ -10,11 +10,17 @@ import org.junit.Test
 import org.opencv.core.Core
 import org.opencv.core.Mat
 import org.opencv.core.Scalar
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
 import kotlin.math.exp
 
 private const val TEXT_HEIGHT = 25.0
 private const val WIDTH = 1200
 private const val HEIGHT = 700
+private const val SIGMA = 2.8
+private const val BAR = 14
+private const val GAP = 9
+private const val DOT = 4
 
 private fun page(): Mat {
     checkNotNull(Engines.engine)
@@ -47,6 +53,38 @@ private fun castShadow(
 }
 
 class LightTest {
+    @Test
+    fun dotsAndAccentsSurviveABlurredPhoto() {
+        checkNotNull(Engines.engine)
+        val source =
+            canvas(WIDTH, 300) {
+                for (i in 0 until 20) {
+                    fillRect(80 + i * 50, 120, BAR, 28)
+                    fillOval(80 + i * 50, 120 - DOT - GAP, DOT, DOT)
+                }
+            }
+        Imgproc.GaussianBlur(source, source, Size(0.0, 0.0), SIGMA)
+        assertEquals(40, inkCount(cleaned(source), 4))
+    }
+
+    @Test
+    fun paleBoxHalfInShadowKeepsItsColourOnBothSides() {
+        checkNotNull(Engines.engine)
+        val source =
+            canvas(WIDTH, HEIGHT) {
+                paragraph(SENTENCES.take(3), 110, 80)
+                color = java.awt.Color(205, 240, 195)
+                fillRect(150, 380, 900, 180)
+            }
+        castShadow(source, 0.45)
+        val out = cleaned(source)
+        for (left in listOf(250, 850)) {
+            val part = out.submat(420, 520, left, left + 100)
+            val green = countPixels(part) { b, g, r -> g - b > 15 && g - r > 10 }
+            assertTrue("x=$left green=$green", green > 5000)
+        }
+    }
+
     private fun assertSamePrint(
         photo: Mat,
         expected: Double,

@@ -18,10 +18,7 @@ private const val STRONGEST = 2.2
 /** Per channel gains that turn the brightest (bare paper) pixels neutral, or null when they already are. */
 private fun gainsOf(pixels: ByteArray): DoubleArray? {
     val n = pixels.size / 3
-    val level =
-        ByteArray(n) {
-            maxOf(pixels[3 * it].toInt() and 0xff, pixels[3 * it + 1].toInt() and 0xff, pixels[3 * it + 2].toInt() and 0xff).toByte()
-        }
+    val level = ByteArray(n) { brightest(pixels, it).toByte() }
     val top = percentile(level, 0.8)
     val chosen = (0 until n).filter { (level[it].toInt() and 0xff) >= top }
     val cast = IntArray(3) { c -> percentile(ByteArray(chosen.size) { pixels[3 * chosen[it] + c] }, 0.5) }

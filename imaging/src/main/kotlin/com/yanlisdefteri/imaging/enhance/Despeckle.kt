@@ -13,6 +13,7 @@ import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 
 private const val PRINTED = 190
+private const val SOLID = 100
 
 private class Specks(
     val labels: IntArray,
@@ -56,8 +57,8 @@ private fun printedSpecks(
     val darkest = IntArray(areas.size) { 255 }
     for (i in labels.indices) darkest[labels[i]] = minOf(darkest[labels[i]], gray[i].toInt() and 0xff)
     return (1 until areas.size)
-        .filter { areas[it] < bigArea && areas[it] >= tinyArea / 2 && darkest[it] <= PRINTED }
-        .map { Mark(it, centres[2 * it], centres[2 * it + 1], areas[it]) }
+        .filter { areas[it] < bigArea && areas[it] >= tinyArea && darkest[it] <= PRINTED }
+        .map { Mark(it, centres[2 * it], centres[2 * it + 1], areas[it], darkest[it] <= SOLID) }
 }
 
 /** Whitens isolated, tiny or faint dots; marks next to real glyphs (dots, commas) stay. */
