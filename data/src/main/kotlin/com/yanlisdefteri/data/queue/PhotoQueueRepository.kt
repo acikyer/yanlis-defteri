@@ -22,12 +22,23 @@ data class NewPhoto(
     val regionTurns: Int? = null,
 )
 
+/** [added], kimliklerin bu çağrıda yazılan kayıtlara ait olduğunu söyler. */
+data class Enqueued(
+    val ids: List<String>,
+    val added: Boolean,
+)
+
 interface PhotoIntake {
     /** Süren partiye ekler; kayıtlı [requestKey] yazmadan o kayıtların kimliklerini döner, hepsi silindiyse yeniden ekler. */
+    suspend fun enqueueRequest(
+        photos: List<NewPhoto>,
+        requestKey: String?,
+    ): Enqueued
+
     suspend fun enqueue(
         photos: List<NewPhoto>,
         requestKey: String? = null,
-    ): List<String>
+    ): List<String> = enqueueRequest(photos, requestKey).ids
 
     /** Verilen dosyalardan hiçbir kaydın göstermediklerini siler. */
     suspend fun deleteUnreferenced(files: List<String>)

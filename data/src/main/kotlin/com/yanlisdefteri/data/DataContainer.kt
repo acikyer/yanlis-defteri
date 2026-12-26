@@ -31,7 +31,6 @@ import com.yanlisdefteri.data.settings.KeyCipher
 import com.yanlisdefteri.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -79,23 +78,29 @@ class DataContainer internal constructor(
         }
 
     /** Kaydı olmayan eski dosyaları siler; silinen sayısını döner. */
-    suspend fun removeOrphanFiles(): Int =
-        store.fileLock.withLock {
-            recovery.recover()
-            withContext(store.io) { files.clearStaging() }
-            val rows = store.db.archive().referencedFiles()
-            // Boş ya da bozulmuş bir defterde "yetim" görünen dosyalar tek kopya olabilir.
-            if (rows.isEmpty() || corruptDatabaseCopy() != null) {
-                0
-            } else {
-                val referenced =
-                    rows +
-                        settingsStore.settings
-                            .first()
-                            .preferences.files
-                withContext(store.io) { files.removeOrphans(referenced.toSet(), store.now() - ORPHAN_AGE_MILLIS) }
-            }
+    suspend fun removeOrphanFiles(): Int {
+        // Uzun yedek işlem işini bekletmesin; sonraki sıra bitişi yeniden dener.
+        if (!store.fileLock.tryLock()) return 0
+        return try {
+            removeOrphansLocked()
+        } finally {
+            store.fileLock.unlock()
         }
+    }
+
+    private suspend fun removeOrphansLocked(): Int {
+        recovery.recover()
+        withContext(store.io) { files.clearStaging() }
+        val rows = store.db.archive().referencedFiles()
+        // Boş ya da bozulmuş bir defterde "yetim" görünen dosyalar tek kopya olabilir.
+        if (rows.isEmpty() || corruptDatabaseCopy() != null) return 0
+        val referenced =
+            rows +
+                settingsStore.settings
+                    .first()
+                    .preferences.files
+        return withContext(store.io) { files.removeOrphans(referenced.toSet(), store.now() - ORPHAN_AGE_MILLIS) }
+    }
 
     companion object {
         private const val ORPHAN_AGE_MILLIS = 60L * 60 * 1000
