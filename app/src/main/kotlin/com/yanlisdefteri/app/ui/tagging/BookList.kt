@@ -93,7 +93,7 @@ private fun BookCover(bookId: Long) {
         Modifier
             .size(width = 36.dp, height = 48.dp)
             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 7.dp, bottomEnd = 7.dp, bottomStart = 4.dp))
-            .background(colors[bookId.mod(colors.size)]),
+            .background(colors[(bookId - 1).mod(colors.size)]),
     ) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(Color.Black.copy(alpha = SPINE_ALPHA)))
     }
