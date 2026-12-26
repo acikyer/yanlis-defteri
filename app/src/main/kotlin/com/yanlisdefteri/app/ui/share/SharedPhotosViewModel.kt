@@ -1,0 +1,100 @@
+package com.yanlisdefteri.app.ui.share
+
+import android.database.SQLException
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.yanlisdefteri.app.capture.IntakeSummary
+import com.yanlisdefteri.app.capture.PhotoIntake
+import com.yanlisdefteri.app.share.SharedContent
+import com.yanlisdefteri.app.share.SharedInbox
+import com.yanlisdefteri.core.model.Subject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.IOException
+
+enum class ImportError { ALL_UNREADABLE, SAVE_FAILED }
+
+data class SharedPhotosUiState(
+    val uris: List<Uri> = emptyList(),
+    val sourceName: String? = null,
+    val subject: Subject? = null,
+    val importing: Boolean = false,
+    val error: ImportError? = null,
+    /** İçe aktarma bitince dolar; ekran bir kez işleyip [SharedPhotosViewModel.onImportHandled] çağırır. */
+    val finished: IntakeSummary? = null,
+)
+
+class SharedPhotosViewModel(
+    private val inbox: SharedInbox,
+    private val intake: PhotoIntake,
+    private val appScope: CoroutineScope,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(SharedPhotosUiState())
+    val state: StateFlow<SharedPhotosUiState> = mutableState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val busy = mutableState.map { it.importing }.distinctUntilChanged()
+            combine(inbox.content, busy) { content, importing -> content.takeUnless { importing } }
+                .collect { content -> if (content is SharedContent.Images) show(content) }
+        }
+    }
+
+    fun onSubjectSelected(subject: Subject?) {
+        mutableState.update { if (it.importing) it else it.copy(subject = subject) }
+    }
+
+    fun onImport() {
+        val current = mutableState.value
+        if (current.importing || current.uris.isEmpty()) return
+        mutableState.value = current.copy(importing = true, error = null)
+        // Ekran kapansa da kopyalama yarıda kalmasın diye uygulama kapsamı kullanılır.
+        appScope.launch { import(current.uris, current.subject) }
+    }
+
+    fun onImportHandled() {
+        mutableState.update { it.copy(finished = null) }
+    }
+
+    private fun show(content: SharedContent.Images) {
+        mutableState.value = SharedPhotosUiState(uris = content.uris, sourceName = content.sourceName)
+        inbox.consume(content)
+    }
+
+    private suspend fun import(
+        uris: List<Uri>,
+        subject: Subject?,
+    ) {
+        try {
+            onImportResult(intake.add(uris, subject))
+        } catch (_: IOException) {
+            fail(ImportError.SAVE_FAILED)
+        } catch (_: SecurityException) {
+            fail(ImportError.ALL_UNREADABLE)
+        } catch (_: SQLException) {
+            fail(ImportError.SAVE_FAILED)
+        }
+    }
+
+    private fun onImportResult(summary: IntakeSummary) {
+        if (summary.photoIds.isEmpty()) {
+            fail(ImportError.ALL_UNREADABLE)
+            return
+        }
+        // Bu arada yeni paylaşım geldiyse ekran kapanmaz, yenisi gösterilir.
+        val finished = summary.takeIf { inbox.content.value !is SharedContent.Images }
+        mutableState.update { it.copy(importing = false, finished = finished) }
+    }
+
+    private fun fail(error: ImportError) {
+        mutableState.update { it.copy(importing = false, error = error) }
+    }
+}
