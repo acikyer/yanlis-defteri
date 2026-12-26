@@ -51,7 +51,7 @@ internal fun LazyListScope.questionGrid(
     drafts: List<DraftQuestion>,
     columns: Int,
     enabled: Boolean,
-    onEdit: (Long) -> Unit,
+    onEdit: (String) -> Unit,
 ) {
     val rows = drafts.withIndex().chunked(columns)
     items(rows.size, key = { "questions-${rows[it].first().value.id}" }) { index ->

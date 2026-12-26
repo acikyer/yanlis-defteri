@@ -33,8 +33,8 @@ class ResultsGraphTest {
 
     private val gateway =
         FakeResultsGateway(
-            ResultsSnapshot(listOf(draft(1), draft(2, duplicateOf = 50), draft(3, duplicateOf = 51))),
-        ).also { it.pairs.value = mapOf(2L to pair(topic = "Olasılık"), 3L to pair(topic = "Basınç")) }
+            ResultsSnapshot(listOf(draft("1"), draft("2", duplicateOf = "50"), draft("3", duplicateOf = "51"))),
+        ).also { it.pairs.value = mapOf("2" to pair(topic = "Olasılık"), "3" to pair(topic = "Basınç")) }
 
     private val events = mutableListOf<String>()
     private lateinit var navController: NavHostController
@@ -103,7 +103,7 @@ class ResultsGraphTest {
 
     @Test
     fun son06SavedOnceWhileTheListLags() {
-        gateway.snapshot.value = ResultsSnapshot(listOf(draft(1)))
+        gateway.snapshot.value = ResultsSnapshot(listOf(draft("1")))
         gateway.delaySavedList = true
         start()
 
@@ -154,7 +154,7 @@ class ResultsGraphTest {
 
     @Test
     fun son06SavedQuestionsOpenNotebookOnce() {
-        gateway.snapshot.value = ResultsSnapshot(listOf(draft(1)))
+        gateway.snapshot.value = ResultsSnapshot(listOf(draft("1")))
         start()
 
         compose.onNodeWithText("1 soruyu deftere kaydet").performClick()

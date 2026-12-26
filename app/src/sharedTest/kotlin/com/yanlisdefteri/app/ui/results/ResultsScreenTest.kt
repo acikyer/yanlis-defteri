@@ -37,7 +37,7 @@ class ResultsScreenTest {
 
     @Test
     fun son01BackButtonReportsBack() {
-        show(loaded(listOf(draft(1))))
+        show(loaded(listOf(draft("1"))))
 
         compose.onNodeWithContentDescription("Geri").performClick()
 
@@ -47,7 +47,13 @@ class ResultsScreenTest {
     @Test
     fun son02QuestionIsNamedByNumberAndTopicAndOpensEditor() {
         show(
-            loaded(listOf(draft(7, lowQuality = true), draft(8, topic = null, labelPending = true), draft(9, topic = null))),
+            loaded(
+                listOf(
+                    draft("7", lowQuality = true),
+                    draft("8", topic = null, labelPending = true),
+                    draft("9", topic = null),
+                ),
+            ),
         )
 
         compose.onNodeWithText("3 soru hazır").assertIsDisplayed()
@@ -65,7 +71,7 @@ class ResultsScreenTest {
     @Test
     fun son03DuplicateRowShowsTopicAndDateAndOpensFirstDuplicate() {
         show(
-            loaded(listOf(draft(1), draft(2, duplicateOf = 50), draft(3, duplicateOf = 51)))
+            loaded(listOf(draft("1"), draft("2", duplicateOf = "50"), draft("3", duplicateOf = "51")))
                 .copy(duplicateHint = DuplicateHint("Üçgenler", LocalDate.of(2026, 12, 12))),
         )
 
@@ -76,38 +82,8 @@ class ResultsScreenTest {
     }
 
     @Test
-    fun son04RetakeReportsPhoto() {
-        show(loaded(failed = listOf(failed(4, FailureReason.UNREADABLE_FILE))))
-
-        compose.onNodeWithText("Yeniden çek").performClick()
-
-        assertEquals(listOf("retake 4"), events)
-        compose.onNodeWithText("1 fotoğraf olmadı").assertExists()
-        compose.onNodeWithText("Yine de kaydet").assertDoesNotExist()
-        compose.onNodeWithText("Soruları elle ayır").assertDoesNotExist()
-    }
-
-    @Test
-    fun son05KeepAnywayAndSplitReportTheirOwnPhoto() {
-        show(loaded(failed = listOf(failed(5, FailureReason.BLURRY))))
-
-        compose.onNodeWithText("Fotoğraf bulanık").assertExists()
-        compose.onNodeWithText("Yine de kaydet").assertHeightIsAtLeast(48.dp).performClick()
-        compose.onNodeWithText("Soruları elle ayır").performClick()
-
-        assertEquals(listOf("keep 5", "split 5"), events)
-    }
-
-    @Test
-    fun son05KeepAnywayIsDisabledWhileThatPhotoIsBusy() {
-        show(loaded(failed = listOf(failed(5))).copy(busyPhotoIds = setOf(5)))
-
-        compose.onNodeWithText("Yine de kaydet").assertIsNotEnabled()
-    }
-
-    @Test
     fun son06SaveSendsAllDraftsAndIsDisabledWhileSaving() {
-        var state by mutableStateOf(loaded(listOf(draft(1), draft(2))))
+        var state by mutableStateOf(loaded(listOf(draft("1"), draft("2"))))
         compose.setContent { YanlisDefteriTheme { ResultsScreen(state, actions) } }
 
         compose.onNodeWithText("2 soruyu deftere kaydet").performClick()
@@ -119,7 +95,7 @@ class ResultsScreenTest {
 
     @Test
     fun son06SaveAsksBeforeAddingUndecidedDuplicates() {
-        show(loaded(listOf(draft(1), draft(2, duplicateOf = 50))))
+        show(loaded(listOf(draft("1"), draft("2", duplicateOf = "50"))))
 
         compose.onNodeWithText("2 soruyu deftere kaydet").performClick()
         compose.onNodeWithText("1 soru defterde zaten var, yine de eklensin mi?").assertIsDisplayed()

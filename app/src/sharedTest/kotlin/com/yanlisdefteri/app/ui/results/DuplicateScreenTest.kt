@@ -35,7 +35,7 @@ class DuplicateScreenTest {
             onRetry = { events += "retry" },
         )
 
-    private val state = DuplicateUiState(questionId = 2, pair = pair(), today = TODAY)
+    private val state = DuplicateUiState(questionId = "2", pair = pair(), today = TODAY)
 
     private fun show(state: DuplicateUiState) {
         compose.setContent { YanlisDefteriTheme { DuplicateScreen(state, actions) } }

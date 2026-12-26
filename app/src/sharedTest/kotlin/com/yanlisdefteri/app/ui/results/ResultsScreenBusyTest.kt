@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.core.model.RetakeReason
 import com.yanlisdefteri.app.testing.QueueDispatcher
 import com.yanlisdefteri.app.ui.components.LocalImageContext
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
@@ -31,7 +32,7 @@ class ResultsScreenBusyTest {
     @Test
     fun son06EverythingIsDisabledWhileSaving() {
         show(
-            loaded(listOf(draft(1), draft(2, duplicateOf = 50)), listOf(failed(5, FailureReason.BLURRY)))
+            loaded(listOf(draft("1"), draft("2", duplicateOf = "50")), listOf(failed("5", RetakeReason.Blurry)))
                 .copy(saving = true),
         )
 
@@ -41,11 +42,12 @@ class ResultsScreenBusyTest {
         compose.onNodeWithText("Yeniden çek").assertIsNotEnabled()
         compose.onNodeWithText("Yine de kaydet").assertIsNotEnabled()
         compose.onNodeWithText("Soruları elle ayır").assertIsNotEnabled()
+        compose.onNodeWithText("Fotoğrafı sil").assertIsNotEnabled()
     }
 
     @Test
     fun son04RetakeIsDisabledWhileThatPhotoIsBusy() {
-        show(loaded(failed = listOf(failed(5))).copy(busyPhotoIds = setOf(5)))
+        show(loaded(failed = listOf(failed("5"))).copy(busyPhotoIds = setOf("5")))
 
         compose.onNodeWithText("Yeniden çek").assertIsNotEnabled()
     }
@@ -53,7 +55,7 @@ class ResultsScreenBusyTest {
     @Test
     fun remainingCellKeepsItsImageWhenAnEarlierQuestionLeaves() {
         val dispatcher = QueueDispatcher()
-        var state by mutableStateOf(loaded(listOf(draft(1), draft(2), draft(3))))
+        var state by mutableStateOf(loaded(listOf(draft("1"), draft("2"), draft("3"))))
         compose.setContent {
             YanlisDefteriTheme {
                 CompositionLocalProvider(LocalImageContext provides dispatcher) { ResultsScreen(state, actions) }
@@ -63,7 +65,7 @@ class ResultsScreenBusyTest {
         compose.runOnUiThread { dispatcher.runAll() }
         compose.waitForIdle()
 
-        state = loaded(listOf(draft(1), draft(3)))
+        state = loaded(listOf(draft("1"), draft("3")))
         compose.waitForIdle()
 
         assertEquals(0, dispatcher.pending)

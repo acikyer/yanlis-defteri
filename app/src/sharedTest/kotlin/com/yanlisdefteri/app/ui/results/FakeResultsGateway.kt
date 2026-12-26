@@ -1,5 +1,7 @@
 package com.yanlisdefteri.app.ui.results
 
+import com.yanlisdefteri.core.model.PageEdge
+import com.yanlisdefteri.core.model.RetakeReason
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +14,7 @@ class FakeResultsGateway(
     snapshot: ResultsSnapshot = ResultsSnapshot(),
 ) : ResultsGateway {
     val snapshot = MutableStateFlow(snapshot)
-    val pairs = MutableStateFlow<Map<Long, DuplicatePair>>(emptyMap())
+    val pairs = MutableStateFlow<Map<String, DuplicatePair>>(emptyMap())
     val calls = mutableListOf<String>()
 
     var failure: Exception? = null
@@ -21,7 +23,7 @@ class FakeResultsGateway(
 
     /** Açıkken `saveAll` listeyi ancak `publishSaved` çağrılınca günceller. */
     var delaySavedList = false
-    private val savedIds = mutableSetOf<Long>()
+    private val savedIds = mutableSetOf<String>()
     var duplicateFailure: Exception? = null
 
     override fun observe(): Flow<ResultsSnapshot> =
@@ -30,7 +32,7 @@ class FakeResultsGateway(
             snapshot.collect { emit(it) }
         }
 
-    override suspend fun saveAll(ids: List<Long>) {
+    override suspend fun saveAll(ids: List<String>) {
         run("save $ids")
         savedIds += ids
         if (!delaySavedList) publishSaved()
@@ -40,23 +42,33 @@ class FakeResultsGateway(
         snapshot.update { current -> current.copy(drafts = current.drafts.filter { it.id !in savedIds }) }
     }
 
-    override suspend fun keepAnyway(photoId: Long) {
+    override suspend fun keepAnyway(photoId: String) {
         run("keepAnyway $photoId")
         snapshot.update { current ->
             current.copy(
-                drafts = current.drafts + draft(id = 100 + photoId, lowQuality = true),
+                drafts = current.drafts + draft(id = "k$photoId", lowQuality = true),
                 failed = current.failed.filter { it.photoId != photoId },
             )
         }
     }
 
-    override suspend fun discardDraft(questionId: Long) {
+    override suspend fun retryPhoto(photoId: String) {
+        run("retryPhoto $photoId")
+        snapshot.update { current -> current.copy(failed = current.failed.filter { it.photoId != photoId }) }
+    }
+
+    override suspend fun discardPhoto(photoId: String) {
+        run("discardPhoto $photoId")
+        snapshot.update { current -> current.copy(failed = current.failed.filter { it.photoId != photoId }) }
+    }
+
+    override suspend fun discardDraft(questionId: String) {
         run("discard $questionId")
         pairs.update { it - questionId }
         snapshot.update { current -> current.copy(drafts = current.drafts.filter { it.id != questionId }) }
     }
 
-    override suspend fun keepBoth(questionId: Long) {
+    override suspend fun keepBoth(questionId: String) {
         run("keepBoth $questionId")
         pairs.update { it - questionId }
         snapshot.update { current ->
@@ -64,7 +76,7 @@ class FakeResultsGateway(
         }
     }
 
-    override fun observeDuplicate(questionId: Long): Flow<DuplicatePair?> =
+    override fun observeDuplicate(questionId: String): Flow<DuplicatePair?> =
         combine(pairs, MutableStateFlow(questionId)) { all, id ->
             duplicateFailure?.let { throw it }
             all[id]
@@ -78,17 +90,17 @@ class FakeResultsGateway(
 }
 
 fun draft(
-    id: Long,
+    id: String,
     topic: String? = "Üçgenler",
     path: String = "/yok/$id.png",
     lowQuality: Boolean = false,
     labelPending: Boolean = false,
-    duplicateOf: Long? = null,
+    duplicateOf: String? = null,
 ) = DraftQuestion(id, id, path, topic, lowQuality, labelPending, duplicateOf)
 
 fun failed(
-    photoId: Long,
-    reason: FailureReason = FailureReason.EDGE_CUT,
+    photoId: String,
+    reason: RetakeReason? = RetakeReason.EdgeCut(PageEdge.LEFT),
     path: String = "/yok/f$photoId.png",
 ) = FailedPhoto(photoId, path, reason)
 

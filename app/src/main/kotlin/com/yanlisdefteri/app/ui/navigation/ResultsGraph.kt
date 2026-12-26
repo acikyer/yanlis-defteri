@@ -23,9 +23,9 @@ import com.yanlisdefteri.app.ui.results.ResultsViewModel
 fun NavGraphBuilder.resultsGraph(
     navController: NavController,
     gateway: ResultsGateway,
-    onEdit: (questionId: Long) -> Unit,
-    onRetake: (photoId: Long) -> Unit,
-    onSplit: (photoId: Long) -> Unit,
+    onEdit: (questionId: String) -> Unit,
+    onRetake: (photoId: String) -> Unit,
+    onSplit: (photoId: String) -> Unit,
     onSaved: () -> Unit,
 ) {
     composable<ResultsRoute> { entry ->
@@ -50,9 +50,9 @@ private fun ResultsDestination(
     entry: NavBackStackEntry,
     viewModel: ResultsViewModel,
     navController: NavController,
-    onEdit: (Long) -> Unit,
-    onRetake: (Long) -> Unit,
-    onSplit: (Long) -> Unit,
+    onEdit: (String) -> Unit,
+    onRetake: (String) -> Unit,
+    onSplit: (String) -> Unit,
     onSaved: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -71,6 +71,8 @@ private fun ResultsDestination(
                 onDuplicate = { entry.whenResumed { navController.navigate(DuplicateRoute(it)) { launchSingleTop = true } } },
                 onRetake = { entry.whenResumed { onRetake(it) } },
                 onKeepAnyway = viewModel::keepAnyway,
+                onRetryPhoto = viewModel::retryPhoto,
+                onDiscardPhoto = viewModel::discardPhoto,
                 onSplit = { entry.whenResumed { onSplit(it) } },
                 onSave = viewModel::save,
                 onRetry = viewModel::retry,
