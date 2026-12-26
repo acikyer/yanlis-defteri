@@ -56,11 +56,13 @@ DeadButtonProbe(compose, open = reset, allowed = mapOf("Ana ekran" to "Açık se
 - `open` ekranı her seferinde ilk haline döndürür. Etkinlik testinde ekrana yeniden gitmek de olur.
 - Basmadan önce ekran aynı süre boyunca dokunulmadan izlenir. Kendiliğinden değişen öğeler (geri sayım, ilerleme) tepki sayılmaz; dokunmadan öğe eklenip siliniyorsa "ekran durağan değil" hatası verilir, `open` ekranı yüklenmiş halde bırakmalıdır.
 - Basılacak düğmesi olmayan ekran hatadır; bilerek boş ekran için `allowEmpty = true`.
-- Tepki görülünce ekran yeniden açılıp en az aynı süre dokunmadan izlenir; aynı değişiklik yine oluyorsa düğme sessiz sayılır.
-- Dokunuş, içindeki ya da üstüne çizilen dokunulabilir öğelerin örtmediği bir noktaya yapılır; öyle nokta yoksa "üstü kapalı" hatası verilir.
+- Tepki görülünce ekran yeniden açılıp en az aynı süre dokunmadan izlenir; aynı değişiklik yine oluyorsa basış baştan denenir ve pencerenin tamamındaki değişiklikler toplanır. Hepsi dokunmadan da oluyorsa düğme sessiz sayılır.
+- Yeniden açılan ekran, basılan koşudaki açılıştan farklıysa "ekran durağan değil" hatası verilir (örneğin ilk açılışta geç gelip sonra hazır duran veri). `open` her seferinde aynı ekranı vermelidir; basışın kalıcı yazdığı veri de sıfırlanmalıdır.
+- Dokunuş, içindeki ya da üstüne çizilen dokunulabilir öğelerin örtmediği bir noktaya yapılır; öyle nokta yoksa "üstü kapalı" hatası verilir. İki kenarı da 96dp'den büyük öğede (karartılmış arka plan, büyük kart) tepki gelmezse kenar ortaları da denenir; dokunulamayan bir yüzey ortayı kapatmış olabilir.
+- Basış her zaman dokunuştur; ekran okuyucu eylemi (`OnClick`) çağrılmaz. Yalnız o eylemle çalışan düğme sessiz sayılır.
 - Sürgüde değer öbür uca çekilir; hiçbir şey değişmiyorsa sürgü ölü sayılır.
 - `allowed` kalıbındaki `{n}` dışındaki yer tutucular `values` ile verilir; hiçbir düğmeye uymayan kalıp testi düşürür.
-- Değişiklik sayılanlar: görünen yazı, seçim, durum, odak, kaydırma, yerleşim, açılan pencere, gönderilen niyet, öndeki etkinlik ve uygulama.
+- Değişiklik sayılanlar: görünen yazı, seçim, durum, odak, kaydırma, yerleşim, açılan pencere, gönderilen niyet, öndeki etkinlik ve uygulama, ayrıca genişlet, daralt ve kapat erişilebilirlik eylemlerinin eklenip kalkması (alt sayfa tutamağına ilk dokunuş yalnız bunları değiştirebilir).
 - Yalnız renk ya da çizim değişiyorsa ekran okuyucu da bunu göremez: öğeye `selected` ya da `stateDescription` eklenir.
 - `Toast`, pano ve titreşim görülmez; gerekirse nedeniyle `allowed` listesine yazılır.
 - Etkin olmayan düğmeye basılmaz; pasif olma koşulu ayrı testte doğrulanır.

@@ -8,9 +8,9 @@ internal class ScreenWatcher(
     private val state: ScreenState,
     private val waitMillis: Long,
 ) {
-    /** Basınca görülen değişiklik ve görülene kadar geçen süre. */
+    /** Basınca görülen değişikliklerin izleri ve izleme süresi. */
     class Reaction(
-        val change: Map<String, Int>,
+        val change: Set<String>,
         val elapsed: Long,
     )
 
@@ -27,27 +27,33 @@ internal class ScreenWatcher(
         return restless.takeIf { unstable == null }
     }
 
+    /** [wholeWindow] ilk değişiklikte durmaz; arka planın ardından gelen tepki de toplanır. */
     fun reactionTo(
         action: () -> Unit,
         ignored: Set<String>,
+        wholeWindow: Boolean,
     ): Reaction? {
         val before = state.snapshot()
         action()
-        var change = emptyMap<String, Int>()
+        val seen = mutableSetOf<String>()
         val elapsed =
             watch(waitMillis) {
-                change = changes(before, state.snapshot(), ignored)
-                change.isNotEmpty()
+                seen += changes(before, state.snapshot(), ignored).marks()
+                !wholeWindow && seen.isNotEmpty()
             }
-        return elapsed?.let { Reaction(change, it) }
+        return Reaction(seen, elapsed ?: waitMillis).takeIf { seen.isNotEmpty() }
     }
 
-    /** Ekran az önce yeniden açılmışken çağrılır: aynı değişiklik basmadan da oluyor mu? */
+    /** Ekran az önce yeniden açılmışken çağrılır: aynı değişiklikler basmadan da oluyor mu? */
     fun appearsUntouched(reaction: Reaction): Boolean {
         val before = state.snapshot()
         // Basılan koşudaki ön izleme ve tepki süresi kadar, biraz da payla.
         val duration = waitMillis + reaction.elapsed + MARGIN
-        return watch(duration) { changes(before, state.snapshot()).covers(reaction.change) } != null
+        val seen = mutableSetOf<String>()
+        return watch(duration) {
+            seen += changes(before, state.snapshot()).marks()
+            seen.containsAll(reaction.change)
+        } != null
     }
 
     /** [done] sağlanırsa geçen süreyi, [duration] hem sanal hem gerçek saatte dolarsa null döner. */

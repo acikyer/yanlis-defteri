@@ -44,7 +44,8 @@ class DeviceStateRule : ExternalResource() {
 
     fun fontScale(scale: Float = 2.0f) {
         val before = shell("settings get system font_scale").trim()
-        restores.addFirst { restoreSetting("font_scale", before) }
+        // Hiç yazılmamış ölçek "null" okunur; silmek yerine varsayılan 1.0 yazılır.
+        restores.addFirst { restoreSetting("font_scale", if (before == "null") "1.0" else before) }
         shell("settings put system font_scale $scale")
         device.waitForIdle()
     }

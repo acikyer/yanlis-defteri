@@ -12,7 +12,11 @@ import org.junit.runners.model.Statement
 
 @RunWith(AndroidJUnit4::class)
 class DeviceStateRuleTest {
-    private fun read(command: String) = shell(command).trim()
+    // Hiç yazılmamış yazı ölçeği ile 1.0 aynı ayardır.
+    private fun read(command: String): String {
+        val value = shell(command).trim()
+        return if (command == FONT && value == "null") "1.0" else value
+    }
 
     // Bazı ayarlar gecikmeli uygulanır.
     private fun assertBecomes(

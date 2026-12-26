@@ -12,8 +12,10 @@ import androidx.test.espresso.intent.rule.IntentsRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yanlisdefteri.app.testing.system.IntentStubs
+import com.yanlisdefteri.app.testing.system.ShareSheet
 import com.yanlisdefteri.app.testing.system.device
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,13 +30,18 @@ class IntentStubsTest {
     private val uris = listOf(Uri.parse("content://ornek/1"), Uri.parse("content://ornek/2"))
 
     /** Niyeti gerçek bir etkinlikten başlatıp dönen sonucu verir. */
-    private fun resultOf(intent: Intent): ActivityResult {
+    private fun resultOf(
+        intent: Intent,
+        whileOpen: () -> Unit = {},
+    ): ActivityResult {
         val results = LinkedBlockingQueue<ActivityResult>()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.activityResultRegistry.register("sonuc", StartActivityForResult()) { results.add(it) }.launch(intent)
             }
-            return checkNotNull(results.poll(TIMEOUT, TimeUnit.SECONDS)) { "Sonuç gelmedi: $intent" }
+            val result = checkNotNull(results.poll(TIMEOUT, TimeUnit.SECONDS)) { "Sonuç gelmedi: $intent" }
+            whileOpen()
+            return result
         }
     }
 
@@ -44,7 +51,16 @@ class IntentStubsTest {
         return (0 until clip.itemCount).map { clip.getItemAt(it).uri }
     }
 
-    private fun assertCancelled(intent: Intent) = assertEquals(Activity.RESULT_CANCELED, resultOf(intent).resultCode)
+    private fun assertCancelled(
+        intent: Intent,
+        whileOpen: () -> Unit = {},
+    ) = assertEquals(Activity.RESULT_CANCELED, resultOf(intent, whileOpen).resultCode)
+
+    // Etkinlik kapanınca öne başlatıcı gelir; denetim o açıkken yapılır.
+    private fun assertNoShareSheet() {
+        assertFalse(ShareSheet.isShown())
+        assertEquals(InstrumentationRegistry.getInstrumentation().targetContext.packageName, device.currentPackageName)
+    }
 
     @Test
     fun externalIntentsAreSwallowed() {
@@ -74,10 +90,8 @@ class IntentStubsTest {
         IntentStubs.share()
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
 
-        assertCancelled(send)
-        assertCancelled(Intent.createChooser(send, null))
-        val target = InstrumentationRegistry.getInstrumentation().targetContext.packageName
-        assertEquals(target, device.currentPackageName)
+        assertCancelled(send, ::assertNoShareSheet)
+        assertCancelled(Intent.createChooser(send, null), ::assertNoShareSheet)
     }
 
     private companion object {

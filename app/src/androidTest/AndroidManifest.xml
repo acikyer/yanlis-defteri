@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- İzin penceresi yardımcısının denemesi için; yalnız test paketine aittir, uygulamaya geçmez. -->
+    <!-- İzin penceresi ve bildirim yardımcıları için; yalnız test paketine aittir, uygulamaya geçmez. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
         <!-- OkHttp bu sağlayıcıyı ekler ama sınıfı yalnız uygulama APK'sında; kalırsa test süreci açılışta çöker. -->
@@ -14,5 +15,9 @@
         <activity
             android:name="com.yanlisdefteri.app.testing.host.PermissionHostActivity"
             android:exported="true" />
+        <activity
+            android:name="com.yanlisdefteri.app.testing.host.NotificationHostActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
     </application>
 </manifest>

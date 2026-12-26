@@ -12,29 +12,33 @@ import androidx.compose.ui.test.performTouchInput
 
 private val fractions = listOf(0.5f, 0.2f, 0.8f, 0.05f, 0.95f)
 
+// Dokunulamayan bir yüzey ortayı kapatabilir; büyük öğede kenar ortaları da denenir.
+private val edges = listOf(0.5f to 0.05f, 0.95f to 0.5f, 0.5f to 0.95f, 0.05f to 0.5f)
+private const val LARGE_DP = 96
+
 private class Ordered(
     val node: SemanticsNode,
     val inside: Boolean,
 )
 
-/** Sürgüde değeri öbür uca çeker, düğmede örtülmeyen bir noktaya dokunur; öyle nokta yoksa null. */
-internal fun pressAction(
+/** Sırayla denenecek basışlar: sürgüde değeri öbür uca çekmek, düğmede örtülmeyen noktalar; boşsa nokta yoktur. */
+internal fun pressActions(
     interaction: SemanticsNodeInteraction,
     node: SemanticsNode,
-): (() -> Unit)? =
+): List<() -> Unit> =
     if (node.isAdjustable) {
         val info = node.config[SemanticsProperties.ProgressBarRangeInfo]
         val start = info.range.start
         val end = info.range.endInclusive
         val value = if (info.current < (start + end) / 2) end else start
         val adjust: () -> Unit = { interaction.performSemanticsAction(SemanticsActions.SetProgress) { it(value) } }
-        adjust
+        listOf(adjust)
     } else {
-        freePoint(node)?.let { point -> { interaction.performTouchInput { click(point - node.boundsInRoot.topLeft) } } }
+        freePoints(node).map { point -> { interaction.performTouchInput { click(point - node.boundsInRoot.topLeft) } } }
     }
 
-/** [target] içinde, içindeki ya da sonra çizilen dokunulabilir öğelerin örtmediği bir nokta; yoksa null. */
-private fun freePoint(target: SemanticsNode): Offset? {
+/** [target] içinde, içindeki ya da sonra çizilen dokunulabilir öğelerin örtmediği noktalar. */
+private fun freePoints(target: SemanticsNode): List<Offset> {
     val root = generateSequence(target) { it.parent }.last()
     val drawn = mutableListOf<Ordered>()
 
@@ -53,10 +57,20 @@ private fun freePoint(target: SemanticsNode): Offset? {
             .filter { isInteractive.matches(it.node) && it.node.layoutInfo.isPlaced && (!it.inside || it.node.isEnabled) }
             .map { it.node }
     val bounds = target.boundsInRoot
-    val points =
-        fractions.flatMap { y -> fractions.map { x -> bounds.topLeft + Offset(bounds.width * x, bounds.height * y) } }
 
-    fun freeOf(area: (SemanticsNode) -> Rect) = points.firstOrNull { point -> covers.none { area(it).contains(point) } }
+    fun at(
+        x: Float,
+        y: Float,
+    ) = bounds.topLeft + Offset(bounds.width * x, bounds.height * y)
+    val points = fractions.flatMap { y -> fractions.map { x -> at(x, y) } }
+
+    fun freeOf(area: (SemanticsNode) -> Rect): List<Offset> {
+        fun isFree(point: Offset) = covers.none { area(it).contains(point) }
+        val first = points.firstOrNull(::isFree) ?: return emptyList()
+        val large = minOf(bounds.width, bounds.height) > LARGE_DP * target.layoutInfo.density.density
+        val others = if (large) edges.map { (x, y) -> at(x, y) }.filter(::isFree) else emptyList()
+        return (listOf(first) + others).distinct()
+    }
     // Küçük öğenin 48dp'ye büyütülmüş dokunma alanından da kaçılır; yer kalmazsa görünen sınırı yeter.
-    return freeOf { it.touchBoundsInRoot } ?: freeOf { it.boundsInRoot }
+    return freeOf { it.touchBoundsInRoot }.ifEmpty { freeOf { it.boundsInRoot } }
 }

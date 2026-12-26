@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.testing.ui
 
 import android.content.Intent
 import android.os.Build
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -14,6 +15,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.UiDevice
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
 
 private val visibleKeys =
     listOf(
@@ -34,6 +36,9 @@ private val visibleKeys =
         SemanticsProperties.IsPopup,
         SemanticsProperties.TestTag,
     )
+
+// Yalnız ekran okuyucunun sunduğu durum da değişiklik sayılır: alt sayfa tutamağı açarken yalnız bunlar değişebilir.
+private val stateActions = listOf(SemanticsActions.Expand, SemanticsActions.Collapse, SemanticsActions.Dismiss)
 
 internal const val NODE = "öğe "
 private const val INTENT = "niyet "
@@ -60,11 +65,23 @@ internal fun changes(
     return counts.filterValues { it != 0 }
 }
 
-internal fun Map<String, Int>.covers(other: Map<String, Int>): Boolean =
-    other.all { (item, count) ->
-        val own = this[item] ?: 0
-        if (count > 0) own >= count else own <= count
+/** Her ekleme ve silme ayrı bir iz olur; farklı anlarda görülen değişiklikler birleştirilebilir. */
+internal fun Map<String, Int>.marks(): List<String> =
+    flatMap { (item, count) ->
+        val sign = if (count > 0) "+" else "-"
+        (1..abs(count)).map { "$sign$it $item" }
     }
+
+/** İki açılış aynı ekranı mı verdi? Kendiliğinden değişen [restless] öğelerin yeri farklı olabilir. */
+internal fun opensAlike(
+    first: Map<String, String>,
+    second: Map<String, String>,
+    restless: Set<String>,
+): Boolean {
+    fun Map<String, String>.nodes() = filterKeys { it.startsWith(NODE) }
+    val difference = changes(first.nodes().filterKeys { it !in restless }, second.nodes()).values
+    return difference.all { it > 0 } && difference.sum() <= restless.size
+}
 
 /** Kullanıcının fark edebileceği her şeyin parmak izi: ekran, açılan pencere, niyet ve öndeki uygulama. */
 internal class ScreenState(
@@ -101,6 +118,7 @@ internal class ScreenState(
         buildString {
             append(node.boundsInRoot)
             visibleKeys.forEach { key -> node.config.getOrNull(key)?.let { append(' ').append(key.name).append('=').append(it) } }
+            stateActions.filter { it in node.config }.forEach { append(" eylem=").append(it.name) }
             node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { append(" dikey=").append(it.value()) }
             node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)?.let { append(" yatay=").append(it.value()) }
         }

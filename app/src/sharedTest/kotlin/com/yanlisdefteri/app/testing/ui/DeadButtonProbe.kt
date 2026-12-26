@@ -35,7 +35,7 @@ class DeadButtonProbe(
         val problems =
             ScreenState(rule).use { state ->
                 val watcher = ScreenWatcher(rule, state, waitMillis)
-                targets.mapNotNull { problemWith(it, watcher) }
+                targets.mapNotNull { problemWith(it, watcher, state) }
             }
         if (problems.isNotEmpty()) {
             throw AssertionError("${problems.size} sessiz düğme:\n" + problems.joinToString("\n"))
@@ -86,60 +86,30 @@ class DeadButtonProbe(
     private fun problemWith(
         target: Target,
         watcher: ScreenWatcher,
+        state: ScreenState,
     ): String? {
-        val node = reopen(target)
-        val fault =
-            when {
-                node == null -> "ekran yeniden açılınca bulunamadı"
-                node.boundsInRoot.isEmpty -> "ekranda görünmüyor, basılamıyor"
-                else -> press(target, node, watcher)
-            }
-        return fault?.let { "- '${target.name}' (${target.ordinal}.): $it" }
+        val press = PressTrial(rule, watcher, target.name) { reopen(target, state) }
+        var fault: String? = null
+        var point = 0
+        do {
+            var trial = press.run(point, wholeWindow = false)
+            // İlk değişiklik arka planınkiyse asıl tepki sonra gelebilir.
+            if (trial.explained) trial = press.run(point, wholeWindow = true)
+            if (trial.fault == null) return null
+            fault = if (trial.silent) fault ?: trial.fault else trial.fault
+            point++
+        } while (trial.silent && point < trial.points)
+        return "- '${target.name}' (${target.ordinal}.): $fault"
     }
 
-    private fun reopen(target: Target): SemanticsNode? {
+    private fun reopen(
+        target: Target,
+        state: ScreenState,
+    ): Opened? {
         open()
         val node = find(target) ?: return null
         rule.scrollIntoView(node.id)
         rule.waitForIdle()
-        return rule.onNode(hasId(node.id)).fetchSemanticsNode()
-    }
-
-    private fun press(
-        target: Target,
-        node: SemanticsNode,
-        watcher: ScreenWatcher,
-    ): String? {
-        val restless = watcher.restlessKeys()
-        val action = pressAction(rule.onNode(hasId(node.id)), node)
-        return when {
-            restless == null -> "ekran durağan değil: dokunmadan öğe ekleniyor, siliniyor ya da pencere değişiyor"
-            action == null -> "üstü kapalı: başka dokunulabilir öğe örtüyor"
-            else -> reactionFault(target, node, watcher, watcher.reactionTo(action, restless))
-        }
-    }
-
-    private fun reactionFault(
-        target: Target,
-        node: SemanticsNode,
-        watcher: ScreenWatcher,
-        reaction: ScreenWatcher.Reaction?,
-    ): String? =
-        when {
-            reaction == null && node.isAdjustable -> "değeri değiştirilince hiçbir şey değişmedi"
-            reaction == null -> "basınca hiçbir şey değişmedi"
-            happensUntouched(target, watcher, reaction) -> "basınca hiçbir şey değişmedi: aynı değişiklik dokunmadan da oluyor"
-            else -> null
-        }
-
-    // Ekran yeniden açılıp en az aynı süre dokunmadan izlenir; arka plan değişikliği tepki sayılmasın.
-    private fun happensUntouched(
-        target: Target,
-        watcher: ScreenWatcher,
-        reaction: ScreenWatcher.Reaction,
-    ): Boolean {
-        val node = reopen(target)
-        check(node != null && !node.boundsInRoot.isEmpty) { "'${target.name}' denetim için yeniden bulunamadı" }
-        return watcher.appearsUntouched(reaction)
+        return Opened(rule.onNode(hasId(node.id)).fetchSemanticsNode(), state.snapshot())
     }
 }

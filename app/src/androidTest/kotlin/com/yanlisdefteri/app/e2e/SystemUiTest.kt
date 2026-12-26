@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.e2e
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
@@ -57,6 +58,16 @@ class SystemUiTest {
         assertEquals(expected, read())
     }
 
+    // Uygulamaya bildirim izni eklememek için bildirimi test paketi gönderir.
+    private fun postNotification(title: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            shell("pm grant $testPackage ${Manifest.permission.POST_NOTIFICATIONS}")
+        }
+        val host = "com.yanlisdefteri.app.testing.host.NotificationHostActivity"
+        val intent = Intent().setClassName(testPackage, host).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent.putExtra("title", title))
+    }
+
     @Test
     fun permissionDialogCanBeGranted() {
         requestCamera()
@@ -88,8 +99,7 @@ class SystemUiTest {
 
     @Test
     fun notificationCanBeFoundAndTapped() {
-        // Kabuk bildirimi: uygulamaya bildirim izni ya da test etkinliği eklemek gerekmez.
-        shell("cmd notification post -t DenemeBildirimi -c activity com.android.settings/.Settings deneme metin")
+        postNotification("DenemeBildirimi")
         NotificationShade.open()
         assertTrue(NotificationShade.has("DenemeBildirimi"))
 
@@ -100,7 +110,7 @@ class SystemUiTest {
 
     @Test
     fun clearRemovesNotifications() {
-        shell("cmd notification post -t SilinecekBildirim silinecek metin")
+        postNotification("SilinecekBildirim")
         NotificationShade.open()
         assertTrue(NotificationShade.has("SilinecekBildirim"))
 
