@@ -23,6 +23,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,7 +60,11 @@ fun ExamMarkingScreen(
 ) {
     val list = rememberLazyListState()
     StatusBarIcons(darkIcons = false)
+    // Ekran dönünce aynı basış için yeniden kaydırılmaz.
+    var handledAttempts by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(state.blockedAttempts) {
+        if (state.blockedAttempts == handledAttempts) return@LaunchedEffect
+        handledAttempts = state.blockedAttempts
         val index = state.firstUnmarkedIndex
         if (state.blockedAttempts > 0 && index >= 0) list.animateScrollToItem(index + HEADER_ITEMS)
     }
@@ -64,7 +72,7 @@ fun ExamMarkingScreen(
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
             item { MarkingHeader(state) }
             itemsIndexed(state.questions, key = { _, question -> question.questionId }) { index, question ->
-                MarkRow(index + 1, question, state.marks[question.questionId], !state.saving) { solved ->
+                MarkRow(index + 1, question, state.marks[question.questionId], !state.saving && !state.recorded) { solved ->
                     onMark(question.questionId, solved)
                 }
             }
@@ -72,7 +80,7 @@ fun ExamMarkingScreen(
         BottomActionBar {
             MarkingNotice(state)
             AppButton(
-                text = stringResource(R.string.exam_save),
+                text = stringResource(if (state.recorded) R.string.exam_retry else R.string.exam_save),
                 onClick = onSave,
                 modifier = Modifier.fillMaxWidth(),
                 icon = AppIcons.Check,
@@ -116,6 +124,10 @@ private fun MarkingHeader(state: ExamUiState.Marking) {
 @Composable
 private fun MarkingNotice(state: ExamUiState.Marking) {
     when {
+        state.recorded -> {
+            if (!state.saving) ExamErrorText(stringResource(R.string.exam_clear_error))
+        }
+
         state.error == ExamError.SAVE -> {
             ExamErrorText(stringResource(R.string.exam_save_error))
         }

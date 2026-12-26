@@ -30,6 +30,7 @@ sealed interface ExamUiState {
         val marks: Map<Long, Boolean>,
         val timeUp: Boolean,
         val saving: Boolean = false,
+        val recorded: Boolean = false,
         val error: ExamError? = null,
         /** Sıfırdan büyükse "kaydet" işaretsiz soru varken basılmıştır; her basışta artar. */
         val blockedAttempts: Int = 0,

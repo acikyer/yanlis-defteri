@@ -9,13 +9,16 @@ import com.yanlisdefteri.app.testing.examQuestions
 import com.yanlisdefteri.app.testing.testDirectory
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -29,6 +32,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -184,10 +188,7 @@ class ExamViewModelTest {
         exam {
             store.save(session)
             val model = model()
-            val file = File(directory, "exam-session.json")
-            // Dolu klasör silinemez.
-            file.delete()
-            File(file, "dolu").mkdirs()
+            blockStoreFile()
 
             model.quit()
 
@@ -236,4 +237,114 @@ class ExamViewModelTest {
             assertEquals(ExamError.STORE, model.solving().error)
             assertEquals(1, model.solving().position)
         }
+
+    @Test
+    fun tickDuringFailingQuitDoesNotFreezeCountdown() {
+        val main = StandardTestDispatcher()
+        Dispatchers.setMain(main)
+        val io = HoldingDispatcher()
+        val held = ExamStore(directory, io)
+        runTest(main) {
+            held.save(session)
+            val model = ExamViewModel(gateway, held, clock).also { models.add(it) }
+            runCurrent()
+            io.holding = true
+
+            model.quit()
+            runCurrent()
+            advanceTimeBy(600)
+            blockStoreFile()
+            io.releaseNext()
+            runCurrent()
+            assertEquals(ExamError.STORE, model.solving().error)
+
+            clock.advanceSeconds(60)
+            advanceTimeBy(300)
+            assertEquals(480, model.solving().remainingSeconds)
+            model.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun failedDeleteAfterRecordingLocksMarksAndOnlyRetriesDelete() =
+        exam {
+            val io = HoldingDispatcher()
+            val held = ExamStore(directory, io)
+            held.save(session.copy(phase = ExamPhase.MARKING, marks = mapOf(1L to true, 2L to true, 3L to true)))
+            val model = ExamViewModel(gateway, held, clock).also { models.add(it) }
+            io.holding = true
+
+            model.save()
+            io.releaseNext()
+            io.holding = false
+            val written = File(directory, "exam-session.json").readText()
+            assertTrue(store.load()?.recorded == true)
+            io.holding = true
+            blockStoreFile()
+            io.releaseNext()
+            io.holding = false
+
+            assertTrue(model.marking().recorded)
+            assertEquals(false, model.marking().saving)
+            model.mark(1, false)
+            assertEquals(true, model.marking().marks[1L])
+            model.save()
+            assertTrue(model.marking().recorded)
+            assertEquals(1, gateway.recordCalls)
+
+            // Süreç ölümü: silinemeyen kayıt diskte duruyor.
+            unblockStoreFile(written)
+            val restored = model()
+            assertTrue(restored.marking().recorded)
+            restored.mark(1, false)
+            restored.save()
+
+            assertEquals(ExamUiState.Saved, restored.state.value)
+            assertEquals(1, gateway.recordCalls)
+            assertNull(store.load())
+        }
+
+    @Test
+    fun recordingSameExamAgainAfterProcessDeathIsHarmless() =
+        exam {
+            val marks = mapOf(1L to true, 2L to false, 3L to true)
+            gateway.recordResults("e1", marks, LocalDate.of(2026, 12, 26))
+            store.save(session.copy(phase = ExamPhase.MARKING, marks = marks))
+            val model = model()
+
+            model.save()
+
+            assertEquals(ExamUiState.Saved, model.state.value)
+            assertEquals(2, gateway.recordCalls)
+            assertEquals(1, gateway.recorded.size)
+            assertNull(store.load())
+        }
+
+    // Dolu klasör silinemez.
+    private fun blockStoreFile() {
+        val file = File(directory, "exam-session.json")
+        file.delete()
+        assertTrue(File(file, "dolu").mkdirs())
+    }
+
+    private fun unblockStoreFile(content: String) {
+        val file = File(directory, "exam-session.json")
+        assertTrue(file.deleteRecursively())
+        file.writeText(content)
+    }
+}
+
+/** `holding` açıkken işler sırada bekler; testler tek tek bırakır. */
+private class HoldingDispatcher : CoroutineDispatcher() {
+    var holding = false
+    private val queue = ArrayDeque<Runnable>()
+
+    override fun dispatch(
+        context: CoroutineContext,
+        block: Runnable,
+    ) {
+        if (holding) queue.add(block) else block.run()
+    }
+
+    fun releaseNext() = queue.removeFirst().run()
 }

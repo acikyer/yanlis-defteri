@@ -32,7 +32,7 @@ data class ExamSetupState(
     val error: SetupError? = null,
     val openExam: Boolean = false,
 ) {
-    val canStart: Boolean get() = !loading && !starting && !openExam && count > 0
+    val canStart: Boolean get() = !loading && !starting && !openExam && error != SetupError.LOAD && count > 0
 }
 
 // Gateway'in hata türü bilinmiyor; her hata ekranda gösterilir.
@@ -49,6 +49,8 @@ class ExamSetupViewModel(
 
     private var counts: Map<Subject, Int>? = null
     private var countsJob: Job? = null
+    private var countsFailed = false
+    private var sessionFailed = false
 
     init {
         observeCounts()
@@ -58,10 +60,14 @@ class ExamSetupViewModel(
     fun enter() {
         viewModelScope.launch {
             try {
-                if (store.load() != null) mutableState.update { it.copy(openExam = true) }
+                val pending = store.load() != null
+                sessionFailed = false
+                clearLoadError()
+                if (pending) mutableState.update { it.copy(openExam = true) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                sessionFailed = true
                 report(SetupError.LOAD, error)
             }
         }
@@ -72,7 +78,8 @@ class ExamSetupViewModel(
     }
 
     fun retry() {
-        mutableState.update { it.copy(loading = counts == null, error = null) }
+        // Okuma hatası ancak başarılı okumayla kalkar; o zamana dek başlatılamaz.
+        mutableState.update { it.copy(loading = counts == null, error = it.loadError()) }
         observeCounts()
         enter()
     }
@@ -81,7 +88,7 @@ class ExamSetupViewModel(
         if (subject == mutableState.value.subject) return
         saved[KEY_SUBJECT] = subject.name
         saved.remove<Int>(KEY_COUNT)
-        mutableState.update { it.copy(subject = subject, error = null) }
+        mutableState.update { it.copy(subject = subject, error = it.loadError()) }
         refresh()
     }
 
@@ -139,14 +146,24 @@ class ExamSetupViewModel(
                 try {
                     gateway.savedCounts().collect {
                         counts = it
+                        countsFailed = false
                         refresh()
+                        clearLoadError()
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
+                    countsFailed = true
                     report(SetupError.LOAD, error)
                 }
             }
+    }
+
+    private fun ExamSetupState.loadError(): SetupError? = error?.takeIf { it == SetupError.LOAD }
+
+    private fun clearLoadError() {
+        if (countsFailed || sessionFailed) return
+        mutableState.update { if (it.error == SetupError.LOAD) it.copy(error = null) else it }
     }
 
     private fun refresh() {

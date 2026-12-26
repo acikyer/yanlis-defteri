@@ -4,17 +4,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.exam.ExamSetupState
 import com.yanlisdefteri.app.exam.SetupError
@@ -23,6 +27,7 @@ import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import com.yanlisdefteri.core.model.Subject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -130,4 +135,24 @@ class ExamSetupScreenTest {
         compose.onNodeWithText("30:00").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Artır").assertCountEquals(2)
     }
+
+    @Test
+    fun longestTimeFitsSmallScreenWithLargeFont() {
+        var state by mutableStateOf(ready)
+        compose.setContent { SmallScreenLargeFont { screen(state)() } }
+
+        listOf(30 to "30:00", 90 to "90:00", 180 to "180:00").forEach { (minutes, time) ->
+            state = ready.copy(minutes = minutes)
+            compose.assertTimeFits(time)
+        }
+    }
+}
+
+private fun ComposeContentTestRule.assertTimeFits(time: String) {
+    val layouts = mutableListOf<TextLayoutResult>()
+    onNodeWithText(time, useUnmergedTree = true)
+        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    val layout = layouts.single()
+    assertFalse("$time taşıyor", layout.hasVisualOverflow)
+    assertEquals("$time eksik çizildi", time.length, layout.getLineEnd(0, visibleEnd = true))
 }

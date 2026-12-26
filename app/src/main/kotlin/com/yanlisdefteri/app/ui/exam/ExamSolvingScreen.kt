@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -138,16 +140,20 @@ private fun Countdown(
         } else {
             stringResource(R.string.exam_time_left_spoken, minutes, totalMinutes)
         }
-    Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+    Column(Modifier.semantics { contentDescription = spoken }) {
         Text(
             text = formatCountdown(seconds),
+            modifier = Modifier.semantics { hideFromAccessibility() },
             style = AppTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
-            fontSize = 64.sp,
+            autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 64.sp),
             lineHeight = 1.1.em,
             color = AppTheme.colors.onHero,
+            softWrap = false,
+            maxLines = 1,
         )
         Text(
             stringResource(R.string.exam_time_left, totalMinutes),
+            modifier = Modifier.semantics { hideFromAccessibility() },
             style = AppTheme.typography.titleSmall,
             color = AppTheme.colors.onHero,
         )

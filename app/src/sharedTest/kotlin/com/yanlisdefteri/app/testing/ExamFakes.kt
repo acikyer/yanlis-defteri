@@ -4,12 +4,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yanlisdefteri.app.exam.ExamGateway
 import com.yanlisdefteri.app.exam.ExamQuestion
 import com.yanlisdefteri.app.exam.ExamStore
+import com.yanlisdefteri.app.ui.components.LocalImageDispatcher
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -81,6 +85,7 @@ class FakeExamGateway(
     var questionsFailure: IOException? = null
     var recordFailure: IOException? = null
     var candidatesGone = false
+    var candidatesGate: CompletableDeferred<Unit>? = null
     var recordGate: CompletableDeferred<Unit>? = null
     var candidateCalls = 0
     var recordCalls = 0
@@ -93,6 +98,7 @@ class FakeExamGateway(
 
     override suspend fun candidates(subject: Subject): List<ExamQuestion> {
         candidateCalls++
+        candidatesGate?.await()
         candidatesFailure?.let { throw it }
         return if (candidatesGone) emptyList() else data.value[subject].orEmpty()
     }
@@ -111,8 +117,14 @@ class FakeExamGateway(
         recordCalls++
         recordGate?.await()
         recordFailure?.let { throw it }
-        recorded.add(Triple(examId, results, today))
+        if (recorded.none { it.first == examId }) recorded.add(Triple(examId, results, today))
     }
+}
+
+/** Görsel arka planda çözülürse Robolectric yerel kitaplığı test dışı iş parçacığında yükleyip çöküyor. */
+@Composable
+fun InlineImages(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalImageDispatcher provides Dispatchers.Unconfined, content = content)
 }
 
 fun testStore(directory: File = testDirectory("deneme")) = ExamStore(directory)

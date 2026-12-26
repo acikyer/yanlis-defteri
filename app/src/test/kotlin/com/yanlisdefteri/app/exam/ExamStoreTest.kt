@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -56,5 +57,21 @@ class ExamStoreTest {
         val blocked = File(directory, "dosya").apply { writeText("klasör değil") }
 
         assertThrows(IOException::class.java) { runTest { ExamStore(blocked).save(session) } }
+    }
+
+    @Test
+    fun legacyBackupAloneIsRecovered() =
+        runTest {
+            ExamStore(directory).save(session)
+            assertTrue(file.renameTo(File(directory, "exam-session.json.bak")))
+
+            assertEquals(session, ExamStore(directory).load())
+        }
+
+    @Test
+    fun unreadableFileIsReportedNotTreatedAsEmpty() {
+        file.mkdirs()
+
+        assertThrows(IOException::class.java) { runTest { ExamStore(directory).load() } }
     }
 }

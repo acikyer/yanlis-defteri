@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -141,11 +142,12 @@ private fun RingTime(time: String) {
             text = time,
             modifier = Modifier.handRing().padding(horizontal = 26.dp, vertical = 9.dp),
             style = AppTheme.typography.displayLarge,
-            fontSize = 72.sp,
+            autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 72.sp),
             lineHeight = 1.4.em,
             fontWeight = FontWeight.Bold,
             color = AppTheme.colors.ink,
             softWrap = false,
+            maxLines = 1,
         )
     }
 }
