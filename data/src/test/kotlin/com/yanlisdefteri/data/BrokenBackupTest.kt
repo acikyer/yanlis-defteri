@@ -9,6 +9,7 @@ import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -144,6 +145,7 @@ class BrokenBackupTest : DataTest() {
         runBlocking {
             val source = open()
             source.fill()
+            val expected = source.fingerprint()
             val entries = unzip(source.backup())
             val old = entries.keys.first { it.startsWith("files/originals/") }
             val long = "files/originals/a." + "a".repeat(120)
@@ -155,10 +157,10 @@ class BrokenBackupTest : DataTest() {
 
             val failure = runCatching { target.restore(zip(entries)) }.exceptionOrNull()
 
-            assertTrue(failure.toString(), failure == null || failure is BackupException)
+            assertNull(failure)
             assertFalse(target.filesRoot.resolve("restore-journal.json").exists())
             target.reopen()
-            Unit
+            assertEquals(expected, target.fingerprint())
         }
 
     @Test

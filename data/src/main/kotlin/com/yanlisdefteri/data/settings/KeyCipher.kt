@@ -4,6 +4,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
@@ -29,10 +30,16 @@ class AesGcmKeyCipher(
         try {
             seal(plain)
         } catch (ignored: UnrecoverableKeyException) {
-            // Okunamayan anahtar kaydı kalırsa bir daha hiç şifrelenemez.
-            discard()
-            seal(plain)
+            sealWithNewKey(plain)
+        } catch (ignored: InvalidKeyException) {
+            sealWithNewKey(plain)
         }
+
+    // Bozuk anahtar kaydı kalırsa bir daha hiç şifrelenemez.
+    private fun sealWithNewKey(plain: String): String {
+        discard()
+        return seal(plain)
+    }
 
     private fun seal(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)

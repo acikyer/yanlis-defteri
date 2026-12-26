@@ -18,8 +18,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.io.IOException
+import java.security.InvalidKeyException
 import java.security.UnrecoverableKeyException
 import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
 
 class SettingsAndFilesTest : DataTest() {
     private val settings get() = notebook.data.settings
@@ -99,6 +102,30 @@ class SettingsAndFilesTest : DataTest() {
         val stillBroken =
             AesGcmKeyCipher(discard = { attempts++ }, key = { throw UnrecoverableKeyException() })
         assertThrows(UnrecoverableKeyException::class.java) { stillBroken.encrypt("anahtar") }
+        assertEquals(1, attempts)
+    }
+
+    @Test
+    fun aKeyRejectedByTheCipherIsReplacedOnceWhenEncrypting() {
+        val good = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        var key: SecretKey = SecretKeySpec(ByteArray(7), "AES")
+        var discarded = 0
+        val cipher =
+            AesGcmKeyCipher(
+                discard = {
+                    discarded++
+                    key = good
+                },
+                key = { key },
+            )
+
+        assertEquals("anahtar", cipher.decrypt(cipher.encrypt("anahtar")))
+        assertEquals(1, discarded)
+
+        var attempts = 0
+        val stillBroken =
+            AesGcmKeyCipher(discard = { attempts++ }, key = { SecretKeySpec(ByteArray(7), "AES") })
+        assertThrows(InvalidKeyException::class.java) { stillBroken.encrypt("anahtar") }
         assertEquals(1, attempts)
     }
 
