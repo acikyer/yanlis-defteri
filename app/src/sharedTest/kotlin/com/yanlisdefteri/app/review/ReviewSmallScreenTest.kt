@@ -42,7 +42,10 @@ class ReviewSmallScreenTest {
 
         compose.captureScreen(
             "review-card-small",
-            prepare = compose.awaiting { compose.onAllNodes(hasContentDescription("Soru görseli")).fetchSemanticsNodes().isNotEmpty() },
+            prepare =
+                compose.awaiting {
+                    compose.onAllNodes(hasContentDescription("Soru görseli")).fetchSemanticsNodes().isNotEmpty()
+                },
         ) { SmallLargeText { CardReviewScreen(state, actions) } }
 
         listOf("Çözüm fotoğrafı", "Çözemedim", "Çözdüm").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
