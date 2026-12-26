@@ -110,6 +110,10 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | SON-04 | Yeniden çek | Çekim açılır; yeni çekim eski fotoğrafın yerine geçer |
 | SON-05 | Yine de kaydet | Fotoğraf düşük kalite işaretiyle hazır sorulara eklenir |
 | SON-06 | {n} soruyu deftere kaydet | Sorular deftere girer, Defter açılır; ikinci dokunuş kopya oluşturmaz |
+| SON-07 | Soruları elle ayır | Olmayan fotoğraf için soruları ayır ekranı açılır |
+| SON-08 | Yine de ekle | Aynı soru varken sorulan onayda bütün sorular deftere girer |
+| SON-09 | Vazgeç | Onay kapanır, hiçbir soru kaydedilmez |
+| SON-10 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Düzeltme
 
@@ -125,6 +129,10 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | DUZ-08 | Kalem izi | Kalem izi ayarı görünür, renkli kalem silinir |
 | DUZ-09 | {araç} ayarı | Sürgü değişince görüntü yeni ayarla çizilir |
 | DUZ-10 | Tamam | Düzeltme kaydedilir, soru bilgisi açılır |
+| DUZ-11 | 90° döndür | Görüntü çeyrek tur döner |
+| DUZ-12 | Otomatik düzeltmeyi geri getir | Orijinal görünürken çıkar, otomatik düzeltme geri gelir |
+| DUZ-13 | Kaydetmeden çık | Onay penceresinde: değişiklikler atılır, geldiği ekrana döner |
+| DUZ-14 | Düzeltmeye devam et | Onay kapanır, değişiklikler durur |
 
 ## Kırpma ve soruları ayırma
 
@@ -136,6 +144,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KIR-04 | Çerçeve ekle | Yeni çerçeve gelir ve seçilir, sayı bir artar |
 | KIR-05 | Çerçeveyi sil | Seçili çerçeve silinir, sayı bir azalır; tek çerçeve kalınca pasiftir |
 | KIR-06 | {n} soruyu ayrı ayrı kes | Çerçeve sayısı kadar ayrı soru oluşur, Sonuçlar açılır |
+| KIR-07 | 1 soruyu kes | Tek çerçevede görünür, tek soru oluşur |
+| KIR-08 | Sil ve kes | Kayıtlı soru silinecekse sorulur; onaylanınca eski soru yerine yeni kesimler gelir |
+| KIR-09 | Vazgeç | Onay kapanır, kayıtlı soru durur |
 
 ## Aynı soru uyarısı
 
@@ -163,6 +174,15 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | SOR-12 | Çözümü ekle | Çözüm fotoğrafı çekilir ve sorunun arkasında saklanır |
 | SOR-13 | Kaydet | Bilgiler kaydolur, geldiği ekrana döner; uygulama kapanıp açılınca durur |
 | SOR-14 | Soruyu sil | Onay sorulur, onaylanınca soru defterden çıkar |
+| SOR-15 | Fotoğraf çek | Çözüm penceresinden çekim açılır, çekilen çözüm soruya bağlanır |
+| SOR-16 | Galeriden seç | Çözüm penceresinden görsel seçici açılır, seçilen çözüm soruya bağlanır |
+| SOR-17 | Çözümü gör | Çözüm fotoğrafı açılır |
+| SOR-18 | Çözümü değiştir | Yeni çözüm eskisinin yerine geçer |
+| SOR-19 | Çözümü sil | Onay sorulur, onaylanınca çözüm kalkar, soru durur |
+| SOR-20 | Sil | Onay penceresinde: sorulan şey silinir |
+| SOR-21 | Vazgeç | Onay kapanır, hiçbir şey silinmez |
+| SOR-22 | Kaydetmeden çık | Değişiklikler atılır, geldiği ekrana döner |
+| SOR-23 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Ders ve konu seçme
 
@@ -186,6 +206,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KIT-04 | Test | Klavye açılır, yazılan değer kalır |
 | KIT-05 | Soru no | Klavye açılır, yazılan değer kalır |
 | KIT-06 | Tamam | Değerler soru bilgisinde görünür; boş bırakılabilir; kitap ve test sonraki soruda hazır gelir |
+| KIT-07 | Kitap adı | Klavye açılır, yazılan ad kalır |
+| KIT-08 | Ekle | Kitap eklenir ve seçilir; ad boşken pasiftir, aynı ad ikinci kez eklenmez |
+| KIT-09 | Vazgeç | Pencere kapanır, kitap eklenmez |
 
 ## Defter
 
