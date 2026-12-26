@@ -47,10 +47,12 @@ private fun paperOf(
         for (x in 0 until area.width) counts[page.pixels[start + x].toInt() and 0xff]++
     }
     var seen = 0
-    return counts.indices.first {
-        seen += counts[it]
-        seen >= PAPER_QUANTILE * area.width * area.height
-    }.toDouble()
+    val paper =
+        counts.indices.first {
+            seen += counts[it]
+            seen >= PAPER_QUANTILE * area.width * area.height
+        }
+    return paper.toDouble()
 }
 
 private fun ink(
