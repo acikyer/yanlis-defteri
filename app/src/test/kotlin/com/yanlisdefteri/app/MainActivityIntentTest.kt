@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -22,11 +23,9 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
-import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowToast
 
 private const val WAIT_MS = 10_000L
-private const val RESULTS_LOG = "Ekran kayıtlı değil: ResultsRoute"
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityIntentTest {
@@ -69,10 +68,11 @@ class MainActivityIntentTest {
         block(controller)
     }
 
-    // Sonuç ekranı henüz grafikte olmadığından açılma denemesi günlükten izlenir.
-    private fun resultAttempts(): Int {
-        compose.waitForIdle()
-        return ShadowLog.getLogsForTag("Navigation").count { it.msg == RESULTS_LOG }
+    private fun assertResults() = waitFor("Sonuç yok")
+
+    private fun assertHome() {
+        waitFor("İlk yanlışını ekle")
+        compose.onNodeWithText("Sonuç yok").assertDoesNotExist()
     }
 
     @Test
@@ -133,20 +133,35 @@ class MainActivityIntentTest {
     @Test
     fun notificationIntentAsksForResultsOnceAcrossRecreation() {
         open(results()) { controller ->
-            assertEquals(1, resultAttempts())
+            assertResults()
+            compose.onNodeWithContentDescription("Geri").performClick()
+            assertHome()
 
             controller.recreate()
 
-            assertEquals(1, resultAttempts())
+            assertHome()
             controller.newIntent(results())
-            assertEquals(2, resultAttempts())
+            assertResults()
+        }
+    }
+
+    @Test
+    fun recreationOnTheResultsScreenDoesNotOpenASecondCopy() {
+        open(results()) { controller ->
+            assertResults()
+
+            controller.recreate()
+
+            assertResults()
+            compose.onNodeWithContentDescription("Geri").performClick()
+            assertHome()
         }
     }
 
     @Test
     fun notificationIntentFromHistoryIsIgnored() {
         open(results().addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)) {
-            assertEquals(0, resultAttempts())
+            assertHome()
         }
     }
 
