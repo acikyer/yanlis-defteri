@@ -1,27 +1,23 @@
 package com.yanlisdefteri.app.review
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.swipeRight
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
-import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -93,6 +89,71 @@ class CardReviewScreenTest : CardReviewTestBase() {
 
         gateway.failReads = false
         compose.onNodeWithText("Yeniden dene").performClick()
+
+        waitFor("1 / 1")
+    }
+
+    @Test
+    fun secondCloseIsIgnored() {
+        show(FakeReviewGateway(listOf(reviewCard(1))))
+        waitFor("1 / 1")
+
+        compose.onNodeWithContentDescription("Kapat").performClick()
+        compose.onNodeWithContentDescription("Kapat").performClick()
+
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun systemBackTurnsToFrontThenCloses() {
+        val viewModel = model(FakeReviewGateway(listOf(olasilik())))
+        lateinit var back: OnBackPressedDispatcher
+        compose.setContent {
+            back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            YanlisDefteriTheme { CardReviewDestination(viewModel) { closed++ } }
+        }
+        waitFor("1 / 1")
+        compose.onNodeWithText("Çözüm fotoğrafı").performClick()
+        waitFor("Soruya dön")
+
+        compose.runOnUiThread { back.onBackPressed() }
+        waitFor("2 gün önce çözemedin")
+        assertEquals(0, closed)
+        compose.runOnUiThread { back.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun resumeOnANewDayOpensNewSession() {
+        val gateway = FakeReviewGateway(emptyList())
+        var day = TEST_DAY
+        val viewModel = CardReviewViewModel(SavedStateHandle(), gateway, FakeSettingsGateway()) { day }
+        lateinit var lifecycle: LifecycleRegistry
+        val owner =
+            object : LifecycleOwner {
+                override val lifecycle: Lifecycle get() = lifecycle
+            }
+        compose.runOnUiThread {
+            lifecycle = LifecycleRegistry(owner)
+            lifecycle.currentState = Lifecycle.State.RESUMED
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                YanlisDefteriTheme { CardReviewDestination(viewModel) { closed++ } }
+            }
+        }
+        waitFor("Bugün tekrar yok")
+        val card = reviewCard(1)
+        gateway.stored[1L] = card
+        gateway.due += 1L
+        day = TEST_DAY.plusDays(1)
+
+        compose.runOnUiThread {
+            lifecycle.currentState = Lifecycle.State.STARTED
+            lifecycle.currentState = Lifecycle.State.RESUMED
+        }
 
         waitFor("1 / 1")
     }

@@ -27,9 +27,21 @@ sealed interface ReviewSettingsState {
         val draft: ReviewSettings,
         val saving: Boolean = false,
         val saveFailed: Boolean = false,
+        val reminderFailed: Boolean = false,
         val saved: Boolean = false,
     ) : ReviewSettingsState
 }
+
+private suspend fun write(
+    idle: ReviewSettingsState.Editing,
+    gateway: ReviewSettingsGateway,
+    rescheduleReminder: suspend () -> Unit,
+): ReviewSettingsState.Editing =
+    when {
+        attempt("Tekrar ayarını kaydetme") { gateway.save(idle.draft) } == null -> idle.copy(saveFailed = true)
+        attempt("Tekrar bildirimini kurma") { rescheduleReminder() } == null -> idle.copy(reminderFailed = true)
+        else -> idle.copy(saving = true, saved = true)
+    }
 
 class ReviewSettingsViewModel(
     private val handle: SavedStateHandle,
@@ -38,6 +50,10 @@ class ReviewSettingsViewModel(
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<ReviewSettingsState>(ReviewSettingsState.Loading)
     val state: StateFlow<ReviewSettingsState> = mutableState.asStateFlow()
+
+    // İzin penceresi süreç ölümünü atlatır; sonucu taslak okunmadan gelebilir.
+    private var pendingEnabled: Boolean? = null
+    private var pendingSave = false
 
     init {
         load()
@@ -51,25 +67,22 @@ class ReviewSettingsViewModel(
 
     fun setGoal(goal: Int) = edit { it.copy(dailyGoal = goal.coerceIn(GOAL_RANGE)) }
 
-    fun setReminderEnabled(enabled: Boolean) = edit { it.copy(reminderEnabled = enabled) }
+    fun setReminderEnabled(enabled: Boolean) {
+        if (mutableState.value == ReviewSettingsState.Loading) pendingEnabled = enabled
+        edit { it.copy(reminderEnabled = enabled) }
+    }
 
     fun setReminderTime(time: LocalTime) = edit { it.copy(reminderTime = time) }
 
     fun save() {
+        if (mutableState.value == ReviewSettingsState.Loading) pendingSave = true
         val current = mutableState.value as? ReviewSettingsState.Editing ?: return
         if (current.saving) return
-        mutableState.value = current.copy(saving = true, saveFailed = false)
+        val idle = current.copy(saveFailed = false, reminderFailed = false)
+        mutableState.value = idle.copy(saving = true)
         viewModelScope.launch {
-            val done =
-                attempt("Tekrar ayarını kaydetme") {
-                    // Kayıt ile zamanlayıcı geri tuşuyla yarım kalmasın.
-                    withContext(NonCancellable) {
-                        gateway.save(current.draft)
-                        rescheduleReminder()
-                    }
-                }
-            mutableState.value =
-                if (done == null) current.copy(saveFailed = true) else current.copy(saving = true, saved = true)
+            // Kayıt ile zamanlayıcı geri tuşuyla yarım kalmasın.
+            mutableState.value = withContext(NonCancellable) { write(idle, gateway, rescheduleReminder) }
         }
     }
 
@@ -77,7 +90,15 @@ class ReviewSettingsViewModel(
         viewModelScope.launch {
             val draft = attempt("Tekrar ayarını okuma") { restored() ?: gateway.settings.first().also(::remember) }
             mutableState.value = draft?.let { ReviewSettingsState.Editing(it) } ?: ReviewSettingsState.LoadError
+            if (draft != null) applyPending()
         }
+    }
+
+    private fun applyPending() {
+        pendingEnabled?.let(::setReminderEnabled)
+        pendingEnabled = null
+        if (pendingSave) save()
+        pendingSave = false
     }
 
     private fun edit(change: (ReviewSettings) -> ReviewSettings) {
@@ -85,7 +106,7 @@ class ReviewSettingsViewModel(
         if (current.saving) return
         val draft = change(current.draft)
         remember(draft)
-        mutableState.value = current.copy(draft = draft, saveFailed = false)
+        mutableState.value = current.copy(draft = draft, saveFailed = false, reminderFailed = false)
     }
 
     private fun remember(draft: ReviewSettings) {

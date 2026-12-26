@@ -33,11 +33,17 @@ class ReviewReminderScheduler(
         }
     }
 
-    internal suspend fun cancel() {
+    /** Ayarı kurmadan hemen önce okur; koşu sırasında değişen ayar ezilmez. */
+    internal suspend fun reschedule() {
+        val current = settings.settings.first()
+        if (current.reminderEnabled) schedule(current) else cancel()
+    }
+
+    private suspend fun cancel() {
         workManager.cancelUniqueWork(REMINDER_WORK).await()
     }
 
-    internal suspend fun schedule(current: ReviewSettings) {
+    private suspend fun schedule(current: ReviewSettings) {
         val request =
             PeriodicWorkRequestBuilder<ReviewReminderWorker>(PERIOD_HOURS, TimeUnit.HOURS)
                 .setNextScheduleTimeOverride(nextReminderAt(now(), current.reminderTime).toInstant().toEpochMilli())

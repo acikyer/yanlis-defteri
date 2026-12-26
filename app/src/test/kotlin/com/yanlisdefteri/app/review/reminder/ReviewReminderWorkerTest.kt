@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
@@ -18,6 +19,8 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.yanlisdefteri.app.review.FakeReviewGateway
 import com.yanlisdefteri.app.review.FakeSettingsGateway
+import com.yanlisdefteri.app.review.ReviewGateway
+import com.yanlisdefteri.app.review.ReviewProgress
 import com.yanlisdefteri.app.review.reviewCard
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -29,6 +32,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -96,6 +100,7 @@ class ReviewReminderWorkerTest {
 
     @Test
     fun postsNotificationAndSchedulesNextRun() {
+        now = at("2040-05-10T18:00")
         assertEquals(ListenableWorker.Result.success(), runWorker())
 
         val notification = requireNotNull(posted())
@@ -105,11 +110,12 @@ class ReviewReminderWorkerTest {
         val intent = shadowOf(notification.contentIntent).savedIntent
         assertTrue(intent.getBooleanExtra(EXTRA_OPEN_REVIEW, false))
         assertEquals("com.yanlisdefteri.app.MainActivity", intent.component?.className)
-        assertEquals(millis("2040-05-10T18:00"), pending().nextScheduleTimeMillis)
+        assertEquals(millis("2040-05-11T18:00"), pending().nextScheduleTimeMillis)
     }
 
     @Test
     fun textWithoutProgressOmitsFinishedPart() {
+        now = at("2040-05-10T18:00")
         gateway.doneToday = 0
 
         runWorker()
@@ -119,6 +125,7 @@ class ReviewReminderWorkerTest {
 
     @Test
     fun reachedGoalPostsNothing() {
+        now = at("2040-05-10T18:00")
         gateway.doneToday = 10
 
         assertEquals(ListenableWorker.Result.success(), runWorker())
@@ -128,12 +135,13 @@ class ReviewReminderWorkerTest {
 
     @Test
     fun missingPermissionDoesNotCrash() {
+        now = at("2040-05-10T18:00")
         shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
         assertEquals(ListenableWorker.Result.success(), runWorker())
 
         assertNull(posted())
-        assertEquals(millis("2040-05-10T18:00"), pending().nextScheduleTimeMillis)
+        assertEquals(millis("2040-05-11T18:00"), pending().nextScheduleTimeMillis)
     }
 
     @Test
@@ -149,6 +157,7 @@ class ReviewReminderWorkerTest {
 
     @Test
     fun readFailureRetriesThenGivesUpUntilTomorrow() {
+        now = at("2040-05-10T18:00")
         val broken =
             object : ReviewDependencies {
                 override val reviewGateway =
@@ -162,7 +171,7 @@ class ReviewReminderWorkerTest {
         assertEquals(ListenableWorker.Result.retry(), runWorker(attempt = 0, from = broken))
         assertEquals(ListenableWorker.Result.failure(), runWorker(attempt = 2, from = broken))
 
-        assertEquals(millis("2040-05-10T18:00"), pending().nextScheduleTimeMillis)
+        assertEquals(millis("2040-05-11T18:00"), pending().nextScheduleTimeMillis)
     }
 
     @Test
@@ -195,5 +204,85 @@ class ReviewReminderWorkerTest {
         settings.settings.value = settings.settings.value.copy(reminderEnabled = false)
         runBlocking { scheduler().sync() }
         assertTrue(work().all { it.state.isFinished })
+    }
+
+    @Test
+    fun runBeforeTodaysTimeOnlyReschedules() {
+        assertEquals(ListenableWorker.Result.success(), runWorker())
+
+        assertNull(posted())
+        assertEquals(millis("2040-05-10T18:00"), pending().nextScheduleTimeMillis)
+    }
+
+    private fun changingDuringRead(change: () -> Unit) =
+        object : ReviewDependencies {
+            override val reviewGateway =
+                object : ReviewGateway by gateway {
+                    override fun progress(today: LocalDate): Flow<ReviewProgress> =
+                        flow {
+                            change()
+                            emit(ReviewProgress(3, 0))
+                        }
+                }
+            override val reviewSettingsGateway = settings
+        }
+
+    @Test
+    fun settingChangedDuringRunIsNotOverwritten() {
+        now = at("2040-05-10T18:00")
+        val later = settings.settings.value.copy(reminderTime = LocalTime.of(20, 0))
+        val changed = changingDuringRead { settings.settings.value = later }
+
+        runWorker(from = changed)
+
+        assertEquals(millis("2040-05-10T20:00"), pending().nextScheduleTimeMillis)
+    }
+
+    @Test
+    fun reminderTurnedOffDuringRunStaysOff() {
+        now = at("2040-05-10T18:00")
+        val changed = changingDuringRead { settings.settings.value = settings.settings.value.copy(reminderEnabled = false) }
+
+        runWorker(from = changed)
+
+        assertTrue(work().all { it.state.isFinished })
+    }
+
+    @Test
+    fun runningWorkKeepsTheNextTimeItSetForItself() {
+        val factory =
+            object : WorkerFactory() {
+                override fun createWorker(
+                    appContext: Context,
+                    workerClassName: String,
+                    workerParameters: WorkerParameters,
+                ) = ReviewReminderWorker(appContext, workerParameters, dependencies) { now }
+            }
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration
+                .Builder()
+                .setExecutor(SynchronousExecutor())
+                .setWorkerFactory(factory)
+                .build(),
+        )
+        runBlocking { scheduler().sync() }
+        val first = pending()
+        now = at("2040-05-10T18:00")
+
+        checkNotNull(WorkManagerTestInitHelper.getTestDriver(context)).setPeriodDelayMet(first.id)
+        waitUntil { posted() != null && pending().state == WorkInfo.State.ENQUEUED && pending().generation > first.generation }
+
+        assertEquals(first.id, pending().id)
+        assertEquals(millis("2040-05-11T18:00"), pending().nextScheduleTimeMillis)
+    }
+
+    private fun waitUntil(done: () -> Boolean) {
+        repeat(500) {
+            if (done()) return
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        throw AssertionError("İş beklenen duruma gelmedi: ${work()}, bildirim ${posted()}")
     }
 }

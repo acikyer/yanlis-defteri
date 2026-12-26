@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 
 class NotificationAccess(
     val allowed: Boolean,
+    val permissionMissing: Boolean,
     val request: () -> Unit,
     val openSettings: () -> Unit,
 )
@@ -40,6 +41,7 @@ fun rememberNotificationAccess(onResult: (Boolean) -> Unit): NotificationAccess 
         }
     return NotificationAccess(
         allowed = allowed,
+        permissionMissing = needsPermission(context),
         request = {
             if (needsPermission(context)) {
                 launcher.launch(Manifest.permission.POST_NOTIFICATIONS)

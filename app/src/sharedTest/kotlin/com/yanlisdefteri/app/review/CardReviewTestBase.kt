@@ -1,29 +1,11 @@
 package com.yanlisdefteri.app.review
 
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.swipeRight
 import androidx.lifecycle.SavedStateHandle
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
-import kotlinx.coroutines.CompletableDeferred
-import org.junit.Assert.assertEquals
 import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
 
 abstract class CardReviewTestBase {
     @get:Rule

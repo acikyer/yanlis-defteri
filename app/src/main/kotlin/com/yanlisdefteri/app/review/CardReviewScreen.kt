@@ -98,7 +98,12 @@ private fun Finished(
     state: ReviewUiState.Done,
     actions: ReviewActions,
 ) {
-    val title = if (state.goalReached) R.string.review_done_goal else R.string.review_done_all
+    val title =
+        when {
+            state.goalReached -> R.string.review_done_goal
+            state.hasMore -> R.string.review_done_round
+            else -> R.string.review_done_all
+        }
     val summary = stringResource(R.string.review_done_summary, state.solved, state.failed)
     Message(AppIcons.Check, stringResource(title), summary) {
         if (state.hasMore) {

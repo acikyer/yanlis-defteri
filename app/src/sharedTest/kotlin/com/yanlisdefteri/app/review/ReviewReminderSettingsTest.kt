@@ -5,22 +5,17 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yanlisdefteri.app.testing.captureScreen
-import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
-import kotlinx.coroutines.CompletableDeferred
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalTime
 
 @RunWith(AndroidJUnit4::class)
 class ReviewReminderSettingsTest : ReviewSettingsTestBase() {
@@ -59,7 +54,7 @@ class ReviewReminderSettingsTest : ReviewSettingsTestBase() {
         compose.onNodeWithText("Vazgeç").performScrollTo().performClick()
         compose.onNodeWithText("Vazgeç").assertDoesNotExist()
         compose.onNodeWithText("Saat").performClick()
-        compose.onNodeWithContentDescription("21 hours").performClick()
+        compose.onNodeWithContentDescription(hourLabel(21)).performClick()
         compose.onNodeWithText("Tamam").performScrollTo().performClick()
 
         compose.onNodeWithText("21.05").assertIsDisplayed()
@@ -92,5 +87,12 @@ class ReviewReminderSettingsTest : ReviewSettingsTestBase() {
 
         compose.onNodeWithText("Ayarları aç").assertDoesNotExist()
         compose.onNodeWithText("Saat").assertIsEnabled()
+    }
+
+    // Saat kadranının erişilebilirlik yazısı cihaz diline göre değişir.
+    private fun hourLabel(hour: Int): String {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val id = context.resources.getIdentifier("m3c_time_picker_hour_24h_suffix", "string", context.packageName)
+        return context.getString(id, hour)
     }
 }

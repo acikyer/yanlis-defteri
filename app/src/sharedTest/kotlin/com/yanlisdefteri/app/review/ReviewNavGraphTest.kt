@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.navigation.CardReviewRoute
+import com.yanlisdefteri.app.ui.navigation.ReviewSettingsRoute
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Rule
 import org.junit.Test

@@ -28,6 +28,7 @@
     <string name="review_empty_message">Sırası gelen soru olunca burada görünür.</string>
     <string name="review_done_goal">Bugünkü hedef tamam</string>
     <string name="review_done_all">Bekleyen tekrar bitti</string>
+    <string name="review_done_round">Bu tur bitti</string>
     <string name="review_done_summary">Çözdüğün: %1$d, çözemediğin: %2$d</string>
     <string name="review_continue">Devam et</string>
     <string name="review_settings_title">Tekrar hedefi</string>
@@ -46,6 +47,7 @@
     <string name="review_learned_rule">Üst üste 3 kez çözülen soru öğrenildi sayılır.</string>
     <string name="review_save">Kaydet</string>
     <string name="review_settings_save_failed">Ayar kaydedilemedi. Yeniden kaydet.</string>
+    <string name="review_settings_reminder_failed">Ayar kaydedildi, bildirim kurulamadı. Yeniden kaydet.</string>
     <string name="review_settings_error_title">Ayar açılamadı</string>
     <string name="review_settings_error_message">Kayıtlı hedef okunamadı.</string>
     <string name="reminder_channel">Günlük tekrar</string>

@@ -23,6 +23,7 @@ class CardReviewViewModel(
     private val mutableState = MutableStateFlow<ReviewUiState>(ReviewUiState.Loading)
     val state: StateFlow<ReviewUiState> = mutableState.asStateFlow()
     private var loadJob: Job? = null
+    private var shownOn: LocalDate? = null
 
     init {
         load()
@@ -30,6 +31,18 @@ class CardReviewViewModel(
 
     fun retry() {
         if (mutableState.value == ReviewUiState.LoadError) load()
+    }
+
+    /** Ekran açıkken gün değiştiyse eski özet ve "dün" yazıları kalmasın. */
+    fun onResume() {
+        val date = today()
+        if (shownOn == null || shownOn == date) return
+        when (val current = mutableState.value) {
+            is ReviewUiState.Card -> show(current.copy(today = date))
+            is ReviewUiState.Done -> continueSession()
+            ReviewUiState.Empty -> load()
+            ReviewUiState.Loading, ReviewUiState.LoadError -> Unit
+        }
     }
 
     fun continueSession() {
@@ -59,10 +72,11 @@ class CardReviewViewModel(
                     withContext(NonCancellable) { gateway.recordResult(questionId, solved, today()) }
                 }
             if (written == null) {
-                mutableState.value = current.copy(saveFailed = true, showBack = session.showBack)
+                val latest = mutableState.value as? ReviewUiState.Card ?: current
+                mutableState.value = latest.copy(saving = false, saveFailed = true)
             } else {
-                session.advance(solved)
-                mutableState.value = attempt("Sıradaki kartı gösterme") { present() } ?: ReviewUiState.LoadError
+                session.advance(solved, today())
+                show(attempt("Sıradaki kartı gösterme") { present() } ?: ReviewUiState.LoadError)
             }
         }
     }
@@ -72,15 +86,19 @@ class CardReviewViewModel(
         mutableState.value = ReviewUiState.Loading
         loadJob =
             viewModelScope.launch {
-                mutableState.value = attempt("Tekrar oturumunu açma") { open() } ?: ReviewUiState.LoadError
+                show(attempt("Tekrar oturumunu açma") { open() } ?: ReviewUiState.LoadError)
             }
+    }
+
+    private fun show(next: ReviewUiState) {
+        shownOn = today()
+        mutableState.value = next
     }
 
     private suspend fun open(): ReviewUiState {
         val ids = session.storedIds ?: return startNew()
         session.restore(gateway.cards(ids))
-        // Saklanan soruların hepsi silinmişse gösterilecek özet de yoktur.
-        return if (session.cards.isEmpty() && session.solved + session.failed == 0) startNew() else present()
+        return if (session.isOver(today())) startNew() else present()
     }
 
     private suspend fun startNew(): ReviewUiState {
@@ -97,7 +115,7 @@ class CardReviewViewModel(
     }
 
     private suspend fun present(): ReviewUiState {
-        val card = session.cards.getOrNull(session.index) ?: return summary()
+        val card = session.cards.getOrNull(session.index) ?: return summarize(session, gateway, settings, today())
         return ReviewUiState.Card(
             card = card,
             position = session.index + 1,
@@ -106,15 +124,20 @@ class CardReviewViewModel(
             showBack = session.showBack && card.solutionImage != null,
         )
     }
+}
 
-    private suspend fun summary(): ReviewUiState {
-        val progress = gateway.progress(today()).first()
-        val goal = settings.settings.first().dailyGoal
-        return ReviewUiState.Done(
-            goalReached = progress.doneToday >= goal,
-            solved = session.solved,
-            failed = session.failed,
-            hasMore = progress.dueCount > 0,
-        )
-    }
+private suspend fun summarize(
+    session: ReviewSession,
+    gateway: ReviewGateway,
+    settings: ReviewSettingsGateway,
+    date: LocalDate,
+): ReviewUiState {
+    val progress = gateway.progress(date).first()
+    val goal = settings.settings.first().dailyGoal
+    return ReviewUiState.Done(
+        goalReached = progress.doneToday >= goal,
+        solved = session.solved,
+        failed = session.failed,
+        hasMore = progress.dueCount > 0,
+    )
 }

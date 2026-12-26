@@ -1,26 +1,16 @@
 package com.yanlisdefteri.app.review
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.captureScreen
-import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
-import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalTime
 
 @RunWith(AndroidJUnit4::class)
 class ReviewSettingsScreenTest : ReviewSettingsTestBase() {
@@ -71,31 +61,5 @@ class ReviewSettingsScreenTest : ReviewSettingsTestBase() {
 
         assertEquals(1, closed)
         assertEquals(emptyList<ReviewSettings>(), gateway.saves)
-    }
-
-    @Test
-    fun failedSaveStaysOnScreen() {
-        gateway.failWrites = true
-        show()
-
-        compose.onNodeWithText("Kaydet").performClick()
-
-        waitFor("Ayar kaydedilemedi. Yeniden kaydet.")
-        compose.onNodeWithText("Kaydet").assertIsEnabled()
-        assertEquals(0, closed)
-        assertEquals(0, rescheduled)
-    }
-
-    @Test
-    fun doubleTapSavesOnce() {
-        val gate = CompletableDeferred<Unit>().also { gateway.writeGate = it }
-        show()
-
-        compose.onNodeWithText("Kaydet").performClick()
-        compose.onNodeWithText("Kaydet").assertIsNotEnabled().performClick()
-        compose.runOnIdle { gate.complete(Unit) }
-
-        compose.waitUntil(5_000) { closed == 1 }
-        assertEquals(1, gateway.saves.size)
     }
 }

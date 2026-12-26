@@ -36,26 +36,23 @@ class ReviewReminderWorker(
 
     private suspend fun giveUp(scheduler: ReviewReminderScheduler): Result {
         Log.e(TAG, "Bugünkü bildirim atlandı; yarına yeniden kuruluyor")
-        attempt("Tekrar bildirimini yeniden kurma") {
-            scheduler.schedule(dependencies.reviewSettingsGateway.settings.first())
-        }
+        attempt("Tekrar bildirimini yeniden kurma") { scheduler.reschedule() }
         return Result.failure()
     }
 
     private suspend fun remind(scheduler: ReviewReminderScheduler) {
         val settings = dependencies.reviewSettingsGateway.settings.first()
-        if (!settings.reminderEnabled) {
-            scheduler.cancel()
-            return
+        val moment = now()
+        if (settings.reminderEnabled && reminderTimeReached(moment, settings.reminderTime)) {
+            val progress = dependencies.reviewGateway.progress(moment.toLocalDate()).first()
+            showReviewNotification(
+                applicationContext,
+                reminderCount(progress, settings.dailyGoal),
+                settings.dailyGoal,
+                progress.doneToday,
+            )
         }
-        val progress = dependencies.reviewGateway.progress(now().toLocalDate()).first()
-        showReviewNotification(
-            applicationContext,
-            reminderCount(progress, settings.dailyGoal),
-            settings.dailyGoal,
-            progress.doneToday,
-        )
         // Her koşuda yeniden hesaplanır; saat dilimi ya da yaz saati değişince kaymaz.
-        scheduler.schedule(settings)
+        scheduler.reschedule()
     }
 }

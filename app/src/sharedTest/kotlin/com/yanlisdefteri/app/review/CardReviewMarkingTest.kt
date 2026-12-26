@@ -1,27 +1,20 @@
 package com.yanlisdefteri.app.review
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.swipeRight
-import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.testing.captureScreen
-import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -45,36 +38,6 @@ class CardReviewMarkingTest : CardReviewTestBase() {
         compose.onNodeWithText("Ana ekrana dön").performClick()
         assertEquals(listOf(1L to true, 2L to false), gateway.records)
         assertEquals(1, closed)
-    }
-
-    @Test
-    fun swipeRightAndLeftMarkTheCard() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2), reviewCard(3)))
-        show(gateway)
-        waitFor("1 / 3")
-
-        compose.onNodeWithTag(CARD_TAG).performTouchInput { swipeRight() }
-        waitFor("2 / 3")
-        compose.onNodeWithTag(CARD_TAG).performTouchInput { swipeLeft() }
-        waitFor("3 / 3")
-
-        assertEquals(listOf(1L to true, 2L to false), gateway.records)
-    }
-
-    @Test
-    fun shortSwipeReturnsWithoutMarkingAndBackFaceSwipes() {
-        val gateway = FakeReviewGateway(listOf(reviewCard(1, withSolution = true), reviewCard(2)))
-        show(gateway)
-        waitFor("1 / 2")
-
-        compose.onNodeWithTag(CARD_TAG).performTouchInput { swipeRight(startX = centerX, endX = centerX + width * 0.2f) }
-        compose.waitForIdle()
-        assertEquals(emptyList<Pair<Long, Boolean>>(), gateway.records)
-
-        compose.onNodeWithText("Çözüm fotoğrafı").performClick()
-        compose.onNodeWithTag(CARD_TAG).performTouchInput { swipeRight() }
-        waitFor("2 / 2")
-        assertEquals(listOf(1L to true), gateway.records)
     }
 
     @Test
@@ -125,5 +88,35 @@ class CardReviewMarkingTest : CardReviewTestBase() {
 
         waitFor("1 / 1")
         compose.onNodeWithText("Konu 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun laterSessionEndSaysRoundIsOver() {
+        val gateway = FakeReviewGateway(listOf(reviewCard(1), reviewCard(2)))
+        show(gateway)
+        waitFor("1 / 2")
+        compose.onNodeWithText("Çözdüm").performClick()
+        waitFor("2 / 2")
+        gateway.due += 9L
+
+        compose.onNodeWithText("Çözdüm").performClick()
+
+        waitFor("Bu tur bitti")
+        compose.onNodeWithText("Bekleyen tekrar bitti").assertDoesNotExist()
+        compose.onNodeWithText("Devam et").assertIsDisplayed()
+    }
+
+    @Test
+    fun saveFailureIsAnnounced() {
+        val gateway = FakeReviewGateway(listOf(reviewCard(1))).apply { failWrites = true }
+        show(gateway)
+        waitFor("1 / 1")
+
+        compose.onNodeWithText("Çözdüm").performClick()
+
+        waitFor("Kaydedilemedi. Yeniden işaretle.")
+        compose
+            .onNodeWithText("Kaydedilemedi. Yeniden işaretle.")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 }

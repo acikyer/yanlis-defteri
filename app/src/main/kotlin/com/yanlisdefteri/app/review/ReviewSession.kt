@@ -8,6 +8,7 @@ private const val KEY_INDEX = "review_index"
 private const val KEY_SOLVED = "review_solved"
 private const val KEY_FAILED = "review_failed"
 private const val KEY_DATE = "review_date"
+private const val KEY_MARKED = "review_marked"
 private const val KEY_BACK = "review_back"
 
 /** Oturumun sırası ve konumu süreç ölümünü atlatacak şekilde burada tutulur. */
@@ -38,6 +39,7 @@ internal class ReviewSession(
         saved[KEY_INDEX] = 0
         saved[KEY_SOLVED] = 0
         saved[KEY_FAILED] = 0
+        saved.remove<String>(KEY_MARKED)
         showBack = false
         storeIds()
     }
@@ -45,6 +47,8 @@ internal class ReviewSession(
     fun restore(found: List<ReviewCard>) {
         val ids = storedIds.orEmpty()
         val byId = found.associateBy { it.questionId }
+        // Açık kart silindiyse arka yüzü sıradaki karta geçmesin.
+        if (ids.getOrNull(index) !in byId) showBack = false
         val present = ids.mapNotNull(byId::get)
         val position = ids.take(index).count { it in byId }
         val start = saved.get<String>(KEY_DATE)?.let(LocalDate::parse) ?: LocalDate.MAX
@@ -53,10 +57,17 @@ internal class ReviewSession(
         cards = present.take(position) + recorded + pending
         saved[KEY_INDEX] = position
         storeIds()
-        recorded.forEach { advance(it.lastResult?.solved == true) }
+        recorded.forEach { card -> card.lastResult?.let { advance(it.solved, it.date) } }
     }
 
-    fun advance(solved: Boolean) {
+    /** Bitmiş oturumun özeti yalnız son işaretin verildiği gün gösterilir. */
+    fun isOver(today: LocalDate): Boolean = index >= cards.size && saved.get<String>(KEY_MARKED) != today.toString()
+
+    fun advance(
+        solved: Boolean,
+        date: LocalDate,
+    ) {
+        saved[KEY_MARKED] = date.toString()
         val key = if (solved) KEY_SOLVED else KEY_FAILED
         saved[key] = (saved[key] ?: 0) + 1
         saved[KEY_INDEX] = index + 1

@@ -13,6 +13,12 @@ fun nextReminderAt(
     return if (today.isAfter(now)) today else ZonedDateTime.of(now.toLocalDate().plusDays(1), time, now.zone)
 }
 
+/** Geç ya da kaymış koşu bugünün saati gelmeden bildirim atmasın. */
+fun reminderTimeReached(
+    now: ZonedDateTime,
+    time: LocalTime,
+): Boolean = !now.isBefore(ZonedDateTime.of(now.toLocalDate(), time, now.zone))
+
 fun reminderCount(
     progress: ReviewProgress,
     dailyGoal: Int,
