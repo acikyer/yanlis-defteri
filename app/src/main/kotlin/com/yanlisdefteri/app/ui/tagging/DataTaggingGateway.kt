@@ -1,11 +1,13 @@
 package com.yanlisdefteri.app.ui.tagging
 
 import android.content.ContentResolver
+import android.content.SharedPreferences
 import android.util.Log
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.book.BookRepository
 import com.yanlisdefteri.data.book.BookSave
+import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.question.QuestionRepository
@@ -17,12 +19,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val LOG_TAG = "Tagging"
 
+@Suppress("LongParameterList")
 class DataTaggingGateway(
     private val questions: QuestionRepository,
     private val bookRepository: BookRepository,
@@ -30,20 +34,25 @@ class DataTaggingGateway(
     private val files: FileStore,
     private val resolver: ContentResolver,
     curriculum: Flow<Curriculum>,
+    savedDraftPreferences: SharedPreferences,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : TaggingGateway {
+    private val savedDrafts = SavedDrafts(savedDraftPreferences, io)
     private val lastBookId =
         settings.settings.map { it.preferences.lastBookId }.distinctUntilChanged()
 
     override val books: Flow<List<BookOption>> =
         combine(bookRepository.observe(), lastBookId) { books, last ->
             books.map { BookOption(it.id, it.name, it.subject, it.id == last, it.colorIndex) }
-        }
+        }.flowOn(io)
 
-    override val topics: Flow<Map<Subject, List<TopicOption>>> = curriculum.map(::topicOptions)
+    override val topics: Flow<Map<Subject, List<TopicOption>>> = curriculum.map(::topicOptions).flowOn(io)
 
     override fun observe(questionId: String): Flow<QuestionInfo?> =
-        questions.observe(questionId).map { it?.toInfo(files) }.distinctUntilChanged()
+        combine(questions.observe(questionId), savedDrafts.changes) { question, _ ->
+            question?.toInfo(files, question.id in savedDrafts)
+        }.distinctUntilChanged()
+            .flowOn(io)
 
     override suspend fun addBook(
         name: String,
@@ -55,12 +64,13 @@ class DataTaggingGateway(
             BookSave.NotFound -> error("Kitap eklenemedi")
         }
 
-    override suspend fun lastBookAndTest(): LastBookAndTest? {
-        val preferences = settings.settings.first().preferences
-        val bookId = existingBook(preferences.lastBookId)
-        val test = preferences.lastTestName.orEmpty()
-        return if (bookId == null && test.isBlank()) null else LastBookAndTest(bookId, test)
-    }
+    override suspend fun lastBookAndTest(): LastBookAndTest? =
+        withContext(io) {
+            val preferences = settings.settings.first().preferences
+            val bookId = existingBook(preferences.lastBookId)
+            val test = preferences.lastTestName.orEmpty()
+            if (bookId == null && test.isBlank()) null else LastBookAndTest(bookId, test)
+        }
 
     override suspend fun save(
         questionId: String,
@@ -78,12 +88,18 @@ class DataTaggingGateway(
         }
         val stored = questions.get(questionId)
         if (stored != null && stored.askTeacher != askTeacher) questions.setAskTeacher(questionId, askTeacher)
+        if (stored?.status == QuestionStatus.DRAFT) savedDrafts.add(questionId)
     }
 
     override suspend fun attachSolution(
         questionId: String,
         source: SolutionSource,
     ) = withContext(io) {
+        if (source is SolutionSource.CameraFile && !File(source.path).exists()) {
+            // Önceki ekleme bitip dosya silindikten sonra süreç ölmüş olabilir.
+            if (questions.get(questionId)?.solutionFile == null) throw MissingPhotoException()
+            return@withContext
+        }
         val bitmap = readSolutionImage(source, resolver)
         val path = files.write(StoreFolder.SOLUTIONS, "jpg") { writeJpeg(bitmap, it) }
         // Kayıt ile dosya birbirinden kopmasın diye bu adım iptalle yarıda kalmaz.
@@ -95,7 +111,10 @@ class DataTaggingGateway(
         questions.setSolution(questionId, null)
     }
 
-    override suspend fun delete(questionId: String) = questions.delete(listOf(questionId))
+    override suspend fun delete(questionId: String) {
+        questions.delete(listOf(questionId))
+        savedDrafts.remove(questionId)
+    }
 
     private suspend fun link(
         questionId: String,

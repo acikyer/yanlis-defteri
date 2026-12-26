@@ -230,4 +230,75 @@ class TaggingSaveRulesTest {
 
         assertEquals(TaggingError.BROKEN_PHOTO, model.state.value.solutionError)
     }
+
+    @Test
+    fun saveRetriesTheFailedSolutionBeforeClosing() {
+        gateway.attachError = FileNotFoundException("yok")
+        val model = viewModel()
+        model.send(TaggingEvent.AttachSolution(camera))
+        gateway.attachError = null
+
+        model.send(TaggingEvent.Save)
+
+        assertEquals(listOf(camera), gateway.attached)
+        assertEquals(1, gateway.saved.size)
+        assertTrue(model.state.value.finished)
+        assertEquals(null, handle.pendingSolution())
+    }
+
+    @Test
+    fun saveStaysOpenWithTheErrorWhenTheSolutionStillFails() {
+        gateway.attachError = BrokenImageException()
+        val model = viewModel()
+        model.send(TaggingEvent.AttachSolution(camera))
+
+        model.send(TaggingEvent.ToggleReason(MistakeReason.TIME), TaggingEvent.Save)
+
+        val state = model.state.value
+        assertFalse(state.finished)
+        assertFalse(state.busy.writing)
+        assertEquals(TaggingError.BROKEN_PHOTO, state.solutionError)
+        assertEquals(MistakeReason.TIME, state.tags.mistakeReason)
+        assertEquals(camera, handle.pendingSolution())
+    }
+
+    @Test
+    fun savePressedWhileAttachingLosesNothing() {
+        val gate = CompletableDeferred<Unit>()
+        gateway.gate = gate
+        val model = viewModel()
+
+        model.send(TaggingEvent.AttachSolution(camera), TaggingEvent.Save)
+        assertFalse(model.state.value.finished)
+        gate.complete(Unit)
+
+        assertEquals(listOf(camera), gateway.attached)
+        model.send(TaggingEvent.Save)
+        assertTrue(model.state.value.finished)
+    }
+
+    @Test
+    fun restoredSolutionWhoseFileWasAlreadyAddedIsClearedSilently() {
+        gateway.info.value = SAMPLE_INFO.copy(solutionPath = "/tmp/eklenen.jpg")
+        gateway.missingFiles += camera.path
+        handle[SOLUTION_KEY] = camera.encode()
+
+        val model = viewModel()
+
+        assertEquals(null, model.state.value.solutionError)
+        assertEquals(null, handle.pendingSolution())
+        assertFalse(model.state.value.dirty)
+    }
+
+    @Test
+    fun restoredSolutionWithoutItsFileAsksForANewPhoto() {
+        gateway.missingFiles += camera.path
+        handle[SOLUTION_KEY] = camera.encode()
+
+        val model = viewModel()
+
+        assertEquals(TaggingError.PHOTO_MISSING, model.state.value.solutionError)
+        model.send(TaggingEvent.DropSolution)
+        assertEquals(null, handle.pendingSolution())
+    }
 }

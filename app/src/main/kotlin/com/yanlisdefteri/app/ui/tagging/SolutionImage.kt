@@ -18,6 +18,9 @@ private const val JPEG_QUALITY = 90
 
 class BrokenImageException : IOException("Görsel çözülemedi.")
 
+/** Çekilen dosya artık yok; yeniden denemek işe yaramaz. */
+class MissingPhotoException : FileNotFoundException("Fotoğraf bulunamadı.")
+
 /** En uzun kenarı sınıra indirir ve EXIF yönünü uygular. */
 internal fun readSolutionImage(
     source: SolutionSource,

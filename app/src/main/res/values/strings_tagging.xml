@@ -70,6 +70,7 @@
     <string name="tagging_error_gallery">Görsel okunamıyor, izni bitmiş olabilir. Vazgeçip yeniden seç.</string>
     <string name="tagging_error_broken_photo">Görsel bozuk ya da desteklenmiyor. Vazgeçip başka bir fotoğraf kullan.</string>
     <string name="tagging_error_no_space">Telefonda yeterli boş yer yok. Yer açıp yeniden dene.</string>
+    <string name="tagging_error_photo_missing">Fotoğraf bulunamadı, yeniden çek.</string>
     <string name="tagging_error_solution_remove">Çözüm fotoğrafı silinemedi. Yeniden dene.</string>
     <string name="tagging_error_book">Kitap eklenemedi. Yeniden dene.</string>
     <string name="tagging_error_share_missing">Sorunun görseli bulunamadı, paylaşılamadı.</string>

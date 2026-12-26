@@ -12,6 +12,7 @@ import com.yanlisdefteri.data.review.ReviewRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -50,22 +51,26 @@ class DataResultsGateway(
 
     override suspend fun saveAll(ids: List<String>) = questions.save(ids)
 
+    // Sıraya alma ile işlemenin başlatılması arasında iptal, fotoğrafı bekler halde bırakmasın.
     override suspend fun keepAnyway(photoId: String) {
-        if (!resubmit.forceKeep(photoId)) throw PhotoActionRejectedException()
+        if (!withContext(NonCancellable) { resubmit.forceKeep(photoId) }) throw PhotoActionRejectedException()
     }
 
     override suspend fun retryPhoto(photoId: String) {
-        if (!resubmit.retry(photoId)) throw PhotoActionRejectedException()
+        if (!withContext(NonCancellable) { resubmit.retry(photoId) }) throw PhotoActionRejectedException()
     }
 
     override suspend fun discardPhoto(photoId: String) =
         withContext(io) {
             var photo = photoQueue.problem(photoId)
-            if (!photoQueue.discard(photoId)) throw PhotoActionRejectedException()
-            // Silinmezse yerini aldığı eski kötü çekim listeye geri gelir.
-            while (photo != null) {
-                photo = photo.replacesPhotoId?.let { photoQueue.problem(it) }
-                photo?.let { photoQueue.discard(it.id) }
+            // Zincir yarıda kesilirse eski kötü çekim listede kalır.
+            withContext(NonCancellable) {
+                if (!photoQueue.discard(photoId)) throw PhotoActionRejectedException()
+                // Silinmezse yerini aldığı eski kötü çekim listeye geri gelir.
+                while (photo != null) {
+                    photo = photo?.replacesPhotoId?.let { photoQueue.problem(it) }
+                    photo?.let { photoQueue.discard(it.id) }
+                }
             }
         }
 

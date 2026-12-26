@@ -14,6 +14,7 @@ enum class TaggingError(
     SOLUTION(R.string.tagging_error_solution),
     BROKEN_PHOTO(R.string.tagging_error_broken_photo),
     NO_SPACE(R.string.tagging_error_no_space),
+    PHOTO_MISSING(R.string.tagging_error_photo_missing),
     GALLERY(R.string.tagging_error_gallery),
     SOLUTION_REMOVE(R.string.tagging_error_solution_remove),
     BOOK(R.string.tagging_error_book),

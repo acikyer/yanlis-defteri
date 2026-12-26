@@ -142,4 +142,19 @@ class InfoActionsTest {
         compose.onNodeWithText("Çözüm fotoğrafı silinemedi. Yeniden dene.").assertIsDisplayed()
         compose.onNodeWithText("Çözümü gör").performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun sor12MissingCameraPhotoOffersOnlyGivingUp() {
+        val host = open()
+        host.gateway.missingFiles += "/tmp/kayip.jpg"
+        host.scrollAndTap("Çözümü ekle")
+        host.tap("Fotoğraf çek")
+        host.cameraReturns("/tmp/kayip.jpg")
+        compose.onNodeWithText("Fotoğraf bulunamadı, yeniden çek.").assertIsDisplayed()
+        compose.onNodeWithText("Yeniden dene").assertDoesNotExist()
+
+        host.tap("Vazgeç")
+
+        compose.onNodeWithText("Fotoğraf bulunamadı, yeniden çek.").assertDoesNotExist()
+    }
 }

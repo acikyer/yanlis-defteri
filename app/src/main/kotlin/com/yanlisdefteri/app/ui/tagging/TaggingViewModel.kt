@@ -227,9 +227,14 @@ class TaggingViewModel(
                 test = current.tags.test.trim(),
                 questionNumber = current.tags.questionNumber.trim(),
             )
+        // Eklenememiş fotoğraf kaydederken kaybolmasın: önce yeniden denenir, olmazsa ekran açık kalır.
+        savedState.pendingSolution()?.let(::attach)
         write({ busy, on -> busy.copy(saving = on) }, failed(TaggingError.SAVE)) {
-            gateway.save(questionId, tags, current.touched, current.askTeacher)
-            local.update { it.copy(finished = true) }
+            attaching?.join()
+            if (savedState.pendingSolution() == null) {
+                gateway.save(questionId, tags, current.touched, current.askTeacher)
+                local.update { it.copy(finished = true) }
+            }
         }
     }
 

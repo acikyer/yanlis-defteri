@@ -33,11 +33,10 @@ import com.yanlisdefteri.app.ui.components.BottomActionBar
 import com.yanlisdefteri.app.ui.components.ButtonKind
 import com.yanlisdefteri.app.ui.components.LocalImageContext
 import com.yanlisdefteri.app.ui.components.TopHeader
-import com.yanlisdefteri.app.ui.components.decodeSampledBitmap
+import com.yanlisdefteri.app.ui.components.decodeZoomableBitmap
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import kotlinx.coroutines.withContext
 
-private const val VIEWER_PIXELS = 2048
 private const val MAX_ZOOM = 5f
 private const val TAP_ZOOM = 2.5f
 
@@ -79,7 +78,7 @@ private fun ZoomablePhoto(
     val context = LocalImageContext.current
     val photo by produceState(Photo(), path) {
         value = Photo()
-        val bitmap = withContext(context) { decodeSampledBitmap(path, VIEWER_PIXELS, VIEWER_PIXELS) }
+        val bitmap = withContext(context) { decodeZoomableBitmap(path) }
         value = Photo(bitmap?.asImageBitmap(), loading = false)
     }
     var zoom by remember(path) { mutableFloatStateOf(1f) }
