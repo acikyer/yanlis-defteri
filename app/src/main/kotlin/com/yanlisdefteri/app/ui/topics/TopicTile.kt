@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
+internal val TILE_GAP = 8.dp
+internal val TILE_PADDING = 10.dp
+
 @Composable
 internal fun TopicTile(
     summary: TopicSummary,
@@ -43,7 +46,7 @@ internal fun TopicTile(
                 .then(action)
                 .semantics(mergeDescendants = true) { if (state != null) stateDescription = state }
                 .heightIn(min = 93.dp)
-                .padding(10.dp),
+                .padding(TILE_PADDING),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(summary.topic.name, style = AppTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = tone.content)

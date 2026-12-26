@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.topics
 
+import com.yanlisdefteri.core.model.Subject
 import java.time.Instant
 
 private const val HIGH_PENDING = 3
@@ -41,6 +42,18 @@ fun rankedTopics(
         .filter { it.pending.isNotEmpty() }
         .sortedWith(mostPendingFirst)
         .mapNotNull { summaries[it.topic.id] }
+}
+
+/** Anahtar yalnız konusu yazılmamış kaydı olan derste bulunur; değer bekleyen sayısıdır. */
+fun unassignedPending(
+    topics: List<TopicInfo>,
+    records: List<MistakeRecord>,
+): Map<Subject?, Int> {
+    val known = topics.mapTo(HashSet()) { it.id }
+    return records
+        .filterNot { it.topicId in known }
+        .groupBy { it.subject }
+        .mapValues { (_, own) -> own.count { !it.learned } }
 }
 
 private fun pendingTopics(

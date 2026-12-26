@@ -1,6 +1,8 @@
 package com.yanlisdefteri.app.ui.topics
 
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -8,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.navigation.TopicRankingRoute
@@ -18,6 +21,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val BOOK_ROUTE = "book"
 
 @RunWith(AndroidJUnit4::class)
 class TopicsGraphTest {
@@ -34,13 +39,28 @@ class TopicsGraphTest {
                     topicsGraph(
                         source = FakeMistakeSource(),
                         onOpenTopic = { events += "topic:$it" },
-                        onOpenBook = { book, test -> events += "book:$book:$test" },
+                        onOpenBook = { book, test ->
+                            events += "book:$book:$test"
+                            navController.navigate(BOOK_ROUTE)
+                        },
                         onOpenRanking = { navController.navigate(TopicRankingRoute) },
                         onBack = { navController.popBackStack() },
                     )
+                    composable(BOOK_ROUTE) {
+                        Text("Kitap hedefi", Modifier.clickable { navController.popBackStack() })
+                    }
                 }
             }
         }
+    }
+
+    private fun openTargetAndReturn(text: String) {
+        compose.onNodeWithText(text).performClick()
+        waitFor("Kitap hedefi")
+        compose.onNodeWithText("Kitaplar").assertDoesNotExist()
+        compose.onNodeWithText("Kitap hedefi").performClick()
+        waitFor("Kitaplar")
+        compose.onNodeWithText("Kitaplar").assertIsSelected()
     }
 
     private fun waitFor(text: String) =
@@ -68,10 +88,9 @@ class TopicsGraphTest {
         waitFor("Olasılık")
         compose.onNodeWithText("Kitaplar").performClick()
 
-        compose.onNodeWithText("Fen soru bankası").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Test 20").performClick()
+        openTargetAndReturn("Fen soru bankası")
+        openTargetAndReturn("Test 20")
 
-        compose.onNodeWithText("Kitaplar").assertIsSelected()
         assertEquals(listOf("book:Fen soru bankası:null", "book:Fen soru bankası:20"), events)
     }
 }

@@ -51,7 +51,7 @@ fun TopicRankingScreen(
         )
         when (state) {
             TopicsUiState.Loading -> LoadingIndicator()
-            is TopicsUiState.Content -> Ranking(state.ranking, onOpenTopic)
+            is TopicsUiState.Content -> Ranking(state.ranking, state.unassigned.values.sum(), onOpenTopic)
         }
     }
 }
@@ -59,9 +59,10 @@ fun TopicRankingScreen(
 @Composable
 private fun Ranking(
     ranking: List<TopicSummary>,
+    unassigned: Int,
     onOpenTopic: (String) -> Unit,
 ) {
-    if (ranking.isEmpty()) {
+    if (ranking.isEmpty() && unassigned == 0) {
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             EmptyState(
                 icon = AppIcons.Check,
@@ -72,11 +73,21 @@ private fun Ranking(
         }
         return
     }
-    val highest = ranking.first().pending
+    val highest = ranking.firstOrNull()?.pending ?: 0
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp)) {
         itemsIndexed(ranking, key = { _, item -> item.topic.id }) { index, item ->
             val line = if (index == 0) Modifier.topLine(AppTheme.colors.line) else Modifier
             RankingRow(item, item.pending.toFloat() / highest, index == 0, line) { onOpenTopic(item.topic.id) }
+        }
+        if (unassigned > 0) {
+            item {
+                Text(
+                    stringResource(R.string.topics_unassigned, unassigned),
+                    Modifier.padding(vertical = 12.dp),
+                    style = AppTheme.typography.bodyLarge,
+                    color = AppTheme.colors.ink,
+                )
+            }
         }
     }
 }

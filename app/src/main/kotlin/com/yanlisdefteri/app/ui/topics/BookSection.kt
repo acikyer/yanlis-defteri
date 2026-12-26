@@ -50,8 +50,11 @@ internal fun BookSection(
         BookHeader(book) { onOpenBook(book.name, null) }
         val shown = if (expanded) book.tests else book.tests.take(VISIBLE_TESTS)
         val highest = book.tests.firstOrNull()?.count ?: 0
+        val names = book.tests.map { it.name }
         shown.forEachIndexed { index, test ->
-            TestRow(test, test.count.toFloat() / highest, index == 0) { onOpenBook(book.name, test.name) }
+            TestRow(test, showsAsTestNumber(test.name, names), test.count.toFloat() / highest, index == 0) {
+                onOpenBook(book.name, test.name)
+            }
         }
         if (shown.size < book.tests.size) {
             TextButton(onClick = onExpand, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -115,12 +118,13 @@ private fun BookCover(color: Color) {
 @Composable
 private fun TestRow(
     test: TestCount,
+    numbered: Boolean,
     fraction: Float,
     highlighted: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = AppTheme.colors
-    val label = if (isTestNumber(test.name)) stringResource(R.string.topics_test_number, test.name) else test.name
+    val label = if (numbered) stringResource(R.string.topics_test_number, test.name) else test.name
     val total = stringResource(R.string.topics_book_total, test.count)
     // Büyük yazıda etiket sütunu da genişler; sözcük ortadan bölünmez.
     val labelWeight = LocalDensity.current.fontScale

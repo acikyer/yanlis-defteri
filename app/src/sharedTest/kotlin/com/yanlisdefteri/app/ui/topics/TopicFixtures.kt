@@ -66,4 +66,9 @@ class FakeMistakeSource(
 fun content(
     records: List<MistakeRecord> = fixtureRecords,
     topics: List<TopicInfo> = fixtureTopics,
-) = TopicsUiState.Content(topicSummaries(topics, records), rankedTopics(topics, records), bookSummaries(records))
+) = TopicsUiState.Content(
+    topics = topicSummaries(topics, records),
+    ranking = rankedTopics(topics, records),
+    books = bookSummaries(records),
+    unassigned = unassignedPending(topics, records),
+)

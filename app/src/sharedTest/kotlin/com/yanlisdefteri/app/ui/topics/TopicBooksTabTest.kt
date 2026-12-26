@@ -69,6 +69,17 @@ class TopicBooksTabTest {
     }
 
     @Test
+    fun digitTestNameThatWouldRepeatALabelStaysAsDigits() {
+        show(content(listOf(record(book = "K", test = "62"), record(book = "K", test = "Test 62"))))
+        compose.onNodeWithText("Kitaplar").performClick()
+
+        compose.onNodeWithText("62").performClick()
+        compose.onNodeWithText("Test 62").performClick()
+
+        assertEquals(listOf("book:K:62", "book:K:Test 62"), events)
+    }
+
+    @Test
     fun fiveTestsNeedNoExpandButton() {
         show(content((1..5).map { record(book = "K", test = "$it") }))
         compose.onNodeWithText("Kitaplar").performClick()

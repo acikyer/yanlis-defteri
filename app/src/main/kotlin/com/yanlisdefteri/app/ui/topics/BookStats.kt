@@ -10,6 +10,12 @@ private fun turkishCollator(): Collator = Collator.getInstance(Locale.forLanguag
 
 fun isTestNumber(name: String): Boolean = name.isNotEmpty() && name.all { it.isDigit() }
 
+/** "62" ile "Test 62" yan yana durursa rakam olan olduğu gibi yazılır. */
+fun showsAsTestNumber(
+    name: String,
+    testNames: Collection<String>,
+): Boolean = isTestNumber(name) && "Test $name" !in testNames
+
 /** Kitap adı süzme anahtarı olduğu için olduğu gibi gruplanır. */
 fun bookSummaries(records: List<MistakeRecord>): List<BookSummary> {
     val byName = turkishCollator()

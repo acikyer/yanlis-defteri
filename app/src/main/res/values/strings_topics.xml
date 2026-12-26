@@ -10,6 +10,7 @@
     <string name="topics_summary_top">En çok %1$s.</string>
     <string name="topics_summary_none">Bu derste henüz kayıt yok.</string>
     <string name="topics_summary_done">Bu dersteki yanlışların hepsi öğrenildi.</string>
+    <string name="topics_unassigned">%1$d yanlışın konusu yazılmamış.</string>
     <string name="topics_tile_done">Öğrenildi</string>
     <string name="topics_tile_none">Kayıt yok</string>
     <string name="topics_state_pending">%1$d yanlış bekliyor</string>

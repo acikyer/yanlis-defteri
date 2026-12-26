@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.ui.topics
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,6 +20,7 @@ sealed interface TopicsUiState {
         val topics: List<TopicSummary>,
         val ranking: List<TopicSummary>,
         val books: List<BookSummary>,
+        val unassigned: Map<Subject?, Int>,
     ) : TopicsUiState
 }
 
@@ -33,6 +35,7 @@ class TopicsViewModel(
                     topics = topicSummaries(source.topics, records),
                     ranking = rankedTopics(source.topics, records),
                     books = bookSummaries(records),
+                    unassigned = unassignedPending(source.topics, records),
                 )
             }.flowOn(dispatcher)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TopicsUiState.Loading)

@@ -79,4 +79,16 @@ class TopicStatsTest {
 
         assertEquals(listOf("c" to 5, "b" to 2, "a" to 1), ranking.map { it.topic.id to it.pending })
     }
+
+    @Test
+    fun pendingWithoutKnownTopicIsCountedPerSubject() {
+        val records =
+            records(2, "yok") + record(topicId = null) + record(topicId = null, subject = null) +
+                record(topicId = null, subject = Subject.SCIENCE, learned = true) + record("b")
+
+        val unassigned = unassignedPending(topics, records)
+
+        assertEquals(mapOf(Subject.MATH to 3, null to 1, Subject.SCIENCE to 0), unassigned)
+        assertEquals(emptyMap<Subject?, Int>(), unassignedPending(topics, records(3, "a")))
+    }
 }

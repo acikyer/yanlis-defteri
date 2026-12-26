@@ -73,4 +73,11 @@ class BookStatsTest {
         assertTrue(isTestNumber("62"))
         listOf("", "Test 62", "6a", "Deneme").forEach { assertFalse(it, isTestNumber(it)) }
     }
+
+    @Test
+    fun digitNameKeepsItsDigitsOnlyWhenItsLabelWouldRepeat() {
+        assertTrue(showsAsTestNumber("62", listOf("62", "Test 61")))
+        assertFalse(showsAsTestNumber("62", listOf("62", "Test 62")))
+        assertFalse(showsAsTestNumber("Test 62", listOf("62", "Test 62")))
+    }
 }
