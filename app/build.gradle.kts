@@ -99,6 +99,8 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.navigation.compose)
     implementation(libs.serialization.core)
+    implementation(libs.coroutines.android)
+    implementation(libs.work.runtime)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
@@ -106,6 +108,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.work.testing)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.test.junit)
