@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.topics
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
@@ -15,8 +16,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.YanlisDefteriApplication
+import com.yanlisdefteri.app.ui.home.DataHomeSource
+import com.yanlisdefteri.app.ui.navigation.AppNavHost
+import com.yanlisdefteri.app.ui.navigation.TopicsSources
+import com.yanlisdefteri.app.ui.navigation.topicsDestinations
+import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
+import com.yanlisdefteri.app.ui.notebook.SynchronousImages
+import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.book.BookSave
@@ -46,9 +53,10 @@ private const val WAIT_MS = 10_000L
 @Config(qualifiers = "w411dp-h3000dp")
 class TopicsToNotebookTest {
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val data = ApplicationProvider.getApplicationContext<YanlisDefteriApplication>().container.data
+    private val container = ApplicationProvider.getApplicationContext<YanlisDefteriApplication>().container
+    private val data = container.data
 
     private fun file(folder: StoreFolder) = data.files.write(folder, "jpg") { it.write(1) }
 
@@ -111,7 +119,22 @@ class TopicsToNotebookTest {
                 hasAnyAncestor(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Ana menü")),
         )
 
+    // MainActivity'nin kurulumu: arka planda süren görsel çözme test JVM'ini düşürmesin.
+    private fun showApp() {
+        val homeSource = DataHomeSource(data, container.curriculum, container.clock)
+        val notebookSource = DataNotebookSource(data, container.curriculum)
+        val topicsSources = TopicsSources(container.curriculum, data.questions.observeEntries())
+        compose.setContent {
+            YanlisDefteriTheme {
+                SynchronousImages {
+                    AppNavHost(homeSource, notebookSource, container.clock) { topicsDestinations(it, topicsSources) }
+                }
+            }
+        }
+    }
+
     private fun openTopics() {
+        showApp()
         tab("Konular").performClick()
         waitFor("3 yanlış tekrar bekliyor. En çok $PROBABILITY_NAME.")
     }
@@ -145,9 +168,11 @@ class TopicsToNotebookTest {
     fun rankingTopicOpensTheNotebookAndBackStepsThroughEachScreen() {
         openTopics()
         compose.onNodeWithContentDescription("Liste olarak gör").performClick()
-        waitFor("Çoktan aza, bütün dersler")
+        // Alt başlık liste yüklenirken de çizilir; satırın kendisi beklenir.
+        val row = hasText(PRESSURE_NAME) and hasText(Subject.SCIENCE.displayName)
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
 
-        compose.onNodeWithText(PRESSURE_NAME).performClick()
+        compose.onNode(row).performClick()
         assertNotebookShows(PRESSURE_NAME)
         back()
         waitFor("Çoktan aza, bütün dersler")

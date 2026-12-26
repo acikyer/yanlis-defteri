@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.topics
 
 import android.content.Context
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -97,8 +98,9 @@ class TopicsDataTest {
 
         waitFor("$QUESTION_COUNT yanlış tekrar bekliyor. En çok $PROBABILITY_NAME.")
         compose.onNodeWithContentDescription("Liste olarak gör").performClick()
-        waitFor("Çoktan aza, bütün dersler")
-        waitFor(PROBABILITY_NAME)
+        // Konu adı haritada da yazar; ders adıyla birlikte yalnız liste satırında bulunur.
+        val row = hasText(PROBABILITY_NAME) and hasText(Subject.MATH.displayName)
+        compose.waitUntil(10_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Geri").performClick()
         waitFor("Kitaplar")
         compose.onNodeWithText("Kitaplar").performClick()
