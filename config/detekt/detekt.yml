@@ -1,0 +1,34 @@
+# Varsayılan kuralların üstüne yalnız farklar yazılır.
+complexity:
+  CognitiveComplexMethod:
+    active: true
+    threshold: 15
+  LongMethod:
+    active: true
+    threshold: 60
+  LargeClass:
+    active: true
+    threshold: 350
+  LongParameterList:
+    active: true
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+
+exceptions:
+  SwallowedException:
+    active: true
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+
+potential-bugs:
+  UnsafeCallOnNullableType:
+    active: true
+
+style:
+  MaxLineLength:
+    maxLineLength: 130
+  MagicNumber:
+    # Renk ve yazı ölçeği dosyaları tasarım sabitlerinin kendisidir; testlerde değerler açık yazılır.
+    excludes: ['**/ui/theme/**', '**/test/**', '**/sharedTest/**', '**/androidTest/**']
