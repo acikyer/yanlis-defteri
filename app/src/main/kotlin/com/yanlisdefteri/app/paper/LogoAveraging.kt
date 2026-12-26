@@ -20,10 +20,7 @@ private const val RED = 16
 private const val GREEN = 8
 private const val BYTE = 0xFF
 
-/**
- * Görseli şerit şerit açıp [factor] × [factor] pikselin ortalamasını alır; piksel atlanmadığı için
- * ince çizgiler kaybolmaz. Bölge çözücü biçimi açamıyorsa null.
- */
+// Piksel atlamak ince çizgileri siler; şerit şerit ortalama alınır. Biçim bölge bölge açılamıyorsa null.
 @Suppress("DEPRECATION") // Yeni newInstance API 31 ister; en düşük sürüm 26.
 internal fun decodeAveraged(
     input: InputStream,
