@@ -3,49 +3,41 @@
 
 package com.yanlisdefteri.imaging.layout
 
+import com.yanlisdefteri.imaging.ops.bytes
 import com.yanlisdefteri.imaging.ops.resized
 import com.yanlisdefteri.imaging.ops.rotateQuarter
 import com.yanlisdefteri.imaging.ops.toGray
 import com.yanlisdefteri.imaging.ops.withMats
 import com.yanlisdefteri.imaging.text.Blob
 import com.yanlisdefteri.imaging.text.LineLinker
-import com.yanlisdefteri.imaging.text.baseline
-import com.yanlisdefteri.imaging.text.glyphsOf
+import com.yanlisdefteri.imaging.text.blobs
+import com.yanlisdefteri.imaging.text.glyphs
+import com.yanlisdefteri.imaging.text.inkMask
 import com.yanlisdefteri.imaging.text.textScale
 import org.opencv.core.Mat
 import org.opencv.core.Rect
 
-private const val WORKING_SIDE = 3000.0
+// print taken from afar needs every pixel, so only larger than usual photos are shrunk
+private const val WORKING_SIDE = 4000.0
+private const val MIN_LINE = 6
+private const val MIN_VOTES = 2
+private const val MIN_SHARE = 0.05
 
+/** The text lines of one quarter turn of the ink mask. */
 private class Reading(
-    val letters: Int,
-    val evenness: Int,
-)
-
-/** Upright Latin text has an even baseline and ragged tops, unlike upside down text. */
-private fun balance(
-    glyphs: List<Blob>,
-    line: IntArray,
-): Int {
-    val members = line.map { glyphs[it] }
-    val all = IntArray(members.size) { it }
-    val bottom = baseline(members, all)
-    val top = baseline(members.map { it.copy(y = -(it.y + it.h)) }, all)
-    return if (bottom == null || top == null) 0 else bottom.x.size - top.x.size
+    val mask: Mat,
+    val lines: List<List<Blob>>,
+) {
+    val letters: Int = lines.sumOf { it.size }
 }
 
-private fun read(
-    gray: Mat,
-    turns: Int,
-): Reading {
-    val turned = rotateQuarter(gray, turns)
-    val glyphs = glyphsOf(turned)
-    turned.release()
-    val lines = LineLinker(glyphs).link(minLength = 12)
-    return Reading(lines.sumOf { it.size }, lines.sumOf { balance(glyphs, it) })
+private fun read(mask: Mat): Reading {
+    val letters = glyphs(blobs(mask))
+    val lines = LineLinker(letters).link(minLength = MIN_LINE).map { line -> line.map { letters[it] } }
+    return Reading(mask, lines)
 }
 
-/** Clockwise quarter turns that make the text upright; 0 when there is no evidence. */
+/** Clockwise quarter turns that make the text upright; 0 when the evidence is weak. */
 fun quarterTurnsOf(bgr: Mat): Int =
     withMats { m ->
         val gray = m.track(toGray(bgr))
@@ -55,13 +47,15 @@ fun quarterTurnsOf(bgr: Mat): Int =
         val h = small.rows()
         if (w < 64 || h < 64) return@withMats 0
         val center = m.track(small.submat(Rect(w / 8, h / 8, w * 3 / 4, h * 3 / 4)))
-        val readings = List(4) { read(center, it) }
-        val axis = if (readings[0].letters + readings[2].letters >= readings[1].letters + readings[3].letters) 0 else 1
-        val first = readings[axis]
-        val second = readings[axis + 2]
+        val mask = m.track(inkMask(center))
+        val level = read(mask)
+        val upended = read(m.track(rotateQuarter(mask, 1)))
+        val axis = if (level.letters >= upended.letters) 0 else 1
+        val best = if (axis == 0) level else upended
+        val lean = leanOf(best.mask.bytes(), best.mask.cols(), best.mask.rows(), best.lines)
         when {
-            first.letters + second.letters == 0 -> 0
-            first.evenness >= second.evenness -> axis
-            else -> axis + 2
+            lean.votes >= MIN_VOTES && lean.share >= MIN_SHARE -> axis
+            lean.votes <= -MIN_VOTES && lean.share <= -MIN_SHARE -> axis + 2
+            else -> 0
         }
     }

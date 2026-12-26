@@ -3,7 +3,6 @@
 
 package com.yanlisdefteri.imaging.quality
 
-import com.yanlisdefteri.core.edit.NormRect
 import com.yanlisdefteri.core.edit.QualityIssue
 import com.yanlisdefteri.core.edit.QualityVerdict
 import com.yanlisdefteri.imaging.PhotoQuality
@@ -22,23 +21,30 @@ import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.Rect
-import org.opencv.core.Scalar
 import org.opencv.imgproc.Imgproc
 
 private const val MIN_SIDE = 400
 private const val MIN_GLYPHS = 15
-private const val BLUR_RETAKE = 0.17
+private const val BLUR_RETAKE = 0.12
 private const val BLUR_SOFT = 0.24
 private const val DARK_RETAKE = 70
 private const val DARK_SOFT = 120
 private const val DPI_RETAKE = 130
 private const val DPI_SOFT = 180
-private const val GLARE_SOFT = 0.004
 private const val GLARE_RETAKE = 0.05
 private const val TILES = 4
+private const val EDGE_LEVEL = 0.05
+
+// a tile with just a page border says nothing about how sharp the print is
+private const val EDGE_SHARE = 0.015
+
+private class Sharpness(
+    val score: Double,
+    val printed: Boolean,
+)
 
 /** Edge steepness relative to local contrast: about 0.5 for a crisp edge, falling with blur. */
-private fun sharpnessOf(tile: Mat): Double? =
+private fun sharpnessOf(tile: Mat): Sharpness? =
     withMats { m ->
         val values = tile.bytes()
         val contrast = percentile(values, 0.98) - percentile(values, 0.02)
@@ -50,12 +56,14 @@ private fun sharpnessOf(tile: Mat): Double? =
         val magnitude = m.mat()
         Core.magnitude(dx, dy, magnitude)
         magnitude.convertTo(magnitude, CvType.CV_8U)
-        percentile(magnitude.bytes(), 0.995).toDouble() / contrast
+        val steep = magnitude.bytes()
+        val edges = steep.count { (it.toInt() and 0xff) > EDGE_LEVEL * contrast }
+        Sharpness(percentile(steep, 0.995).toDouble() / contrast, edges >= EDGE_SHARE * steep.size)
     }
 
 /** Median over tiles, so that a sharp background object does not hide blurred text. */
 private fun blurScore(gray: Mat): Double {
-    val scores = ArrayList<Double>()
+    val scores = ArrayList<Sharpness>()
     val w = gray.cols() * 3 / 4 / TILES
     val h = gray.rows() * 3 / 4 / TILES
     if (w < 16 || h < 16) return 0.0
@@ -64,37 +72,9 @@ private fun blurScore(gray: Mat): Double {
         sharpnessOf(tile)?.let { scores.add(it) }
         tile.release()
     }
-    return if (scores.isEmpty()) 0.0 else median(scores.toDoubleArray())
+    val judged = scores.filter { it.printed }.ifEmpty { scores }
+    return if (judged.isEmpty()) 0.0 else median(DoubleArray(judged.size) { judged[it].score })
 }
-
-private class Glare(
-    val box: NormRect?,
-    val share: Double,
-)
-
-private fun glareOf(
-    gray: Mat,
-    paper: Int,
-): Glare =
-    withMats { m ->
-        if (paper >= 235) return@withMats Glare(null, 0.0)
-        val hot = m.mat()
-        Imgproc.threshold(gray, hot, 250.0, 255.0, Imgproc.THRESH_BINARY)
-        Imgproc.morphologyEx(hot, hot, Imgproc.MORPH_OPEN, m.track(Mat.ones(9, 9, CvType.CV_8U)))
-        val labels = m.mat()
-        val stats = m.mat()
-        val count = Imgproc.connectedComponentsWithStats(hot, labels, stats, m.mat(), 8)
-        val table = IntArray(count * 5)
-        stats.get(0, 0, table)
-        val largest = (1 until count).maxByOrNull { table[it * 5 + 4] } ?: return@withMats Glare(null, 0.0)
-        val share = table[largest * 5 + 4].toDouble() / gray.total()
-        if (share < GLARE_SOFT) return@withMats Glare(null, share)
-        val x = table[largest * 5].toDouble()
-        val y = table[largest * 5 + 1].toDouble()
-        val right = (x + table[largest * 5 + 2]) / gray.cols()
-        val bottom = (y + table[largest * 5 + 3]) / gray.rows()
-        Glare(NormRect(x / gray.cols(), y / gray.rows(), right, bottom), share)
-    }
 
 private fun verdictOf(
     retake: Set<QualityIssue>,

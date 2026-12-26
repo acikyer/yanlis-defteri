@@ -35,6 +35,21 @@ class LayoutTest {
     }
 
     @Test
+    fun smallPrintSeenFromAfarIsTurnedTheRightWay() {
+        val upright =
+            canvas(4000, 3000) {
+                textFont(20)
+                repeat(24) { drawString(SENTENCES[it % SENTENCES.size], 1200, 700 + it * 65) }
+            }
+        for (turns in 0..3) {
+            val turned =
+                com.yanlisdefteri.imaging.ops
+                    .rotateQuarter(upright, turns)
+            assertEquals("turned=$turns", (4 - turns) % 4, engine.detectQuarterTurns(PhotoInput(turned, 26.0)))
+        }
+    }
+
+    @Test
     fun blankImageNeedsNoTurn() {
         assertEquals(0, engine.detectQuarterTurns(PhotoInput(canvas { }, null)))
     }

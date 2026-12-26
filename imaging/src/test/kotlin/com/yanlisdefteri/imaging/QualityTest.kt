@@ -57,6 +57,53 @@ class QualityTest {
     }
 
     @Test
+    fun brightPaperOnADarkTableIsNotGlare() {
+        val photo =
+            canvas(1800, 1400, java.awt.Color(40, 36, 34)) {
+                color = java.awt.Color.WHITE
+                fillRect(40, 640, 1720, 760)
+                color = java.awt.Color.BLACK
+                paragraph(SENTENCES, 720, 90)
+            }
+        val quality = measure(photo)
+        assertTrue(quality.toString(), QualityIssue.GLARE !in quality.issues)
+    }
+
+    @Test
+    fun printWashedOutByLightIsGlare() {
+        val photo = shoot(textPage())
+        val light = Mat.zeros(photo.size(), photo.type())
+        Imgproc.ellipse(light, Point(0.0, 350.0), Size(650.0, 260.0), 0.0, 0.0, 360.0, Scalar(215.0, 215.0, 215.0), -1)
+        Imgproc.GaussianBlur(light, light, Size(0.0, 0.0), 40.0)
+        Core.add(photo, light, photo)
+        val quality = measure(photo)
+        assertTrue(quality.toString(), QualityIssue.GLARE in quality.issues)
+    }
+
+    @Test
+    fun slightlyBlurredButReadablePhotoIsNotRejected() {
+        val photo = shoot(textPage())
+        Imgproc.GaussianBlur(photo, photo, Size(0.0, 0.0), 2.0)
+        val quality = measure(photo)
+        assertTrue(quality.toString(), QualityIssue.BLURRY in quality.issues)
+        assertEquals(quality.toString(), QualityVerdict.SOFT, quality.verdict)
+    }
+
+    @Test
+    fun straightBordersDoNotMakeSharpPrintLookBlurred() {
+        val photo =
+            canvas(2400, 2800) {
+                textFont(40)
+                repeat(5) { drawString(SENTENCES[it], 320, 450 + it * 85) }
+                color = java.awt.Color(30, 30, 30)
+                fillRect(0, 1100, 2400, 550)
+                fillRect(0, 2200, 2400, 600)
+            }
+        val quality = measure(photo)
+        assertTrue(quality.toString(), QualityIssue.BLURRY !in quality.issues)
+    }
+
+    @Test
     fun tinyPrintIsLowResolution() {
         val photo = shoot(textPage())
         val small =
