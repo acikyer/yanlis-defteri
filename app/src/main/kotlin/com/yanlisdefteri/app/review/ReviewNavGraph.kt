@@ -6,11 +6,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.yanlisdefteri.app.ui.navigation.CardReviewRoute
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
-
-@Serializable
-data object CardReviewRoute
 
 @Serializable
 data object ReviewSettingsRoute

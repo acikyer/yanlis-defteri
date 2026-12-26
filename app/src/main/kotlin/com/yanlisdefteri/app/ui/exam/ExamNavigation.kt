@@ -5,11 +5,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.yanlisdefteri.app.exam.ExamGateway
 import com.yanlisdefteri.app.exam.ExamStore
+import com.yanlisdefteri.app.ui.navigation.ExamSetupRoute
 import kotlinx.serialization.Serializable
 import java.time.Clock
-
-@Serializable
-data object ExamSetupRoute
 
 /** Çözme ve işaretleme aynı hedeftir; hangisinin görüneceğini yarım kayıttaki aşama belirler. */
 @Serializable

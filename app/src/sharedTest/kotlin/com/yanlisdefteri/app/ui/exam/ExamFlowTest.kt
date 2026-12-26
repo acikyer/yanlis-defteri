@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.NavHost
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.navigation.compose.rememberNavController
+import com.yanlisdefteri.app.ui.navigation.ExamSetupRoute
 import com.yanlisdefteri.app.exam.ExamPhase
 import com.yanlisdefteri.app.exam.ExamSession
 import com.yanlisdefteri.app.exam.ExamStore

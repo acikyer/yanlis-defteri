@@ -46,7 +46,6 @@ import com.yanlisdefteri.app.ui.components.gridBackground
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
-private const val THUMBNAIL_WIDTH_PX = 200
 private const val HEADER_ITEMS = 1
 
 @Composable
@@ -152,14 +151,13 @@ private fun MarkRow(
     ) {
         Text(number.toString(), Modifier.widthIn(min = 20.dp), style = AppTheme.typography.titleMedium, color = colors.ink)
         QuestionImage(
-            file = question.image,
+            path = question.image.path,
             contentDescription = null,
             modifier =
                 Modifier
                     .size(width = 44.dp, height = 50.dp)
                     .border(BorderStroke(1.dp, colors.line), RoundedCornerShape(6.dp))
                     .clip(RoundedCornerShape(6.dp)),
-            maxWidthPx = THUMBNAIL_WIDTH_PX,
         )
         Text(question.topicName, Modifier.weight(1f), style = AppTheme.typography.titleSmall, color = colors.ink)
         MarkButton(

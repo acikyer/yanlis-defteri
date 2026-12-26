@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.components.AppButton
@@ -103,7 +104,7 @@ private fun CardFace(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                QuestionImage(image, imageDescription, Modifier.fillMaxWidth())
+                QuestionImage(image.path, imageDescription, Modifier.fillMaxWidth(), maxHeight = Dp.Infinity)
             }
         }
         button()
