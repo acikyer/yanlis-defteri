@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yanlış defteri</string>
+    <string name="home_empty_title">Defterin boş</string>
+    <string name="home_empty_message">Yanlış yaptığın soruların fotoğrafları burada toplanacak.</string>
+    <string name="action_back">Geri</string>
+    <string name="action_decrease">Azalt</string>
+    <string name="action_increase">Artır</string>
+    <string name="bottom_nav_label">Ana menü</string>
+    <string name="bottom_nav_add">Soru ekle</string>
+</resources>

@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: main'deki ci-ok sonucunu doğrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          # Aynı commit'in PR koşusu sayılmasın diye yalnız main'deki denetim takımları okunur.
+          suites=$(gh api --paginate "$api/commits/$GITHUB_SHA/check-suites" \
+            --jq '.check_suites[] | select(.head_branch == "main" and .app.slug == "github-actions") | .id')
+          results=""
+          for suite in $suites; do
+            results+=$(gh api "$api/check-suites/$suite/check-runs?check_name=ci-ok" \
+              --jq '.check_runs[] | (.conclusion // .status)')$'\n'
+          done
+          results=$(sed '/^$/d' <<< "$results")
+          if [ -z "$results" ] || grep -qvx success <<< "$results"; then
+            echo "::error::Bu commit için main'deki ci-ok sonucu success değil."
+            exit 1
+          fi
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Android SDK paketleri
+        run: |
+          set -o pipefail
+          yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"
+      - name: İmza anahtarını geçici dosyaya yaz
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_BASE64 ve KEYSTORE_PASSWORD secret'ları tanımlı değil."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+      - name: İmzalı APK derle
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          args=("-PversionCode=$GITHUB_RUN_NUMBER")
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            args+=("-PversionName=${GITHUB_REF_NAME#v}")
+          fi
+          ./gradlew --no-daemon --no-build-cache :app:assembleRelease "${args[@]}"
+      - name: İmzayı doğrula
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/yanlis-defteri.apk"
+      - name: GitHub Release yayımla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="v1.0.0-build.$GITHUB_RUN_NUMBER"
+          fi
+          gh release create "$tag" "$RUNNER_TEMP/yanlis-defteri.apk" --target "$GITHUB_SHA" --title "Yanlış Defteri $tag" --generate-notes
+      - name: Geçici anahtarı sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

@@ -1,0 +1,16 @@
+# Derleme çıktısı
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Makineye özel ayar
+local.properties
+.idea/
+*.iml
+
+# İmza dosyaları
+*.jks
+*.keystore
+KEYSTORE_*
