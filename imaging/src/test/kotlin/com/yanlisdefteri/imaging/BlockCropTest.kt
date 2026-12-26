@@ -5,6 +5,7 @@ import com.yanlisdefteri.core.edit.NormRect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.opencv.core.Mat
 
 private val SHOTS =
     listOf(
@@ -33,10 +34,12 @@ class BlockCropTest {
         question: Question,
         shot: Shot,
         off: Double,
+        printed: Mat = page,
+        reader: OpenCvImagingEngine = engine,
         recipe: (NormRect) -> EditRecipe = { EditRecipe(crop = it) },
     ): ProcessedImage {
         val box = photoBox(question.area, shot, BOOK_WIDTH, BOOK_HEIGHT).off(off)
-        return engine.process(PhotoInput(shoot(page, shot), 26.0), recipe(box))
+        return reader.process(PhotoInput(shoot(printed, shot), 26.0), recipe(box))
     }
 
     // at output size the smallest dots count too; on the page itself they touch letters or fall under the area limit
@@ -118,11 +121,21 @@ class BlockCropTest {
 
     @Test
     fun textHeightFollowsThePrintNotTheCrop() {
-        val inPagePixels =
-            listOf(FIRST_QUESTION, SECOND_QUESTION, RIGHT_QUESTION).map {
-                val result = cut(it, SHOTS[0], 0.0)
-                result.textHeightPx * inkWidth(alone(it)) / inkWidth(result.image)
+        for (face in Face.entries) {
+            Face.current = face
+            // the engine remembers page models, so the second typeface must not fill the shared one
+            val reader = if (face == Face.SANS) engine else OpenCvImagingEngine { nu.pattern.OpenCV.loadLocally() }
+            try {
+                val printed = bookPage()
+                val inPagePixels =
+                    listOf(FIRST_QUESTION, SECOND_QUESTION, RIGHT_QUESTION).map {
+                        val result = cut(it, SHOTS[0], 0.0, printed, reader)
+                        result.textHeightPx * inkWidth(alone(it)) / inkWidth(result.image)
+                    }
+                assertTrue("$face $inPagePixels", inPagePixels.max() / inPagePixels.min() <= 1.1)
+            } finally {
+                Face.current = Face.SANS
             }
-        assertTrue("$inPagePixels", inPagePixels.max() / inPagePixels.min() <= 1.1)
+        }
     }
 }

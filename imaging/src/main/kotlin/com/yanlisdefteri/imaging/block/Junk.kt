@@ -54,7 +54,7 @@ private fun alone(
     }
 
 /** Groups marks whose [key] values chain together within [step]. */
-private fun grouped(
+internal fun grouped(
     marks: List<Blob>,
     step: Double,
     key: (Blob) -> Double,

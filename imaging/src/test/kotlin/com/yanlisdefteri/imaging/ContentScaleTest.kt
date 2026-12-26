@@ -3,6 +3,8 @@ package com.yanlisdefteri.imaging
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.edit.NormPoint
 import com.yanlisdefteri.core.edit.NormRect
+import com.yanlisdefteri.imaging.block.polygonHolds
+import com.yanlisdefteri.imaging.ops.owned
 import com.yanlisdefteri.imaging.ops.releaseOnFailure
 import com.yanlisdefteri.imaging.ops.resized
 import com.yanlisdefteri.imaging.pipeline.trimToInk
@@ -11,6 +13,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.MatOfPoint2f
+import org.opencv.core.Point
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 
@@ -129,6 +133,52 @@ class ContentScaleTest {
         assertTrue("$quality", quality.estimatedDpi > 900)
         val result = engine.process(photo, EditRecipe())
         assertTrue("${result.sourceDpi} ${result.textHeightPx}", result.sourceDpi > 900 && result.textHeightPx < 80)
+    }
+
+    @Test
+    fun closeUpsInsideABoxKeepTheirChoices() {
+        val page =
+            canvas(700, 500) {
+                paragraph(listOf("Aşağıdaki ifadelerden", "hangisi doğrudur?"), 150)
+                drawString("A) 3    B) 4    C) 5", LEFT, 300)
+            }
+        val close = resized(page, 5.0)
+        val box = NormRect(0.0, 0.1, 1.0, 0.75)
+        for (focal in listOf(null, 26.0)) {
+            val result = engine.process(PhotoInput(close, focal), EditRecipe(crop = box))
+            val shape = result.image.rows().toDouble() / result.image.cols()
+            assertTrue("$focal shape=$shape", shape > 0.3)
+            assertTrue("$focal ${result.sourceDpi} ${result.textHeightPx}", result.sourceDpi > 900 && result.textHeightPx < 80)
+            result.image.release()
+        }
+    }
+
+    @Test
+    fun aFailureAfterAStepReleasesTheReplacementToo() {
+        val first = Mat(4, 4, CvType.CV_8UC3)
+        val second = Mat(4, 4, CvType.CV_8UC3)
+        val failed =
+            runCatching {
+                first.owned<Unit> {
+                    it.swap(second)
+                    error("fail")
+                }
+            }
+        assertTrue(failed.isFailure)
+        assertTrue(first.empty() && second.empty())
+    }
+
+    @Test
+    fun theHintOutlineIsTestedLikeOpenCvDoes() {
+        val corners = listOf(Point(10.0, 20.0), Point(200.0, 35.0), Point(180.0, 160.0), Point(25.0, 150.0))
+        val polygon = MatOfPoint2f().apply { fromList(corners) }
+        for (x in 0..220 step 5) {
+            for (y in 0..180 step 5) {
+                val wanted = Imgproc.pointPolygonTest(polygon, Point(x.toDouble(), y.toDouble()), false) >= 0
+                assertEquals("$x $y", wanted, polygonHolds(corners, x.toDouble(), y.toDouble()))
+            }
+        }
+        polygon.release()
     }
 
     @Test
