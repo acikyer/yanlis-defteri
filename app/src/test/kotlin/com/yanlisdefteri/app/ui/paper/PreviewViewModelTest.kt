@@ -1,0 +1,154 @@
+package com.yanlisdefteri.app.ui.paper
+
+import com.yanlisdefteri.app.paper.PaperScale
+import com.yanlisdefteri.app.paper.PaperSettings
+import com.yanlisdefteri.app.testing.PaperFixture
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
+
+@RunWith(RobolectricTestRunner::class)
+class PreviewViewModelTest {
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    private fun model(
+        fixture: PaperFixture,
+        ids: List<Long> = emptyList(),
+    ) = PreviewViewModel(fixture.dependencies, ids)
+
+    @Test
+    fun requestCarriesOrderScaleTitleAndDate() =
+        runTest {
+            val fixture = PaperFixture(queued = listOf(2, 1))
+            fixture.draft.setScale(2, PaperScale.LARGE)
+
+            model(fixture)
+
+            val request = fixture.maker.requests.single()
+            assertEquals(listOf(2L, 1L), request.items.map { it.question.id })
+            assertEquals(PaperScale.LARGE, request.items.first().scale)
+            assertEquals("Matematik yanlışları", request.title)
+            assertEquals(LocalDate.of(2026, 12, 25), request.date)
+        }
+
+    @Test
+    fun customTitleWins() =
+        runTest {
+            val fixture = PaperFixture()
+            fixture.store.settings.value = PaperSettings(customTitle = "Hafta sonu")
+
+            model(fixture)
+
+            assertEquals(
+                "Hafta sonu",
+                fixture.maker.requests
+                    .single()
+                    .title,
+            )
+        }
+
+    @Test
+    fun aChangedRequestNeverShowsTheOlderPdf() =
+        runTest {
+            val fixture = PaperFixture()
+            val old = CompletableDeferred<Unit>()
+            val new = CompletableDeferred<Unit>()
+            fixture.maker.gates[0] = old
+            fixture.maker.gates[1] = new
+            val model = model(fixture)
+
+            fixture.draft.remove(1)
+            old.complete(Unit)
+
+            assertEquals(PreviewContent.Making, model.state.value.content)
+            assertNull(model.whatsAppIntent())
+            new.complete(Unit)
+            assertEquals("sayfa-1.pdf", model.readyPdf()?.file?.name)
+        }
+
+    @Test
+    fun aChangeAfterReadyHidesThePdfWhileRemaking() =
+        runTest {
+            val fixture = PaperFixture()
+            fixture.maker.gates[1] = CompletableDeferred()
+            val model = model(fixture)
+
+            fixture.store.settings.value = PaperSettings(showDate = false)
+
+            assertNull(model.readyPdf())
+        }
+
+    @Test
+    fun aRunningSaveIsDroppedWhenTheRequestChanges() =
+        runTest {
+            val fixture = PaperFixture()
+            val gate = CompletableDeferred<Unit>()
+            fixture.exporter.gate = gate
+            val model = model(fixture)
+            model.save(SaveKind.PDF)
+
+            fixture.draft.remove(1)
+            gate.complete(Unit)
+
+            assertNull(model.state.value.message)
+            assertEquals(false, model.state.value.saving)
+        }
+
+    @Test
+    fun failureThenRetry() =
+        runTest {
+            val fixture = PaperFixture()
+            fixture.maker.failing = true
+            val model = model(fixture)
+            assertEquals(PreviewContent.Failed, model.state.value.content)
+
+            fixture.maker.failing = false
+            model.retry()
+
+            assertTrue(model.state.value.content is PreviewContent.Ready)
+            assertEquals(2, fixture.maker.requests.size)
+        }
+
+    @Test
+    fun fixedIdsIgnoreTheDraft() =
+        runTest {
+            val fixture = PaperFixture(queued = listOf(1))
+
+            model(fixture, listOf(3, 2, 3))
+
+            assertEquals(
+                listOf(3L, 2L),
+                fixture.maker.requests
+                    .single()
+                    .items
+                    .map { it.question.id },
+            )
+            assertEquals(listOf(1L), fixture.queuedIds())
+        }
+
+    @Test
+    fun deniedPermissionAndShareFailureLeaveMessages() =
+        runTest {
+            val model = model(PaperFixture())
+
+            model.permissionDenied()
+            assertEquals(PreviewMessage.PermissionDenied, model.state.value.message)
+            model.shareFailed()
+            assertEquals(PreviewMessage.ShareFailed, model.state.value.message)
+        }
+
+    @Test
+    fun sizeUsesTurkishDecimalComma() {
+        assertEquals("0,9", megabytes(912_000))
+        assertEquals("12,3", megabytes(12_300_000))
+        assertEquals("0,1", megabytes(900))
+    }
+}

@@ -1,0 +1,78 @@
+package com.yanlisdefteri.app.ui.paper
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.rememberNavController
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.PaperFixture
+import com.yanlisdefteri.app.ui.navigation.A4Route
+import com.yanlisdefteri.app.ui.navigation.PaperPreviewRoute
+import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PaperGraphTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private lateinit var navigation: NavHostController
+
+    private fun show(fixture: PaperFixture) {
+        compose.setContent {
+            YanlisDefteriTheme {
+                navigation = rememberNavController()
+                NavHost(navigation, startDestination = A4Route(listOf(2, 3, 2))) {
+                    paperGraph(navigation, fixture.dependencies, onAddQuestions = {}, onPrint = {})
+                }
+            }
+        }
+    }
+
+    @Test
+    fun routeIdsAreAddedOnceAndScreensReturnBack() {
+        val fixture = PaperFixture(queued = listOf(1))
+        show(fixture)
+        compose.waitForIdle()
+        assertEquals(listOf(1L, 2L, 3L), fixture.queuedIds())
+        compose.onNodeWithContentDescription("Üçgenler, çıkar").performClick()
+
+        compose.onNodeWithContentDescription("Başlık, tarih ve logo").performClick()
+        compose.onNodeWithText("Kâğıt ayarları").assertIsDisplayed()
+        compose.onNodeWithText("Kaydet").performClick()
+        compose.onNodeWithText("A4 hazırla").assertIsDisplayed()
+
+        compose.onNodeWithText("Önizle").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Sayfa 1 / 3")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Geri").performClick()
+
+        compose.onNodeWithText("2 soru seçili").assertIsDisplayed()
+        assertEquals(listOf(1L, 3L), fixture.queuedIds())
+    }
+
+    @Test
+    fun previewWithIdsLeavesTheDraftAlone() {
+        val fixture = PaperFixture(queued = listOf(1))
+        show(fixture)
+
+        compose.runOnUiThread { navigation.navigate(PaperPreviewRoute(listOf(3))) }
+        compose.waitForIdle()
+
+        assertEquals(
+            listOf(3L),
+            fixture.maker.requests
+                .last()
+                .items
+                .map { it.question.id },
+        )
+        assertEquals(listOf(1L, 2L, 3L), fixture.queuedIds())
+    }
+}
