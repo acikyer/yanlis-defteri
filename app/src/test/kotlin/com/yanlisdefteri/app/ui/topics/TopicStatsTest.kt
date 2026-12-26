@@ -1,94 +1,98 @@
 package com.yanlisdefteri.app.ui.topics
 
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.curriculum.CurriculumUnit
+import com.yanlisdefteri.core.curriculum.SubjectCurriculum
+import com.yanlisdefteri.core.curriculum.Topic
+import com.yanlisdefteri.core.model.NotebookEntry
 import com.yanlisdefteri.core.model.Subject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-private val topics =
-    listOf(
-        TopicInfo("a", Subject.MATH, "A"),
-        TopicInfo("b", Subject.MATH, "B"),
-        TopicInfo("c", Subject.SCIENCE, "C"),
-    )
+private fun subject(
+    subject: Subject,
+    vararg ids: String,
+) = SubjectCurriculum(subject, listOf(CurriculumUnit("u$subject", "Ünite", ids.map { Topic(it, it) })))
+
+private val small = Curriculum(1, listOf(subject(Subject.MATH, "a", "b"), subject(Subject.SCIENCE, "c")))
 
 class TopicStatsTest {
-    private fun levels(records: List<MistakeRecord>) = topicSummaries(topics, records).map { it.level }
+    private fun content(entries: List<NotebookEntry>) = topicsContent(small, entries)
+
+    private fun levels(entries: List<NotebookEntry>) = content(entries).topics.map { it.level }
+
+    private fun rankedIds(entries: List<NotebookEntry>) = content(entries).ranking.map { it.ref.topic.id }
 
     @Test
     fun noRecordsMeansNoneInCurriculumOrder() {
-        val summaries = topicSummaries(topics, emptyList())
+        val content = content(emptyList())
 
-        assertEquals(listOf("a", "b", "c"), summaries.map { it.topic.id })
-        assertEquals(List(3) { TopicLevel.NONE }, summaries.map { it.level })
-        assertEquals(emptyList<TopicSummary>(), rankedTopics(topics, emptyList()))
-    }
-
-    @Test
-    fun emptyTopicListGivesEmptyResults() {
-        assertEquals(emptyList<TopicSummary>(), topicSummaries(emptyList(), records(3, "a")))
+        assertEquals(listOf("a", "b", "c"), content.topics.map { it.ref.topic.id })
+        assertEquals(List(3) { TopicLevel.NONE }, content.topics.map { it.level })
+        assertEquals(emptyList<MapTopic>(), content.ranking)
     }
 
     @Test
     fun twoPendingIsMediumAndThreeIsWeakest() {
-        assertEquals(TopicLevel.MEDIUM, levels(records(1, "a"))[0])
-        assertEquals(TopicLevel.MEDIUM, levels(records(2, "a"))[0])
-        assertEquals(TopicLevel.WEAKEST, levels(records(3, "a"))[0])
+        assertEquals(TopicLevel.MEDIUM, levels(entries(1, "a"))[0])
+        assertEquals(TopicLevel.MEDIUM, levels(entries(2, "a"))[0])
+        assertEquals(TopicLevel.WEAKEST, levels(entries(3, "a"))[0])
     }
 
     @Test
     fun onlyOneWeakestPerSubject() {
-        val result = levels(records(4, "a") + records(3, "b") + records(3, "c", Subject.SCIENCE))
+        val records = entries(4, "a") + entries(3, "b") + entries(3, "c", Subject.SCIENCE)
 
-        assertEquals(listOf(TopicLevel.WEAKEST, TopicLevel.HIGH, TopicLevel.WEAKEST), result)
+        assertEquals(listOf(TopicLevel.WEAKEST, TopicLevel.HIGH, TopicLevel.WEAKEST), levels(records))
+        val ranked = content(records).ranking.map { it.level }
+        assertEquals(listOf(TopicLevel.WEAKEST, TopicLevel.HIGH, TopicLevel.WEAKEST), ranked)
     }
 
     @Test
     fun allLearnedIsDoneAndLearnedDoesNotCountAsPending() {
-        val records = List(4) { record("a", learned = true) } + record("b", learned = true) + record("b")
+        val records = List(4) { entry("a", learned = true) } + entry("b", learned = true) + entry("b")
 
-        val summaries = topicSummaries(topics, records)
+        val topics = content(records).topics
 
-        assertEquals(listOf(0, 1, 0), summaries.map { it.pending })
-        assertEquals(listOf(TopicLevel.DONE, TopicLevel.MEDIUM, TopicLevel.NONE), summaries.map { it.level })
+        assertEquals(listOf(0, 1, 0), topics.map { it.pending })
+        assertEquals(listOf(TopicLevel.DONE, TopicLevel.MEDIUM, TopicLevel.NONE), topics.map { it.level })
     }
 
     @Test
     fun tieGoesToMostRecentPendingThenCurriculumOrder() {
-        val older = List(3) { record("a", savedAt = "2026-12-01T00:00:00Z") }
-        val newer = List(3) { record("b", savedAt = "2026-12-02T00:00:00Z") }
+        val older = List(3) { entry("a", createdOn = "2026-12-01") }
+        val newer = List(3) { entry("b", createdOn = "2026-12-02") }
         // Öğrenilen yeni kayıt eşitliği etkilemez.
-        val learned = record("a", savedAt = "2026-12-20T00:00:00Z", learned = true)
+        val learned = entry("a", createdOn = "2026-12-20", learned = true)
 
         assertEquals(TopicLevel.WEAKEST, levels(older + newer + learned)[1])
-        assertEquals(listOf("b", "a"), rankedTopics(topics, older + newer + learned).map { it.topic.id })
-        assertEquals(TopicLevel.WEAKEST, levels(records(3, "b") + records(3, "a"))[0])
-        assertEquals(listOf("a", "b"), rankedTopics(topics, records(3, "b") + records(3, "a")).map { it.topic.id })
+        assertEquals(listOf("b", "a"), rankedIds(older + newer + learned))
+        assertEquals(TopicLevel.WEAKEST, levels(entries(3, "b") + entries(3, "a"))[0])
+        assertEquals(listOf("a", "b"), rankedIds(entries(3, "b") + entries(3, "a")))
     }
 
     @Test
     fun unknownAndMissingTopicsAreIgnored() {
-        val records = records(5, "yok") + List(5) { record(topicId = null) } + record("b")
+        val records = entries(5, "yok") + List(5) { entry(topicId = null) } + entry("b")
 
-        assertEquals(listOf(0, 1, 0), topicSummaries(topics, records).map { it.pending })
-        assertEquals(listOf("b"), rankedTopics(topics, records).map { it.topic.id })
+        assertEquals(listOf(0, 1, 0), content(records).topics.map { it.pending })
+        assertEquals(listOf("b"), rankedIds(records))
     }
 
     @Test
     fun rankingCoversAllSubjectsMostFirst() {
-        val ranking = rankedTopics(topics, records(1, "a") + records(5, "c", Subject.SCIENCE) + records(2, "b"))
+        val ranking = content(entries(1, "a") + entries(5, "c", Subject.SCIENCE) + entries(2, "b")).ranking
 
-        assertEquals(listOf("c" to 5, "b" to 2, "a" to 1), ranking.map { it.topic.id to it.pending })
+        assertEquals(listOf("c" to 5, "b" to 2, "a" to 1), ranking.map { it.ref.topic.id to it.pending })
     }
 
     @Test
     fun pendingWithoutKnownTopicIsCountedPerSubject() {
         val records =
-            records(2, "yok") + record(topicId = null) + record(topicId = null, subject = null) +
-                record(topicId = null, subject = Subject.SCIENCE, learned = true) + record("b")
+            entries(2, "yok") + entry(topicId = null) + entry(topicId = null, subject = null) +
+                entry(topicId = null, subject = Subject.SCIENCE, learned = true) + entry("b")
 
-        val unassigned = unassignedPending(topics, records)
-
-        assertEquals(mapOf(Subject.MATH to 3, null to 1, Subject.SCIENCE to 0), unassigned)
-        assertEquals(emptyMap<Subject?, Int>(), unassignedPending(topics, records(3, "a")))
+        assertEquals(mapOf(Subject.MATH to 3, null to 1, Subject.SCIENCE to 0), content(records).unassigned)
+        assertEquals(emptyMap<Subject?, Int>(), content(entries(3, "a")).unassigned)
     }
 }

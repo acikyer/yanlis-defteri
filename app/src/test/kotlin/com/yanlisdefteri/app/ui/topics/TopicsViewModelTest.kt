@@ -2,7 +2,6 @@ package com.yanlisdefteri.app.ui.topics
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -20,12 +19,18 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class TopicsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    private val flow = MutableStateFlow(fixtureRecords)
-    private val source =
-        object : MistakeSource {
-            override val topics = fixtureTopics
-            override val records: Flow<List<MistakeRecord>> = flow
-        }
+    private val flow = MutableStateFlow(fixtureEntries)
+    private var loads = 0
+
+    private fun viewModel() =
+        TopicsViewModel(
+            {
+                loads++
+                curriculum
+            },
+            flow,
+            dispatcher,
+        )
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -36,8 +41,9 @@ class TopicsViewModelTest {
     @Test
     fun startsLoadingThenFollowsTheSource() =
         runTest(dispatcher) {
-            val viewModel = TopicsViewModel(source, dispatcher)
+            val viewModel = viewModel()
             assertEquals(TopicsUiState.Loading, viewModel.state.value)
+            assertEquals(0, loads)
             val collector = launch { viewModel.state.collect {} }
             advanceUntilIdle()
             assertEquals(content(), viewModel.state.value)
@@ -46,13 +52,14 @@ class TopicsViewModelTest {
             advanceUntilIdle()
 
             assertEquals(content(emptyList()), viewModel.state.value)
+            assertEquals(1, loads)
             collector.cancel()
         }
 
     @Test
     fun stopsCollectingFiveSecondsAfterTheLastSubscriber() =
         runTest(dispatcher) {
-            val viewModel = TopicsViewModel(source, dispatcher)
+            val viewModel = viewModel()
             val collector = launch { viewModel.state.collect {} }
             advanceUntilIdle()
             collector.cancel()

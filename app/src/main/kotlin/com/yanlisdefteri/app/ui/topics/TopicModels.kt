@@ -1,41 +1,15 @@
 package com.yanlisdefteri.app.ui.topics
 
+import com.yanlisdefteri.core.curriculum.TopicRef
 import com.yanlisdefteri.core.model.Subject
-import kotlinx.coroutines.flow.Flow
-import java.time.Instant
-
-data class TopicInfo(
-    val id: String,
-    val subject: Subject,
-    val name: String,
-)
-
-data class MistakeRecord(
-    val topicId: String?,
-    val subject: Subject?,
-    val bookName: String?,
-    val testName: String?,
-    val savedAt: Instant,
-    val learned: Boolean,
-)
-
-interface MistakeSource {
-    /** Müfredat sırasındadır; eşitlikler bu sıraya göre çözülür. */
-    val topics: List<TopicInfo>
-    val records: Flow<List<MistakeRecord>>
-}
+import com.yanlisdefteri.core.report.TestCount
 
 enum class TopicLevel { WEAKEST, HIGH, MEDIUM, DONE, NONE }
 
-data class TopicSummary(
-    val topic: TopicInfo,
+data class MapTopic(
+    val ref: TopicRef,
     val pending: Int,
     val level: TopicLevel,
-)
-
-data class TestCount(
-    val name: String,
-    val count: Int,
 )
 
 data class BookSummary(
@@ -44,10 +18,4 @@ data class BookSummary(
     val subjects: List<Subject>,
     val tests: List<TestCount>,
     val withoutTest: Int,
-)
-
-data class RepeatedMistake(
-    val topicId: String,
-    val topicName: String,
-    val count: Int,
 )

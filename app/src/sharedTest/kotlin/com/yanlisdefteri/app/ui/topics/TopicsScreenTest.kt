@@ -60,15 +60,15 @@ class TopicsScreenTest {
         val files = compose.captureScreen("topics-map") { Screen() }
 
         assertTrue(files.all { it.length() > 0 })
-        compose.onNodeWithText("17 yanlış tekrar bekliyor. En çok Olasılık.").assertIsDisplayed()
-        compose.onNodeWithText("Olasılık").assert(stateOf("5 yanlış bekliyor, en zayıf konu"))
-        compose.onNodeWithText("Olasılık").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        compose.onNodeWithText("17 yanlış tekrar bekliyor. En çok $PROBABILITY_NAME.").assertIsDisplayed()
+        compose.onNodeWithText(PROBABILITY_NAME).assert(stateOf("5 yanlış bekliyor, en zayıf konu"))
+        compose.onNodeWithText(PROBABILITY_NAME).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         compose.onNodeWithText("Üslü İfadeler").assert(stateOf("3 yanlış bekliyor"))
-        compose.onNodeWithText("Olasılık").performScrollTo().performClick()
+        compose.onNodeWithText(PROBABILITY_NAME).performScrollTo().performClick()
         compose.onNodeWithText("Çarpanlar ve Katlar").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Liste olarak gör").performClick()
 
-        assertEquals(listOf("topic:Olasılık", "topic:Çarpanlar ve Katlar", "ranking"), events)
+        assertEquals(listOf("topic:$PROBABILITY", "topic:$FACTORS", "ranking"), events)
     }
 
     @Test
@@ -81,7 +81,7 @@ class TopicsScreenTest {
 
     @Test
     fun subjectChipsChangeTheSummary() {
-        show(content(records(2, "Basınç", Subject.SCIENCE) + record("Teen Life", Subject.ENGLISH, learned = true)))
+        show(content(entries(2, PRESSURE, Subject.SCIENCE) + entry(TEEN_LIFE, Subject.ENGLISH, learned = true)))
 
         compose.onNodeWithText("Bu derste henüz kayıt yok.").assertIsDisplayed()
         compose.onNodeWithText("Fen").performClick()
@@ -96,7 +96,7 @@ class TopicsScreenTest {
 
         assertTrue(files.all { it.length() > 0 })
         compose.onNodeWithText("Bu derste henüz kayıt yok.").assertIsDisplayed()
-        compose.onNodeWithText("Olasılık").assertHasNoClickAction()
+        compose.onNodeWithText(PROBABILITY_NAME).assertHasNoClickAction()
         assertEquals(12, compose.onAllNodesWithText("Kayıt yok").fetchSemanticsNodes().size)
     }
 

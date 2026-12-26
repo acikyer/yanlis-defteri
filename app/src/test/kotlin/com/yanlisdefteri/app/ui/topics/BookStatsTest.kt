@@ -1,18 +1,19 @@
 package com.yanlisdefteri.app.ui.topics
 
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.report.TestCount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BookStatsTest {
-    private fun tests(vararg names: String) = bookSummaries(names.map { record(book = "K", test = it) }).single().tests
+    private fun tests(vararg names: String) = bookSummaries(names.map { entry(book = "K", test = it) }).single().tests
 
     @Test
     fun recordsWithoutBookNameAreSkipped() {
         assertEquals(emptyList<BookSummary>(), bookSummaries(emptyList()))
-        assertEquals(emptyList<BookSummary>(), bookSummaries(listOf(record(), record(book = ""), record(book = "  "))))
+        assertEquals(emptyList<BookSummary>(), bookSummaries(listOf(entry(), entry(book = "  "))))
     }
 
     @Test
@@ -20,9 +21,9 @@ class BookStatsTest {
         val book =
             bookSummaries(
                 listOf(
-                    record(book = "K", test = "1", learned = true),
-                    record(book = "K"),
-                    record(book = "K", test = " "),
+                    entry(book = "K", test = "1", learned = true),
+                    entry(book = "K"),
+                    entry(book = "K", test = " "),
                 ),
             ).single()
 
@@ -32,17 +33,25 @@ class BookStatsTest {
     }
 
     @Test
-    fun exactBookNameIsTheGroupKey() {
-        val names = bookSummaries(listOf(record(book = "Fen"), record(book = "fen"), record(book = "Fen "))).map { it.name }
+    fun spellingVariantsAreOneBookWithTheSubjectsOfAll() {
+        val book =
+            bookSummaries(
+                listOf(
+                    entry(book = "Fen Bankası", subject = Subject.SCIENCE),
+                    entry(book = "fen  bankası ", subject = Subject.SCIENCE),
+                    entry(book = "FEN BANKASI", subject = Subject.MATH),
+                ),
+            ).single()
 
-        assertEquals(setOf("Fen", "fen", "Fen "), names.toSet())
+        assertEquals("Fen Bankası", book.name)
+        assertEquals(listOf(Subject.SCIENCE, Subject.MATH), book.subjects)
     }
 
     @Test
     fun subjectsAreDistinctByFrequencyAndNullIsSkipped() {
         val subjects = listOf(Subject.MATH, Subject.SCIENCE, Subject.SCIENCE, null)
 
-        val book = bookSummaries(subjects.map { record(book = "K", subject = it) }).single()
+        val book = bookSummaries(subjects.map { entry(book = "K", subject = it) }).single()
 
         assertEquals(listOf(Subject.SCIENCE, Subject.MATH), book.subjects)
     }
@@ -51,21 +60,21 @@ class BookStatsTest {
     fun testsSortByCountThenNaturalOrder() {
         val result = tests("Test 10", "Test 9", "Test 2", "Test 30", "Test 30")
 
-        assertEquals(listOf("Test 30", "Test 2", "Test 9", "Test 10"), result.map { it.name })
+        assertEquals(listOf("Test 30", "Test 2", "Test 9", "Test 10"), result.map { it.test })
         assertEquals(2, result.first().count)
     }
 
     @Test
     fun bareNumbersSortAsTestNumbers() {
-        assertEquals(listOf("9", "Test 10", "11"), tests("11", "Test 10", "9").map { it.name })
-        assertEquals(listOf("Deneme 2", "62"), tests("62", "Deneme 2").map { it.name })
+        assertEquals(listOf("9", "Test 10", "11"), tests("11", "Test 10", "9").map { it.test })
+        assertEquals(listOf("Deneme 2", "62"), tests("62", "Deneme 2").map { it.test })
     }
 
     @Test
     fun booksSortByTotalThenTurkishName() {
-        val records = listOf("Zambak", "Çınar", "Ceviz", "Dere", "Çok", "Çok").map { record(book = it) }
+        val entries = listOf("Zambak", "Çınar", "Ceviz", "Dere", "Çok", "Çok").map { entry(book = it) }
 
-        assertEquals(listOf("Çok", "Ceviz", "Çınar", "Dere", "Zambak"), bookSummaries(records).map { it.name })
+        assertEquals(listOf("Çok", "Ceviz", "Çınar", "Dere", "Zambak"), bookSummaries(entries).map { it.name })
     }
 
     @Test

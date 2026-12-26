@@ -1,7 +1,6 @@
 package com.yanlisdefteri.app.ui.topics
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.Composable
@@ -23,6 +22,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.core.curriculum.Curriculum
+import com.yanlisdefteri.core.curriculum.CurriculumUnit
+import com.yanlisdefteri.core.curriculum.SubjectCurriculum
+import com.yanlisdefteri.core.curriculum.Topic
 import com.yanlisdefteri.core.model.Subject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -84,21 +87,26 @@ class TopicMapWordWrapTest {
     }
 
     @Test
-    fun noWordIsSplitOnASmallPhone() {
+    fun noWordIsSplitInAnySubjectOnASmallPhone() {
         showOnSmallPhone { TopicsScreen(content(), {}, { _, _ -> }, {}) }
-        val labels =
-            Subject.entries.map { it.shortName } +
-                fixtureTopics.filter { it.subject == Subject.MATH }.map { it.name } +
-                listOf("Kayıt yok", "Öğrenildi")
 
-        assertNoSplit(labels, listOf(1f, 1.15f, 1.3f, 1.5f, 2f))
+        curriculum.subjects.forEach { own ->
+            compose.runOnIdle { fontScale = 1f }
+            compose.onNodeWithText(own.subject.shortName).performClick()
+            val labels =
+                Subject.entries.map { it.shortName }.filter { it != own.subject.shortName } +
+                    own.topics.map { it.name }.filter { name -> Subject.entries.none { it.shortName == name } } +
+                    "Kayıt yok"
+
+            assertNoSplit(labels, listOf(1f, 1.15f, 1.3f, 1.5f, 2f))
+        }
     }
 
     @Test
     fun booksTabSplitsNoWordOnASmallPhone() {
         val tests = listOf("Değerlendirme 3", "Matematik 2", "Çarpanlar")
         val book = "Değerlendirmeleri"
-        showOnSmallPhone { TopicsScreen(content(tests.map { record(book = book, test = it) }), {}, { _, _ -> }, {}) }
+        showOnSmallPhone { TopicsScreen(content(tests.map { entry(book = book, test = it) }), {}, { _, _ -> }, {}) }
         compose.onNodeWithText("Kitaplar").performClick()
 
         assertNoSplit(tests + book, listOf(1f, 1.3f, 2f))
@@ -106,19 +114,11 @@ class TopicMapWordWrapTest {
 
     @Test
     fun rankingSplitsNoWordOnASmallPhone() {
-        val topics = fixtureTopics + TopicInfo("uzun", Subject.MATH, "Değerlendirmeleri")
-        val records = topics.flatMap { records(1, it.id, it.subject) }
-        showOnSmallPhone { TopicRankingScreen(content(records, topics), {}, {}) }
+        val all = curriculum.subjects.flatMap { own -> own.topics.flatMap { entries(1, it.id, own.subject) } }
+        showOnSmallPhone { TopicRankingScreen(content(all), {}, {}) }
 
-        assertNoSplit(topics.map { it.name }, listOf(1f, 1.3f, 2f))
-    }
-
-    @Test
-    fun bannerSplitsNoWordOnASmallPhone() {
-        val mistake = RepeatedMistake("uzun", "Değerlendirmeleri", 5)
-        showOnSmallPhone { RepeatedMistakeBanner(mistake, {}, Modifier.padding(horizontal = 20.dp)) }
-
-        assertNoSplit(listOf("Değerlendirmeleri konusunda bu ay 5. yanlış", "Konudaki sorulara bak"), listOf(1f, 1.3f, 2f))
+        // Liste tembeldir; yalnız ekrana sığan ilk dersin satırları çizilir.
+        assertNoSplit(curriculum.subjects.first().topics.map { it.name }, listOf(1f, 1.3f, 2f))
     }
 
     private fun showAtFractionalDensity(
@@ -131,17 +131,18 @@ class TopicMapWordWrapTest {
 
     @Test
     fun rankingSplitsNoWordWhenEachSizeRoundsUp() {
-        val topic = TopicInfo("uzun", Subject.MATH, "Değerlendirme")
-        val state = content(records(1, topic.id), listOf(topic))
+        val name = "Değerlendirme"
+        val subject = SubjectCurriculum(Subject.MATH, listOf(CurriculumUnit("u", "Ünite", listOf(Topic("uzun", name)))))
+        val state = topicsContent(Curriculum(1, listOf(subject)), entries(1, "uzun"))
         showAtFractionalDensity(867) { TopicRankingScreen(state, {}, {}) }
 
-        assertNoSplit(listOf(topic.name), listOf(1.3f))
+        assertNoSplit(listOf(name), listOf(1.3f))
     }
 
     @Test
     fun bookHeaderSplitsNoWordWhenEachSizeRoundsUp() {
         val name = "Değerlendirme"
-        val state = content(listOf(record(book = name, test = "1")))
+        val state = content(listOf(entry(book = name, test = "1")))
         showAtFractionalDensity(731) { TopicsScreen(state, {}, { _, _ -> }, {}) }
         compose.onNodeWithText("Kitaplar").performClick()
 

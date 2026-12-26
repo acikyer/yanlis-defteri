@@ -17,6 +17,7 @@ import com.yanlisdefteri.app.ui.navigation.TopicRankingRoute
 import com.yanlisdefteri.app.ui.navigation.TopicsRoute
 import com.yanlisdefteri.app.ui.navigation.topicsGraph
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +38,7 @@ class TopicsGraphTest {
             YanlisDefteriTheme {
                 NavHost(navController, startDestination = TopicsRoute) {
                     topicsGraph(
-                        source = FakeMistakeSource(),
+                        entries = flowOf(fixtureEntries),
                         onOpenTopic = { events += "topic:$it" },
                         onOpenBook = { book, test ->
                             events += "book:$book:$test"
@@ -71,21 +72,21 @@ class TopicsGraphTest {
     @Test
     fun rankingOpensAndGoesBack() {
         show()
-        waitFor("Olasılık")
+        waitFor(PROBABILITY_NAME)
 
         compose.onNodeWithContentDescription("Liste olarak gör").performClick()
         waitFor("Basınç")
         compose.onNodeWithText("Basınç").performClick()
         compose.onNodeWithContentDescription("Geri").performClick()
-        waitFor("17 yanlış tekrar bekliyor. En çok Olasılık.")
+        waitFor("17 yanlış tekrar bekliyor. En çok $PROBABILITY_NAME.")
 
-        assertEquals(listOf("topic:Basınç"), events)
+        assertEquals(listOf("topic:$PRESSURE"), events)
     }
 
     @Test
     fun tabIsKeptAfterReturningAndBookClicksAreReported() {
         show()
-        waitFor("Olasılık")
+        waitFor(PROBABILITY_NAME)
         compose.onNodeWithText("Kitaplar").performClick()
 
         openTargetAndReturn("Fen soru bankası")

@@ -54,7 +54,7 @@ class TopicBooksTabTest {
 
     @Test
     fun longTestListExpandsAndStaysExpandedAfterRestore() {
-        val records = (1..7).map { record(book = "K", test = "$it") }
+        val records = (1..7).map { entry(book = "K", test = "$it") }
         val restoration = StateRestorationTester(compose)
         restoration.setContent { YanlisDefteriTheme { Screen(content(records)) } }
         compose.onNodeWithText("Kitaplar").performClick()
@@ -70,7 +70,7 @@ class TopicBooksTabTest {
 
     @Test
     fun digitTestNameThatWouldRepeatALabelStaysAsDigits() {
-        show(content(listOf(record(book = "K", test = "62"), record(book = "K", test = "Test 62"))))
+        show(content(listOf(entry(book = "K", test = "62"), entry(book = "K", test = "Test 62"))))
         compose.onNodeWithText("Kitaplar").performClick()
 
         compose.onNodeWithText("62").performClick()
@@ -81,7 +81,7 @@ class TopicBooksTabTest {
 
     @Test
     fun fiveTestsNeedNoExpandButton() {
-        show(content((1..5).map { record(book = "K", test = "$it") }))
+        show(content((1..5).map { entry(book = "K", test = "$it") }))
         compose.onNodeWithText("Kitaplar").performClick()
 
         compose.onNodeWithText("Test 5").assertExists()

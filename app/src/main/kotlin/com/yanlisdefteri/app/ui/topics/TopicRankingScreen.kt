@@ -38,6 +38,7 @@ import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.components.topLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.core.curriculum.TopicRef
 
 private val SIDE_PADDING = 20.dp
 private val ROW_GAP = 12.dp
@@ -66,7 +67,7 @@ fun TopicRankingScreen(
 
 @Composable
 private fun Ranking(
-    ranking: List<TopicSummary>,
+    ranking: List<MapTopic>,
     unassigned: Int,
     onOpenTopic: (String) -> Unit,
 ) {
@@ -85,9 +86,9 @@ private fun Ranking(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stacked = !namesFitColumn(ranking, constraints.maxWidth)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = SIDE_PADDING)) {
-            itemsIndexed(ranking, key = { _, item -> item.topic.id }) { index, item ->
+            itemsIndexed(ranking, key = { _, item -> item.ref.topic.id }) { index, item ->
                 val line = if (index == 0) Modifier.topLine(AppTheme.colors.line) else Modifier
-                RankingRow(item, item.pending.toFloat() / highest, index == 0, stacked, line) { onOpenTopic(item.topic.id) }
+                RankingRow(item, item.pending.toFloat() / highest, index == 0, stacked, line) { onOpenTopic(item.ref.topic.id) }
             }
             if (unassigned > 0) {
                 item {
@@ -105,11 +106,11 @@ private fun Ranking(
 
 @Composable
 private fun namesFitColumn(
-    ranking: List<TopicSummary>,
+    ranking: List<MapTopic>,
     width: Int,
 ): Boolean {
-    val name = rememberWidestWord(ranking.map { it.topic.name }, LocalTextStyle.current.copy(fontWeight = FontWeight.Medium))
-    val subject = rememberWidestWord(ranking.map { it.topic.subject.displayName }, AppTheme.typography.bodyMedium)
+    val name = rememberWidestWord(ranking.map { it.ref.topic.name }, LocalTextStyle.current.copy(fontWeight = FontWeight.Medium))
+    val subject = rememberWidestWord(ranking.map { it.ref.subject.displayName }, AppTheme.typography.bodyMedium)
     val count =
         rememberWidestWord(
             ranking.map { it.pending.toString() },
@@ -125,7 +126,7 @@ private fun namesFitColumn(
 
 @Composable
 private fun RankingRow(
-    summary: TopicSummary,
+    summary: MapTopic,
     fraction: Float,
     highlighted: Boolean,
     stacked: Boolean,
@@ -144,7 +145,7 @@ private fun RankingRow(
             .padding(vertical = 8.dp)
     if (stacked) {
         Column(rowModifier, verticalArrangement = Arrangement.Center) {
-            TopicTitle(summary.topic)
+            TopicTitle(summary.ref)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_GAP)) {
                 TopicBar(fraction, highlighted, Modifier.weight(1f))
                 PendingCount(summary.pending)
@@ -152,7 +153,7 @@ private fun RankingRow(
         }
     } else {
         Row(rowModifier, Arrangement.spacedBy(ROW_GAP), Alignment.CenterVertically) {
-            TopicTitle(summary.topic, Modifier.weight(1f))
+            TopicTitle(summary.ref, Modifier.weight(1f))
             TopicBar(fraction, highlighted, Modifier.width(BAR_WIDTH))
             PendingCount(summary.pending)
         }
@@ -161,12 +162,12 @@ private fun RankingRow(
 
 @Composable
 private fun TopicTitle(
-    topic: TopicInfo,
+    ref: TopicRef,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Text(topic.name, fontWeight = FontWeight.Medium, color = AppTheme.colors.ink)
-        Text(topic.subject.displayName, style = AppTheme.typography.bodyMedium, color = AppTheme.colors.muted)
+        Text(ref.topic.name, fontWeight = FontWeight.Medium, color = AppTheme.colors.ink)
+        Text(ref.subject.displayName, style = AppTheme.typography.bodyMedium, color = AppTheme.colors.muted)
     }
 }
 

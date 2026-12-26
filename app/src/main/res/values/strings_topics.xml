@@ -31,6 +31,4 @@
     <string name="topics_test_number">Test %1$s</string>
     <string name="topics_test_missing">Test yazılmamış</string>
     <string name="topics_show_all_tests">%1$d testin hepsini göster</string>
-    <string name="topics_banner_title">%1$s konusunda bu ay %2$d. yanlış</string>
-    <string name="topics_banner_action">Konudaki sorulara bak</string>
 </resources>

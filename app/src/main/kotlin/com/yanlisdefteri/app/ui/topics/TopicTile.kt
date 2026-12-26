@@ -26,17 +26,17 @@ internal val TILE_PADDING = 10.dp
 
 @Composable
 internal fun TopicTile(
-    summary: TopicSummary,
+    item: MapTopic,
     onOpenTopic: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tone = AppTheme.colors.tileTone(summary.level)
-    val state = tileState(summary)
+    val tone = AppTheme.colors.tileTone(item.level)
+    val state = tileState(item)
     val action =
-        if (summary.level == TopicLevel.NONE) {
+        if (item.level == TopicLevel.NONE) {
             Modifier
         } else {
-            Modifier.clickable(role = Role.Button) { onOpenTopic(summary.topic.id) }
+            Modifier.clickable(role = Role.Button) { onOpenTopic(item.ref.topic.id) }
         }
     Column(
         modifier =
@@ -49,36 +49,36 @@ internal fun TopicTile(
                 .padding(TILE_PADDING),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(summary.topic.name, style = AppTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = tone.content)
-        TileValue(summary, tone)
+        Text(item.ref.topic.name, style = AppTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = tone.content)
+        TileValue(item, tone)
     }
 }
 
 @Composable
 private fun TileValue(
-    summary: TopicSummary,
+    item: MapTopic,
     tone: TileTone,
 ) {
     val modifier = Modifier.padding(top = 6.dp)
-    if (summary.pending > 0) {
+    if (item.pending > 0) {
         // Sayı durum açıklamasında okunur; iki kez söylenmesin.
         Text(
-            summary.pending.toString(),
+            item.pending.toString(),
             modifier.clearAndSetSemantics {},
             style = AppTheme.typography.headlineMedium,
             color = tone.content,
         )
     } else {
-        val label = if (summary.level == TopicLevel.DONE) R.string.topics_tile_done else R.string.topics_tile_none
+        val label = if (item.level == TopicLevel.DONE) R.string.topics_tile_done else R.string.topics_tile_none
         Text(stringResource(label), modifier, style = AppTheme.typography.labelMedium, color = tone.content)
     }
 }
 
 @Composable
-private fun tileState(summary: TopicSummary): String? =
-    when (summary.level) {
-        TopicLevel.WEAKEST -> stringResource(R.string.topics_state_weakest, summary.pending)
-        TopicLevel.HIGH, TopicLevel.MEDIUM -> stringResource(R.string.topics_state_pending, summary.pending)
+private fun tileState(item: MapTopic): String? =
+    when (item.level) {
+        TopicLevel.WEAKEST -> stringResource(R.string.topics_state_weakest, item.pending)
+        TopicLevel.HIGH, TopicLevel.MEDIUM -> stringResource(R.string.topics_state_pending, item.pending)
         TopicLevel.DONE -> stringResource(R.string.topics_state_done)
         TopicLevel.NONE -> null
     }

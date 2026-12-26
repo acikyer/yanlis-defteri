@@ -43,7 +43,7 @@ internal fun TopicMapTab(
     onSelectSubject: (Subject) -> Unit,
     onOpenTopic: (String) -> Unit,
 ) {
-    val topics = content.topics.filter { it.topic.subject == subject }
+    val topics = content.topics.filter { it.ref.subject == subject }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -61,7 +61,7 @@ internal fun TopicMapTab(
             )
         val tileColumns =
             rememberColumns(
-                labels = topics.map { it.topic.name } + tileLabels(),
+                labels = topics.map { it.ref.topic.name } + tileLabels(),
                 style = LocalTextStyle.current.merge(AppTheme.typography.labelMedium).copy(fontWeight = FontWeight.Medium),
                 available = constraints.maxWidth,
                 gap = TILE_GAP,
@@ -86,10 +86,10 @@ private fun SubjectSummary(
     subject: Subject,
     modifier: Modifier = Modifier,
 ) {
-    val own = content.topics.filter { it.topic.subject == subject }
+    val own = content.topics.filter { it.ref.subject == subject }
     val unassigned = content.unassigned[subject]
     val pending = own.sumOf { it.pending } + (unassigned ?: 0)
-    val top = content.ranking.firstOrNull { it.topic.subject == subject }
+    val top = content.ranking.firstOrNull { it.ref.subject == subject }
     val text =
         if (pending == 0) {
             val empty = unassigned == null && own.all { it.level == TopicLevel.NONE }
@@ -98,7 +98,7 @@ private fun SubjectSummary(
             }
         } else {
             val count = stringResource(R.string.topics_summary_pending, pending)
-            val most = top?.let { stringResource(R.string.topics_summary_top, it.topic.name) }
+            val most = top?.let { stringResource(R.string.topics_summary_top, it.ref.topic.name) }
             buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(count) }
                 if (most != null) {
@@ -121,7 +121,7 @@ private fun SubjectSummary(
 
 @Composable
 private fun TileGrid(
-    topics: List<TopicSummary>,
+    topics: List<MapTopic>,
     columns: Int,
     onOpenTopic: (String) -> Unit,
 ) {

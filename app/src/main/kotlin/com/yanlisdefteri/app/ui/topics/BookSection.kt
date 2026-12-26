@@ -56,17 +56,17 @@ internal fun BookSection(
         val rowWidth = constraints.maxWidth
         val shown = if (expanded) book.tests else book.tests.take(VISIBLE_TESTS)
         val highest = book.tests.firstOrNull()?.count ?: 0
-        val names = book.tests.map { it.name }
+        val names = book.tests.map { it.test }
         val labels =
             shown.map {
-                if (showsAsTestNumber(it.name, names)) stringResource(R.string.topics_test_number, it.name) else it.name
+                if (showsAsTestNumber(it.test, names)) stringResource(R.string.topics_test_number, it.test) else it.test
             }
         val stacked = !labelsFitColumn(labels, shown.map { it.count.toString() }, rowWidth)
         Column {
             BookHeader(book, rowWidth) { onOpenBook(book.name, null) }
             shown.forEachIndexed { index, test ->
                 TestRow(labels[index], test.count, test.count.toFloat() / highest, index == 0, stacked) {
-                    onOpenBook(book.name, test.name)
+                    onOpenBook(book.name, test.test)
                 }
             }
             if (shown.size < book.tests.size) {

@@ -1,7 +1,5 @@
 package com.yanlisdefteri.app.ui.topics
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -22,7 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class TopicRankingAndBannerTest {
+class TopicRankingTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -45,7 +43,7 @@ class TopicRankingAndBannerTest {
             .performClick()
         compose.onNodeWithContentDescription("Geri").performClick()
 
-        assertEquals(listOf("Basınç", "back"), events)
+        assertEquals(listOf(PRESSURE, "back"), events)
     }
 
     @Test
@@ -53,23 +51,5 @@ class TopicRankingAndBannerTest {
         compose.setContent { YanlisDefteriTheme { TopicRankingScreen(content(emptyList()), {}, {}) } }
 
         compose.onNodeWithText("Bekleyen yanlış yok").assertIsDisplayed()
-    }
-
-    @Test
-    fun bannerReportsClick() {
-        val files =
-            compose.captureScreen("topics-banner") {
-                RepeatedMistakeBanner(
-                    RepeatedMistake("olasilik", "Olasılık", 5),
-                    { events += "banner" },
-                    Modifier.padding(horizontal = 20.dp),
-                )
-            }
-
-        assertTrue(files.all { it.length() > 0 })
-        compose.onNodeWithText("Konudaki sorulara bak").assertIsDisplayed()
-        compose.onNodeWithText("Olasılık konusunda bu ay 5. yanlış").assertHeightIsAtLeast(48.dp).performClick()
-
-        assertEquals(listOf("banner"), events)
     }
 }

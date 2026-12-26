@@ -1,74 +1,54 @@
 package com.yanlisdefteri.app.ui.topics
 
+import com.yanlisdefteri.core.curriculum.CurriculumParser
+import com.yanlisdefteri.core.model.NotebookEntry
 import com.yanlisdefteri.core.model.Subject
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import java.time.Instant
+import java.time.LocalDate
 
-private val mathTopics =
-    listOf(
-        "Çarpanlar ve Katlar",
-        "Üslü İfadeler",
-        "Kareköklü İfadeler",
-        "Veri Analizi",
-        "Olasılık",
-        "Cebirsel İfadeler",
-        "Doğrusal Denklemler",
-        "Eşitsizlikler",
-        "Üçgenler",
-        "Eşlik ve Benzerlik",
-        "Dönüşüm Geometrisi",
-        "Geometrik Cisimler",
-    )
+const val FACTORS = "mat.carpanlar-ve-katlar"
+const val EXPONENTS = "mat.uslu-ifadeler"
+const val ROOTS = "mat.karekoklu-ifadeler"
+const val DATA_ANALYSIS = "mat.veri-analizi"
+const val PROBABILITY = "mat.basit-olaylarin-olma-olasiligi"
+const val ALGEBRA = "mat.cebirsel-ifadeler-ve-ozdeslikler"
+const val TRIANGLES = "mat.ucgenler"
+const val PRESSURE = "fen.basinc"
+const val TEEN_LIFE = "ing.teen-life"
 
-val fixtureTopics: List<TopicInfo> =
-    mathTopics.map { TopicInfo(it, Subject.MATH, it) } +
-        TopicInfo("Basınç", Subject.SCIENCE, "Basınç") +
-        TopicInfo("Teen Life", Subject.ENGLISH, "Teen Life")
+const val PROBABILITY_NAME = "Basit Olayların Olma Olasılığı"
 
-fun record(
+val curriculum = CurriculumParser.bundled()
+
+private var nextId = 0
+
+fun entry(
     topicId: String? = null,
     subject: Subject? = Subject.MATH,
-    book: String? = null,
-    test: String? = null,
-    savedAt: String = "2026-12-10T09:00:00Z",
+    book: String = "",
+    test: String = "",
+    createdOn: String = "2026-12-10",
     learned: Boolean = false,
-) = MistakeRecord(topicId, subject, book, test, Instant.parse(savedAt), learned)
+) = NotebookEntry("${nextId++}", LocalDate.parse(createdOn), subject, topicId, book, test, learned = learned)
 
-fun records(
+fun entries(
     count: Int,
     topicId: String,
     subject: Subject = Subject.MATH,
-    book: String? = null,
-    test: String? = null,
-) = List(count) { record(topicId, subject, book, test) }
+    book: String = "",
+    test: String = "",
+) = List(count) { entry(topicId, subject, book, test) }
 
 private const val MATH_BOOK = "Matematik soru bankası"
 private const val SCIENCE_BOOK = "Fen soru bankası"
 
-val fixtureRecords: List<MistakeRecord> =
-    records(5, "Olasılık", book = MATH_BOOK, test = "62") +
-        records(4, "Cebirsel İfadeler", book = MATH_BOOK, test = "58") +
-        records(3, "Üslü İfadeler", book = MATH_BOOK, test = "41") +
-        records(2, "Kareköklü İfadeler", book = "Yeni nesil deneme", test = "Deneme 3") +
-        records(1, "Veri Analizi", book = "Yeni nesil deneme", test = "Deneme 2") +
-        records(2, "Üçgenler", book = MATH_BOOK) +
-        record("Çarpanlar ve Katlar", learned = true) +
-        records(4, "Basınç", Subject.SCIENCE, SCIENCE_BOOK, "20")
+val fixtureEntries: List<NotebookEntry> =
+    entries(5, PROBABILITY, book = MATH_BOOK, test = "62") +
+        entries(4, ALGEBRA, book = MATH_BOOK, test = "58") +
+        entries(3, EXPONENTS, book = MATH_BOOK, test = "41") +
+        entries(2, ROOTS, book = "Yeni nesil deneme", test = "Deneme 3") +
+        entries(1, DATA_ANALYSIS, book = "Yeni nesil deneme", test = "Deneme 2") +
+        entries(2, TRIANGLES, book = MATH_BOOK) +
+        entry(FACTORS, learned = true) +
+        entries(4, PRESSURE, Subject.SCIENCE, SCIENCE_BOOK, "20")
 
-class FakeMistakeSource(
-    records: List<MistakeRecord> = fixtureRecords,
-    override val topics: List<TopicInfo> = fixtureTopics,
-) : MistakeSource {
-    override val records: Flow<List<MistakeRecord>> = MutableStateFlow(records)
-}
-
-fun content(
-    records: List<MistakeRecord> = fixtureRecords,
-    topics: List<TopicInfo> = fixtureTopics,
-) = TopicsUiState.Content(
-    topics = topicSummaries(topics, records),
-    ranking = rankedTopics(topics, records),
-    books = bookSummaries(records),
-    unassigned = unassignedPending(topics, records),
-)
+fun content(entries: List<NotebookEntry> = fixtureEntries) = topicsContent(curriculum, entries)
