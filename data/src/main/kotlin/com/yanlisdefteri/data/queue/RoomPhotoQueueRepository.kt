@@ -14,6 +14,8 @@ internal class RoomBatchStatus(
 
     override suspend fun markNotified(batchId: String) = store.db.batches().markNotified(batchId, store.now())
 
+    override suspend fun get(photoId: String): PhotoEntity? = store.db.photos().get(photoId)
+
     override fun observePhotos(batchId: String): Flow<List<PhotoEntity>> = store.db.photos().observeBatch(batchId)
 
     override fun observeProblems(): Flow<List<PhotoEntity>> = store.db.photos().observeProblems()

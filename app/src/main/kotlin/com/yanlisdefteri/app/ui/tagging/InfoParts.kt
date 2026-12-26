@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,13 +36,17 @@ import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 @Composable
-internal fun QuestionSummary(state: TaggingUiState) {
+internal fun QuestionSummary(
+    state: TaggingUiState,
+    onEditImage: () -> Unit,
+    enabled: Boolean,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().bottomLine(AppTheme.colors.line).padding(bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        QuestionThumbnail(state.info.imagePath)
+        QuestionThumbnail(state.info.imagePath, onEditImage, enabled)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SummaryLine(explanation(state))
             if (state.info.lowQuality) SummaryLine(stringResource(R.string.tagging_low_quality))
@@ -83,17 +88,27 @@ private fun reviewText(state: TaggingUiState): String? {
 }
 
 @Composable
-private fun QuestionThumbnail(path: String?) {
+private fun QuestionThumbnail(
+    path: String?,
+    onClick: () -> Unit,
+    enabled: Boolean,
+) {
     val shape = RoundedCornerShape(6.dp)
-    val description = stringResource(R.string.tagging_question_image)
+    val description = stringResource(R.string.tagging_edit_image)
     Box(
-        modifier = Modifier.size(width = 120.dp, height = 112.dp).clip(shape).border(1.dp, AppTheme.colors.line, shape),
+        modifier =
+            Modifier
+                .size(width = 120.dp, height = 112.dp)
+                .clip(shape)
+                .border(1.dp, AppTheme.colors.line, shape)
+                .clickable(enabled, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         if (path != null) {
-            LocalImage(path, Modifier.fillMaxSize(), description, ContentScale.Fit)
+            LocalImage(path, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } else {
-            Icon(AppIcons.Picture, description, Modifier.size(32.dp), tint = AppTheme.colors.muted)
+            Icon(AppIcons.Picture, contentDescription = null, Modifier.size(32.dp), tint = AppTheme.colors.muted)
         }
     }
 }

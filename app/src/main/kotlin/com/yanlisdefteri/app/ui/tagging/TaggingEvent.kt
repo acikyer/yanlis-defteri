@@ -59,6 +59,11 @@ sealed interface TaggingEvent {
         val name: String?,
     ) : Edit
 
+    /** Paylaşma ekranın işidir, yalnız sonucu bildirilir; null önceki hatayı siler. */
+    data class ShareResult(
+        val error: TaggingError?,
+    ) : TaggingEvent
+
     data object Retry : Command
 
     data object AddBook : Command

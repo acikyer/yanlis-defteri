@@ -73,9 +73,10 @@ class TaggingTestHost(
                             navController = navController,
                             gateway = gateway,
                             onShare = {
-                                shared += it
+                                shared += it.questionId
                                 leave()
                             },
+                            onEditImage = {},
                             onTakeSolutionPhoto = {
                                 cameraRequests++
                                 leave()

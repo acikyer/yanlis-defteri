@@ -50,6 +50,16 @@ class PhotoQueueTest : DataTest() {
         }
 
     @Test
+    fun getReturnsTheStoredPhotoOrNull() =
+        runBlocking {
+            val id = queue.enqueue(listOf(notebook.newPhoto())).single()
+
+            assertEquals(dao.get(id)?.originalFile, queue.get(id)?.originalFile)
+            assertEquals(id, queue.get(id)?.id)
+            assertNull(queue.get("yok"))
+        }
+
+    @Test
     fun concurrentClaimsNeverHandOutAPhotoTwice() =
         runBlocking {
             val ids = queue.enqueue(List(40) { notebook.newPhoto() })

@@ -54,7 +54,7 @@ private fun failed(error: TaggingError): Exception.(Local) -> Local = { it.copy(
 
 class TaggingViewModel(
     private val gateway: TaggingGateway,
-    private val questionId: String,
+    val questionId: String,
     private val savedState: SavedStateHandle,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
@@ -122,6 +122,7 @@ class TaggingViewModel(
         when (event) {
             is TaggingEvent.Edit -> edit(event)
             is TaggingEvent.Command -> run(event)
+            is TaggingEvent.ShareResult -> local.update { it.copy(error = event.error) }
         }
     }
 

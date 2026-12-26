@@ -51,7 +51,7 @@ internal fun ColumnScope.InfoPage(
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
     ) {
         Column(Modifier.alpha(if (editable) 1f else LOCKED_ALPHA)) {
-            QuestionSummary(state)
+            QuestionSummary(state, exits.onEditImage, editable)
             TagRows(state, { onEvent(TaggingEvent.OpenPage(it)) }, editable)
             SectionTitle(stringResource(R.string.tagging_reason_title), InfoField.MISTAKE_REASON in state.review)
             ReasonChips(setOfNotNull(state.tags.mistakeReason), { onEvent(TaggingEvent.ToggleReason(it)) }, editable)

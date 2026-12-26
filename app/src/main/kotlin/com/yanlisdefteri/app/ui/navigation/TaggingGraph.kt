@@ -6,6 +6,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.yanlisdefteri.app.share.SharedQuestion
 import com.yanlisdefteri.app.ui.tagging.TaggingGateway
 import com.yanlisdefteri.app.ui.tagging.TaggingRoute
 import com.yanlisdefteri.app.ui.tagging.TaggingViewModel
@@ -16,8 +17,9 @@ private const val CAPTURED_PHOTO_PATH = "captured_photo_path"
 fun NavGraphBuilder.taggingGraph(
     navController: NavController,
     gateway: TaggingGateway,
-    onShare: (questionId: String) -> Unit,
+    onShare: suspend (SharedQuestion) -> Unit,
     onTakeSolutionPhoto: () -> Unit,
+    onEditImage: (questionId: String) -> Unit,
 ) {
     composable<QuestionInfoRoute> { entry ->
         val questionId = entry.toRoute<QuestionInfoRoute>().questionId
@@ -32,7 +34,8 @@ fun NavGraphBuilder.taggingGraph(
             onCapturedPhotoRead = { entry.savedStateHandle[CAPTURED_PHOTO_PATH] = null },
             // Hedefe göre kapatmak, çift dokunuşta alttaki ekranın da kapanmasını önler.
             onBack = { navController.popBackStack(entry.destination.id, inclusive = true) },
-            onShare = { once { onShare(questionId) } },
+            onShare = onShare,
+            onEditImage = { once { onEditImage(questionId) } },
             onTakeSolutionPhoto = { once(onTakeSolutionPhoto) },
         )
     }

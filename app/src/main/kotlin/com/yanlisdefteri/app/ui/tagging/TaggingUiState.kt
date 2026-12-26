@@ -17,6 +17,9 @@ enum class TaggingError(
     GALLERY(R.string.tagging_error_gallery),
     SOLUTION_REMOVE(R.string.tagging_error_solution_remove),
     BOOK(R.string.tagging_error_book),
+    SHARE_MISSING(R.string.tagging_error_share_missing),
+    SHARE_COPY(R.string.tagging_error_share_copy),
+    SHARE_APP(R.string.tagging_error_share_app),
 }
 
 data class TaggingBusy(

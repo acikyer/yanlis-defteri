@@ -83,6 +83,9 @@ interface BatchStatus {
 
     suspend fun markNotified(batchId: String)
 
+    /** Fotoğraf yoksa null. */
+    suspend fun get(photoId: String): PhotoEntity?
+
     fun observePhotos(batchId: String): Flow<List<PhotoEntity>>
 
     /** Yeniden çekilmesi gereken ya da işlenemeyen fotoğraflar. */

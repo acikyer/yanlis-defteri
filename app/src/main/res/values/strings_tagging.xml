@@ -3,7 +3,7 @@
     <string name="tagging_book_last_used">Son kullandığın</string>
     <string name="tagging_info_title">Soru bilgisi</string>
     <string name="tagging_share">Paylaş</string>
-    <string name="tagging_question_image">Sorunun görseli</string>
+    <string name="tagging_edit_image">Görseli düzelt</string>
     <string name="tagging_explain_pending">Etiket internet bekliyor. İstersen elle de doldurabilirsin.</string>
     <string name="tagging_explain_manual">Bilgileri elle doldurabilirsin.</string>
     <string name="tagging_explain_ai">Ders, konu, tip ve zorluğu yapay zekâ doldurdu.</string>
@@ -72,5 +72,8 @@
     <string name="tagging_error_no_space">Telefonda yeterli boş yer yok. Yer açıp yeniden dene.</string>
     <string name="tagging_error_solution_remove">Çözüm fotoğrafı silinemedi. Yeniden dene.</string>
     <string name="tagging_error_book">Kitap eklenemedi. Yeniden dene.</string>
+    <string name="tagging_error_share_missing">Sorunun görseli bulunamadı, paylaşılamadı.</string>
+    <string name="tagging_error_share_copy">Görsel paylaşıma hazırlanamadı. Telefonda boş yer olduğunu kontrol edip yeniden dene.</string>
+    <string name="tagging_error_share_app">Görseli paylaşacak bir uygulama bulunamadı.</string>
     <string name="tagging_photo_failed">Fotoğraf açılamadı.</string>
 </resources>
