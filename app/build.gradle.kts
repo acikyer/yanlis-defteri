@@ -100,6 +100,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.core)
+    implementation(libs.coroutines.core)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
