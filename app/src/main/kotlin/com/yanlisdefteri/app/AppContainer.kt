@@ -5,8 +5,12 @@ import android.content.pm.ApplicationInfo
 import com.yanlisdefteri.app.capture.DataPhotoQueue
 import com.yanlisdefteri.app.capture.ImportPhotoIntake
 import com.yanlisdefteri.app.processing.ProcessingContainer
+import com.yanlisdefteri.app.scan.ScannedQuestions
+import com.yanlisdefteri.app.scan.scanDependencies
 import com.yanlisdefteri.app.ui.navigation.CaptureDependencies
 import com.yanlisdefteri.app.ui.navigation.captureDependencies
+import com.yanlisdefteri.app.ui.paper.PaperDependencies
+import com.yanlisdefteri.app.ui.paper.paperDependencies
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
@@ -48,4 +52,8 @@ class AppContainer(
             clock = clock,
         )
     }
+
+    val paper: PaperDependencies by lazy { paperDependencies(data, appContext, clock, curriculum) }
+
+    val scannedQuestions: ScannedQuestions by lazy { scanDependencies(data, clock, curriculum) }
 }

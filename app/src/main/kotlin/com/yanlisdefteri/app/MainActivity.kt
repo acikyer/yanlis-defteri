@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
+import com.yanlisdefteri.app.paper.export.printPaper
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import com.yanlisdefteri.app.review.OpenReviewEffect
 import com.yanlisdefteri.app.review.asksForReview
@@ -23,6 +24,7 @@ import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppRoot
 import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.navigation.TopicsSources
+import com.yanlisdefteri.app.ui.navigation.outputGraph
 import com.yanlisdefteri.app.ui.navigation.topicsDestinations
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
@@ -62,6 +64,7 @@ class MainActivity : ComponentActivity() {
                     }
                     appExamGraph(controller, examSource)
                     topicsDestinations(controller, topicsSources)
+                    outputGraph(controller, container.paper, container.scannedQuestions) { printPaper(this@MainActivity, it) }
                 }
                 OpenReviewEffect(navController, reviewRequested) { reviewRequested = false }
             }
