@@ -319,6 +319,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KAG-08 | {soru}, çıkar | Soru kâğıttan çıkar, defterde kalır |
 | KAG-09 | Karekod ekle | Karekod açılıp kapanır, PDF’e yansır |
 | KAG-10 | Önizle | Önizleme açılır; soru yokken pasiftir |
+| KAG-11 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Kâğıt ayarları
 
@@ -335,6 +336,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | AYK-09 | Artır | Boşluk artar, en üst değerde pasiftir |
 | AYK-10 | Kaydet | Ayarlar kalıcı olur, A4 hazırlamaya döner |
 | AYK-11 | Kaldır | Logo varken görünür, logo örnekten ve PDF’ten çıkar |
+| AYK-12 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Önizleme ve gönderme
 
