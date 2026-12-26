@@ -1,151 +1,148 @@
 package com.yanlisdefteri.app.processing
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.data.db.PhotoState
+import com.yanlisdefteri.data.db.ProcessingStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
 class QueueRunnerTest {
-    private val editor = FakePhotoEditor()
-    private val vision = FakeVision()
-
-    private fun runner(queue: PhotoQueue) = QueueRunner(queue, editor, vision)
+    private val harness = Harness()
+    private val editor = harness.editor
 
     @Test
-    fun recoversThenProcessesInOrderIncludingPhotosAddedMeanwhile() =
-        runTest {
-            val queue = FakePhotoQueue(photo(1), photo(2))
-            editor.planned = {
-                if (it.id == 1L) queue.add(photo(3))
-                listOf(EditedQuestion("plan${it.id}.jpg"))
-            }
+    fun processesInOrderIncludingPhotosAddedMeanwhileAndWritesSteps() =
+        runBlocking<Unit> {
+            val ids = harness.add(2).toMutableList()
+            editor.beforeRender = { photo, _ -> if (photo.id == ids[0] && ids.size == 2) ids += harness.add() }
 
-            runner(queue).run()
+            harness.run()
 
-            assertEquals(listOf("recover", "claim 1", "claim 2", "claim 3"), queue.claimEvents())
-            assertEquals(setOf(1L, 2L, 3L), queue.completed.keys)
+            assertEquals(ids, editor.opened)
+            assertEquals(ids, harness.queue.completeCalls)
+            val expected =
+                listOf(
+                    ProcessingStep.MEASURING,
+                    ProcessingStep.ANALYZING,
+                    ProcessingStep.CROPPING,
+                    ProcessingStep.STRAIGHTENING,
+                    ProcessingStep.CHECKING,
+                    ProcessingStep.SAVING,
+                )
+            assertEquals(expected, harness.queue.steps.take(expected.size))
+            assertEquals(0, editor.openSessions)
+            assertEquals(0, editor.openRenders)
         }
 
     @Test
-    fun failingPhotoIsRetriedAfterOthersAndFailsOnThirdAttempt() =
-        runTest {
-            val queue = FakePhotoQueue(photo(1), photo(2))
-            editor.inspection = { if (it.id == 1L) error("bozuk dosya") else Inspection.Usable }
+    fun failingPhotoIsGivenUpByTheDataLayerAfterThreeAttempts() =
+        runBlocking<Unit> {
+            val (broken, fine) = harness.add(2)
+            editor.inspection = { if (it.id == broken) error("bozuk dosya") else null }
 
-            runner(queue).run()
+            harness.run()
 
-            assertEquals(listOf("recover", "claim 1", "claim 2", "claim 1", "claim 1"), queue.claimEvents())
-            assertEquals(listOf(1L), queue.failed)
-            assertEquals(setOf(2L), queue.completed.keys)
+            assertEquals(3, editor.opened.count { it == broken })
+            assertEquals(PhotoState.FAILED, harness.photo(broken).state)
+            assertEquals(PhotoState.DONE, harness.photo(fine).state)
+            assertEquals(0, editor.openSessions)
         }
 
     @Test
-    fun photoThatKeptKillingTheProcessFailsUntouched() =
-        runTest {
-            val queue = FakePhotoQueue(photo(1, attempt = 3))
-            editor.inspection = { error("açılmamalıydı") }
+    fun leftOverProcessingPhotoIsRecovered() =
+        runBlocking<Unit> {
+            val id = harness.add().single()
+            harness.queue.claimNext()
 
-            runner(queue).run()
+            harness.run()
 
-            assertEquals(listOf(1L), queue.failed)
-            assertTrue(queue.queued().isEmpty())
-            assertTrue(vision.analyzed.isEmpty())
+            assertEquals(PhotoState.DONE, harness.photo(id).state)
+            assertEquals(2, harness.photo(id).attempts)
         }
 
     @Test
-    fun thirdAttemptIsStillProcessed() =
-        runTest {
-            val queue = FakePhotoQueue(photo(1, attempt = 2))
+    fun outOfMemoryAndLeakedTimeoutCountAsPhotoFailure() =
+        runBlocking<Unit> {
+            val (memory, timeout) = harness.add(2)
+            editor.inspection = { if (it.id == memory) throw OutOfMemoryError() else throw leakedTimeout() }
 
-            runner(queue).run()
+            harness.run()
 
-            assertEquals(setOf(1L), queue.completed.keys)
-        }
-
-    @Test
-    fun outOfMemoryCountsAsPhotoFailure() =
-        runTest {
-            val queue = FakePhotoQueue(photo(1), photo(2))
-            editor.inspection = { if (it.id == 1L) throw OutOfMemoryError() else Inspection.Usable }
-
-            runner(queue).run()
-
-            assertEquals(listOf(1L), queue.failed)
-            assertEquals(setOf(2L), queue.completed.keys)
+            assertEquals(PhotoState.FAILED, harness.photo(memory).state)
+            assertEquals(PhotoState.FAILED, harness.photo(timeout).state)
         }
 
     @Test
     fun otherErrorsAreThrown() {
-        val queue = FakePhotoQueue(photo(1))
+        runBlocking { harness.add() }
         editor.inspection = { throw StackOverflowError() }
 
-        assertThrows(StackOverflowError::class.java) { runTest { runner(queue).run() } }
-        assertTrue(queue.failed.isEmpty())
+        assertThrows(StackOverflowError::class.java) { runBlocking { harness.run() } }
     }
 
     @Test
-    fun cancellationReleasesThePhotoAndPropagates() =
-        runTest {
-            val queue = FakePhotoQueue(photo(1), photo(2))
-            editor.beforeStandard = { awaitCancellation() }
-            vision.fallback = VisionOutcome.Offline
+    fun cancellationReleasesThePhotoWithoutSpendingAnAttemptAndDeletesFiles() =
+        runBlocking<Unit> {
+            val id = harness.add(regions = listOf(box(0.0, 0.0, 1.0, 0.4), box(0.0, 0.5, 1.0, 0.9))).single()
+            val started = CompletableDeferred<Unit>()
+            editor.beforeRender = { _, _ ->
+                if (editor.rendered.size == 1) {
+                    started.complete(Unit)
+                    awaitCancellation()
+                }
+            }
             var thrown: Throwable? = null
             val job =
                 launch {
                     try {
-                        runner(queue).run()
+                        harness.run()
                     } catch (e: CancellationException) {
                         thrown = e
                         throw e
                     }
                 }
-            runCurrent()
+            started.await()
 
             job.cancelAndJoin()
 
-            assertEquals(listOf(1L), queue.released)
-            assertEquals(listOf(photo(1), photo(2)), queue.queued())
             assertTrue(thrown is CancellationException)
-            assertTrue(queue.failed.isEmpty())
-        }
-
-    @Test
-    fun timeoutLeakingFromAPortCountsAsPhotoFailure() =
-        runTest {
-            val queue = FakePhotoQueue(photo(1), photo(2))
-            editor.inspection = { if (it.id == 1L) throw leakedTimeout() else Inspection.Usable }
-
-            runner(queue).run()
-
-            assertEquals(listOf(1L), queue.failed)
-            assertTrue(queue.released.isEmpty())
-            assertEquals(setOf(2L), queue.completed.keys)
+            assertEquals(PhotoState.QUEUED, harness.photo(id).state)
+            assertEquals(0, harness.photo(id).attempts)
+            assertTrue(harness.storedFiles().isEmpty())
+            assertEquals(0, editor.openSessions)
         }
 
     @Test
     fun cancellationWhileClaimingReleasesTheClaimedPhoto() =
-        runTest {
-            val queue = FakePhotoQueue(photo(1))
+        runBlocking<Unit> {
+            val id = harness.add().single()
+            val claimed = CompletableDeferred<Unit>()
             val gate = CompletableDeferred<Unit>()
-            queue.onClaimed = { gate.await() }
-            editor.inspection = { error("açılmamalıydı") }
-            val job = launch { runner(queue).run() }
-            runCurrent()
+            harness.queue.onClaimed = {
+                claimed.complete(Unit)
+                withContext(NonCancellable) { gate.await() }
+            }
+            val job = launch { harness.run() }
+            claimed.await()
 
             job.cancel()
             gate.complete(Unit)
             job.join()
 
-            assertEquals(listOf(1L), queue.released)
-            assertEquals(listOf(photo(1)), queue.queued())
-            assertTrue(queue.completed.isEmpty())
+            assertTrue(editor.opened.isEmpty())
+            assertEquals(PhotoState.QUEUED, harness.photo(id).state)
+            assertEquals(0, harness.photo(id).attempts)
         }
 }

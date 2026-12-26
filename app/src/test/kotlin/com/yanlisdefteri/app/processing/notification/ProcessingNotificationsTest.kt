@@ -12,8 +12,7 @@ import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.MainActivity
-import com.yanlisdefteri.app.processing.BatchResult
-import com.yanlisdefteri.app.processing.QueueProgress
+import com.yanlisdefteri.data.db.BatchProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -32,6 +31,11 @@ class ProcessingNotificationsTest {
     fun grantPermission() {
         shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
+
+    private fun progress(
+        done: Int,
+        total: Int,
+    ) = BatchProgress("parti", total, done, done, 0, 0, 0, finishedAt = null, notifiedAt = null)
 
     private fun result(): Notification? = shadowOf(manager).getNotification(ProcessingNotifications.RESULT_ID)
 
@@ -53,7 +57,7 @@ class ProcessingNotificationsTest {
 
     @Test
     fun progressNotificationIsOngoingWithProgressBar() {
-        val notification = notifications.progressNotification(QueueProgress(3, 20))
+        val notification = notifications.progressNotification(progress(3, 20))
 
         assertEquals("Fotoğraflar işleniyor", notification.title())
         assertEquals("3 / 20 bitti", notification.text())
@@ -64,7 +68,7 @@ class ProcessingNotificationsTest {
 
     @Test
     fun resultListsRetakesUnlabelledAndFailures() {
-        notifications.showResult(BatchResult(8, 1, 2, 1))
+        notifications.showResult(BatchSummary(8, 1, 2, 1))
 
         assertEquals("8 soru hazır", result()?.title())
         assertEquals(
@@ -75,7 +79,7 @@ class ProcessingNotificationsTest {
 
     @Test
     fun resultWithOnlyReadyQuestionsHasNoBody() {
-        notifications.showResult(BatchResult(1, 0, 0, 0))
+        notifications.showResult(BatchSummary(1, 0, 0, 0))
 
         assertEquals("1 soru hazır", result()?.title())
         assertNull(result()?.text())
@@ -83,24 +87,24 @@ class ProcessingNotificationsTest {
 
     @Test
     fun titleFollowsWhatHappenedWhenNothingIsReady() {
-        notifications.showResult(BatchResult(0, 0, 1, 1))
+        notifications.showResult(BatchSummary(0, 0, 1, 1))
         assertEquals("Fotoğrafları yeniden çekmen gerekiyor", result()?.title())
 
-        notifications.showResult(BatchResult(0, 0, 0, 2))
+        notifications.showResult(BatchSummary(0, 0, 0, 2))
         assertEquals("Fotoğraflar işlenemedi", result()?.title())
         assertEquals("2 fotoğraf işlenemedi.", result()?.text())
     }
 
     @Test
     fun emptyBatchShowsNothing() {
-        notifications.showResult(BatchResult(0, 0, 0, 0))
+        notifications.showResult(BatchSummary(0, 0, 0, 0))
 
         assertNull(result())
     }
 
     @Test
     fun tapOpensResultsWithImmutableIntent() {
-        notifications.showResult(BatchResult(1, 0, 0, 0))
+        notifications.showResult(BatchSummary(1, 0, 0, 0))
 
         val pending = shadowOf(result()?.contentIntent as PendingIntent)
         assertEquals(MainActivity::class.java.name, pending.savedIntent.component?.className)
@@ -112,8 +116,8 @@ class ProcessingNotificationsTest {
     fun missingPermissionSkipsQuietly() {
         shadowOf(application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
-        notifications.showProgress(QueueProgress(0, 1))
-        notifications.showResult(BatchResult(1, 0, 0, 0))
+        notifications.showProgress(progress(0, 1))
+        notifications.showResult(BatchSummary(1, 0, 0, 0))
 
         assertEquals(0, shadowOf(manager).size())
     }
@@ -122,7 +126,7 @@ class ProcessingNotificationsTest {
     fun disabledNotificationsSkipQuietly() {
         shadowOf(manager).setNotificationsEnabled(false)
 
-        notifications.showResult(BatchResult(1, 0, 0, 0))
+        notifications.showResult(BatchSummary(1, 0, 0, 0))
 
         assertNull(result())
     }
@@ -133,7 +137,7 @@ class ProcessingNotificationsTest {
             NotificationChannel(ProcessingNotifications.RESULT_CHANNEL, "Sonuçlar", NotificationManager.IMPORTANCE_NONE),
         )
 
-        notifications.showResult(BatchResult(1, 0, 0, 0))
+        notifications.showResult(BatchSummary(1, 0, 0, 0))
 
         assertNull(result())
     }

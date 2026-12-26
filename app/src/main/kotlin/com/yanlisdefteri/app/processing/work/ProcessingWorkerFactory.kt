@@ -4,16 +4,16 @@ import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
-import com.yanlisdefteri.app.processing.LabelQueue
 import com.yanlisdefteri.app.processing.LabelRunner
-import com.yanlisdefteri.app.processing.PhotoQueue
 import com.yanlisdefteri.app.processing.QueueRunner
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
+import com.yanlisdefteri.data.question.QuestionRepository
+import com.yanlisdefteri.data.queue.BatchStatus
 import kotlinx.coroutines.sync.Mutex
 
 data class WorkerDependencies(
-    val photoQueue: PhotoQueue,
-    val labelQueue: LabelQueue,
+    val batches: BatchStatus,
+    val questions: QuestionRepository,
     val queueRunner: QueueRunner,
     val labelRunner: LabelRunner,
     val notifications: ProcessingNotifications,

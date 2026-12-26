@@ -14,8 +14,15 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.R
-import com.yanlisdefteri.app.processing.BatchResult
-import com.yanlisdefteri.app.processing.QueueProgress
+import com.yanlisdefteri.data.db.BatchProgress
+
+/** Tek bildirimde toplanan parti sonuçları. */
+data class BatchSummary(
+    val readyQuestions: Int,
+    val savedWithoutLabels: Int,
+    val retakePhotos: Int,
+    val failedPhotos: Int,
+)
 
 private fun channel(
     context: Context,
@@ -42,15 +49,15 @@ class ProcessingNotifications(
         )
     }
 
-    fun progressNotification(progress: QueueProgress): Notification {
-        val text =
-            context.resources.getQuantityString(R.plurals.processing_progress, progress.total, progress.done, progress.total)
+    fun progressNotification(progress: BatchProgress): Notification {
+        val done = progress.finished
+        val text = context.resources.getQuantityString(R.plurals.processing_progress, progress.total, done, progress.total)
         return NotificationCompat
             .Builder(context, PROGRESS_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.processing_title))
             .setContentText(text)
-            .setProgress(progress.total, progress.done, false)
+            .setProgress(progress.total, done, false)
             .setContentIntent(openResults())
             .setOngoing(true)
             .setSilent(true)
@@ -58,11 +65,11 @@ class ProcessingNotifications(
             .build()
     }
 
-    fun showProgress(progress: QueueProgress) = post(PROGRESS_ID, PROGRESS_CHANNEL, progressNotification(progress))
+    fun showProgress(progress: BatchProgress) = post(PROGRESS_ID, PROGRESS_CHANNEL, progressNotification(progress))
 
     fun clearProgress() = manager.cancel(PROGRESS_ID)
 
-    fun showResult(result: BatchResult) {
+    fun showResult(result: BatchSummary) {
         val title = resultTitle(result) ?: return
         val text = resultText(result)
         val builder =
@@ -78,7 +85,7 @@ class ProcessingNotifications(
         post(RESULT_ID, RESULT_CHANNEL, builder.build())
     }
 
-    private fun resultTitle(result: BatchResult): String? =
+    private fun resultTitle(result: BatchSummary): String? =
         when {
             result.readyQuestions > 0 -> quantity(R.plurals.result_ready, result.readyQuestions)
             result.retakePhotos > 0 -> context.getString(R.string.result_retake_title)
@@ -86,7 +93,7 @@ class ProcessingNotifications(
             else -> null
         }
 
-    private fun resultText(result: BatchResult): String =
+    private fun resultText(result: BatchSummary): String =
         listOfNotNull(
             result.retakePhotos.takeIf { it > 0 }?.let { quantity(R.plurals.result_retake, it) },
             context.getString(R.string.result_labels_later).takeIf { result.savedWithoutLabels > 0 },

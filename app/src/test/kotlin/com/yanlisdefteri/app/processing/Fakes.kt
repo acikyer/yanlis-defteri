@@ -1,23 +1,35 @@
 package com.yanlisdefteri.app.processing
 
+import androidx.test.core.app.ApplicationProvider
+import com.yanlisdefteri.app.YanlisDefteriApplication
+import com.yanlisdefteri.core.ai.AiQuestion
+import com.yanlisdefteri.core.ai.CorrectionCheck
+import com.yanlisdefteri.core.ai.EditCommands
+import com.yanlisdefteri.core.ai.PhotoAnalysis
+import com.yanlisdefteri.core.edit.EditRecipe
+import com.yanlisdefteri.core.edit.NormRect
+import com.yanlisdefteri.core.model.Difficulty
+import com.yanlisdefteri.core.model.QuestionKind
+import com.yanlisdefteri.core.model.RetakeReason
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.model.TagField
+import com.yanlisdefteri.data.db.PhotoEntity
+import com.yanlisdefteri.data.db.PhotoSource
+import com.yanlisdefteri.data.db.ProcessingStep
+import com.yanlisdefteri.data.db.QuestionEntity
+import com.yanlisdefteri.data.files.FileStore
+import com.yanlisdefteri.data.files.StoreFolder
+import com.yanlisdefteri.data.question.NewQuestion
+import com.yanlisdefteri.data.question.QuestionImage
+import com.yanlisdefteri.data.queue.NewPhoto
+import com.yanlisdefteri.data.queue.PhotoQueueRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
-
-fun photo(
-    id: Long,
-    attempt: Int = 0,
-    forced: Boolean = false,
-) = QueuedPhoto(id, "photo$id.jpg", attempt, forced, Subject.MATH)
-
-val mathLabels = QuestionLabels(Subject.MATH, "Üslü ifadeler")
-val scienceLabels = QuestionLabels(Subject.SCIENCE, "Basınç")
-
-object FakePlan : EditPlan
+import java.io.File
 
 /** Porttan sızan gerçek bir TimeoutCancellationException üretir. */
 suspend fun leakedTimeout(): CancellationException =
@@ -27,193 +39,228 @@ suspend fun leakedTimeout(): CancellationException =
         e
     }
 
-fun analysis(
-    retake: RetakeReason? = null,
-    plan: EditPlan? = FakePlan,
-    labels: List<QuestionLabels> = listOf(mathLabels),
-) = VisionOutcome.Success(PhotoAnalysis(retake, plan, labels))
+fun box(
+    left: Double,
+    top: Double,
+    right: Double,
+    bottom: Double,
+) = NormRect(left, top, right, bottom)
 
-data class Completion(
-    val questions: List<ProcessedQuestion>,
-    val labelsPending: Boolean,
+fun aiQuestion(
+    main: Boolean = true,
+    box: NormRect? = box(0.1, 0.1, 0.9, 0.5),
+    subject: Subject? = Subject.MATH,
+    topicId: String? = "mat.uslu-ifadeler",
+    number: Int? = 4,
+    confidence: Map<TagField, Int> = TagField.entries.associateWith { 90 },
+) = AiQuestion(
+    main = main,
+    number = number,
+    box = box,
+    complete = true,
+    missing = null,
+    visibleOptions = emptyList(),
+    subject = subject,
+    topicId = topicId,
+    kind = QuestionKind.TEXT,
+    difficulty = Difficulty.MEDIUM,
+    confidence = confidence,
 )
 
-class FakePhotoQueue(
-    vararg photos: QueuedPhoto,
-) : PhotoQueue {
-    private val waiting = ArrayDeque(photos.toList())
-    private val claimed = mutableMapOf<Long, QueuedPhoto>()
+fun analysis(
+    vararg questions: AiQuestion = arrayOf(aiQuestion()),
+    commands: EditCommands = EditCommands(),
+    retake: RetakeReason? = null,
+) = VisionOutcome.Success(PhotoAnalysis(questions.toList(), commands, retake))
 
-    val events = mutableListOf<String>()
-    val completed = linkedMapOf<Long, Completion>()
-    val retaken = mutableMapOf<Long, RetakeReason>()
-    val failed = mutableListOf<Long>()
-    val released = mutableListOf<Long>()
-    var batch = BatchResult(0, 0, 0, 0)
-    var closedBatches = 0
-    var closeFailure: Exception? = null
+val checkOk = VisionOutcome.Success(CorrectionCheck(true, EditCommands()))
+
+/** Gerçek kuyruğun önüne zamanlama ve hata kancaları koyar. */
+class HookedQueue(
+    private val real: PhotoQueueRepository,
+) : PhotoQueueRepository by real {
+    val steps = mutableListOf<ProcessingStep>()
+    val completeCalls = mutableListOf<String>()
     var onRecover: suspend () -> Unit = {}
     var onClaimed: suspend () -> Unit = {}
-    var onComplete: suspend () -> Unit = {}
-    var onClose: suspend () -> Unit = {}
-
-    override val progress = MutableStateFlow(QueueProgress(0, photos.size))
-
-    fun add(photo: QueuedPhoto) {
-        waiting.addLast(photo)
-        progress.value = progress.value.copy(total = progress.value.total + 1)
-    }
-
-    fun queued(): List<QueuedPhoto> = waiting.toList()
-
-    fun claimEvents(): List<String> = events.filterNot { it.startsWith("complete") }
-
-    override suspend fun currentProgress(): QueueProgress = progress.value
+    var onComplete: suspend (String) -> Unit = {}
+    var afterComplete: suspend () -> Unit = {}
+    var onUnnotified: suspend () -> Unit = {}
 
     override suspend fun recoverInterrupted() {
         onRecover()
-        events += "recover"
-        claimed.values.toList().forEach { waiting.addLast(it) }
-        claimed.clear()
+        real.recoverInterrupted()
     }
 
-    override suspend fun claimNext(): QueuedPhoto? {
-        val next = waiting.removeFirstOrNull() ?: return null
-        val running = next.copy(attempt = next.attempt + 1)
-        claimed[running.id] = running
-        events += "claim ${running.id}"
-        onClaimed()
-        return running
-    }
+    override suspend fun claimNext(): PhotoEntity? = real.claimNext()?.also { onClaimed() }
 
-    override suspend fun release(id: Long) {
-        yield()
-        released += id
-        val photo = claimed.remove(id) ?: error("sahipsiz $id")
-        waiting.addFirst(photo.copy(attempt = photo.attempt - 1))
-    }
-
-    override suspend fun retryLater(id: Long) {
-        waiting.addLast(claimed.remove(id) ?: error("sahipsiz $id"))
+    override suspend fun updateStep(
+        photoId: String,
+        step: ProcessingStep,
+    ) {
+        steps += step
+        real.updateStep(photoId, step)
     }
 
     override suspend fun complete(
-        id: Long,
-        questions: List<ProcessedQuestion>,
-        labelsPending: Boolean,
-    ) {
-        onComplete()
-        events += "complete $id"
-        claimed.remove(id)
-        completed[id] = Completion(questions, labelsPending)
-        finishOne()
+        photoId: String,
+        questions: List<NewQuestion>,
+    ): List<String> {
+        onComplete(photoId)
+        completeCalls += photoId
+        return real.complete(photoId, questions).also { afterComplete() }
     }
 
-    override suspend fun markRetake(
-        id: Long,
-        reason: RetakeReason,
-    ) {
-        claimed.remove(id)
-        retaken[id] = reason
-        finishOne()
-    }
-
-    override suspend fun markFailed(id: Long) {
-        claimed.remove(id)
-        failed += id
-        finishOne()
-    }
-
-    override suspend fun closeBatch(): BatchResult {
-        closeFailure?.let { throw it }
-        onClose()
-        closedBatches++
-        return batch
-    }
-
-    override suspend fun hasWork(): Boolean = waiting.isNotEmpty() || claimed.isNotEmpty()
-
-    private fun finishOne() {
-        progress.value = progress.value.copy(done = progress.value.done + 1)
-    }
+    override suspend fun unnotified() =
+        run {
+            onUnnotified()
+            real.unnotified()
+        }
 }
 
-class FakePhotoEditor : PhotoEditor {
-    val standardCalls = mutableListOf<Long>()
-    var inspection: suspend (QueuedPhoto) -> Inspection = { Inspection.Usable }
-    var beforeStandard: suspend (QueuedPhoto) -> Unit = {}
-    var planned: suspend (QueuedPhoto) -> List<EditedQuestion> = { listOf(EditedQuestion("plan${it.id}.jpg")) }
+class FakeEditor(
+    private val files: FileStore,
+) : PhotoEditor {
+    val opened = mutableListOf<String>()
+    val rendered = mutableListOf<EditRecipe>()
+    val regionTurns = mutableListOf<Int>()
+    var openSessions = 0
+    var openRenders = 0
+    var maxOpenRenders = 0
+    var inspection: suspend (PhotoEntity) -> RetakeReason? = { null }
+    var turns = 0
+    var frames = listOf(box(0.0, 0.0, 1.0, 0.5))
+    var beforeRender: suspend (PhotoEntity, EditRecipe) -> Unit = { _, _ -> }
+    var checkImage: suspend () -> ByteArray = { byteArrayOf(2) }
+    var hash: (PhotoEntity, EditRecipe) -> ByteArray = { photo, _ -> photo.id.toByteArray() }
 
-    override suspend fun inspect(photo: QueuedPhoto): Inspection = inspection(photo)
-
-    override suspend fun preview(photo: QueuedPhoto): ByteArray = byteArrayOf(photo.id.toByte())
-
-    override suspend fun applyStandard(photo: QueuedPhoto): List<EditedQuestion> {
-        beforeStandard(photo)
-        standardCalls += photo.id
-        return listOf(EditedQuestion("standard${photo.id}.jpg"))
+    override suspend fun open(photo: PhotoEntity): PhotoSession {
+        opened += photo.id
+        openSessions++
+        return Session(photo)
     }
 
-    override suspend fun applyPlan(
-        photo: QueuedPhoto,
-        plan: EditPlan,
-    ): List<EditedQuestion> = planned(photo)
+    private inner class Session(
+        private val photo: PhotoEntity,
+    ) : PhotoSession {
+        override suspend fun inspect(): RetakeReason? = inspection(photo)
+
+        override suspend fun quarterTurns(): Int = turns
+
+        override suspend fun regions(turns: Int): List<NormRect> {
+            regionTurns += turns
+            return frames
+        }
+
+        override suspend fun analysisJpeg(): ByteArray = byteArrayOf(1)
+
+        override suspend fun render(recipe: EditRecipe): RenderedQuestion {
+            beforeRender(photo, recipe)
+            rendered += recipe
+            openRenders++
+            maxOpenRenders = maxOf(maxOpenRenders, openRenders)
+            return Rendered(photo, recipe)
+        }
+
+        override fun close() {
+            openSessions--
+        }
+    }
+
+    private inner class Rendered(
+        private val photo: PhotoEntity,
+        private val recipe: EditRecipe,
+    ) : RenderedQuestion {
+        override suspend fun checkJpeg(): ByteArray = checkImage()
+
+        override suspend fun save(): QuestionImage =
+            QuestionImage(
+                recipe = recipe,
+                imageFile = files.write(StoreFolder.QUESTIONS, "png") { it.write(1) },
+                thumbFile = files.write(StoreFolder.THUMBS, "jpg") { it.write(1) },
+                widthPx = 100,
+                heightPx = 50,
+                textHeightPx = 20.0,
+                sourceDpi = 200,
+                hasColor = false,
+                lowQuality = false,
+                contentHash = hash(photo, recipe),
+            )
+
+        override fun close() {
+            openRenders--
+        }
+    }
 }
 
 class FakeVision : VisionAssistant {
-    val analyzed = mutableListOf<Int>()
-    val labelled = mutableListOf<String>()
+    var analyzeCalls = 0
+    var checkCalls = 0
     val analyses = ArrayDeque<VisionOutcome<PhotoAnalysis>>()
+    val checks = ArrayDeque<VisionOutcome<CorrectionCheck>>()
     var fallback: VisionOutcome<PhotoAnalysis> = analysis()
-    var labelOutcome: suspend (String) -> VisionOutcome<QuestionLabels> = { VisionOutcome.Success(mathLabels) }
+    var checkFallback: VisionOutcome<CorrectionCheck> = checkOk
+    var onAnalyze: suspend () -> Unit = {}
+    var onCheck: suspend () -> Unit = {}
 
-    override suspend fun analyze(
-        preview: ByteArray,
-        subjectHint: Subject?,
-    ): VisionOutcome<PhotoAnalysis> {
-        analyzed += preview.first().toInt()
+    override suspend fun analyze(jpeg: ByteArray): VisionOutcome<PhotoAnalysis> {
+        analyzeCalls++
+        onAnalyze()
         return analyses.removeFirstOrNull() ?: fallback
     }
 
-    override suspend fun label(
-        imagePath: String,
-        subjectHint: Subject?,
-    ): VisionOutcome<QuestionLabels> {
-        labelled += imagePath
-        return labelOutcome(imagePath)
+    override suspend fun check(jpeg: ByteArray): VisionOutcome<CorrectionCheck> {
+        checkCalls++
+        onCheck()
+        return checks.removeFirstOrNull() ?: checkFallback
     }
 }
 
-class FakeLabelQueue(
-    vararg ids: Long,
-) : LabelQueue {
-    private val pending = ids.toMutableList()
-    val applied = mutableMapOf<Long, QuestionLabels>()
-    val unlabelable = mutableListOf<Long>()
+/** Uygulamanın gerçek veri katmanı (Robolectric Room) ve sahte görüntü ile yapay zekâ. */
+class Harness {
+    val application: YanlisDefteriApplication = ApplicationProvider.getApplicationContext()
 
-    var onNext: suspend () -> Unit = {}
-
-    fun add(id: Long) {
-        pending += id
+    init {
+        runBlocking { application.startup.join() }
     }
 
-    override suspend fun nextPending(afterId: Long): PendingQuestion? {
-        onNext()
-        return pending.filter { it > afterId }.minOrNull()?.let { PendingQuestion(it, "q$it.jpg", null) }
+    val data = application.container.data
+    val queue = HookedQueue(data.photoQueue)
+    val editor = FakeEditor(data.files)
+    val vision = FakeVision()
+    var similarity: (ByteArray, ByteArray) -> Double = { a, b -> if (a.contentEquals(b)) 1.0 else 0.0 }
+
+    fun steps() = ProcessingSteps(queue, data.questions, data.files, editor, vision) { a, b -> similarity(a, b) }
+
+    suspend fun run() = QueueRunner(steps()).run()
+
+    suspend fun add(
+        count: Int = 1,
+        regions: List<NormRect>? = null,
+        subject: Subject? = null,
+    ): List<String> =
+        queue.enqueue(
+            List(count) {
+                val file = data.files.write(StoreFolder.ORIGINALS, "jpg") { output -> output.write(1) }
+                NewPhoto(file, PhotoSource.CAMERA, subjectHint = subject, regions = regions)
+            },
+        )
+
+    /** "Yine de kaydet" denmiş fotoğraf. */
+    suspend fun addForced(): String {
+        val id = add().single()
+        queue.claimNext()
+        queue.markRetake(id, RetakeReason.Blurry)
+        check(queue.forceKeep(id))
+        return id
     }
 
-    override suspend fun applyLabels(
-        id: Long,
-        labels: QuestionLabels,
-    ) {
-        pending -= id
-        applied[id] = labels
-    }
+    suspend fun batch() = checkNotNull(queue.observeCurrent().first())
 
-    override suspend fun markUnlabelable(id: Long) {
-        pending -= id
-        unlabelable += id
-    }
+    suspend fun photo(id: String): PhotoEntity = queue.observePhotos(batch().batchId).first().single { it.id == id }
 
-    override suspend fun hasPending(): Boolean = pending.isNotEmpty()
+    suspend fun questions(): List<QuestionEntity> = data.questions.observeBatch(batch().batchId).first()
+
+    fun storedFiles(): List<String> =
+        listOf("questions", "thumbs").flatMap { File(application.filesDir, it).list().orEmpty().toList() }
 }

@@ -1,45 +1,43 @@
 package com.yanlisdefteri.app.processing.work
 
 import android.Manifest
-import android.app.Application
 import android.app.NotificationManager
 import android.util.Log
-import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
-import com.yanlisdefteri.app.processing.FakeLabelQueue
-import com.yanlisdefteri.app.processing.FakePhotoEditor
-import com.yanlisdefteri.app.processing.FakePhotoQueue
-import com.yanlisdefteri.app.processing.FakeVision
+import com.yanlisdefteri.app.processing.Harness
 import com.yanlisdefteri.app.processing.LabelRunner
 import com.yanlisdefteri.app.processing.QueueRunner
+import com.yanlisdefteri.app.processing.VisionOutcome
+import com.yanlisdefteri.app.processing.analysis
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import org.robolectric.Shadows.shadowOf
 
-/** Sahte portlarla kurulmuş test WorkManager'ı. */
+/** Gerçek veri katmanı, sahte görüntü ve yapay zekâ ile kurulmuş test WorkManager'ı. */
 class WorkTestEnvironment(
-    val photoQueue: FakePhotoQueue = FakePhotoQueue(),
-    val labelQueue: FakeLabelQueue = FakeLabelQueue(),
+    val harness: Harness = Harness(),
 ) {
-    val application: Application = ApplicationProvider.getApplicationContext()
-    val editor = FakePhotoEditor()
-    val vision = FakeVision()
+    val application = harness.application
+    val editor = harness.editor
+    val vision = harness.vision
+    val queue = harness.queue
     val notificationManager: NotificationManager = application.getSystemService(NotificationManager::class.java)
+    var labelImage: suspend () -> ByteArray? = { byteArrayOf(1) }
 
     private val lazyDependencies =
         lazy {
             WorkerDependencies(
-                photoQueue = photoQueue,
-                labelQueue = labelQueue,
-                queueRunner = QueueRunner(photoQueue, editor, vision),
-                labelRunner = LabelRunner(labelQueue, vision),
+                batches = queue,
+                questions = harness.data.questions,
+                queueRunner = QueueRunner(harness.steps()),
+                labelRunner = LabelRunner(harness.data.questions, vision) { labelImage() },
                 notifications = ProcessingNotifications(application),
-                scheduler = ProcessingScheduler(workManager, photoQueue, labelQueue),
+                scheduler = ProcessingScheduler({ workManager }, queue, harness.data.questions),
             )
         }
     val factory = ProcessingWorkerFactory(lazyDependencies)
@@ -58,6 +56,14 @@ class WorkTestEnvironment(
                 .build()
         WorkManagerTestInitHelper.initializeTestWorkManager(application, configuration)
         workManager = WorkManager.getInstance(application)
+    }
+
+    /** Etiket bekleyen (çevrimdışı kaydedilmiş) sorular üretir. */
+    suspend fun pendingQuestions(count: Int = 1) {
+        vision.fallback = VisionOutcome.Offline
+        harness.add(count)
+        harness.run()
+        vision.fallback = analysis()
     }
 
     fun works(name: String): List<WorkInfo> = workManager.getWorkInfosForUniqueWork(name).get()

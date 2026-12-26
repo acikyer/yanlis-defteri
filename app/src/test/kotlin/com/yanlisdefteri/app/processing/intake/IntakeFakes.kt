@@ -6,50 +6,9 @@ import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
-import com.yanlisdefteri.core.model.Subject
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.InputStream
 import java.util.Random
-
-data class Enqueued(
-    val files: List<File>,
-    val subject: Subject?,
-    val replacesPhotoId: Long?,
-)
-
-class FakeIntakeStore(
-    private val directory: File,
-) : PhotoIntakeStore {
-    private var nextFile = 0
-    val enqueued = mutableListOf<Enqueued>()
-    val forced = mutableListOf<Long>()
-    val requeued = mutableListOf<Long>()
-    var onEnqueue: suspend () -> Unit = {}
-    var onRequeue: suspend () -> Unit = {}
-
-    override suspend fun newPhotoFile(): File = File(directory, "photo${nextFile++}.jpg")
-
-    override suspend fun enqueue(
-        files: List<File>,
-        subject: Subject?,
-        replacesPhotoId: Long?,
-    ): List<Long> {
-        onEnqueue()
-        enqueued += Enqueued(files, subject, replacesPhotoId)
-        return files.indices.map { it + 1L }
-    }
-
-    override suspend fun requeueForced(id: Long) {
-        onRequeue()
-        forced += id
-    }
-
-    override suspend fun requeue(id: Long) {
-        onRequeue()
-        requeued += id
-    }
-}
 
 /** Kodla üretilen gürültülü PNG; [seed] dosyaları ayırt eder, boyutu tampondan büyüktür. */
 fun imageBytes(seed: Long): ByteArray {
@@ -62,7 +21,7 @@ fun imageBytes(seed: Long): ByteArray {
 fun contentUri(name: String): Uri = Uri.parse("content://test.images/$name")
 
 /** Akış yerine null veren sağlayıcı. */
-class NullStreamProvider : ContentProvider() {
+open class NullStreamProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
     override fun openAssetFile(
@@ -97,6 +56,10 @@ class NullStreamProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?,
     ): Int = 0
+}
+
+class PngProvider : NullStreamProvider() {
+    override fun getType(uri: Uri): String = "image/png"
 }
 
 /** Her okumadan önce [beforeRead] çalıştırır. */

@@ -3,89 +3,92 @@ package com.yanlisdefteri.app.processing.intake
 import android.content.ContentResolver
 import android.net.Uri
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler
+import com.yanlisdefteri.core.edit.NormRect
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.db.PhotoSource
+import com.yanlisdefteri.data.files.FileStore
+import com.yanlisdefteri.data.queue.NewPhoto
+import com.yanlisdefteri.data.queue.PhotoIntake
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.logging.Logger
 
 data class ImportSummary(
-    val photoIds: List<Long>,
+    val photoIds: List<String>,
     val unreadableCount: Int,
 )
 
 /** Gelen görselleri uygulama klasörüne kopyalayıp işlem sırasına koyar. */
 class ImportService(
     resolver: ContentResolver,
-    private val store: PhotoIntakeStore,
+    private val files: FileStore,
+    private val intake: PhotoIntake,
     private val scheduler: ProcessingScheduler,
     private val dispatcher: CoroutineDispatcher,
 ) {
-    private val logger = Logger.getLogger(ImportService::class.java.name)
-    private val copier = ImageCopier(resolver)
+    private val copier = ImageCopier(resolver, files)
 
+    /** Yer yoksa InsufficientSpaceException, yazılamazsa IOException fırlatır. */
     suspend fun importImages(
         images: List<Uri>,
         subject: Subject?,
-        replacesPhotoId: Long? = null,
+        source: PhotoSource,
+        replacesPhotoId: String? = null,
     ): ImportSummary =
         withContext(dispatcher) {
-            val files = copyAll(images)
-            val ids = if (files.isEmpty()) emptyList() else enqueue(files, subject, replacesPhotoId)
-            ImportSummary(ids, unreadableCount = images.size - files.size)
+            val copies = copyAll(images)
+            val photos =
+                copies.map { NewPhoto(it, source, subjectHint = subject, replacesPhotoId = replacesPhotoId) }
+            val ids = if (photos.isEmpty()) emptyList() else enqueue(photos)
+            ImportSummary(ids, unreadableCount = images.size - copies.size)
         }
 
     /** "Yine de kaydet". */
-    suspend fun forceProcess(photoId: Long) = requeueAndStart { store.requeueForced(photoId) }
+    suspend fun forceKeep(photoId: String): Boolean = requeueAndStart { intake.forceKeep(photoId) }
 
-    suspend fun retry(photoId: Long) = requeueAndStart { store.requeue(photoId) }
+    suspend fun retry(photoId: String): Boolean = requeueAndStart { intake.retry(photoId) }
 
-    private suspend fun requeueAndStart(requeue: suspend () -> Unit) =
+    suspend fun reprocess(
+        photoId: String,
+        regions: List<NormRect>?,
+    ): Boolean = requeueAndStart { intake.reprocess(photoId, regions) }
+
+    private suspend fun requeueAndStart(requeue: suspend () -> Boolean): Boolean =
         withContext(dispatcher) {
             // Kayıt sıraya döndüyse iptal, işin başlatılmasını atlatmasın.
             withContext(NonCancellable) {
-                requeue()
-                scheduler.startProcessing()
+                requeue().also { if (it) scheduler.startProcessing() }
             }
         }
 
-    private suspend fun copyAll(images: List<Uri>): List<File> {
-        val files = mutableListOf<File>()
+    private suspend fun copyAll(images: List<Uri>): List<String> {
+        val copies = mutableListOf<String>()
         var finished = false
         try {
             for (image in images) {
                 currentCoroutineContext().ensureActive()
-                copier.copy(image, store.newPhotoFile())?.let { files += it }
+                copier.copy(image)?.let { copies += it }
             }
             currentCoroutineContext().ensureActive()
             finished = true
         } finally {
-            if (!finished) files.forEach(::discard)
+            if (!finished) files.delete(copies)
         }
-        return files
+        return copies
     }
 
-    private suspend fun enqueue(
-        files: List<File>,
-        subject: Subject?,
-        replacesPhotoId: Long?,
-    ): List<Long> =
+    private suspend fun enqueue(photos: List<NewPhoto>): List<String> =
         withContext(NonCancellable) {
             var saved = false
             val ids =
                 try {
-                    store.enqueue(files, subject, replacesPhotoId).also { saved = true }
+                    intake.enqueue(photos).also { saved = true }
                 } finally {
-                    if (!saved) files.forEach(::discard)
+                    if (!saved) files.delete(photos.map { it.originalFile })
                 }
             scheduler.startProcessing()
             ids
         }
-
-    private fun discard(file: File) {
-        if (file.exists() && !file.delete()) logger.warning("Dosya silinemedi: ${file.name}")
-    }
 }

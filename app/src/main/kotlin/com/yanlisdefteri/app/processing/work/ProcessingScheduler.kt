@@ -8,8 +8,8 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.yanlisdefteri.app.processing.LabelQueue
-import com.yanlisdefteri.app.processing.PhotoQueue
+import com.yanlisdefteri.data.question.TagQueue
+import com.yanlisdefteri.data.queue.BatchStatus
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -21,11 +21,19 @@ internal fun labelRequest(): OneTimeWorkRequest =
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, LABEL_BACKOFF_SECONDS, TimeUnit.SECONDS)
         .build()
 
+/** Bitmemiş parti, sırada ya da yarım kalmış fotoğraf demektir. */
+internal suspend fun BatchStatus.hasWork(): Boolean = observeCurrent().first()?.let { it.finishedAt == null } ?: false
+
+internal suspend fun TagQueue.hasPending(): Boolean = observePendingTags().first().isNotEmpty()
+
 class ProcessingScheduler(
-    private val workManager: WorkManager,
-    private val photoQueue: PhotoQueue,
-    private val labelQueue: LabelQueue,
+    workManagerProvider: () -> WorkManager,
+    private val batches: BatchStatus,
+    private val tags: TagQueue,
 ) {
+    // Yapacak iş yoksa WorkManager hiç kurulmaz.
+    private val workManager by lazy(workManagerProvider)
+
     /** Koşan iş biterken eklenen fotoğraf kaybolmasın diye arkasına yeni iş eklenir. */
     fun startProcessing() {
         workManager.enqueueUniqueWork(
@@ -47,8 +55,8 @@ class ProcessingScheduler(
     }
 
     suspend fun resume() {
-        if (photoQueue.hasWork()) startProcessing()
-        if (labelQueue.hasPending()) startLabeling()
+        if (batches.hasWork()) startProcessing()
+        if (tags.hasPending()) startLabeling()
     }
 
     companion object {

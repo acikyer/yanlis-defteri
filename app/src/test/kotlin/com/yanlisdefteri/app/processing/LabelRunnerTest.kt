@@ -1,94 +1,174 @@
 package com.yanlisdefteri.app.processing
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.db.QuestionEntity
+import com.yanlisdefteri.data.db.QuestionStatus
+import com.yanlisdefteri.data.db.TagState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
 class LabelRunnerTest {
-    private val queue = FakeLabelQueue(1, 2, 3)
-    private val vision = FakeVision()
-    private val runner = LabelRunner(queue, vision)
+    private val harness = Harness()
+    private val vision = harness.vision
+    private val asked = mutableListOf<String>()
+    private var image: (QuestionEntity) -> ByteArray? = { byteArrayOf(1) }
+    private val runner =
+        LabelRunner(harness.data.questions, vision) {
+            asked += it.id
+            image(it)
+        }
+
+    private suspend fun pending(count: Int): List<String> {
+        vision.fallback = VisionOutcome.Offline
+        harness.add(count)
+        harness.run()
+        vision.fallback = analysis()
+        vision.analyzeCalls = 0
+        return harness.questions().map { it.id }
+    }
+
+    private suspend fun states() = harness.questions().map { it.tagState }
 
     @Test
-    fun labelsEveryPendingQuestionInOrder() =
-        runTest {
+    fun labelsEveryPendingQuestionWithTheMainOneIncludingOnesAddedMeanwhile() =
+        runBlocking<Unit> {
+            pending(2)
+            var added = false
+            vision.onAnalyze = {
+                if (!added) {
+                    added = true
+                    val main = vision.fallback
+                    pending(1)
+                    vision.fallback = main
+                }
+            }
+            vision.fallback = analysis(aiQuestion(main = false, subject = Subject.ENGLISH), aiQuestion())
+
             val result = runner.run()
 
             assertEquals(LabelRunResult.COMPLETED, result)
-            assertEquals(listOf("q1.jpg", "q2.jpg", "q3.jpg"), vision.labelled)
-            assertEquals(setOf(1L, 2L, 3L), queue.applied.keys)
+            assertEquals(3, asked.size)
+            // Sonradan eklenen ayrı partidedir; bütün defter okunur.
+            val all =
+                harness.data.questions
+                    .observeByStatus(QuestionStatus.SAVED)
+                    .first()
+            assertEquals(List(3) { TagState.DONE }, all.map { it.tagState })
+            assertEquals(setOf(Subject.MATH), all.map { it.subject }.toSet())
         }
 
     @Test
-    fun networkFailureEndsTheRunForRetry() =
-        runTest {
-            listOf(VisionOutcome.Offline, VisionOutcome.Temporary).forEach { outcome ->
-                vision.labelled.clear()
-                vision.labelOutcome = { outcome }
+    fun withoutAMainQuestionTheFirstOneLabels() =
+        runBlocking<Unit> {
+            pending(1)
+            vision.fallback = analysis(aiQuestion(main = false, subject = Subject.ENGLISH, topicId = null))
 
-                assertEquals(LabelRunResult.RETRY_LATER, runner.run())
-                assertEquals(listOf("q1.jpg"), vision.labelled)
+            runner.run()
+
+            assertEquals(Subject.ENGLISH, harness.questions().single().subject)
+        }
+
+    @Test
+    fun networkFailureEndsTheRunForRetryAndRejectionStopsIt() =
+        runBlocking<Unit> {
+            pending(2)
+            val expected =
+                mapOf(
+                    VisionOutcome.Offline to LabelRunResult.RETRY_LATER,
+                    VisionOutcome.Temporary to LabelRunResult.RETRY_LATER,
+                    VisionOutcome.Rejected to LabelRunResult.STOPPED,
+                    VisionOutcome.NotConfigured to LabelRunResult.STOPPED,
+                )
+            expected.forEach { (outcome, result) ->
+                asked.clear()
+                vision.fallback = outcome
+
+                assertEquals(result, runner.run())
+                assertEquals(1, asked.size)
+                assertEquals(List(2) { TagState.PENDING }, states())
             }
         }
 
     @Test
-    fun rejectionOrMissingSetupStopsTheRun() =
-        runTest {
-            listOf(VisionOutcome.Rejected, VisionOutcome.NotConfigured).forEach { outcome ->
-                vision.labelled.clear()
-                vision.labelOutcome = { outcome }
+    fun secondUnreadableAnswerNoQuestionOrMissingFileMarksFailed() =
+        runBlocking<Unit> {
+            val ids = pending(4)
+            val (unreadable, empty, missing) = ids
+            image = { if (it.id == missing) null else byteArrayOf(1) }
+            vision.analyses.addAll(
+                listOf(VisionOutcome.Unreadable, VisionOutcome.Unreadable, analysis(*emptyArray()), VisionOutcome.Unreadable),
+            )
 
-                assertEquals(LabelRunResult.STOPPED, runner.run())
-                assertEquals(listOf("q1.jpg"), vision.labelled)
+            assertEquals(LabelRunResult.COMPLETED, runner.run())
+
+            val states = harness.questions().associate { it.id to it.tagState }
+            assertEquals(TagState.FAILED, states[unreadable])
+            assertEquals(TagState.FAILED, states[empty])
+            assertEquals(TagState.FAILED, states[missing])
+            assertEquals(TagState.DONE, states[ids.last()])
+        }
+
+    @Test
+    fun brokenQuestionIsSkippedAndStaysPending() =
+        runBlocking<Unit> {
+            val (broken, slow) = pending(3)
+            image = {
+                when (it.id) {
+                    broken -> error("bozuk")
+                    slow -> throw OutOfMemoryError()
+                    else -> byteArrayOf(1)
+                }
             }
+
+            assertEquals(LabelRunResult.COMPLETED, runner.run())
+            assertEquals(listOf(TagState.PENDING, TagState.PENDING, TagState.DONE), states())
         }
 
     @Test
-    fun unreadableAnswerMarksOnlyThatQuestion() =
-        runTest {
-            vision.labelOutcome = { if (it == "q2.jpg") VisionOutcome.Unreadable else VisionOutcome.Success(mathLabels) }
+    fun leakedTimeoutSkipsOnlyThatQuestion() =
+        runBlocking<Unit> {
+            pending(2)
+            var first = true
+            vision.onAnalyze = {
+                if (first) {
+                    first = false
+                    throw leakedTimeout()
+                }
+            }
 
             assertEquals(LabelRunResult.COMPLETED, runner.run())
-            assertEquals(listOf(2L), queue.unlabelable)
-            assertEquals(setOf(1L, 3L), queue.applied.keys)
-        }
-
-    @Test
-    fun brokenQuestionDoesNotBlockTheOthers() =
-        runTest {
-            vision.labelOutcome = { if (it == "q1.jpg") error("dosya yok") else VisionOutcome.Success(mathLabels) }
-
-            assertEquals(LabelRunResult.COMPLETED, runner.run())
-            assertEquals(setOf(2L, 3L), queue.applied.keys)
-            assertTrue(queue.hasPending())
-            assertTrue(queue.unlabelable.isEmpty())
+            assertEquals(listOf(TagState.PENDING, TagState.DONE), states())
         }
 
     @Test
     fun cancellationPropagatesWithoutWriting() =
-        runTest {
-            vision.labelOutcome = { awaitCancellation() }
+        runBlocking<Unit> {
+            pending(1)
+            val started = CompletableDeferred<Unit>()
+            vision.onAnalyze = {
+                started.complete(Unit)
+                awaitCancellation()
+            }
             val job = launch { runner.run() }
-            runCurrent()
+            started.await()
 
             job.cancelAndJoin()
 
-            assertEquals(listOf("q1.jpg"), vision.labelled)
-            assertTrue(queue.applied.isEmpty())
-        }
-
-    @Test
-    fun timeoutLeakingFromTheAssistantSkipsOnlyThatQuestion() =
-        runTest {
-            vision.labelOutcome = { if (it == "q1.jpg") throw leakedTimeout() else VisionOutcome.Success(mathLabels) }
-
-            assertEquals(LabelRunResult.COMPLETED, runner.run())
-            assertEquals(setOf(2L, 3L), queue.applied.keys)
+            assertEquals(
+                1,
+                harness.data.questions
+                    .observePendingTags()
+                    .first()
+                    .size,
+            )
         }
 }

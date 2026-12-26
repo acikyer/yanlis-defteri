@@ -6,12 +6,10 @@ import androidx.work.BackoffPolicy
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.testing.WorkManagerTestInitHelper
-import com.yanlisdefteri.app.processing.FakeLabelQueue
-import com.yanlisdefteri.app.processing.FakePhotoQueue
 import com.yanlisdefteri.app.processing.VisionOutcome
-import com.yanlisdefteri.app.processing.photo
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler.Companion.LABEL_WORK
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler.Companion.PROCESSING_WORK
+import com.yanlisdefteri.data.db.PhotoState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -23,10 +21,12 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class ProcessingSchedulerTest {
+    private val environment = WorkTestEnvironment()
+
     @Test
     fun processingRunsWithoutNetworkAndWithoutExpediting() =
         runBlocking<Unit> {
-            val environment = WorkTestEnvironment(FakePhotoQueue(photo(1)))
+            val id = environment.harness.add().single()
 
             environment.scheduler.startProcessing()
 
@@ -34,24 +34,24 @@ class ProcessingSchedulerTest {
                 environment.awaitWorks(PROCESSING_WORK) { works -> works.all { it.state.isFinished } }.single()
             assertEquals(WorkInfo.State.SUCCEEDED, info.state)
             assertEquals(NetworkType.NOT_REQUIRED, info.constraints.requiredNetworkType)
-            assertEquals(setOf(1L), environment.photoQueue.completed.keys)
+            assertEquals(PhotoState.DONE, environment.harness.photo(id).state)
         }
 
     @Test
     fun photoAddedWhileRunningGetsAnAppendedRun() =
         runBlocking<Unit> {
-            val environment = WorkTestEnvironment(FakePhotoQueue(photo(1)))
+            environment.harness.add()
             val started = CompletableDeferred<Unit>()
             val gate = CompletableDeferred<Unit>()
             environment.vision.fallback = VisionOutcome.NotConfigured
-            environment.editor.beforeStandard = {
+            environment.editor.beforeRender = { _, _ ->
                 started.complete(Unit)
                 gate.await()
             }
             environment.scheduler.startProcessing()
             started.await()
 
-            environment.photoQueue.add(photo(2))
+            environment.harness.add()
             environment.scheduler.startProcessing()
 
             val states = environment.works(PROCESSING_WORK).map { it.state }.toSet()
@@ -59,15 +59,13 @@ class ProcessingSchedulerTest {
             gate.complete(Unit)
             val finished = environment.awaitWorks(PROCESSING_WORK) { works -> works.all { it.state.isFinished } }
             assertEquals(List(2) { WorkInfo.State.SUCCEEDED }, finished.map { it.state })
-            assertEquals(setOf(1L, 2L), environment.photoQueue.completed.keys)
+            assertEquals(2, environment.queue.completeCalls.size)
         }
 
     @Test
     @SuppressLint("RestrictedApi")
     fun labelingWaitsForNetworkWithExponentialBackoff() =
         runBlocking<Unit> {
-            val environment = WorkTestEnvironment(labelQueue = FakeLabelQueue(1))
-
             environment.scheduler.startLabeling()
 
             val info = environment.works(LABEL_WORK).single()
@@ -81,7 +79,6 @@ class ProcessingSchedulerTest {
     @Test
     fun waitingLabelWorkIsReplaced() =
         runBlocking<Unit> {
-            val environment = WorkTestEnvironment(labelQueue = FakeLabelQueue(1))
             environment.scheduler.startLabeling()
             val first: UUID = environment.works(LABEL_WORK).single().id
 
@@ -93,13 +90,12 @@ class ProcessingSchedulerTest {
     @Test
     fun runningLabelWorkIsAppendedTo() =
         runBlocking<Unit> {
-            val environment = WorkTestEnvironment(labelQueue = FakeLabelQueue(1))
+            environment.pendingQuestions()
             val gate = CompletableDeferred<Unit>()
             val labelling = CompletableDeferred<Unit>()
-            environment.vision.labelOutcome = {
+            environment.vision.onAnalyze = {
                 labelling.complete(Unit)
                 gate.await()
-                VisionOutcome.NotConfigured
             }
             environment.scheduler.startLabeling()
             val first = environment.works(LABEL_WORK).single().id
@@ -118,15 +114,17 @@ class ProcessingSchedulerTest {
     @Test
     fun resumeSchedulesOnlyWhatIsWaiting() =
         runBlocking<Unit> {
-            val idle = WorkTestEnvironment()
-            idle.scheduler.resume()
-            assertTrue(idle.works(PROCESSING_WORK).isEmpty())
-            assertTrue(idle.works(LABEL_WORK).isEmpty())
+            environment.scheduler.resume()
+            assertTrue(environment.works(PROCESSING_WORK).isEmpty())
+            assertTrue(environment.works(LABEL_WORK).isEmpty())
 
-            val busy = WorkTestEnvironment(FakePhotoQueue(photo(1)), FakeLabelQueue(1))
-            busy.scheduler.resume()
+            environment.pendingQuestions()
+            environment.scheduler.resume()
+            assertTrue(environment.works(PROCESSING_WORK).isEmpty())
+            assertEquals(1, environment.works(LABEL_WORK).size)
 
-            assertEquals(1, busy.works(PROCESSING_WORK).size)
-            assertEquals(1, busy.works(LABEL_WORK).size)
+            environment.harness.add()
+            environment.scheduler.resume()
+            assertEquals(1, environment.works(PROCESSING_WORK).size)
         }
 }

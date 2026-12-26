@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.processing
 
+import com.yanlisdefteri.data.db.PhotoEntity
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -7,19 +8,16 @@ import kotlinx.coroutines.withContext
 import java.util.logging.Level
 import java.util.logging.Logger
 
-private const val MAX_ATTEMPTS = 3
-
-/** Sıradaki fotoğrafları boşalana dek tek tek işler. */
+/** Sıradaki fotoğrafları boşalana dek tek tek işler; çağıran süreç genelindeki kilidi tutar. */
 class QueueRunner(
-    private val queue: PhotoQueue,
-    private val editor: PhotoEditor,
-    private val vision: VisionAssistant,
+    private val steps: ProcessingSteps,
 ) {
     private val logger = Logger.getLogger(QueueRunner::class.java.name)
+    private val queue = steps.queue
 
     suspend fun run() {
         queue.recoverInterrupted()
-        val processor = PhotoProcessor(queue, editor, vision, VisionCircuit())
+        val processor = PhotoProcessor(steps, VisionCircuit())
         while (true) {
             currentCoroutineContext().ensureActive()
             // Kayıt PROCESSING olduktan sonra gelen iptal, dönen fotoğrafı sahipsiz bırakmasın.
@@ -31,13 +29,8 @@ class QueueRunner(
     @Suppress("TooGenericExceptionCaught")
     private suspend fun handle(
         processor: PhotoProcessor,
-        photo: QueuedPhoto,
+        photo: PhotoEntity,
     ) {
-        // Hakkı aşan fotoğraf süreci daha önce öldürmüştür; yeniden açılmaz.
-        if (photo.attempt > MAX_ATTEMPTS) {
-            withContext(NonCancellable) { queue.markFailed(photo.id) }
-            return
-        }
         try {
             currentCoroutineContext().ensureActive()
             processor.process(photo)
@@ -50,12 +43,10 @@ class QueueRunner(
     }
 
     private suspend fun recordFailure(
-        photo: QueuedPhoto,
+        photo: PhotoEntity,
         cause: Throwable,
     ) {
-        logger.log(Level.WARNING, "Fotoğraf ${photo.id} işlenemedi (deneme ${photo.attempt})", cause)
-        withContext(NonCancellable) {
-            if (photo.attempt < MAX_ATTEMPTS) queue.retryLater(photo.id) else queue.markFailed(photo.id)
-        }
+        logger.log(Level.WARNING, "Fotoğraf ${photo.id} işlenemedi (deneme ${photo.attempts})", cause)
+        withContext(NonCancellable) { queue.fail(photo.id) }
     }
 }

@@ -101,6 +101,7 @@ dependencies {
     implementation(libs.serialization.core)
     implementation(libs.coroutines.android)
     implementation(libs.work.runtime)
+    implementation(libs.exifinterface)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
@@ -110,9 +111,11 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.work.testing)
+    testImplementation(libs.okhttp.mockwebserver)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.okhttp.mockwebserver)
 }
