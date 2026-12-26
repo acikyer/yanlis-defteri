@@ -54,6 +54,26 @@ class CropGeometryTest {
     }
 
     @Test
+    fun framesAddedToFullPhotoNeverCoverEachOtherExactly() {
+        val full = CropBox(0f, 0f, 1f, 1f)
+        val added = (1..10).fold(listOf(full)) { taken, _ -> taken + freeBox(taken) }
+
+        assertEquals(added.size, added.map { it.left to it.top }.toSet().size)
+    }
+
+    @Test
+    fun selectedFrameWinsOverlapUnlessTouchIsOnAFrameInsideIt() {
+        val first = CropBox(0.1f, 0.1f, 0.6f, 0.6f)
+        val shifted = CropBox(0.15f, 0.15f, 0.62f, 0.62f)
+        val inner = CropBox(0.2f, 0.2f, 0.3f, 0.3f)
+
+        assertEquals(first, pickFrame(listOf(shifted, first), first) { it })
+        assertEquals(shifted, pickFrame(listOf(shifted, first), shifted) { it })
+        assertEquals(inner, pickFrame(listOf(first, inner), first) { it })
+        assertEquals(inner, pickFrame(listOf(first, inner), null) { it })
+    }
+
+    @Test
     fun twoColumnsReadLeftColumnFirstBetweenWideFrames() {
         val header = CropBox(0f, 0f, 1f, 0.1f)
         val left1 = CropBox(0f, 0.2f, 0.45f, 0.4f)

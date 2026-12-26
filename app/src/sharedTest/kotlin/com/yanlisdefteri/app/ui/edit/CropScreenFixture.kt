@@ -5,7 +5,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.lifecycle.SavedStateHandle
-import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Rule
 
 abstract class CropScreenFixture {
@@ -14,12 +13,15 @@ abstract class CropScreenFixture {
 
     protected val gateway = FakeEditGateway()
     protected val events = mutableListOf<String>()
+    protected val host = TestHost()
     protected lateinit var viewModel: CropViewModel
 
     protected fun show(questionId: Long? = null) {
         viewModel = CropViewModel(gateway, 7, questionId, SavedStateHandle())
         compose.setContent {
-            YanlisDefteriTheme { CropDestination(viewModel, { events += "close" }, { events += "split" }) }
+            host.Content {
+                CropDestination(viewModel, { events += "close" }, { events += "split" })
+            }
         }
         compose.waitForIdle()
     }

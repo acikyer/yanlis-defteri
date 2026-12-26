@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
@@ -14,8 +16,10 @@ fun CropDestination(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ready = state as? CropUiState.Ready
-    LaunchedEffect(ready?.done) {
-        if (ready?.done == true) {
+    val resumed = isResumed()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
+    LaunchedEffect(ready?.done, resumed) {
+        if (resumed && ready?.done == true) {
             viewModel.consumeDone()
             onSplit()
         }

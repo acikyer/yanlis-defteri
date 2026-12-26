@@ -114,6 +114,10 @@ private fun frameActions(
         listOf(
             R.string.edit_action_grow to { it.grown(STEP) },
             R.string.edit_action_shrink to { it.grown(-STEP) },
+            R.string.edit_action_wider to { it.grown(STEP, 0f) },
+            R.string.edit_action_narrower to { it.grown(-STEP, 0f) },
+            R.string.edit_action_taller to { it.grown(0f, STEP) },
+            R.string.edit_action_shorter to { it.grown(0f, -STEP) },
             R.string.edit_action_left to { it.moved(-STEP, 0f) },
             R.string.edit_action_right to { it.moved(STEP, 0f) },
             R.string.edit_action_up to { it.moved(0f, -STEP) },

@@ -100,7 +100,7 @@ private fun CropHeader(
             color = Color.White,
             textAlign = TextAlign.Center,
         )
-        val canUndo = state != null && !state.saving && state.draft.history.isNotEmpty()
+        val canUndo = state != null && !state.locked && state.draft.history.isNotEmpty()
         AppIconButton(
             icon = AppIcons.Undo,
             contentDescription = stringResource(R.string.edit_undo),
@@ -164,7 +164,7 @@ private fun CropPanel(
             onClick = { onEvent(CropEvent.Split) },
             modifier = Modifier.fillMaxWidth(),
             icon = AppIcons.Crop,
-            enabled = !state.saving,
+            enabled = !state.locked,
         )
     }
 }
@@ -184,7 +184,7 @@ private fun FrameButtons(
             half,
             ButtonKind.TONAL,
             AppIcons.Plus.takeIf { icons },
-            enabled = !state.saving,
+            enabled = !state.locked,
         )
         AppButton(
             stringResource(R.string.edit_delete_frame),
@@ -192,7 +192,7 @@ private fun FrameButtons(
             half,
             ButtonKind.TONAL,
             AppIcons.Close.takeIf { icons },
-            enabled = !state.saving && state.draft.frames.size > 1,
+            enabled = !state.locked && state.draft.frames.size > 1,
         )
     }
 }

@@ -42,7 +42,13 @@ class CropViewModel(
         }
     }
 
-    fun consumeDone() = update { it.copy(done = false, saving = false) }
+    /** Kesimden sonra ekrana dönülürse soruların yeni kimlikleri alınır. */
+    fun onResume() {
+        val current = mutableState.value as? CropUiState.Ready ?: return
+        if (current.finished && !current.done) load()
+    }
+
+    fun consumeDone() = update { it.copy(done = false) }
 
     private fun load() {
         mutableState.value = CropUiState.Loading
@@ -55,15 +61,16 @@ class CropViewModel(
     }
 
     private fun ready(source: CropSource): CropUiState.Ready {
-        // Süreç sürükleme ortasında öldüyse yarım kalan adım kapatılır.
-        val draft = saved.get<String>(DRAFT_KEY)?.let { Json.decodeFromString<CropDraft>(it).endDrag() }
+        val draft = saved.get<String>(DRAFT_KEY)?.let { Json.decodeFromString<CropDraft>(it) }
         return CropUiState.Ready(source.photo, source.frames, draft ?: CropDraft.of(source.frames, questionId))
     }
 
     private fun edit(change: (CropDraft) -> CropDraft) {
-        update { if (it.saving) it else it.copy(draft = change(it.draft), saveFailed = false) }
-        val current = mutableState.value as? CropUiState.Ready ?: return
-        saved[DRAFT_KEY] = Json.encodeToString(current.draft)
+        val current = (mutableState.value as? CropUiState.Ready)?.takeUnless { it.locked } ?: return
+        val draft = change(current.draft)
+        update { it.copy(draft = draft, saveFailed = false) }
+        // Sürüklerken her harekette yazılmaz; bırakınca yazılır.
+        if (draft.dragOrigin == null) saved[DRAFT_KEY] = Json.encodeToString(draft)
     }
 
     private fun requestSplit() {
@@ -72,13 +79,13 @@ class CropViewModel(
     }
 
     private fun split() {
-        val current = (mutableState.value as? CropUiState.Ready)?.takeUnless { it.saving } ?: return
+        val current = (mutableState.value as? CropUiState.Ready)?.takeUnless { it.locked } ?: return
         update { it.copy(saving = true, saveFailed = false, dialog = null) }
         viewModelScope.launch {
             attempt { gateway.split(photoId, current.draft.toFrames()) }.fold(
                 onSuccess = {
                     saved[DRAFT_KEY] = null
-                    update { it.copy(done = true) }
+                    update { it.copy(saving = false, finished = true, done = true) }
                 },
                 onFailure = { update { it.copy(saving = false, saveFailed = true) } },
             )

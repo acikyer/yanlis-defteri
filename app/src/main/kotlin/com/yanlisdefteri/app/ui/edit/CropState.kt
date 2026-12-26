@@ -19,8 +19,13 @@ sealed interface CropUiState {
         val saving: Boolean = false,
         val saveFailed: Boolean = false,
         val done: Boolean = false,
+        val finished: Boolean = false,
     ) : CropUiState {
-        val dirty: Boolean get() = draft.toFrames().toSet() != original.toSet()
+        val locked: Boolean get() = saving || finished
+
+        // Açılışta eklenen varsayılan çerçeve kullanıcı değişikliği sayılmaz.
+        val dirty: Boolean
+            get() = !finished && draft.toFrames().toSet() != CropDraft.of(original, null).toFrames().toSet()
 
         /** Kaydedilince silinecek soru sayısı. */
         val removedQuestions: Int

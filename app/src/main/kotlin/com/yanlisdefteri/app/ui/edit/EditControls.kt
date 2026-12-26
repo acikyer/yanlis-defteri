@@ -50,7 +50,8 @@ internal fun QualityInfo(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        state.preview?.let { QualityLine(it.dpi) }
+        // Başarısız önizlemede eldeki dpi eski ayara aittir.
+        state.preview?.takeUnless { state.previewFailed }?.let { QualityLine(it.dpi) }
         Text(
             stringResource(description(state)),
             style = AppTheme.typography.bodyMedium,
@@ -62,7 +63,7 @@ internal fun QualityInfo(
                 onClick = { onEvent(EditEvent.RestoreAutomatic) },
                 modifier = Modifier.fillMaxWidth(),
                 kind = ButtonKind.TONAL,
-                enabled = !state.saving,
+                enabled = !state.locked,
             )
         }
     }
@@ -116,7 +117,7 @@ internal fun ToolRow(
                 AppIcons.Crop,
                 R.string.edit_tool_crop,
                 false,
-                item.clickable(enabled = !state.saving, role = Role.Button) { onEvent(EditEvent.Crop) },
+                item.clickable(enabled = !state.locked, role = Role.Button) { onEvent(EditEvent.Crop) },
             )
             EditTool.entries.forEach { tool ->
                 val selected = state.tool == tool
@@ -124,7 +125,7 @@ internal fun ToolRow(
                     tool.icon(),
                     tool.label(),
                     selected,
-                    item.selectable(selected = selected, enabled = !state.saving, role = Role.Tab) {
+                    item.selectable(selected = selected, enabled = !state.locked, role = Role.Tab) {
                         onEvent(EditEvent.SelectTool(tool))
                     },
                 )
@@ -197,7 +198,7 @@ internal fun ToolSetting(
                 modifier = Modifier.fillMaxWidth(),
                 kind = ButtonKind.TONAL,
                 icon = AppIcons.Rotate,
-                enabled = !state.saving,
+                enabled = !state.locked,
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -209,7 +210,7 @@ internal fun ToolSetting(
             onValueChange = { onEvent(EditEvent.SetValue(it)) },
             onValueChangeFinished = { onEvent(EditEvent.CommitValue) },
             valueRange = if (rotate) -MAX_TILT..MAX_TILT else 0f..MAX_STRENGTH.toFloat(),
-            enabled = !state.saving,
+            enabled = !state.locked,
             modifier =
                 Modifier.semantics {
                     contentDescription = description

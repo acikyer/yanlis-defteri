@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.edit
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,12 +89,73 @@ class CropScreenTest : CropScreenFixture() {
         show()
         val before = draft().frames[0].box
         val actions = frame(1).fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Büyüt", "Küçült", "Sola taşı", "Sağa taşı", "Yukarı taşı", "Aşağı taşı"), actions.map { it.label })
+        val sizes = listOf("Büyüt", "Küçült", "Genişlet", "Daralt", "Uzat", "Kısalt")
+        assertEquals(sizes + listOf("Sola taşı", "Sağa taşı", "Yukarı taşı", "Aşağı taşı"), actions.map { it.label })
 
         compose.runOnUiThread { actions[1].action() }
         compose.waitForIdle()
 
         assertTrue(draft().frames[0].box.width < before.width)
         compose.onNodeWithContentDescription("Geri al").assertIsEnabled()
+
+        val shrunk = draft().frames[0].box
+        compose.runOnUiThread { actions[3].action() }
+        compose.waitForIdle()
+        val narrowed = draft().frames[0].box
+        assertTrue(narrowed.width < shrunk.width)
+        assertEquals(shrunk.height, narrowed.height, 0.001f)
+    }
+
+    @Test
+    fun kir01SystemBackAsksBeforeDroppingChanges() {
+        show()
+        compose.onNodeWithText("Çerçeve ekle").performClick()
+        compose.waitForIdle()
+        compose.runOnUiThread { host.pressBack() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Kaydetmeden çık").assertExists()
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun kir01PhotoWithoutFramesClosesWithoutAsking() {
+        gateway.cropSource = CropSource(pageImage(), emptyList())
+        show()
+        compose.onNodeWithContentDescription("Kapat").performClick()
+
+        assertEquals(listOf("close"), events)
+    }
+
+    @Test
+    fun kir03FirstDragAfterFailedSplitIsKept() {
+        gateway.failSave = true
+        show()
+        compose.onNodeWithText("3 soruyu ayrı ayrı kes").performClick()
+        compose.onNodeWithText("Kesilemedi", substring = true).assertExists()
+        val before = draft().frames[0].box
+
+        dragBottomRight(1, -120f, -40f)
+
+        compose.onNodeWithText("Kesilemedi", substring = true).assertDoesNotExist()
+        assertTrue(draft().frames[0].box.width < before.width)
+    }
+
+    @Test
+    fun kir02CancelledDragCanStillBeUndone() {
+        show()
+        val original = draft().frames
+        frame(1).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 200f))
+        }
+        compose.waitForIdle()
+
+        compose.runOnUiThread { host.fontScale = 1.1f }
+        compose.waitForIdle()
+
+        assertNull(draft().dragOrigin)
+        assertEquals(original, draft().undo().frames)
+        assertEquals(1, draft().history.size)
     }
 }

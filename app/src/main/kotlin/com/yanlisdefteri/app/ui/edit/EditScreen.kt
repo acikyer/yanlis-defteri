@@ -35,7 +35,7 @@ fun EditScreen(
     val ready = state as? EditUiState.Ready
     Column(modifier.fillMaxSize()) {
         TopHeader(stringResource(R.string.edit_title), onBack = { onEvent(EditEvent.Back) }) {
-            val enabled = ready != null && !ready.saving && !ready.settings.useOriginal
+            val enabled = ready != null && !ready.locked && !ready.settings.useOriginal
             AppIconButton(
                 icon = AppIcons.Undo,
                 contentDescription = stringResource(R.string.edit_show_original),
@@ -96,7 +96,7 @@ private fun EditContent(
                 text = stringResource(if (state.saving) R.string.edit_saving else R.string.edit_done),
                 onClick = { onEvent(EditEvent.Save) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.saving,
+                enabled = !state.locked,
             )
         }
     }

@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.SavedStateHandle
-import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Rule
 
 abstract class EditScreenFixture {
@@ -18,11 +17,12 @@ abstract class EditScreenFixture {
 
     protected val gateway = FakeEditGateway()
     protected val events = mutableListOf<String>()
+    protected val host = TestHost()
 
     protected fun show() {
         val viewModel = EditViewModel(gateway, 3, SavedStateHandle())
         compose.setContent {
-            YanlisDefteriTheme {
+            host.Content {
                 EditDestination(viewModel, { events += "back" }, { events += "crop $it" }, { events += "edited" })
             }
         }

@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.edit
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,5 +55,38 @@ class CropDraftTest {
     @Test
     fun photoWithoutFramesStillHasOne() {
         assertEquals(1, CropDraft.of(emptyList(), null).frames.size)
+    }
+
+    @Test
+    fun addDeleteAndUndoDuringDragCloseTheOpenStepFirst() {
+        val dragging = draft.startDrag(draft.selected).drag { it.moved(0f, 0.1f) }
+        val dropped = dragging.endDrag()
+
+        listOf(dragging.add(), dragging.delete()).forEach { changed ->
+            assertNull(changed.dragOrigin)
+            assertEquals(2, changed.history.size)
+            assertEquals(dropped.frames, changed.undo().frames)
+        }
+        assertEquals(draft.frames, dragging.undo().frames)
+    }
+
+    @Test
+    fun startingAnotherDragKeepsThePreviousOneUndoable() {
+        val first = draft.startDrag(draft.selected).drag { it.moved(0f, 0.1f) }
+
+        val second = first.startDrag(draft.frames.first().key)
+
+        assertEquals(1, second.history.size)
+        assertEquals(draft.frames, second.endDrag().undo().frames)
+    }
+
+    @Test
+    fun historyKeepsLastTwentySteps() {
+        val moved =
+            (1..25).fold(draft) { current, step ->
+                current.change(current.selected) { it.moved(0f, if (step % 2 == 0) -0.01f else 0.01f) }
+            }
+
+        assertEquals(20, moved.history.size)
     }
 }

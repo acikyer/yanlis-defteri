@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -123,7 +124,7 @@ class EditViewModelTest {
         }
 
     @Test
-    fun returningFromCropAdoptsNewSourceButKeepsUnsavedEdits() =
+    fun returningFromCropAdoptsNewSource() =
         runTest(dispatcher) {
             val model = model()
             advanceUntilIdle()
@@ -132,11 +133,13 @@ class EditViewModelTest {
             gateway.source = gateway.source?.copy(photoId = 9, settings = EditSettings())
 
             model.onEvent(EditEvent.Crop)
+            advanceUntilIdle()
+            model.consumeCrop()
             model.onResume()
             advanceUntilIdle()
 
             assertEquals(9L, model.ready().source.photoId)
-            assertEquals(1, model.ready().settings.quarterTurns)
+            assertEquals(EditSettings(), model.ready().settings)
         }
 
     @Test
@@ -147,9 +150,92 @@ class EditViewModelTest {
             gateway.source = null
 
             model.onEvent(EditEvent.Crop)
+            advanceUntilIdle()
+            model.consumeCrop()
             model.onResume()
             advanceUntilIdle()
 
             assertEquals(EditUiState.Missing, model.state.value)
+        }
+
+    @Test
+    fun lateSecondDoneNeitherAppliesNorFinishesAgain() =
+        runTest(dispatcher) {
+            val model = model()
+            advanceUntilIdle()
+            model.onEvent(EditEvent.Save)
+            advanceUntilIdle()
+            model.consumeDone()
+
+            model.onEvent(EditEvent.Save)
+            model.onEvent(EditEvent.Crop)
+            advanceUntilIdle()
+
+            assertEquals(1, gateway.applied.size)
+            assertFalse(model.ready().done)
+            assertNull(model.ready().cropPhotoId)
+
+            model.onResume()
+            advanceUntilIdle()
+            model.onEvent(EditEvent.Save)
+            advanceUntilIdle()
+            assertEquals(2, gateway.applied.size)
+        }
+
+    @Test
+    fun cropSavesUnsavedEditsFirst() =
+        runTest(dispatcher) {
+            val model = model()
+            advanceUntilIdle()
+            model.onEvent(EditEvent.Rotate)
+            val gate = CompletableDeferred<Unit>()
+            gateway.saveGate = gate
+
+            model.onEvent(EditEvent.Crop)
+            runCurrent()
+            assertTrue(model.ready().saving)
+            assertNull(model.ready().cropPhotoId)
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf(AUTOMATIC.copy(quarterTurns = 1)), gateway.applied)
+            assertEquals(7L, model.ready().cropPhotoId)
+            assertFalse(model.ready().dirty)
+            assertFalse(model.ready().done)
+        }
+
+    @Test
+    fun cropStaysClosedWhenSavingFails() =
+        runTest(dispatcher) {
+            val model = model()
+            advanceUntilIdle()
+            model.onEvent(EditEvent.Rotate)
+            gateway.failSave = true
+
+            model.onEvent(EditEvent.Crop)
+            advanceUntilIdle()
+
+            assertNull(model.ready().cropPhotoId)
+            assertTrue(model.ready().saveFailed)
+            assertTrue(model.ready().dirty)
+        }
+
+    @Test
+    fun loadFailureOnReturnShowsRetry() =
+        runTest(dispatcher) {
+            val model = model()
+            advanceUntilIdle()
+            model.onEvent(EditEvent.Crop)
+            model.consumeCrop()
+            gateway.failLoad = true
+            model.onResume()
+            advanceUntilIdle()
+            assertEquals(EditUiState.Failed, model.state.value)
+
+            gateway.failLoad = false
+            model.onEvent(EditEvent.Retry)
+            advanceUntilIdle()
+
+            assertEquals(7L, model.ready().source.photoId)
         }
 }
