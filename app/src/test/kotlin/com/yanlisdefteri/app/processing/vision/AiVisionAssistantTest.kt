@@ -103,7 +103,8 @@ class AiVisionAssistantTest {
                     400 to VisionOutcome.Refused,
                 )
             expected.forEach { (code, outcome) ->
-                server.enqueue(MockResponse.Builder().code(code).build())
+                // 400'de istemci isteği bir kez sadeleştirip yineler.
+                repeat(if (code == 400) 2 else 1) { server.enqueue(MockResponse.Builder().code(code).build()) }
 
                 assertEquals("$code", outcome, assistant.analyze(byteArrayOf(1)))
             }
