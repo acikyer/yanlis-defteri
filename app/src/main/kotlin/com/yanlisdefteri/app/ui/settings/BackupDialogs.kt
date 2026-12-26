@@ -165,4 +165,6 @@ private fun errorMessage(error: BackupError): Int =
         BackupError.NOT_A_BACKUP -> R.string.backup_error_not_backup
         BackupError.CORRUPT -> R.string.backup_error_corrupt
         BackupError.NEWER_VERSION -> R.string.backup_error_newer
+        BackupError.MISSING_FILE -> R.string.backup_error_missing_file
+        BackupError.TOO_LARGE -> R.string.backup_error_too_large
     }

@@ -7,6 +7,7 @@ import java.time.LocalDate
 const val MAX_WEAK_TOPICS = 3
 
 data class TopicCount(
+    val id: String,
     val name: String,
     val count: Int,
 )

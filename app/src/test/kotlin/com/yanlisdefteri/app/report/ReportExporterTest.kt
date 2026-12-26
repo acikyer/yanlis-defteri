@@ -152,8 +152,8 @@ class ReportExporterTest {
             assertEquals("application/pdf", send.type)
             assertNotEquals(0, send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
             assertEquals(uri, checkNotNull(send.clipData).getItemAt(0).uri)
-            assertEquals("content://${context.packageName}.files/shared/haftalik-karne-2026-12-21.pdf", uri.toString())
-            val shared = File(context.cacheDir, "shared")
+            assertEquals("content://${context.packageName}.files/shared/report/haftalik-karne-2026-12-21.pdf", uri.toString())
+            val shared = File(context.cacheDir, "shared/report")
             assertArrayEquals(bytes, File(shared, "haftalik-karne-2026-12-21.pdf").readBytes())
             assertEquals(1, shared.list()?.size)
         }
@@ -165,6 +165,6 @@ class ReportExporterTest {
 
             expectIOException { failing.shareIntent(weeklyReport(), fixtureToday) }
 
-            assertFalse(File(context.cacheDir, "shared/haftalik-karne-2026-12-21.pdf").exists())
+            assertFalse(File(context.cacheDir, "shared/report/haftalik-karne-2026-12-21.pdf").exists())
         }
 }

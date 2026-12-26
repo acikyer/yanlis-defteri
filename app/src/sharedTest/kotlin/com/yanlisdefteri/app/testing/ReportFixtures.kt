@@ -8,7 +8,11 @@ import java.time.LocalDate
 val fixtureToday: LocalDate = LocalDate.of(2026, 12, 25)
 
 val designTopics =
-    listOf(TopicCount("Olasılık", 5), TopicCount("Cebirsel İfadeler", 4), TopicCount("Üslü İfadeler", 3))
+    listOf(
+        TopicCount("m1", "Olasılık", 5),
+        TopicCount("m2", "Cebirsel İfadeler", 4),
+        TopicCount("m3", "Üslü İfadeler", 3),
+    )
 
 fun weeklyReport(
     weekStart: LocalDate = LocalDate.of(2026, 12, 21),

@@ -25,7 +25,8 @@ sealed interface BackupUiState {
 
     data class Running(
         val operation: BackupOperation,
-        val progress: Float = 0f,
+        /** null: toplam bilinmiyor. */
+        val progress: Float? = 0f,
     ) : BackupUiState
 
     /** İptal edilen yedek alma, temizliği bitene kadar burada kalır. */
@@ -84,9 +85,11 @@ class BackupController(
 
     private fun start(
         operation: BackupOperation,
-        work: suspend ((Float) -> Unit) -> BackupResult,
+        work: suspend ((Float?) -> Unit) -> BackupResult,
     ) {
-        mutableState.value = BackupUiState.Running(operation)
+        // Geri yüklemede toplam boyut baştan bilinmez.
+        val initial = if (operation == BackupOperation.CREATE) 0f else null
+        mutableState.value = BackupUiState.Running(operation, initial)
         job =
             scope.launch {
                 val own = coroutineContext

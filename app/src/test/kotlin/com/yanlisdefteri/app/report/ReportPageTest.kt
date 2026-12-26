@@ -53,7 +53,7 @@ class ReportPageTest {
 
     @Test
     fun longTopicNamesWrapWithoutBeingCut() {
-        val report = weeklyReport(topics = listOf(TopicCount(longName, 120), TopicCount(longName, 4)))
+        val report = weeklyReport(topics = listOf(TopicCount("a", longName, 120), TopicCount("b", longName, 4)))
 
         val (scale, names) = topics(report).fit(300f)
 
@@ -69,7 +69,7 @@ class ReportPageTest {
     @Test
     fun absurdlyLongNamesShrinkToStayOnOnePage() {
         val huge = longName.repeat(6)
-        val report = weeklyReport(topics = List(MAX_WEAK_TOPICS) { TopicCount(huge, 3) })
+        val report = weeklyReport(topics = List(MAX_WEAK_TOPICS) { TopicCount("a", huge, 3) })
 
         val (scale, names) = topics(report).fit(300f)
 

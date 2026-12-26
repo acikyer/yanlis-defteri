@@ -1,6 +1,5 @@
 package com.yanlisdefteri.app.ui.settings
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,13 +17,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
-import com.yanlisdefteri.app.settings.ConnectionError
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.AppTextField
 import com.yanlisdefteri.app.ui.components.ButtonKind
@@ -80,10 +79,12 @@ private fun ConnectionFields(
             errorText = if (state.urlInvalid) stringResource(R.string.settings_url_invalid) else null,
             enabled = state.loaded,
         )
+        val savedKey = stringResource(R.string.settings_key_saved)
         AppTextField(
-            state.apiKey,
+            state.keyText,
             actions.onKeyChange,
             stringResource(R.string.settings_api_key),
+            modifier = Modifier.semantics { if (state.keyMasked) stateDescription = savedKey },
             keyboardOptions = fieldKeyboard(KeyboardType.Password),
             visualTransformation = PasswordVisualTransformation(),
             enabled = state.loaded,
@@ -136,11 +137,11 @@ private fun TestStatus(
     ) {
         when (check) {
             ConnectionCheck.Success -> {
-                StatusText(AppIcons.Check, R.string.settings_test_success, AppTheme.colors.success)
+                StatusText(AppIcons.Check, stringResource(R.string.settings_test_success), AppTheme.colors.success)
             }
 
             is ConnectionCheck.Failed -> {
-                StatusText(AppIcons.Close, errorMessage(check.error), AppTheme.colors.danger)
+                StatusText(AppIcons.Close, check.error.userMessage, AppTheme.colors.danger)
             }
 
             ConnectionCheck.Idle, ConnectionCheck.Running -> {
@@ -153,20 +154,9 @@ private fun TestStatus(
 @Composable
 private fun StatusText(
     icon: ImageVector,
-    @StringRes message: Int,
+    message: String,
     color: Color,
 ) {
     Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = color)
-    Text(stringResource(message), style = AppTheme.typography.titleSmall, color = color)
+    Text(message, style = AppTheme.typography.titleSmall, color = color)
 }
-
-@StringRes
-private fun errorMessage(error: ConnectionError): Int =
-    when (error) {
-        ConnectionError.NO_INTERNET -> R.string.settings_error_no_internet
-        ConnectionError.TIMEOUT -> R.string.settings_error_timeout
-        ConnectionError.KEY_REJECTED -> R.string.settings_error_key
-        ConnectionError.MODEL_NOT_FOUND -> R.string.settings_error_model
-        ConnectionError.SERVER_ERROR -> R.string.settings_error_server
-        ConnectionError.UNEXPECTED_RESPONSE -> R.string.settings_error_response
-    }

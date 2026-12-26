@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -182,7 +183,7 @@ class WidgetUpdateTest {
     }
 
     @Test
-    fun requestUpdateDrawsTheFallbackUntilTheAppProvidesNumbers() {
+    fun requestUpdateDrawsTheNumbersTheApplicationProvides() {
         val id = addWidget()
 
         ReviewWidgetProvider.requestUpdate(context)
@@ -190,7 +191,7 @@ class WidgetUpdateTest {
         val deadline = System.currentTimeMillis() + 5_000
         do {
             shadowOf(Looper.getMainLooper()).idle()
-        } while (!description(id).endsWith("Görmek için dokun") && System.currentTimeMillis() < deadline)
-        assertEquals("Yanlış defteri. Görmek için dokun", description(id))
+        } while (!description(id).contains("Defterin boş") && System.currentTimeMillis() < deadline)
+        assertTrue(description(id), description(id).contains("Defterin boş"))
     }
 }

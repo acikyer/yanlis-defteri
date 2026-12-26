@@ -2,7 +2,9 @@ package com.yanlisdefteri.app.ui.settings
 
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -46,11 +48,13 @@ class BackupDialogsTest {
         compose.onNodeWithText("Yedek alınıyor").assertIsDisplayed()
         compose.onNodeWithContentDescription("Yedek alma ilerlemesi").assertExists()
         compose.onNodeWithText("İptal").performClick()
-        state.value = BackupUiState.Running(BackupOperation.RESTORE)
+        state.value = BackupUiState.Running(BackupOperation.RESTORE, null)
 
         compose.onNodeWithText("Geri yükleniyor").assertIsDisplayed()
         compose.onNodeWithText("İptal").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Geri yükleme ilerlemesi").assertExists()
+        compose
+            .onNodeWithContentDescription("Geri yükleme ilerlemesi")
+            .assertRangeInfoEquals(ProgressBarRangeInfo.Indeterminate)
         assertEquals(listOf("cancel"), calls)
     }
 
@@ -73,6 +77,8 @@ class BackupDialogsTest {
                 BackupUiState.Failed(BackupOperation.RESTORE, BackupError.NOT_A_BACKUP) to "yedeği değil",
                 BackupUiState.Failed(BackupOperation.RESTORE, BackupError.CORRUPT) to "Yedek dosyası bozuk.",
                 BackupUiState.Failed(BackupOperation.RESTORE, BackupError.NEWER_VERSION) to "daha yeni bir sürümünden",
+                BackupUiState.Failed(BackupOperation.CREATE, BackupError.MISSING_FILE) to "fotoğraf dosyası bulunamadı",
+                BackupUiState.Failed(BackupOperation.RESTORE, BackupError.TOO_LARGE) to "boyuttan büyük",
             )
         val state = mutableStateOf<BackupUiState>(BackupUiState.Idle)
         compose.setContent {

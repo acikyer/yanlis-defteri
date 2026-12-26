@@ -49,7 +49,7 @@ class SettingsDestinationTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val store = FakeConnectionStore(ConnectionSettings(TEST_URL, TEST_KEY, TEST_MODEL))
+    private val store = FakeConnectionStore(StoredConnection)
     private val preference = FakeThemePreference()
     private val gateway = FakeBackupGateway()
     private val links = mutableListOf<String>()

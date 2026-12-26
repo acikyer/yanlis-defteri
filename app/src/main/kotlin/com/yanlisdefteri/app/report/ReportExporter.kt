@@ -3,13 +3,10 @@ package com.yanlisdefteri.app.report
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.database.Cursor
 import android.net.Uri
-import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.CancellationException
+import com.yanlisdefteri.app.documents.DocumentTarget
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -19,7 +16,7 @@ import java.io.IOException
 import java.time.LocalDate
 
 private const val TAG = "ReportExporter"
-private const val SHARED_DIRECTORY = "shared"
+private const val SHARED_DIRECTORY = "shared/report"
 private const val PDF_TYPE = "application/pdf"
 
 fun reportFileName(report: WeeklyReport): String = "haftalik-karne-${report.weekStart}.pdf"
@@ -51,39 +48,21 @@ class PdfReportExporter(
         report: suspend () -> WeeklyReport,
     ): String? =
         withContext(dispatcher) {
-            val wasEmpty = column(target, OpenableColumns.SIZE) { getLong(it) } == 0L
+            val document = DocumentTarget(context, target)
+            val wasEmpty = document.isEmpty()
             var writing = false
             var written = false
             try {
                 val bytes = render(context, report(), today)
                 ensureActive()
-                val stream = context.contentResolver.openOutputStream(target, "wt") ?: throw IOException("Belge açılamadı")
+                val stream = document.openForWrite()
                 writing = true
                 stream.use { it.write(bytes) }
                 written = true
             } finally {
-                if (!written && (writing || wasEmpty)) delete(target)
+                if (!written && (writing || wasEmpty)) document.delete()
             }
-            column(target, OpenableColumns.DISPLAY_NAME) { getString(it) }
-        }
-
-    // Sağlayıcı sorguyu her türlü hatayla reddedebilir; bu, kaydı başarısız yapmaz.
-    @Suppress("TooGenericExceptionCaught")
-    private fun <T> column(
-        target: Uri,
-        name: String,
-        read: Cursor.(Int) -> T,
-    ): T? =
-        try {
-            context.contentResolver.query(target, arrayOf(name), null, null, null)?.use { cursor ->
-                val index = cursor.getColumnIndex(name)
-                if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) cursor.read(index) else null
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Log.w(TAG, "Belge bilgisi okunamadı", error)
-            null
+            document.name()
         }
 
     override suspend fun shareIntent(
@@ -117,21 +96,5 @@ class PdfReportExporter(
             if (partial.exists() && !partial.delete()) Log.w(TAG, "Geçici dosya silinemedi")
         }
         return file
-    }
-
-    // Silme başarısız olsa da asıl yazma hatası çağırana ulaşmalı.
-    @Suppress("TooGenericExceptionCaught")
-    private fun delete(target: Uri) {
-        try {
-            if (DocumentsContract.isDocumentUri(context, target)) {
-                DocumentsContract.deleteDocument(context.contentResolver, target)
-            } else {
-                context.contentResolver.delete(target, null, null)
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Log.w(TAG, "Yarım kalan belge silinemedi", error)
-        }
     }
 }

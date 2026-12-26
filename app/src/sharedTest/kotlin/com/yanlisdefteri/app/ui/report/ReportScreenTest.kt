@@ -60,7 +60,7 @@ class ReportScreenTest {
         compose.onNodeWithContentDescription("Olasılık, 5 yanlış").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Üslü İfadeler, 3 yanlış").performScrollTo().performClick()
 
-        assertEquals(listOf("back", "share", "pdf", "Olasılık", "Üslü İfadeler"), events)
+        assertEquals(listOf("back", "share", "pdf", "m1", "m3"), events)
         assertTrue(files.all { it.length() > 0 })
     }
 
@@ -122,7 +122,7 @@ class ReportScreenTest {
 
         compose.onNodeWithText("Karneyi PDF yap").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Üslü İfadeler, 3 yanlış").performScrollTo().performClick()
-        assertEquals(listOf("pdf", "Üslü İfadeler"), events)
+        assertEquals(listOf("pdf", "m3"), events)
     }
 
     @Test

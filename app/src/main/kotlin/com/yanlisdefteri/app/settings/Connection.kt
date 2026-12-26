@@ -1,12 +1,15 @@
 package com.yanlisdefteri.app.settings
 
+import com.yanlisdefteri.core.ai.AiResult
 import kotlinx.coroutines.flow.Flow
 
 /** Boş alanlar "bağlantı yok" demektir. */
 data class ConnectionSettings(
     val apiUrl: String = "",
-    val apiKey: String = "",
+    /** Yazarken null "değişmedi", boş "sil" demektir; kayıttan okurken hep null'dır. */
+    val apiKey: String? = null,
     val model: String = "",
+    val hasApiKey: Boolean = false,
 ) {
     // Anahtar hiçbir günlük ya da hata metnine sızmasın.
     override fun toString(): String = "ConnectionSettings(gizli)"
@@ -15,21 +18,11 @@ data class ConnectionSettings(
 interface ConnectionStore {
     val settings: Flow<ConnectionSettings>
 
-    /** Çağrılar sırayla uygulanır; yazılamazsa IOException fırlatır. */
+    /** Çağrılar sırayla uygulanır; okunamaz ya da yazılamazsa IOException fırlatır. */
     suspend fun save(settings: ConnectionSettings)
 }
 
-enum class ConnectionError { NO_INTERNET, TIMEOUT, KEY_REJECTED, MODEL_NOT_FOUND, SERVER_ERROR, UNEXPECTED_RESPONSE }
-
-sealed interface ConnectionTestResult {
-    data object Success : ConnectionTestResult
-
-    data class Failure(
-        val error: ConnectionError,
-    ) : ConnectionTestResult
-}
-
 fun interface ConnectionTester {
-    /** Ağ hataları sonuç olarak döner; yalnız CancellationException fırlatılır. */
-    suspend fun test(settings: ConnectionSettings): ConnectionTestResult
+    /** Kayıtlı bağlantıyı dener; ağ hataları sonuç olarak döner, ayar okunamazsa IOException fırlatır. */
+    suspend fun test(): AiResult<Unit>
 }

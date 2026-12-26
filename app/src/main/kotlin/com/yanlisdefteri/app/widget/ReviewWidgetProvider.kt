@@ -2,7 +2,6 @@ package com.yanlisdefteri.app.widget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -21,7 +20,7 @@ class ReviewWidgetProvider : AppWidgetProvider() {
             return
         }
         // Saat ve dilim yayınları widget yokken de gelir.
-        if (!hasWidgets(context)) return
+        if (!hasReviewWidgets(context)) return
         scheduleNextDayRefresh(context)
         val application = context.applicationContext
         val source = (application as? WidgetSummaryOwner)?.widgetSummarySource
@@ -34,11 +33,6 @@ class ReviewWidgetProvider : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         cancelNextDayRefresh(context)
-    }
-
-    private fun hasWidgets(context: Context): Boolean {
-        val manager = AppWidgetManager.getInstance(context) ?: return false
-        return manager.getAppWidgetIds(ComponentName(context, ReviewWidgetProvider::class.java)).isNotEmpty()
     }
 
     companion object {

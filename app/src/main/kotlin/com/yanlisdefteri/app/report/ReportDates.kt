@@ -1,17 +1,14 @@
 package com.yanlisdefteri.app.report
 
-import java.time.DayOfWeek
+import com.yanlisdefteri.core.report.WeeklyReports
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 private val turkish = Locale.forLanguageTag("tr-TR")
 private val dayMonth = DateTimeFormatter.ofPattern("d MMMM", turkish)
 private val dayMonthYear = DateTimeFormatter.ofPattern("d MMMM yyyy", turkish)
-
-fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
 /** 0 bu hafta, 1 geçen hafta; ileri tarihli kayıt bu hafta sayılır. */
 fun weeksAgo(
@@ -19,7 +16,7 @@ fun weeksAgo(
     today: LocalDate,
 ): Int =
     ChronoUnit.WEEKS
-        .between(weekStart, mondayOf(today))
+        .between(weekStart, WeeklyReports.weekStart(today))
         .toInt()
         .coerceAtLeast(0)
 

@@ -61,7 +61,7 @@ private fun TopicRow(
     onTopicClick: (String) -> Unit,
 ) {
     val description = stringResource(R.string.report_topic_description, topic.name, topic.count)
-    val open = { onTopicClick(topic.name) }
+    val open = { onTopicClick(topic.id) }
     Row(
         modifier =
             Modifier

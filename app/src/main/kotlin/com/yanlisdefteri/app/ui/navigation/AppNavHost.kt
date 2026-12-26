@@ -15,11 +15,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.yanlisdefteri.app.ui.home.HomeScreen
+import com.yanlisdefteri.app.ui.report.ReportDependencies
+import com.yanlisdefteri.app.ui.report.reportGraph
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 @Composable
 fun AppNavHost(
+    reports: ReportDependencies,
     modifier: Modifier = Modifier,
+    onTopicClick: (String) -> Unit = {},
     navController: NavHostController = rememberNavController(),
 ) {
     // Üst boşluğu ekran başlıkları kendi zeminiyle doldurur.
@@ -27,6 +31,12 @@ fun AppNavHost(
     Box(modifier.fillMaxSize().background(AppTheme.colors.background).windowInsetsPadding(insets)) {
         NavHost(navController = navController, startDestination = HomeRoute) {
             composable<HomeRoute> { HomeScreen() }
+            reportGraph(
+                reports,
+                onBack = { navController.popBackStack() },
+                onOpenReport = { navController.navigate(it) },
+                onTopicClick = onTopicClick,
+            )
         }
     }
 }

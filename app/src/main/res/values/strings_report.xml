@@ -52,4 +52,5 @@
     <string name="report_share_failed">PDF paylaşılamadı. Yeniden dene.</string>
     <string name="report_no_file_app">Dosya kaydedecek bir uygulama bulunamadı.</string>
     <string name="report_no_share_app">Paylaşacak bir uygulama bulunamadı.</string>
+    <string name="report_unknown_topic">Bilinmeyen konu</string>
 </resources>

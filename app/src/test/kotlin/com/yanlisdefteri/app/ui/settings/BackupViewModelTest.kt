@@ -140,7 +140,7 @@ class BackupViewModelTest {
         owner.clear()
         val reopened = BackupViewModel(controller, gateway.lastBackup)
 
-        assertEquals(BackupUiState.Running(BackupOperation.RESTORE), reopened.state.value)
+        assertEquals(BackupUiState.Running(BackupOperation.RESTORE, null), reopened.state.value)
         assertEquals(0, gateway.cancelled)
         gate.complete(Unit)
         assertEquals(BackupUiState.Succeeded(BackupOperation.RESTORE), reopened.state.value)
@@ -158,7 +158,7 @@ class BackupViewModelTest {
         model.create(second)
         model.askRestore(second)
 
-        assertEquals(BackupUiState.Running(BackupOperation.RESTORE), model.state.value)
+        assertEquals(BackupUiState.Running(BackupOperation.RESTORE, null), model.state.value)
         assertEquals(0, gateway.cancelled)
         assertTrue(gateway.created.isEmpty())
     }

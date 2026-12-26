@@ -27,20 +27,9 @@ class ReportDatesTest {
     }
 
     @Test
-    fun weeksRunFromMondayToSunday() {
-        val monday = LocalDate.of(2026, 12, 21)
-        assertEquals(monday, mondayOf(monday))
-        assertEquals(monday, mondayOf(LocalDate.of(2026, 12, 27)))
-        assertEquals(0, weeksAgo(monday, LocalDate.of(2026, 12, 27)))
-        assertEquals(1, weeksAgo(monday, LocalDate.of(2026, 12, 28)))
-        assertEquals(2, weeksAgo(monday, LocalDate.of(2027, 1, 4)))
-        assertEquals(0, weeksAgo(monday.plusWeeks(1), monday))
-    }
-
-    @Test
     fun reportRejectsOtherWeekStartsAndTooManyTopics() {
         assertThrows(IllegalArgumentException::class.java) { weeklyReport(LocalDate.of(2026, 12, 22)) }
-        assertThrows(IllegalArgumentException::class.java) { weeklyReport(topics = List(4) { TopicCount("Konu", 1) }) }
+        assertThrows(IllegalArgumentException::class.java) { weeklyReport(topics = List(4) { TopicCount("a", "Konu", 1) }) }
         assertEquals(LocalDate.of(2026, 12, 27), weeklyReport().weekEnd)
     }
 

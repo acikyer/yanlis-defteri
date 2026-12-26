@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -17,10 +18,22 @@ import com.yanlisdefteri.app.ui.theme.AppTheme
 
 @Composable
 fun ProgressBar(
-    progress: Float,
+    /** null: süre bilinmiyor, hareketli çubuk. */
+    progress: Float?,
     modifier: Modifier = Modifier,
     label: String? = null,
 ) {
+    if (progress == null) {
+        LinearProgressIndicator(
+            modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .semantics { if (label != null) contentDescription = label },
+            color = AppTheme.colors.accent,
+            trackColor = AppTheme.colors.tint,
+        )
+        return
+    }
     val fraction = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
     val shape = RoundedCornerShape(3.dp)
     Box(

@@ -1,7 +1,6 @@
 package com.yanlisdefteri.app.ui.settings
 
-import com.yanlisdefteri.app.settings.ConnectionError
-import com.yanlisdefteri.app.settings.ConnectionSettings
+import com.yanlisdefteri.core.ai.AiError
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -13,26 +12,33 @@ sealed interface ConnectionCheck {
     data object Success : ConnectionCheck
 
     data class Failed(
-        val error: ConnectionError,
+        val error: AiError,
     ) : ConnectionCheck
 }
+
+/** Kayıtlı anahtarın yerinde görünen noktalar; gerçek anahtar ekrana hiç yüklenmez. */
+internal const val KEY_MASK = "••••••••••••••••"
 
 enum class StorageError { LOAD, SAVE }
 
 data class ConnectionUiState(
     val apiUrl: String = "",
-    val apiKey: String = "",
+    /** Kullanıcının bu oturumda yazdığı anahtar; null ise alana dokunulmadı. */
+    val apiKey: String? = null,
     val model: String = "",
     val loaded: Boolean = false,
     val check: ConnectionCheck = ConnectionCheck.Idle,
     val storageError: StorageError? = null,
+    val hasSavedKey: Boolean = false,
 ) {
+    val keyMasked: Boolean get() = apiKey == null && hasSavedKey
+
+    val keyText: String get() = apiKey ?: if (hasSavedKey) KEY_MASK else ""
+
     val urlInvalid: Boolean get() = apiUrl.isNotBlank() && !isHttpsAddress(apiUrl.trim())
 
     val canTest: Boolean
         get() = loaded && apiUrl.isNotBlank() && !urlInvalid && check != ConnectionCheck.Running
-
-    fun settings() = ConnectionSettings(apiUrl.trim(), apiKey.trim(), model.trim())
 
     override fun toString(): String = "ConnectionUiState(loaded=$loaded, check=$check, storageError=$storageError)"
 }

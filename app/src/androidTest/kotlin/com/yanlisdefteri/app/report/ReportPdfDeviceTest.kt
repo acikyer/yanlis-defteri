@@ -37,7 +37,7 @@ class ReportPdfDeviceTest {
     @Test
     fun reportIsOneA4PageEvenWithLongTopicNames() {
         assertSingleA4Page(weeklyReport())
-        assertSingleA4Page(weeklyReport(topics = List(MAX_WEAK_TOPICS) { TopicCount("Çok uzun konu adı ".repeat(40), 9) }))
+        assertSingleA4Page(weeklyReport(topics = List(MAX_WEAK_TOPICS) { TopicCount("a", "Çok uzun konu adı ".repeat(40), 9) }))
     }
 
     @Test

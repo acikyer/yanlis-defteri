@@ -19,10 +19,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.settings.ConnectionError
 import com.yanlisdefteri.app.settings.ThemeMode
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.core.ai.AiError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,7 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 
-private val Filled = ConnectionUiState(TEST_URL, TEST_KEY, TEST_MODEL, loaded = true)
+private val Filled = ConnectionUiState(TEST_URL, model = TEST_MODEL, loaded = true, hasSavedKey = true)
 
 @RunWith(AndroidJUnit4::class)
 class SettingsScreenTest {
@@ -92,6 +92,15 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun savedKeyLooksFilledAndIsAnnounced() {
+        show(SettingsUiState(Filled))
+
+        compose
+            .onNode(hasSetTextAction() and hasText("API anahtarı"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Kayıtlı anahtar var"))
+    }
+
+    @Test
     fun invalidAddressExplainsAndDisablesTest() {
         show(SettingsUiState(Filled.copy(apiUrl = "http://ornek.test")))
 
@@ -123,13 +132,9 @@ class SettingsScreenTest {
         val messages =
             mapOf(
                 ConnectionCheck.Success to "Bağlantı çalışıyor",
-                ConnectionCheck.Failed(ConnectionError.NO_INTERNET) to "İnternet bağlantısı yok.",
-                ConnectionCheck.Failed(ConnectionError.TIMEOUT) to "Sunucu zamanında cevap vermedi.",
-                ConnectionCheck.Failed(ConnectionError.KEY_REJECTED) to "API anahtarı kabul edilmedi.",
-                ConnectionCheck.Failed(ConnectionError.MODEL_NOT_FOUND) to "Model bulunamadı.",
-                ConnectionCheck.Failed(ConnectionError.SERVER_ERROR) to "Sunucu hata verdi. Biraz sonra yeniden dene.",
-                ConnectionCheck.Failed(ConnectionError.UNEXPECTED_RESPONSE) to
-                    "Sunucudan beklenmeyen bir cevap geldi. Adresi kontrol et.",
+                ConnectionCheck.Failed(AiError.NoNetwork) to AiError.NoNetwork.userMessage,
+                ConnectionCheck.Failed(AiError.Unauthorized) to AiError.Unauthorized.userMessage,
+                ConnectionCheck.Failed(AiError.NoVision) to AiError.NoVision.userMessage,
             )
         val state = mutableStateOf<ConnectionCheck>(ConnectionCheck.Idle)
         compose.setContent {
@@ -160,7 +165,7 @@ class SettingsScreenTest {
                         Filled.copy(check = ConnectionCheck.Success),
                         theme = ThemeMode.SYSTEM,
                         lastBackup = LastBackup.Known(LocalDate.of(2026, 12, 20)),
-                today = LocalDate.of(2026, 12, 26),
+                        today = LocalDate.of(2026, 12, 26),
                         subtitles =
                             SettingsSubtitles("İki sütun, karekod açık", "Günde 10 soru, bildirim 18.00", "Son karne 20 Aralık"),
                     ),

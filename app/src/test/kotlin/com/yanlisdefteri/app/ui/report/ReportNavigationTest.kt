@@ -112,7 +112,7 @@ class ReportNavigationTest {
         compose.onNodeWithContentDescription("Geri").performClick()
 
         compose.onNodeWithText("Haftalık karneler").assertExists()
-        assertEquals(listOf("Olasılık"), topics)
+        assertEquals(listOf("m1"), topics)
     }
 
     @Test

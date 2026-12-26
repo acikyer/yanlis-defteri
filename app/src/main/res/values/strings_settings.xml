@@ -4,17 +4,12 @@
     <string name="settings_ai_title">Yapay zekâ bağlantısı</string>
     <string name="settings_api_url">API adresi</string>
     <string name="settings_api_key">API anahtarı</string>
+    <string name="settings_key_saved">Kayıtlı anahtar var</string>
     <string name="settings_model">Model</string>
     <string name="settings_url_invalid">Adres https:// ile başlayan geçerli bir adres olmalı.</string>
     <string name="settings_test">Dene</string>
     <string name="settings_testing">Deneniyor</string>
     <string name="settings_test_success">Bağlantı çalışıyor</string>
-    <string name="settings_error_no_internet">İnternet bağlantısı yok.</string>
-    <string name="settings_error_timeout">Sunucu zamanında cevap vermedi.</string>
-    <string name="settings_error_key">API anahtarı kabul edilmedi.</string>
-    <string name="settings_error_model">Model bulunamadı.</string>
-    <string name="settings_error_server">Sunucu hata verdi. Biraz sonra yeniden dene.</string>
-    <string name="settings_error_response">Sunucudan beklenmeyen bir cevap geldi. Adresi kontrol et.</string>
     <string name="settings_load_failed">Kayıtlı bağlantı bilgileri okunamadı.</string>
     <string name="settings_reload">Yeniden dene</string>
     <string name="settings_save_failed">Bağlantı bilgileri kaydedilemedi.</string>
@@ -58,4 +53,6 @@
     <string name="backup_error_not_backup">Bu dosya bir Yanlış Defteri yedeği değil.</string>
     <string name="backup_error_corrupt">Yedek dosyası bozuk.</string>
     <string name="backup_error_newer">Bu yedek uygulamanın daha yeni bir sürümünden. Önce uygulamayı güncelle.</string>
+    <string name="backup_error_missing_file">Defterdeki bir fotoğraf dosyası bulunamadı, yedek eksik kalacağı için alınmadı.</string>
+    <string name="backup_error_too_large">Bu dosya geri yüklenebilecek boyuttan büyük.</string>
 </resources>

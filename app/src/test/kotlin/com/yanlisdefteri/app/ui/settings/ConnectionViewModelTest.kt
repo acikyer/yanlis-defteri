@@ -2,9 +2,9 @@ package com.yanlisdefteri.app.ui.settings
 
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.settings.ConnectionError
 import com.yanlisdefteri.app.settings.ConnectionSettings
-import com.yanlisdefteri.app.settings.ConnectionTestResult
+import com.yanlisdefteri.core.ai.AiError
+import com.yanlisdefteri.core.ai.AiResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,14 +27,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-
-private val Stored = ConnectionSettings(TEST_URL, TEST_KEY, TEST_MODEL)
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class ConnectionViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    private val store = FakeConnectionStore(Stored)
+    private val store = FakeConnectionStore(StoredConnection)
     private val tester = FakeConnectionTester()
 
     @Before
@@ -46,6 +45,10 @@ class ConnectionViewModelTest {
     private fun TestScope.viewModel(): ConnectionViewModel =
         ConnectionViewModel(store, tester, WriteQueue(CoroutineScope(dispatcher))).also { runCurrent() }
 
+    private fun ConnectionViewModel.fields() = with(state.value) { Triple(apiUrl, model, hasSavedKey) }
+
+    private val storedFields = Triple(TEST_URL, TEST_MODEL, true)
+
     private fun run(body: suspend TestScope.() -> Unit) = runTest(dispatcher) { body() }
 
     @Test
@@ -55,7 +58,8 @@ class ConnectionViewModelTest {
             store.data.value = ConnectionSettings("https://baska.test")
             advanceUntilIdle()
 
-            assertEquals(Stored, model.state.value.settings())
+            assertEquals(storedFields, model.fields())
+            assertNull(model.state.value.apiKey)
             assertTrue(store.saves.isEmpty())
         }
 
@@ -72,7 +76,7 @@ class ConnectionViewModelTest {
 
             advanceTimeBy(2)
             runCurrent()
-            assertEquals(listOf(Stored.copy(model = "ab")), store.saves)
+            assertEquals(listOf(ConnectionSettings(TEST_URL, model = "ab")), store.saves)
         }
 
     @Test
@@ -101,7 +105,8 @@ class ConnectionViewModelTest {
             advanceUntilIdle()
 
             assertTrue(model.state.value.urlInvalid)
-            assertEquals(Stored.copy(apiKey = "yeni"), store.data.value)
+            assertEquals("yeni", store.key)
+            assertEquals(TEST_URL, store.data.value.apiUrl)
         }
 
     @Test
@@ -117,6 +122,7 @@ class ConnectionViewModelTest {
             model.onModelChange("")
             advanceUntilIdle()
             assertEquals(ConnectionSettings(), store.data.value)
+            assertNull(store.key)
         }
 
     @Test
@@ -134,7 +140,8 @@ class ConnectionViewModelTest {
             model.onModelChange("erken")
             advanceUntilIdle()
 
-            assertEquals(Stored, model.state.value.settings())
+            assertEquals(storedFields, model.fields())
+            assertNull(model.state.value.apiKey)
             assertTrue(store.saves.isEmpty())
         }
 
@@ -151,13 +158,14 @@ class ConnectionViewModelTest {
             model.flush()
             advanceUntilIdle()
             assertTrue(store.saves.isEmpty())
-            assertTrue(tester.tested.isEmpty())
-            assertEquals(Stored, store.data.value)
+            assertEquals(0, tester.tests)
+            assertEquals(StoredConnection, store.data.value)
 
             store.failLoad = false
             model.reload()
             advanceUntilIdle()
-            assertEquals(Stored, model.state.value.settings())
+            assertEquals(storedFields, model.fields())
+            assertNull(model.state.value.apiKey)
             assertNull(model.state.value.storageError)
         }
 
@@ -182,7 +190,7 @@ class ConnectionViewModelTest {
             advanceUntilIdle()
 
             assertTrue(store.saves.isEmpty())
-            assertEquals(Stored, store.data.value)
+            assertEquals(StoredConnection, store.data.value)
             assertEquals(StorageError.LOAD, model.state.value.storageError)
         }
 
@@ -245,7 +253,7 @@ class ConnectionViewModelTest {
             assertEquals(ConnectionCheck.Running, model.state.value.check)
             runCurrent()
             assertEquals("yeni", store.data.value.model)
-            assertEquals(listOf(Stored.copy(model = "yeni")), tester.tested)
+            assertEquals(1, tester.tests)
 
             tester.gate?.complete(Unit)
             runCurrent()
@@ -256,12 +264,38 @@ class ConnectionViewModelTest {
     fun everyErrorReachesTheState() =
         run {
             val model = viewModel()
-            ConnectionError.entries.forEach { error ->
-                tester.result = ConnectionTestResult.Failure(error)
+            listOf(AiError.NoNetwork, AiError.Unauthorized, AiError.Server(500), AiError.NoVision).forEach { error ->
+                tester.result = AiResult.Failure(error)
                 model.test()
                 advanceUntilIdle()
                 assertEquals(ConnectionCheck.Failed(error), model.state.value.check)
             }
+        }
+
+    @Test
+    fun unreadableSettingsDuringTestAreShownAsStorageError() =
+        run {
+            val model = viewModel()
+            tester.failure = IOException("okunamadı")
+            model.test()
+            advanceUntilIdle()
+
+            assertEquals(ConnectionCheck.Idle, model.state.value.check)
+            assertEquals(StorageError.LOAD, model.state.value.storageError)
+        }
+
+    @Test
+    fun failedSaveIsNotTestedWithTheOldConnection() =
+        run {
+            val model = viewModel()
+            store.failSave = true
+            model.onKeyChange("yeni")
+            model.test()
+            advanceUntilIdle()
+
+            assertEquals(0, tester.tests)
+            assertEquals(ConnectionCheck.Idle, model.state.value.check)
+            assertEquals(StorageError.SAVE, model.state.value.storageError)
         }
 
     @Test
@@ -273,7 +307,59 @@ class ConnectionViewModelTest {
                 model.test()
                 advanceUntilIdle()
             }
-            assertTrue(tester.tested.isEmpty())
+            assertEquals(0, tester.tests)
+        }
+
+    @Test
+    fun savedKeyShowsAsDotsAndUntouchedKeyIsNeverWritten() =
+        run {
+            val model = viewModel()
+            assertEquals(KEY_MASK, model.state.value.keyText)
+            model.onKeyChange(KEY_MASK)
+            model.onModelChange("baska")
+            advanceUntilIdle()
+
+            assertEquals(listOf(null), store.saves.map { it.apiKey })
+            assertEquals(TEST_KEY, store.key)
+        }
+
+    @Test
+    fun typingIntoTheDotsReplacesTheKeyAndLaterEditsDoNotRewriteIt() =
+        run {
+            val model = viewModel()
+            model.onKeyChange(KEY_MASK.take(3) + "y" + KEY_MASK.drop(3))
+            advanceUntilIdle()
+            model.onModelChange("baska")
+            advanceUntilIdle()
+
+            assertEquals("y", model.state.value.keyText)
+            assertEquals("y", store.key)
+            assertEquals(listOf("y", null), store.saves.map { it.apiKey })
+        }
+
+    @Test
+    fun deletingFromTheDotsRemovesTheSavedKey() =
+        run {
+            val model = viewModel()
+            model.onKeyChange(KEY_MASK.dropLast(1))
+            advanceUntilIdle()
+
+            assertEquals("", model.state.value.keyText)
+            assertNull(store.key)
+        }
+
+    @Test
+    fun failedKeyWriteIsRetried() =
+        run {
+            val model = viewModel()
+            store.failSave = true
+            model.onKeyChange("yeni")
+            advanceUntilIdle()
+            store.failSave = false
+            model.flush()
+            advanceUntilIdle()
+
+            assertEquals("yeni", store.key)
         }
 
     @Test
@@ -322,7 +408,7 @@ class ConnectionViewModelTest {
 
     @Test
     fun secretsNeverAppearInText() {
-        val text = "$Stored ${ConnectionUiState(TEST_URL, TEST_KEY, TEST_MODEL)}"
+        val text = "${ConnectionSettings(TEST_URL, TEST_KEY, TEST_MODEL)} ${ConnectionUiState(TEST_URL, TEST_KEY, TEST_MODEL)}"
 
         assertFalse(text.contains(TEST_KEY))
         assertFalse(text.contains(TEST_URL))
