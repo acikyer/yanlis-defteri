@@ -1,27 +1,24 @@
 package com.yanlisdefteri.app.ui.topics
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.components.AppIconButton
 import com.yanlisdefteri.app.ui.components.SegmentedControl
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.icons.AppIcons
+import com.yanlisdefteri.app.ui.notebook.NotebookError
+import com.yanlisdefteri.app.ui.notebook.NotebookLoading
 import com.yanlisdefteri.core.model.Subject
 
 private const val MAP_TAB = 0
@@ -33,6 +30,7 @@ fun TopicsScreen(
     onOpenTopic: (String) -> Unit,
     onOpenBook: (bookName: String, testName: String?) -> Unit,
     onOpenRanking: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(MAP_TAB) }
@@ -52,7 +50,11 @@ fun TopicsScreen(
         )
         when (state) {
             TopicsUiState.Loading -> {
-                LoadingIndicator()
+                NotebookLoading()
+            }
+
+            TopicsUiState.Failed -> {
+                NotebookError(onRetry)
             }
 
             is TopicsUiState.Content -> {
@@ -63,13 +65,5 @@ fun TopicsScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun LoadingIndicator() {
-    val description = stringResource(R.string.topics_loading)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(Modifier.semantics { contentDescription = description })
     }
 }

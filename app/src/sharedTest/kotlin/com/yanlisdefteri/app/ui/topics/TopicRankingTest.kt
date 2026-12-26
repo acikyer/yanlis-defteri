@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.topics
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -30,7 +31,7 @@ class TopicRankingTest {
     fun rankingReportsTopicAndBack() {
         val files =
             compose.captureScreen("topics-ranking") {
-                TopicRankingScreen(content(), { events += it }, { events += "back" })
+                TopicRankingScreen(content(), { events += it }, { events += "back" }, {})
             }
 
         assertTrue(files.all { it.length() > 0 })
@@ -48,8 +49,23 @@ class TopicRankingTest {
 
     @Test
     fun rankingEmptyState() {
-        compose.setContent { YanlisDefteriTheme { TopicRankingScreen(content(emptyList()), {}, {}) } }
+        compose.setContent { YanlisDefteriTheme { TopicRankingScreen(content(emptyList()), {}, {}, {}) } }
 
         compose.onNodeWithText("Bekleyen yanlış yok").assertIsDisplayed()
+    }
+
+    @Test
+    fun failedStateOffersRetryAndKeepsBack() {
+        compose.setContent {
+            YanlisDefteriTheme {
+                TopicRankingScreen(TopicsUiState.Failed, {}, { events += "back" }, { events += "retry" })
+            }
+        }
+
+        compose.onNodeWithText("Sorular açılamadı").assertIsDisplayed()
+        compose.onNodeWithText("Tekrar dene").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Geri").performClick()
+
+        assertEquals(listOf("retry", "back"), events)
     }
 }

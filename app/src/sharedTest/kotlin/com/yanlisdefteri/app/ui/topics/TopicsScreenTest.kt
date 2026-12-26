@@ -35,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@Suppress("TooManyFunctions")
 class TopicsScreenTest {
     @get:Rule
     val compose = createComposeRule()
@@ -48,6 +49,7 @@ class TopicsScreenTest {
             onOpenTopic = { events += "topic:$it" },
             onOpenBook = { book, test -> events += "book:$book:$test" },
             onOpenRanking = { events += "ranking" },
+            onRetry = { events += "retry" },
         )
     }
 
@@ -105,6 +107,17 @@ class TopicsScreenTest {
         show(TopicsUiState.Loading)
 
         compose.onNodeWithContentDescription("Yükleniyor").assertIsDisplayed()
+    }
+
+    @Test
+    fun failedStateExplainsAndOffersRetry() {
+        show(TopicsUiState.Failed)
+
+        compose.onNodeWithText("Sorular açılamadı").assertIsDisplayed()
+        compose.onNodeWithText("Kayıtlar okunurken bir sorun oldu.").assertIsDisplayed()
+        compose.onNodeWithText("Tekrar dene").performScrollTo().performClick()
+
+        assertEquals(listOf("retry"), events)
     }
 
     @Test

@@ -5,7 +5,6 @@
     <string name="topics_tab_map">Konular</string>
     <string name="topics_tab_books">Kitaplar</string>
     <string name="topics_show_list">Liste olarak gör</string>
-    <string name="topics_loading">Yükleniyor</string>
     <string name="topics_summary_pending">%1$d yanlış tekrar bekliyor.</string>
     <string name="topics_summary_top">En çok %1$s.</string>
     <string name="topics_summary_none">Bu derste henüz kayıt yok.</string>

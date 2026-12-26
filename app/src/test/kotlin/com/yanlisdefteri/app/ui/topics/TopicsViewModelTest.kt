@@ -1,9 +1,12 @@
 package com.yanlisdefteri.app.ui.topics
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.core.curriculum.Curriculum
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -16,8 +19,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
 class TopicsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val flow = MutableStateFlow(fixtureEntries)
@@ -78,5 +84,45 @@ class TopicsViewModelTest {
 
             assertEquals(0, flow.subscriptionCount.value)
             assertEquals(0, curriculumFlow.subscriptionCount.value)
+        }
+
+    @Test
+    fun readErrorIsShownAndRetryReconnects() =
+        runTest(dispatcher) {
+            var fail = true
+            val source =
+                flow {
+                    if (fail) throw IOException("okuma")
+                    emitAll(flow)
+                }
+            val viewModel = TopicsViewModel(curriculumFlow, source, dispatcher)
+            val collector = launch { viewModel.state.collect {} }
+            advanceUntilIdle()
+            assertEquals(TopicsUiState.Failed, viewModel.state.value)
+
+            fail = false
+            viewModel.retry()
+            advanceUntilIdle()
+
+            assertEquals(content(), viewModel.state.value)
+            collector.cancel()
+        }
+
+    @Test
+    fun cancelledCollectionIsNotReportedAsAnError() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            val first = launch { viewModel.state.collect {} }
+            advanceUntilIdle()
+            first.cancel()
+            advanceTimeBy(6_000)
+            assertEquals(content(), viewModel.state.value)
+
+            val seen = mutableListOf<TopicsUiState>()
+            val second = launch { viewModel.state.collect { seen.add(it) } }
+            advanceUntilIdle()
+
+            assertEquals(listOf(content()), seen)
+            second.cancel()
         }
 }

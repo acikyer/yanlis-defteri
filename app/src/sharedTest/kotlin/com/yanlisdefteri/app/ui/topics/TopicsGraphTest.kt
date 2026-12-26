@@ -19,11 +19,15 @@ import com.yanlisdefteri.app.ui.navigation.TopicsSources
 import com.yanlisdefteri.app.ui.navigation.topicsGraph
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import com.yanlisdefteri.core.curriculum.CurriculumParser
+import com.yanlisdefteri.core.model.NotebookEntry
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
 
 private const val BOOK_ROUTE = "book"
 
@@ -34,13 +38,13 @@ class TopicsGraphTest {
 
     private val events = mutableListOf<String>()
 
-    private fun show() {
+    private fun show(entries: Flow<List<NotebookEntry>> = flowOf(fixtureEntries)) {
         compose.setContent {
             val navController = rememberNavController()
             YanlisDefteriTheme {
                 NavHost(navController, startDestination = TopicsRoute) {
                     topicsGraph(
-                        sources = TopicsSources(flowOf(CurriculumParser.bundled()), flowOf(fixtureEntries)),
+                        sources = TopicsSources(flowOf(CurriculumParser.bundled()), entries),
                         onOpenTopic = { events += "topic:$it" },
                         onOpenBook = { book, test ->
                             events += "book:$book:$test"
@@ -83,6 +87,24 @@ class TopicsGraphTest {
         waitFor("17 yanlış tekrar bekliyor. En çok $PROBABILITY_NAME.")
 
         assertEquals(listOf("topic:$PRESSURE"), events)
+    }
+
+    @Test
+    fun readErrorIsShownAndRetryReconnects() {
+        var fail = true
+        show(
+            flow {
+                if (fail) throw IOException("okuma")
+                emit(fixtureEntries)
+            },
+        )
+        waitFor("Sorular açılamadı")
+
+        fail = false
+        compose.onNodeWithText("Tekrar dene").performClick()
+
+        waitFor(PROBABILITY_NAME)
+        compose.onNodeWithText("Sorular açılamadı").assertDoesNotExist()
     }
 
     @Test

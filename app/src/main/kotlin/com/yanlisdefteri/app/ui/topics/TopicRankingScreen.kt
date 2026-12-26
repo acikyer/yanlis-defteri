@@ -37,6 +37,8 @@ import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.components.topLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
+import com.yanlisdefteri.app.ui.notebook.NotebookError
+import com.yanlisdefteri.app.ui.notebook.NotebookLoading
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import com.yanlisdefteri.core.curriculum.TopicRef
 
@@ -50,6 +52,7 @@ fun TopicRankingScreen(
     state: TopicsUiState,
     onOpenTopic: (String) -> Unit,
     onBack: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
@@ -59,7 +62,8 @@ fun TopicRankingScreen(
             onBack = onBack,
         )
         when (state) {
-            TopicsUiState.Loading -> LoadingIndicator()
+            TopicsUiState.Loading -> NotebookLoading()
+            TopicsUiState.Failed -> NotebookError(onRetry)
             is TopicsUiState.Content -> Ranking(state.ranking, state.unassigned.values.sum(), onOpenTopic)
         }
     }

@@ -18,10 +18,10 @@ class UnassignedMistakesTest {
     val compose = createComposeRule()
 
     private fun showMap(records: List<NotebookEntry>) =
-        compose.setContent { YanlisDefteriTheme { TopicsScreen(content(records), {}, { _, _ -> }, {}) } }
+        compose.setContent { YanlisDefteriTheme { TopicsScreen(content(records), {}, { _, _ -> }, {}, {}) } }
 
     private fun showRanking(records: List<NotebookEntry>) =
-        compose.setContent { YanlisDefteriTheme { TopicRankingScreen(content(records), {}, {}) } }
+        compose.setContent { YanlisDefteriTheme { TopicRankingScreen(content(records), {}, {}, {}) } }
 
     @Test
     fun mistakesWithoutTopicAreCountedInTheSummary() {

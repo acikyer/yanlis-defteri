@@ -34,6 +34,7 @@ class TopicBooksTabTest {
             onOpenTopic = { events += "topic:$it" },
             onOpenBook = { book, test -> events += "book:$book:$test" },
             onOpenRanking = { events += "ranking" },
+            onRetry = { events += "retry" },
         )
     }
 

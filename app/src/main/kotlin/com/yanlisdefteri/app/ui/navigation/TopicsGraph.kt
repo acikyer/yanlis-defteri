@@ -8,11 +8,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.yanlisdefteri.app.ui.topics.TopicRankingScreen
 import com.yanlisdefteri.app.ui.topics.TopicsScreen
-import com.yanlisdefteri.app.ui.topics.TopicsUiState
 import com.yanlisdefteri.app.ui.topics.TopicsViewModel
-import com.yanlisdefteri.core.curriculum.Curriculum
-import com.yanlisdefteri.core.model.NotebookEntry
-import kotlinx.coroutines.flow.Flow
 
 fun NavGraphBuilder.topicsGraph(
     sources: TopicsSources,
@@ -22,16 +18,17 @@ fun NavGraphBuilder.topicsGraph(
     onBack: () -> Unit,
 ) {
     composable<TopicsRoute> {
-        TopicsScreen(topicsState(sources), onOpenTopic, onOpenBook, onOpenRanking)
+        val model = topicsViewModel(sources)
+        val state by model.state.collectAsStateWithLifecycle()
+        TopicsScreen(state, onOpenTopic, onOpenBook, onOpenRanking, model::retry)
     }
     composable<TopicRankingRoute> {
-        TopicRankingScreen(topicsState(sources), onOpenTopic, onBack)
+        val model = topicsViewModel(sources)
+        val state by model.state.collectAsStateWithLifecycle()
+        TopicRankingScreen(state, onOpenTopic, onBack, model::retry)
     }
 }
 
 @Composable
-private fun topicsState(sources: TopicsSources): TopicsUiState {
-    val viewModel = viewModel { TopicsViewModel(sources.curriculum, sources.entries) }
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    return state
-}
+private fun topicsViewModel(sources: TopicsSources): TopicsViewModel =
+    viewModel { TopicsViewModel(sources.curriculum, sources.entries) }
