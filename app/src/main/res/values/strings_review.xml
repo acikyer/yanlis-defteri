@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_close">Kapat</string>
+    <string name="review_position">%1$d / %2$d</string>
+    <string name="review_first_time">İlk tekrar</string>
+    <string name="review_today_solved">Bugün çözdün</string>
+    <string name="review_today_failed">Bugün çözemedin</string>
+    <string name="review_yesterday_solved">Dün çözdün</string>
+    <string name="review_yesterday_failed">Dün çözemedin</string>
+    <string name="review_days_solved">%d gün önce çözdün</string>
+    <string name="review_days_failed">%d gün önce çözemedin</string>
+    <string name="review_solution">Çözüm fotoğrafı</string>
+    <string name="review_solution_title">Senin çözüm fotoğrafın</string>
+    <string name="review_solution_added">%1$s, %2$d %3$s eklendi</string>
+    <string name="review_back_to_question">Soruya dön</string>
+    <string name="review_question_image">Soru görseli</string>
+    <string name="review_solution_image">Çözüm görseli</string>
+    <string name="review_hint_front">Kâğıtta çöz, sonra kaydır ya da dokun</string>
+    <string name="review_hint_back">Kâğıttakiyle karşılaştır</string>
+    <string name="review_failed">Çözemedim</string>
+    <string name="review_solved">Çözdüm</string>
+    <string name="review_save_failed">Kaydedilemedi. Yeniden işaretle.</string>
+    <string name="review_error_title">Tekrar açılamadı</string>
+    <string name="review_error_message">Sorular okunurken bir sorun oldu.</string>
+    <string name="review_retry">Yeniden dene</string>
+    <string name="review_go_home">Ana ekrana dön</string>
+    <string name="review_empty_title">Bugün tekrar yok</string>
+    <string name="review_empty_message">Sırası gelen soru olunca burada görünür.</string>
+    <string name="review_done_goal">Bugünkü hedef tamam</string>
+    <string name="review_done_all">Bekleyen tekrar bitti</string>
+    <string name="review_done_summary">Çözdüğün: %1$d, çözemediğin: %2$d</string>
+    <string name="review_continue">Devam et</string>
+    <string name="review_settings_title">Tekrar hedefi</string>
+    <string name="review_goal_label">Günde</string>
+    <string name="review_goal_value">%d soru</string>
+    <string name="review_reminder_toggle">Günlük bildirim</string>
+    <string name="review_reminder_hint">Tekrar bekleyen soru varsa gelir</string>
+    <string name="review_reminder_blocked">Bildirim izni kapalı olduğu için hatırlatma gelemez.</string>
+    <string name="review_open_settings">Ayarları aç</string>
+    <string name="review_time_label">Saat</string>
+    <string name="review_time_confirm">Tamam</string>
+    <string name="review_time_cancel">Vazgeç</string>
+    <string name="review_schedule_title">Soru ne zaman yeniden gelir</string>
+    <string name="review_day_unit">gün</string>
+    <string name="review_schedule_rule">Çözdükçe ara uzar. Çözemezsen 1 güne döner.</string>
+    <string name="review_learned_rule">Üst üste 3 kez çözülen soru öğrenildi sayılır.</string>
+    <string name="review_save">Kaydet</string>
+    <string name="review_settings_save_failed">Ayar kaydedilemedi. Yeniden kaydet.</string>
+    <string name="review_settings_error_title">Ayar açılamadı</string>
+    <string name="review_settings_error_message">Kayıtlı hedef okunamadı.</string>
+    <string name="reminder_channel">Günlük tekrar</string>
+    <string name="reminder_title">Bugün %d soru tekrar bekliyor</string>
+    <string name="reminder_text">Hedefin %d soru.</string>
+    <string name="reminder_text_progress">Hedefin %1$d soru, %2$d tanesi bitti.</string>
+    <string-array name="review_month_added">
+        <item>Ocak’ta</item>
+        <item>Şubat’ta</item>
+        <item>Mart’ta</item>
+        <item>Nisan’da</item>
+        <item>Mayıs’ta</item>
+        <item>Haziran’da</item>
+        <item>Temmuz’da</item>
+        <item>Ağustos’ta</item>
+        <item>Eylül’de</item>
+        <item>Ekim’de</item>
+        <item>Kasım’da</item>
+        <item>Aralık’ta</item>
+    </string-array>
+</resources>

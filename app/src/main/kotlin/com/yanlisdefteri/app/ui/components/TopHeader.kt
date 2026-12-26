@@ -27,6 +27,7 @@ fun TopHeader(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    backEnabled: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -40,7 +41,7 @@ fun TopHeader(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (onBack != null) {
-            AppIconButton(AppIcons.Back, stringResource(R.string.action_back), onBack)
+            AppIconButton(AppIcons.Back, stringResource(R.string.action_back), onBack, enabled = backEnabled)
         }
         Column(Modifier.weight(1f)) {
             Text(
