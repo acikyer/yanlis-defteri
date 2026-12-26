@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Türkçede sayıdan sonra ad çoğul olmaz. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PluralsCandidate">
+    <string name="paper_title">A4 hazırla</string>
+    <string name="paper_selected_count">%1$d soru seçili</string>
+    <string name="paper_open_settings">Başlık, tarih ve logo</string>
+    <string name="paper_layout">Düzen</string>
+    <string name="paper_template_two_columns">İki sütun</string>
+    <string name="paper_template_solution_space">Çözüm boşluklu</string>
+    <string name="paper_template_cut_cards">Kesilebilir</string>
+    <string name="paper_order">Sıra</string>
+    <string name="paper_add_question">Soru ekle</string>
+    <string name="paper_scale_normal">Normal</string>
+    <string name="paper_scale_large">Büyük</string>
+    <string name="paper_scale_small">Küçük</string>
+    <string name="paper_change_scale">%1$s, boyutu değiştir</string>
+    <string name="paper_drag">%1$s, sürükle</string>
+    <string name="paper_remove">%1$s, çıkar</string>
+    <string name="paper_move_up">Yukarı taşı</string>
+    <string name="paper_move_down">Aşağı taşı</string>
+    <string name="paper_add_qr">Karekod ekle</string>
+    <string name="paper_preview_action">Önizle</string>
+    <string name="paper_empty_title">Kâğıtta soru yok</string>
+    <string name="paper_empty_message">Defterden soru ekleyince burada sıralanır.</string>
+    <string name="paper_loading">Sorular yükleniyor</string>
+    <string name="paper_load_failed">Sorular okunamadı.</string>
+    <string name="paper_save_failed">Değişiklik kaydedilemedi.</string>
+    <string name="paper_retry">Yeniden dene</string>
+
+    <string name="paper_settings_title">Kâğıt ayarları</string>
+    <string name="paper_field_title">Başlık</string>
+    <string name="paper_title_placeholder">Otomatik başlık</string>
+    <string name="paper_logo">Logo</string>
+    <string name="paper_logo_hint">Galeriden bir görsel</string>
+    <string name="paper_logo_change">Değiştir</string>
+    <string name="paper_logo_remove">Kaldır</string>
+    <string name="paper_logo_importing">Logo hazırlanıyor</string>
+    <string name="paper_logo_failed">Görsel açılamadı.</string>
+    <string name="paper_show_date">Tarih</string>
+    <string name="paper_show_name">Ad soyad alanı</string>
+    <string name="paper_show_page_number">Sayfa numarası</string>
+    <string name="paper_show_source">Soru altında kitap ve test</string>
+    <string name="paper_gap">Sorular arası boşluk</string>
+    <string name="paper_margin">Kenar boşluğu</string>
+    <string name="paper_millimetres">%1$d mm</string>
+    <string name="paper_save">Kaydet</string>
+    <string name="paper_header_name">Ad soyad: ________</string>
+
+    <string name="paper_preview_title">Önizleme</string>
+    <string name="paper_page_of">Sayfa %1$d / %2$d</string>
+    <string name="paper_grey">Gri baskı</string>
+    <string name="paper_making">PDF hazırlanıyor</string>
+    <string name="paper_make_failed">PDF hazırlanamadı.</string>
+    <string name="paper_nothing_title">Önizlenecek soru yok</string>
+    <string name="paper_nothing_message">Seçilen sorular defterde bulunamadı.</string>
+    <string name="paper_page_failed">Sayfa çizilemedi.</string>
+    <string name="paper_zoom_in">Yakınlaştır</string>
+    <string name="paper_zoom_out">Uzaklaştır</string>
+    <string name="paper_low_quality">%1$d soru baskıda yumuşak çıkabilir</string>
+    <string name="paper_megabytes">%1$s MB</string>
+    <string name="paper_send_whatsapp">WhatsApp’la gönder</string>
+    <string name="paper_print">Yazdır</string>
+    <string name="paper_save_pdf">PDF</string>
+    <string name="paper_save_images">Görsel</string>
+    <string name="paper_saving">Kaydediliyor</string>
+    <string name="paper_saved_pdf">PDF kaydedildi: %1$s</string>
+    <string name="paper_saved_images">%1$d görsel kaydedildi: %2$s</string>
+    <string name="paper_export_failed">Kaydedilemedi. Yeniden dene.</string>
+    <string name="paper_share_failed">Paylaşacak uygulama bulunamadı.</string>
+    <string name="paper_permission_denied">Depolama izni verilmeden kaydedilemez.</string>
+</resources>
