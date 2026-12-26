@@ -54,6 +54,7 @@ fun captureDependencies(
     intake: PhotoIntake,
     queue: PhotoQueue,
     appScope: CoroutineScope,
+    clock: Clock,
 ): CaptureDependencies {
     val appContext = context.applicationContext
     val outbox = CaptureOutbox(File(appContext.filesDir, "capture/queue"), intake, appScope)
@@ -72,6 +73,6 @@ fun captureDependencies(
         singleShotDir = File(appContext.cacheDir, "capture/single"),
         loadThumbnail = captureThumbnailLoader(appContext),
         appScope = appScope,
-        clock = Clock.systemDefaultZone(),
+        clock = clock,
     )
 }

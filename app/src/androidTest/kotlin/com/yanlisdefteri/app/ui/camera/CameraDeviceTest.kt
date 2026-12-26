@@ -18,6 +18,7 @@ import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.ui.navigation.CameraRoute
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.db.PhotoSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +45,7 @@ class CameraDeviceTest {
         object : PhotoIntake {
             override suspend fun add(
                 images: List<Uri>,
+                source: PhotoSource,
                 subject: Subject?,
                 replacesPhotoId: String?,
                 requestKey: String?,

@@ -16,6 +16,7 @@ import com.yanlisdefteri.app.testing.inboxWith
 import com.yanlisdefteri.app.testing.sharedUris
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.db.PhotoSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,7 @@ class SharedPhotosImportTest {
         compose.waitForIdle()
 
         assertEquals(listOf(sharedUris(3) to Subject.MATH), intake.calls.map { it.images to it.subject })
+        assertEquals(PhotoSource.SHARE, intake.calls.single().source)
         assertEquals(1, imports)
     }
 

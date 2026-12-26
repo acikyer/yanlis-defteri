@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.navigation
 
+import android.util.Log
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -7,6 +8,11 @@ import androidx.navigation.toRoute
 
 /** Çift dokunuş aynı ekranı üst üste açmaz. */
 fun NavController.openScreen(route: Any) {
+    // Henüz eklenmemiş ekrana gitmek uygulamayı düşürür.
+    if (graph.none { it.hasRoute(route::class) }) {
+        Log.w("Navigation", "Ekran kayıtlı değil: ${route::class.simpleName}")
+        return
+    }
     navigate(route) { launchSingleTop = true }
 }
 

@@ -100,7 +100,7 @@ class CaptureGraphHarness(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val outbox = CaptureOutbox(File(root, "queue"), intake, scope, Dispatchers.Main, Dispatchers.Main)
 
-    private val dependencies =
+    val dependencies =
         CaptureDependencies(
             intake = intake,
             queue = queue,

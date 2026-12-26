@@ -12,6 +12,7 @@ import com.yanlisdefteri.app.pdf.PdfProblem
 import com.yanlisdefteri.app.testing.FakeIntake
 import com.yanlisdefteri.app.testing.FakePdfFile
 import com.yanlisdefteri.app.testing.FakePdfReader
+import com.yanlisdefteri.data.db.PhotoSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -153,7 +154,7 @@ class PdfPagesViewModelTest {
 
         file.printGate?.complete(Unit)
 
-        assertEquals(1, intake.calls.size)
+        assertEquals(PhotoSource.PDF, intake.calls.single().source)
     }
 
     @Test

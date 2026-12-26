@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.capture.QueueItem
-import com.yanlisdefteri.app.capture.QueueStatus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -32,10 +31,10 @@ class OfflineQueueViewModel(
     clock: Clock,
 ) : ViewModel() {
     val state: StateFlow<OfflineQueueUiState> =
-        combine(queue.items, connectivity.online.onStart { emit(false) }) { items, online ->
+        combine(queue.labelPending, connectivity.online.onStart { emit(false) }) { items, online ->
             OfflineQueueUiState(
                 loading = false,
-                pending = items.filter { it.status == QueueStatus.LABEL_PENDING },
+                pending = items,
                 online = online,
                 now = clock.instant(),
                 zone = clock.zone,

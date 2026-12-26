@@ -6,6 +6,7 @@ import com.yanlisdefteri.app.testing.FakeGallery
 import com.yanlisdefteri.app.testing.FakeIntake
 import com.yanlisdefteri.app.testing.FakeSharpness
 import com.yanlisdefteri.app.testing.fakeUri
+import com.yanlisdefteri.data.db.PhotoSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -203,6 +204,7 @@ class GalleryViewModelTest {
         model.toggle(2L)
 
         assertEquals(listOf(listOf(fakeUri(1), fakeUri(3))), intake.calls.map { it.images })
+        assertEquals(PhotoSource.GALLERY, intake.calls.single().source)
         assertTrue(model.state.value.importing)
         assertEquals(listOf(1L, 3L), model.state.value.selection)
 

@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.capture
 
 import android.net.Uri
 import android.util.Log
+import com.yanlisdefteri.data.db.PhotoSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -200,7 +201,12 @@ class CaptureOutbox(
     private suspend fun add(shot: StoredShot): IntakeFailure? =
         try {
             val summary =
-                intake.add(listOf(Uri.fromFile(shot.file)), replacesPhotoId = shot.replacesPhotoId, requestKey = shot.id)
+                intake.add(
+                    images = listOf(Uri.fromFile(shot.file)),
+                    source = PhotoSource.CAMERA,
+                    replacesPhotoId = shot.replacesPhotoId,
+                    requestKey = shot.id,
+                )
             if (summary.unreadableCount > 0 || summary.photoIds.isEmpty()) IntakeFailure.UNREADABLE else null
         } catch (e: IOException) {
             Log.w(TAG, "Fotoğraf kopyalanamadı", e)

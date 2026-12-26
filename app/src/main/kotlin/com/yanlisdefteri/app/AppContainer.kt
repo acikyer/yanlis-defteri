@@ -2,14 +2,22 @@ package com.yanlisdefteri.app
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import com.yanlisdefteri.app.capture.DataPhotoQueue
+import com.yanlisdefteri.app.capture.ImportPhotoIntake
 import com.yanlisdefteri.app.processing.ProcessingContainer
+import com.yanlisdefteri.app.ui.navigation.CaptureDependencies
+import com.yanlisdefteri.app.ui.navigation.captureDependencies
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
 import com.yanlisdefteri.imaging.OpenCvImagingEngine
-import java.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import org.opencv.android.OpenCVLoader
+import java.io.File
+import java.time.Clock
 
 /** Elle bağımlılık kurulumu; uygulama ömrü boyunca tek örnek. */
 class AppContainer(
@@ -29,5 +37,16 @@ class AppContainer(
     val processing by lazy {
         val debuggable = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ProcessingContainer(appContext, data, { imaging }, debuggable)
+    }
+
+    /** İlk erişim ana iş parçacığından olmalı: çekim bekleme alanı oradan çağrılır. */
+    val capture: CaptureDependencies by lazy {
+        captureDependencies(
+            context = appContext,
+            intake = ImportPhotoIntake({ processing.importService }, File(appContext.filesDir, "capture/intake-keys")),
+            queue = DataPhotoQueue(data) { processing.importService.retry(it) },
+            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            clock = clock,
+        )
     }
 }

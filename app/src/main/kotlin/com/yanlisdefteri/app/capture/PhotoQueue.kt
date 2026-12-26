@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.capture
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.io.File
 import java.time.Instant
 
@@ -22,6 +23,10 @@ data class QueueItem(
 /** Son partinin fotoğrafları, eklenme sırasıyla. */
 interface PhotoQueue {
     val items: Flow<List<QueueItem>>
+
+    /** Etiket bekleyen fotoğraflar; gerçek sıra önceki partilerden kalanları da ekler. */
+    val labelPending: Flow<List<QueueItem>>
+        get() = items.map { list -> list.filter { it.status == QueueStatus.LABEL_PENDING } }
 
     suspend fun retry(photoId: String)
 }

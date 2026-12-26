@@ -14,6 +14,7 @@ import com.yanlisdefteri.app.pdf.PdfOpenException
 import com.yanlisdefteri.app.pdf.PdfPageExporter
 import com.yanlisdefteri.app.pdf.PdfProblem
 import com.yanlisdefteri.app.pdf.PdfReader
+import com.yanlisdefteri.data.db.PhotoSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,7 +148,7 @@ class PdfPagesViewModel(
         mutableState.update { it.copy(import = PdfImport.Adding) }
         appScope.launch {
             try {
-                val summary = intake.add(export.images.map { Uri.fromFile(it) })
+                val summary = intake.add(export.images.map { Uri.fromFile(it) }, PhotoSource.PDF)
                 if (summary.photoIds.isEmpty()) {
                     fail(PdfFailure.ALL_UNREADABLE)
                 } else {

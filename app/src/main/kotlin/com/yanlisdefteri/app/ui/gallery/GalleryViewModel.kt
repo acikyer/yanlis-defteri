@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.gallery.MediaGallery
 import com.yanlisdefteri.app.gallery.SharpnessCheck
+import com.yanlisdefteri.data.db.PhotoSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -98,7 +99,7 @@ class GalleryViewModel(
         val uris = current.selection.mapNotNull(::uriOf)
         appScope.launch {
             try {
-                val summary = intake.add(uris)
+                val summary = intake.add(uris, PhotoSource.GALLERY)
                 if (summary.photoIds.isEmpty()) {
                     fail(GalleryFailure.ALL_UNREADABLE)
                 } else {

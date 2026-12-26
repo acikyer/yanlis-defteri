@@ -8,6 +8,7 @@ import com.yanlisdefteri.app.capture.PhotoIntake
 import com.yanlisdefteri.app.share.SharedContent
 import com.yanlisdefteri.app.share.SharedInbox
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.db.PhotoSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,7 +111,7 @@ class SharedPhotosViewModel(
         subject: Subject?,
     ) {
         try {
-            onImportResult(intake.add(uris, subject))
+            onImportResult(intake.add(uris, PhotoSource.SHARE, subject))
         } catch (_: SecurityException) {
             fail(ImportError.ALL_UNREADABLE)
         } catch (e: CancellationException) {

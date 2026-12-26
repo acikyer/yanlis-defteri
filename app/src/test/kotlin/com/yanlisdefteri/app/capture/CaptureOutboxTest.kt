@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.capture
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.FakeIntake
+import com.yanlisdefteri.data.db.PhotoSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +55,7 @@ class CaptureOutboxTest {
 
         assertEquals(listOf("a"), intake.calls.map { it.bytes })
         assertNotNull(intake.calls.single().requestKey)
+        assertEquals(PhotoSource.CAMERA, intake.calls.single().source)
         assertTrue(files().isEmpty())
         assertTrue(
             outbox.state.value.failed
