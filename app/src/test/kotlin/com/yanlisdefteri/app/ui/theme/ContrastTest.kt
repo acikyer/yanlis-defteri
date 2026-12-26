@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 private const val AA_NORMAL_TEXT = 4.5f
+private const val AA_NON_TEXT = 3f
 private const val GRID_ALPHA = 0.13f
 
 class ContrastTest {
@@ -19,10 +20,23 @@ class ContrastTest {
     fun darkThemeTextPairsMeetAa() = assertEquals(emptyList<String>(), failures(DarkAppColors))
 
     @Test
+    fun lightThemeControlBordersMeetNonTextContrast() = assertEquals(emptyList<String>(), borderFailures(LightAppColors))
+
+    @Test
+    fun darkThemeControlBordersMeetNonTextContrast() = assertEquals(emptyList<String>(), borderFailures(DarkAppColors))
+
+    @Test
     fun ratioMatchesWcagReferenceValues() {
         assertEquals(21f, ratio(Color.Black, Color.White), 0.01f)
         assertEquals(1f, ratio(Color.White, Color.White), 0.01f)
     }
+
+    private fun borderFailures(c: AppColors): List<String> =
+        listOf("checkBorder" to c.checkBorder, "fieldBorder" to c.fieldBorder).flatMap { (name, border) ->
+            listOf("background" to c.background, "surface" to c.surface)
+                .filter { (_, ground) -> ratio(border, ground) < AA_NON_TEXT }
+                .map { (groundName, ground) -> "$name/$groundName ${ratio(border, ground)}" }
+        }
 
     private fun failures(c: AppColors): List<String> =
         pairs(c)

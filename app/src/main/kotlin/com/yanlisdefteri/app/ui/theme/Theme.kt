@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.yanlisdefteri.app.ui.components.StatusBarHost
 
 private val LocalAppColors = staticCompositionLocalOf { LightAppColors }
 
@@ -33,8 +34,9 @@ fun YanlisDefteriTheme(
         MaterialTheme(
             colorScheme = colors.toColorScheme(darkTheme),
             typography = AppTypography,
-            content = content,
-        )
+        ) {
+            StatusBarHost(defaultDarkIcons = !darkTheme, content = content)
+        }
     }
 }
 
