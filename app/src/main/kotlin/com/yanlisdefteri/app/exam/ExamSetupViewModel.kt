@@ -1,20 +1,20 @@
 package com.yanlisdefteri.app.exam
 
-import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yanlisdefteri.app.ui.reportFailure
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.exam.ExamRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.util.UUID
-import kotlin.random.Random
 
 private const val KEY_SUBJECT = "subject"
 private const val KEY_COUNT = "count"
@@ -35,14 +35,11 @@ data class ExamSetupState(
     val canStart: Boolean get() = !loading && !starting && !openExam && error != SetupError.LOAD && count > 0
 }
 
-// Gateway'in hata türü bilinmiyor; her hata ekranda gösterilir.
+// Deponun hata türü bilinmiyor; her hata ekranda gösterilir.
 @Suppress("TooManyFunctions", "TooGenericExceptionCaught")
 class ExamSetupViewModel(
     private val saved: SavedStateHandle,
-    private val gateway: ExamGateway,
-    private val store: ExamStore,
-    private val clock: Clock,
-    private val random: Random,
+    private val exams: ExamRepository,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ExamSetupState())
     val state: StateFlow<ExamSetupState> = mutableState.asStateFlow()
@@ -60,7 +57,7 @@ class ExamSetupViewModel(
     fun enter() {
         viewModelScope.launch {
             try {
-                val pending = store.load() != null
+                val pending = exams.observeActive().first() != null
                 sessionFailed = false
                 clearLoadError()
                 if (pending) mutableState.update { it.copy(openExam = true) }
@@ -112,15 +109,11 @@ class ExamSetupViewModel(
 
     private suspend fun open(setup: ExamSetupState) {
         try {
-            if (store.load() == null) {
-                val picked = pickQuestions(gateway.candidates(setup.subject), setup.count, random)
-                if (picked.isEmpty()) {
-                    mutableState.update { it.copy(starting = false, error = SetupError.NO_QUESTIONS) }
-                    return
-                }
-                store.save(newSession(setup, picked))
+            // Süren deneme varsa depo onu döner.
+            val exam = exams.start(setup.subject, setup.count, setup.minutes.toLong() * SECONDS_PER_MINUTE)
+            mutableState.update {
+                if (exam == null) it.copy(starting = false, error = SetupError.NO_QUESTIONS) else it.copy(openExam = true)
             }
-            mutableState.update { it.copy(openExam = true) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -128,23 +121,13 @@ class ExamSetupViewModel(
         }
     }
 
-    private fun newSession(
-        setup: ExamSetupState,
-        picked: List<ExamQuestion>,
-    ) = ExamSession(
-        examId = UUID.randomUUID().toString(),
-        subject = setup.subject,
-        questionIds = picked.map { it.questionId },
-        startedAtMillis = clock.millis(),
-        durationMinutes = setup.minutes,
-    )
-
     private fun observeCounts() {
         countsJob?.cancel()
         countsJob =
             viewModelScope.launch {
                 try {
-                    gateway.savedCounts().collect {
+                    val bySubject = Subject.entries.map { exams.observeAvailableCount(it) }
+                    combine(bySubject) { Subject.entries.zip(it.toList()).toMap() }.collect {
                         counts = it
                         countsFailed = false
                         refresh()
@@ -190,7 +173,7 @@ class ExamSetupViewModel(
         kind: SetupError,
         error: Exception,
     ) {
-        Log.w("ExamSetup", "Deneme kurma hatası: $kind", error)
+        reportFailure(error)
         mutableState.update { it.copy(loading = false, starting = false, error = kind) }
     }
 }

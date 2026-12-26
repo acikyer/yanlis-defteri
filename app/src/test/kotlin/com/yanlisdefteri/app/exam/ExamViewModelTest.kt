@@ -1,350 +1,291 @@
 package com.yanlisdefteri.app.exam
 
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.testing.FakeExamGateway
-import com.yanlisdefteri.app.testing.TEST_NOW
-import com.yanlisdefteri.app.testing.TestClock
-import com.yanlisdefteri.app.testing.examQuestions
-import com.yanlisdefteri.app.testing.testDirectory
-import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.app.testing.ExamScenario
+import com.yanlisdefteri.app.testing.MainThread
+import com.yanlisdefteri.app.testing.await
+import com.yanlisdefteri.app.testing.flakySource
+import com.yanlisdefteri.data.db.ExamState
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.IOException
-import java.time.LocalDate
-import kotlin.coroutines.CoroutineContext
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
+@Suppress("TooManyFunctions")
 class ExamViewModelTest {
-    private val dispatcher = UnconfinedTestDispatcher()
-    private val gateway = FakeExamGateway(mapOf(Subject.MATH to examQuestions(3)))
-    private val directory = testDirectory("vm")
-    private val store = ExamStore(directory, dispatcher)
-    private val clock = TestClock()
-    private val models = mutableListOf<ExamViewModel>()
-    private val session = ExamSession("e1", Subject.MATH, listOf(1, 2, 3), TEST_NOW, 9)
+    @get:Rule
+    val main = MainThread()
 
-    @Before
-    fun setUp() = Dispatchers.setMain(dispatcher)
+    private val scenario = ExamScenario()
+    private val source = flakySource(scenario.source, scenario.flaky)
 
-    @After
-    fun tearDown() = Dispatchers.resetMain()
+    private fun model(saved: SavedStateHandle = SavedStateHandle()) =
+        main.create { ExamViewModel(saved, source, scenario.stored.clock) }
 
-    private fun exam(block: suspend TestScope.() -> Unit) =
-        runTest(dispatcher) {
-            try {
-                block()
-            } finally {
-                models.forEach { it.viewModelScope.cancel() }
-            }
-        }
+    private inline fun <reified T : ExamUiState> ExamViewModel.await(crossinline condition: (T) -> Boolean = { true }): T =
+        state.await { it is T && condition(it) } as T
 
-    private fun model() = ExamViewModel(gateway, store, clock).also { models.add(it) }
+    private fun ExamViewModel.solving() = await<ExamUiState.Solving>()
 
-    private fun ExamViewModel.solving() = state.value as ExamUiState.Solving
+    private fun markingModel(saved: SavedStateHandle = SavedStateHandle()): ExamViewModel {
+        val model = model(saved)
+        model.solving()
+        main.run { model.finish() }
+        model.await<ExamUiState.Marking>()
+        return model
+    }
 
-    private fun ExamViewModel.marking() = state.value as ExamUiState.Marking
-
-    private suspend fun markingModel(): ExamViewModel {
-        store.save(session.copy(phase = ExamPhase.MARKING))
-        return model()
+    private fun ExamViewModel.markAll(solved: (Int) -> Boolean = { true }) {
+        val questions = await<ExamUiState.Marking>().questions
+        main.run { questions.forEachIndexed { index, question -> mark(question.questionId, solved(index)) } }
+        await<ExamUiState.Marking> { it.unmarkedCount == 0 }
     }
 
     @Test
-    fun positionIsPersistedAndSurvivesRecreation() =
-        exam {
-            store.save(session)
-            val first = model()
+    fun positionSurvivesProcessDeathThroughSavedState() {
+        scenario.start()
+        val saved = SavedStateHandle()
+        val first = model(saved)
+        first.solving()
 
+        main.run {
             first.select(2)
             first.select(7)
-
-            assertEquals(2, store.load()?.position)
-            assertEquals(2, model().solving().position)
         }
 
-    @Test
-    fun clockDrivesCountdownAndTimeUpMovesToMarking() =
-        exam {
-            store.save(session)
-            val model = model()
-            assertEquals(540, model.solving().remainingSeconds)
-
-            clock.advanceSeconds(539)
-            advanceTimeBy(300)
-            assertEquals(1, model.solving().remainingSeconds)
-
-            clock.advanceSeconds(1)
-            advanceTimeBy(300)
-            assertTrue(model.marking().timeUp)
-            assertEquals(ExamPhase.MARKING, store.load()?.phase)
-        }
-
-    @Test
-    fun earlyFinishIsNotTimeUp() =
-        exam {
-            store.save(session)
-            val model = model()
-
-            model.finish()
-
-            assertEquals(false, model.marking().timeUp)
-            assertEquals(false, store.load()?.timeUp)
-        }
-
-    @Test
-    fun marksAreWrittenImmediatelyAndUnmarkedBlockSaving() =
-        exam {
-            val model = markingModel()
-
-            model.mark(2, true)
-            model.save()
-            model.save()
-
-            assertEquals(mapOf(2L to true), store.load()?.marks)
-            assertEquals(2, model.marking().blockedAttempts)
-            assertEquals(2, model.marking().unmarkedCount)
-            assertEquals(0, model.marking().firstUnmarkedIndex)
-            assertEquals(0, gateway.recordCalls)
-        }
-
-    @Test
-    fun saveRecordsOnceEvenWithDoubleTapThenDeletesFile() =
-        exam {
-            val model = markingModel()
-            (1L..3L).forEach { model.mark(it, it != 2L) }
-            val gate = CompletableDeferred<Unit>()
-            gateway.recordGate = gate
-
-            model.save()
-            model.save()
-            model.mark(1, false)
-            model.quit()
-            assertTrue(model.marking().saving)
-            gate.complete(Unit)
-
-            assertEquals(ExamUiState.Saved, model.state.value)
-            assertEquals(1, gateway.recordCalls)
-            val results = mapOf(1L to true, 2L to false, 3L to true)
-            assertEquals(Triple("e1", results, LocalDate.of(2026, 12, 26)), gateway.recorded.single())
-            assertNull(store.load())
-        }
-
-    @Test
-    fun failedSaveKeepsMarksAndCanBeRetried() =
-        exam {
-            val model = markingModel()
-            (1L..3L).forEach { model.mark(it, true) }
-            gateway.recordFailure = IOException("disk")
-
-            model.save()
-
-            assertEquals(ExamError.SAVE, model.marking().error)
-            assertEquals(3, model.marking().marks.size)
-            assertEquals(3, store.load()?.marks?.size)
-            gateway.recordFailure = null
-            model.save()
-            assertEquals(ExamUiState.Saved, model.state.value)
-            assertEquals("e1", gateway.recorded.single().first)
-        }
-
-    @Test
-    fun quitDeletesSessionWithoutRecording() =
-        exam {
-            store.save(session)
-            val model = model()
-
-            model.quit()
-            advanceTimeBy(1000)
-
-            assertEquals(ExamUiState.Closed, model.state.value)
-            assertNull(store.load())
-            assertEquals(0, gateway.recordCalls)
-        }
-
-    @Test
-    fun failedQuitKeepsExamAndSaysWhy() =
-        exam {
-            store.save(session)
-            val model = model()
-            blockStoreFile()
-
-            model.quit()
-
-            assertEquals(ExamError.STORE, model.solving().error)
-        }
-
-    @Test
-    fun deletedQuestionsDropAndEmptyExamCloses() =
-        exam {
-            store.save(session.copy(questionIds = listOf(1, 99, 3)))
-            assertEquals(listOf(1L, 3L), model().solving().questions.map { it.questionId })
-            assertEquals(listOf(1L, 3L), store.load()?.questionIds)
-
-            store.save(session.copy(questionIds = listOf(98, 99)))
-            assertEquals(ExamUiState.AllDeleted, model().state.value)
-            assertNull(store.load())
-        }
-
-    @Test
-    fun missingSessionClosesAndGatewayFailureCanBeRetried() =
-        exam {
-            assertEquals(ExamUiState.Closed, model().state.value)
-
-            store.save(session)
-            gateway.questionsFailure = IOException("db")
-            val model = model()
-            assertEquals(ExamUiState.LoadFailed, model.state.value)
-            assertNotNull(store.load())
-
-            gateway.questionsFailure = null
-            model.load()
-            assertEquals(3, model.solving().questions.size)
-        }
-
-    @Test
-    fun writeFailureIsVisible() =
-        exam {
-            store.save(session)
-            val model = model()
-            // Kayıt yolunu klasörle kapatmak her ortamda yazmayı düşürür.
-            File(directory, "exam-session.json").delete()
-            File(directory, "exam-session.json.new").mkdirs()
-
-            model.select(1)
-
-            assertEquals(ExamError.STORE, model.solving().error)
-            assertEquals(1, model.solving().position)
-        }
-
-    @Test
-    fun tickDuringFailingQuitDoesNotFreezeCountdown() {
-        val main = StandardTestDispatcher()
-        Dispatchers.setMain(main)
-        val io = HoldingDispatcher()
-        val held = ExamStore(directory, io)
-        runTest(main) {
-            held.save(session)
-            val model = ExamViewModel(gateway, held, clock).also { models.add(it) }
-            runCurrent()
-            io.holding = true
-
-            model.quit()
-            runCurrent()
-            advanceTimeBy(600)
-            blockStoreFile()
-            io.releaseNext()
-            runCurrent()
-            assertEquals(ExamError.STORE, model.solving().error)
-
-            clock.advanceSeconds(60)
-            advanceTimeBy(300)
-            assertEquals(480, model.solving().remainingSeconds)
-            model.viewModelScope.cancel()
-        }
+        assertEquals(2, first.solving().position)
+        assertEquals(2, model(saved).solving().position)
     }
 
     @Test
-    fun failedDeleteAfterRecordingLocksMarksAndOnlyRetriesDelete() =
-        exam {
-            val io = HoldingDispatcher()
-            val held = ExamStore(directory, io)
-            held.save(session.copy(phase = ExamPhase.MARKING, marks = mapOf(1L to true, 2L to true, 3L to true)))
-            val model = ExamViewModel(gateway, held, clock).also { models.add(it) }
-            io.holding = true
+    fun clockDrivesCountdownAndTimeUpMovesToMarking() {
+        scenario.start()
+        val model = model()
+        assertEquals(540, model.solving().remainingSeconds)
 
-            model.save()
-            io.releaseNext()
-            io.holding = false
-            val written = File(directory, "exam-session.json").readText()
-            assertTrue(store.load()?.recorded == true)
-            io.holding = true
-            blockStoreFile()
-            io.releaseNext()
-            io.holding = false
+        scenario.passSeconds(-3600)
+        assertEquals(540, model.solving().remainingSeconds)
+        scenario.passSeconds(3600 + 539)
+        model.await<ExamUiState.Solving> { it.remainingSeconds == 1L }
 
-            assertTrue(model.marking().recorded)
-            assertEquals(false, model.marking().saving)
-            model.mark(1, false)
-            assertEquals(true, model.marking().marks[1L])
-            model.save()
-            assertTrue(model.marking().recorded)
-            assertEquals(1, gateway.recordCalls)
+        scenario.passSeconds(1)
 
-            // Süreç ölümü: silinemeyen kayıt diskte duruyor.
-            unblockStoreFile(written)
-            val restored = model()
-            assertTrue(restored.marking().recorded)
-            restored.mark(1, false)
-            restored.save()
-
-            assertEquals(ExamUiState.Saved, restored.state.value)
-            assertEquals(1, gateway.recordCalls)
-            assertNull(store.load())
-        }
+        assertEquals(true, model.await<ExamUiState.Marking>().timeUp)
+        assertEquals(ExamState.MARKING, scenario.active()?.exam?.state)
+    }
 
     @Test
-    fun recordingSameExamAgainAfterProcessDeathIsHarmless() =
-        exam {
-            val marks = mapOf(1L to true, 2L to false, 3L to true)
-            gateway.recordResults("e1", marks, LocalDate.of(2026, 12, 26))
-            store.save(session.copy(phase = ExamPhase.MARKING, marks = marks))
-            val model = model()
+    fun earlyFinishStaysEarlyAfterTheEndTimePasses() {
+        scenario.start()
+        val saved = SavedStateHandle()
+        assertEquals(false, markingModel(saved).await<ExamUiState.Marking>().timeUp)
 
+        scenario.passSeconds(3600)
+
+        assertEquals(false, model(saved).await<ExamUiState.Marking>().timeUp)
+        assertEquals(true, model().await<ExamUiState.Marking>().timeUp)
+    }
+
+    @Test
+    fun unmarkedQuestionsBlockSaving() {
+        scenario.start()
+        val model = markingModel()
+        val second = model.await<ExamUiState.Marking>().questions[1].questionId
+
+        main.run {
+            model.mark(second, true)
             model.save()
-
-            assertEquals(ExamUiState.Saved, model.state.value)
-            assertEquals(2, gateway.recordCalls)
-            assertEquals(1, gateway.recorded.size)
-            assertNull(store.load())
         }
+        val blocked = model.await<ExamUiState.Marking> { it.blockedAttempts == 1 && !it.saving }
+        main.run { model.save() }
+        model.await<ExamUiState.Marking> { it.blockedAttempts == 2 && !it.saving }
 
-    // Dolu klasör silinemez.
-    private fun blockStoreFile() {
-        val file = File(directory, "exam-session.json")
-        file.delete()
-        assertTrue(File(file, "dolu").mkdirs())
+        assertEquals(2, blocked.unmarkedCount)
+        assertEquals(0, blocked.firstUnmarkedIndex)
+        assertEquals(0, scenario.flaky.finishCalls)
+        assertEquals(0, scenario.reviewCount())
     }
 
-    private fun unblockStoreFile(content: String) {
-        val file = File(directory, "exam-session.json")
-        assertTrue(file.deleteRecursively())
-        file.writeText(content)
+    @Test
+    fun savingChangesReviewDaysOnceEvenWithDoubleTap() {
+        val exam = scenario.start()
+        val ids = exam.ordered.map { it.questionId }
+        val before = ids.map { scenario.question(it).nextDueDay }
+        val model = markingModel()
+        model.markAll { it != 1 }
+        scenario.passSeconds(3 * 86_400L)
+        val gate = CompletableDeferred<Unit>()
+        scenario.flaky.finishGate = gate
+
+        main.run {
+            model.save()
+            model.save()
+            model.mark(ids.first(), false)
+            model.quit()
+        }
+        model.await<ExamUiState.Marking> { it.saving }
+        gate.complete(Unit)
+        model.await<ExamUiState.Saved>()
+
+        assertEquals(1, scenario.flaky.finishCalls)
+        assertEquals(3, scenario.reviewCount())
+        assertEquals(listOf(1, 0, 1), ids.map { scenario.question(it).streak })
+        assertEquals(3, ids.map { scenario.question(it).nextDueDay }.zip(before).count { it.first != it.second })
+        assertEquals(ExamState.DONE, scenario.exam().exam.state)
+        assertNull(scenario.active())
     }
-}
 
-/** `holding` açıkken işler sırada bekler; testler tek tek bırakır. */
-private class HoldingDispatcher : CoroutineDispatcher() {
-    var holding = false
-    private val queue = ArrayDeque<Runnable>()
+    @Test
+    fun failedSaveKeepsMarksAndCanBeRetried() {
+        scenario.start()
+        val model = markingModel()
+        model.markAll()
+        scenario.flaky.finishBroken = true
 
-    override fun dispatch(
-        context: CoroutineContext,
-        block: Runnable,
-    ) {
-        if (holding) queue.add(block) else block.run()
+        main.run { model.save() }
+        val failed = model.await<ExamUiState.Marking> { it.error == ExamError.SAVE && !it.saving }
+
+        assertEquals(3, failed.marks.size)
+        assertEquals(0, scenario.reviewCount())
+        scenario.flaky.finishBroken = false
+        main.run { model.save() }
+        model.await<ExamUiState.Saved>()
+        assertEquals(3, scenario.reviewCount())
     }
 
-    fun releaseNext() = queue.removeFirst().run()
+    @Test
+    fun quitRemovesMarksBeforeClosingSoNothingIsRecorded() {
+        val exam = scenario.start()
+        val ids = exam.ordered.map { it.questionId }
+        val before = ids.map { scenario.question(it) }
+        val model = markingModel()
+        model.markAll()
+
+        main.run { model.quit() }
+        model.await<ExamUiState.Closed>()
+
+        assertEquals(0, scenario.reviewCount())
+        assertEquals(before, ids.map { scenario.question(it) })
+        assertEquals(ExamState.DONE, scenario.exam().exam.state)
+        assertNull(scenario.active())
+    }
+
+    @Test
+    fun quitWhileSolvingClosesWithoutRecording() {
+        scenario.start()
+        val model = model()
+        model.solving()
+
+        main.run { model.quit() }
+        model.await<ExamUiState.Closed>()
+
+        assertNull(scenario.active())
+        assertEquals(0, scenario.reviewCount())
+    }
+
+    @Test
+    fun quitWaitsForAMarkStillBeingWritten() {
+        scenario.start()
+        val model = markingModel()
+        val question =
+            model
+                .await<ExamUiState.Marking>()
+                .questions
+                .first()
+                .questionId
+        val gate = CompletableDeferred<Unit>()
+        scenario.flaky.markGate = gate
+
+        main.run {
+            model.mark(question, true)
+            model.quit()
+        }
+        scenario.flaky.markGate = null
+        gate.complete(Unit)
+        model.await<ExamUiState.Closed>()
+
+        assertEquals(0, scenario.reviewCount())
+    }
+
+    @Test
+    fun interruptedQuitNeverRecordsAndCanBeRepeated() {
+        scenario.start()
+        val model = markingModel()
+        model.markAll()
+        scenario.flaky.unmarkBroken = true
+
+        main.run { model.quit() }
+        model.await<ExamUiState.Marking> { it.error == ExamError.STORE }
+
+        assertEquals(0, scenario.flaky.finishCalls)
+        assertEquals(0, scenario.reviewCount())
+        assertNotNull(scenario.active())
+        scenario.flaky.unmarkBroken = false
+        main.run { model.quit() }
+        model.await<ExamUiState.Closed>()
+        assertEquals(0, scenario.reviewCount())
+    }
+
+    @Test
+    fun deletedQuestionLeavesAGapButRealPositionIsMarked() {
+        val exam = scenario.start()
+        val ids = exam.ordered.map { it.questionId }
+        scenario.delete(ids[1])
+        val model = markingModel()
+
+        assertEquals(listOf(ids[0], ids[2]), model.await<ExamUiState.Marking>().questions.map { it.questionId })
+        main.run { model.mark(ids[2], false) }
+        model.await<ExamUiState.Marking> { it.marks == mapOf(ids[2] to false) }
+
+        assertEquals(listOf(0 to null, 2 to false), scenario.exam().ordered.map { it.position to it.solved })
+    }
+
+    @Test
+    fun deletingQuestionsDuringTheExamDropsThemAndTheLastOneClosesIt() {
+        val ids = scenario.start().ordered.map { it.questionId }
+        val model = model()
+        model.solving()
+        main.run { model.select(2) }
+
+        scenario.delete(ids[0])
+        val left = model.await<ExamUiState.Solving> { it.questions.size == 2 }
+        assertEquals(1, left.position)
+
+        scenario.delete(ids[1], ids[2])
+        model.await<ExamUiState.AllDeleted>()
+        assertNull(scenario.active())
+    }
+
+    @Test
+    fun finishedExamIsReportedAfterProcessDeath() {
+        scenario.start()
+        val saved = SavedStateHandle()
+        val model = markingModel(saved)
+        model.markAll()
+        main.run { model.save() }
+        model.await<ExamUiState.Saved>()
+
+        model(saved).await<ExamUiState.Saved>()
+
+        assertEquals(3, scenario.reviewCount())
+    }
+
+    @Test
+    fun noExamClosesAndReadFailureCanBeRetried() {
+        model().await<ExamUiState.Closed>()
+
+        scenario.start()
+        scenario.flaky.observeBroken = true
+        val model = model()
+        model.await<ExamUiState.LoadFailed>()
+
+        scenario.flaky.observeBroken = false
+        main.run { model.load() }
+        assertEquals(3, model.solving().questions.size)
+    }
 }

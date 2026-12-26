@@ -9,7 +9,7 @@ sealed interface ExamUiState {
 
     data object LoadFailed : ExamUiState
 
-    /** Yarım kayıt yok ya da kullanıcı çıktı: kurmaya dönülür. */
+    /** Yarım deneme yok ya da kullanıcı çıktı: kurmaya dönülür. */
     data object Closed : ExamUiState
 
     data object AllDeleted : ExamUiState
@@ -27,10 +27,9 @@ sealed interface ExamUiState {
 
     data class Marking(
         val questions: List<ExamQuestion>,
-        val marks: Map<Long, Boolean>,
+        val marks: Map<String, Boolean>,
         val timeUp: Boolean,
         val saving: Boolean = false,
-        val recorded: Boolean = false,
         val error: ExamError? = null,
         /** Sıfırdan büyükse "kaydet" işaretsiz soru varken basılmıştır; her basışta artar. */
         val blockedAttempts: Int = 0,

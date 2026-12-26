@@ -14,6 +14,8 @@ import com.yanlisdefteri.app.review.OpenReviewEffect
 import com.yanlisdefteri.app.review.asksForReview
 import com.yanlisdefteri.app.review.dataReviewGraph
 import com.yanlisdefteri.app.review.syncReviewReminder
+import com.yanlisdefteri.app.ui.exam.DataExamSource
+import com.yanlisdefteri.app.ui.exam.appExamGraph
 import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppNavHost
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
@@ -32,11 +34,13 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { syncReviewReminder(app, app) }
         val homeSource = DataHomeSource(container.data, container.curriculum, container.clock)
         val notebookSource = DataNotebookSource(container.data, container.curriculum)
+        val examSource = DataExamSource(container.data, container.curriculum)
         setContent {
             YanlisDefteriTheme {
                 val navController = rememberNavController()
                 AppNavHost(homeSource, notebookSource, container.clock, navController = navController) { controller ->
                     dataReviewGraph(app, app, container.clock) { controller.popBackStack() }
+                    appExamGraph(controller, examSource, container.clock)
                 }
                 OpenReviewEffect(navController, reviewRequested) { reviewRequested = false }
             }
