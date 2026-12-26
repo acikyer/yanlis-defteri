@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.processing
 
 import com.yanlisdefteri.data.db.PhotoEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -20,10 +21,21 @@ class QueueRunner(
         val processor = PhotoProcessor(steps, VisionCircuit())
         while (true) {
             currentCoroutineContext().ensureActive()
-            // Kayıt PROCESSING olduktan sonra gelen iptal, dönen fotoğrafı sahipsiz bırakmasın.
-            val photo = withContext(NonCancellable) { queue.claimNext() } ?: return
+            val photo = claim() ?: return
             handle(processor, photo)
         }
+    }
+
+    // withContext çıkışta iptal fırlatabilir; PROCESSING yapılan kayıt sahipsiz kalmasın.
+    private suspend fun claim(): PhotoEntity? {
+        var claimed: PhotoEntity? = null
+        try {
+            withContext(NonCancellable) { claimed = queue.claimNext() }
+        } catch (e: CancellationException) {
+            claimed?.let { withContext(NonCancellable) { queue.release(it.id) } }
+            throw e
+        }
+        return claimed
     }
 
     @Suppress("TooGenericExceptionCaught")

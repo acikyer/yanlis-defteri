@@ -33,10 +33,12 @@ class ProcessingScheduler(
 ) {
     // Yapacak iş yoksa WorkManager hiç kurulmaz.
     private val workManager by lazy(workManagerProvider)
+    private val barrier = Any()
+    private var pauses = 0
 
     /** Koşan iş biterken eklenen fotoğraf kaybolmasın diye arkasına yeni iş eklenir. */
     fun startProcessing() {
-        workManager.enqueueUniqueWork(
+        enqueue(
             PROCESSING_WORK,
             ExistingWorkPolicy.APPEND_OR_REPLACE,
             OneTimeWorkRequestBuilder<ProcessingWorker>().build(),
@@ -51,12 +53,34 @@ class ProcessingScheduler(
                 .any { it.state == WorkInfo.State.RUNNING }
         // Geri çekilmede bekleyen iş değiştirilir ki yeni soru uzun süre beklemesin.
         val policy = if (running) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
-        workManager.enqueueUniqueWork(LABEL_WORK, policy, labelRequest())
+        enqueue(LABEL_WORK, policy, labelRequest())
     }
 
     suspend fun resume() {
         if (batches.hasWork()) startProcessing()
         if (tags.hasPending()) startLabeling()
+    }
+
+    internal fun raiseBarrier() {
+        synchronized(barrier) { pauses++ }
+    }
+
+    internal fun lowerBarrier() {
+        synchronized(barrier) { pauses-- }
+    }
+
+    internal fun cancelAll() {
+        workManager.cancelUniqueWork(PROCESSING_WORK)
+        workManager.cancelUniqueWork(LABEL_WORK)
+    }
+
+    // Ertelenen istek veritabanında bekleyen iş olarak durur; engel kalkınca resume bulur.
+    private fun enqueue(
+        name: String,
+        policy: ExistingWorkPolicy,
+        request: OneTimeWorkRequest,
+    ) {
+        synchronized(barrier) { if (pauses == 0) workManager.enqueueUniqueWork(name, policy, request) }
     }
 
     companion object {

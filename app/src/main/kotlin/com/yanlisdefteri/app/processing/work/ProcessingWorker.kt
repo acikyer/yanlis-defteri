@@ -39,7 +39,7 @@ class ProcessingWorker(
     override suspend fun doWork(): Result =
         try {
             announceForeground()
-            dependencies.processingLock.withLock { processQueue() }
+            dependencies.locks.processing.withLock { processQueue() }
             Result.success()
         } catch (e: Exception) {
             ensureActiveOrCleanUp()

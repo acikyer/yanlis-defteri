@@ -5,9 +5,11 @@ import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.db.ProcessingStep
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -122,6 +124,28 @@ class QueueRunnerTest {
             assertEquals(0, harness.photo(id).attempts)
             assertTrue(harness.storedFiles().isEmpty())
             assertEquals(0, editor.openSessions)
+        }
+
+    @Test
+    fun cancellationSeenWhileLeavingTheClaimStillReleasesThePhoto() =
+        runBlocking<Unit> {
+            val id = harness.add().single()
+            val claimed = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            harness.queue.onClaimed = {
+                // Bitmemiş alt iş, iptalin bloktan çıkışta fırlatılmasına yol açar.
+                CoroutineScope(currentCoroutineContext()).launch { gate.await() }
+                claimed.complete(Unit)
+            }
+            val job = launch { harness.run() }
+            claimed.await()
+
+            job.cancel()
+            gate.complete(Unit)
+            job.join()
+
+            assertEquals(PhotoState.QUEUED, harness.photo(id).state)
+            assertEquals(0, harness.photo(id).attempts)
         }
 
     @Test

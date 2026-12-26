@@ -16,6 +16,10 @@ internal data class PlannedQuestion(
     val question: AiQuestion?,
 )
 
+/** Kullanıcının zorladığı ya da çerçevesini çizdiği fotoğraf yeniden çekime düşmez. */
+internal val PhotoEntity.mustKeep: Boolean
+    get() = forceKeep || regions != null
+
 /** Boş liste "soru bulunamadı" demektir. */
 internal suspend fun planQuestions(
     session: PhotoSession,
@@ -42,7 +46,7 @@ private suspend fun fromEngineRegions(
     val whole = analysis?.commands?.applyTo(base) ?: base
     val frames = session.regions(whole.quarterTurns)
     if (frames.isEmpty()) {
-        return if (photo.forceKeep) listOf(PlannedQuestion(whole, null)) else emptyList()
+        return if (photo.mustKeep) listOf(PlannedQuestion(whole, null)) else emptyList()
     }
     // Kutusuz tek ana soru, motorun tek çerçevesiyle aynı sorudur.
     val unboxed =
@@ -72,7 +76,7 @@ private fun fromUserRegions(
                     question.box?.let { question to overlap(region, QuarterTurn.box(it, toEngine)) }
                 }.filter { it.second >= MIN_OVERLAP }
                 .maxByOrNull { it.second }
-        PlannedQuestion(tone.applyTo(base.copy(crop = region)), match?.first)
+        PlannedQuestion(tone.applyTo(base.copy(crop = region, cropExact = true)), match?.first)
     }
 }
 

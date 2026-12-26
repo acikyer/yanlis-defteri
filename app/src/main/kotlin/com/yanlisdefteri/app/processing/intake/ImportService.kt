@@ -5,6 +5,7 @@ import android.net.Uri
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler
 import com.yanlisdefteri.core.edit.NormRect
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.queue.NewPhoto
@@ -44,6 +45,21 @@ class ImportService(
             val ids = if (photos.isEmpty()) emptyList() else enqueue(photos)
             ImportSummary(ids, unreadableCount = images.size - copies.size)
         }
+
+    /** Aynı görselden yalnız yeni çerçeveleri işleyen kayıt açar; var olan sorulara dokunmaz. */
+    suspend fun addRegions(
+        photo: PhotoEntity,
+        regions: List<NormRect>,
+    ): String {
+        require(regions.isNotEmpty()) { "En az bir çerçeve gerekli" }
+        val added = NewPhoto(photo.originalFile, photo.source, subjectHint = photo.subjectHint, regions = regions)
+        return withContext(dispatcher) {
+            // Kayıt yazıldıysa iptal, işin başlatılmasını atlatmasın.
+            withContext(NonCancellable) {
+                intake.enqueue(listOf(added)).single().also { scheduler.startProcessing() }
+            }
+        }
+    }
 
     /** "Yine de kaydet". */
     suspend fun forceKeep(photoId: String): Boolean = requeueAndStart { intake.forceKeep(photoId) }

@@ -122,10 +122,31 @@ class PhotoFlowTest {
             val saved = harness.questions()
             assertEquals(listOf(top, bottom), saved.map { it.recipe.crop })
             assertEquals(listOf(2, 2), saved.map { it.recipe.quarterTurns })
+            assertEquals(listOf(true, true), saved.map { it.recipe.cropExact })
             assertEquals(listOf(90, 70, 60), saved[0].recipe.run { listOf(shadow, contrast, sharpness) })
             assertEquals(listOf(null, 7), saved.map { it.questionNo })
             assertEquals(listOf(TagState.PENDING, TagState.DONE), saved.map { it.tagState })
             assertEquals(listOf(QuestionStatus.SAVED, QuestionStatus.DRAFT), saved.map { it.status })
+        }
+
+    @Test
+    fun userRegionsAreNeverSentBackForRetake() =
+        runBlocking<Unit> {
+            val drawn = harness.add(regions = listOf(box(0.0, 0.0, 1.0, 0.4))).single()
+            editor.inspection = { RetakeReason.Blurry }
+            vision.fallback = analysis(retake = RetakeReason.Unclear)
+
+            harness.run()
+
+            assertEquals(PhotoState.DONE, harness.photo(drawn).state)
+
+            // Boş listede motor da çerçeve bulamazsa bütün sayfa işlenir.
+            editor.frames = emptyList()
+            vision.fallback = VisionOutcome.NotConfigured
+            val empty = harness.add(regions = emptyList()).single()
+            harness.run()
+
+            assertEquals(PhotoState.DONE, harness.photo(empty).state)
         }
 
     @Test

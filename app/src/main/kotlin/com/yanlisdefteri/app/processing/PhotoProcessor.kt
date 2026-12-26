@@ -56,7 +56,7 @@ internal class PhotoProcessor(
         queue.updateStep(photo.id, ProcessingStep.MEASURING)
         steps.editor.open(photo).use { session ->
             val issue = session.inspect()
-            if (issue != null && !photo.forceKeep) {
+            if (issue != null && !photo.mustKeep) {
                 retake(photo, issue)
             } else {
                 analyzeAndSave(photo, session)
@@ -71,7 +71,7 @@ internal class PhotoProcessor(
         val advice = advise(photo, session)
         val analysis = (advice as? Advice.Analyzed)?.analysis
         val reason = analysis?.retake
-        if (reason != null && !photo.forceKeep) {
+        if (reason != null && !photo.mustKeep) {
             retake(photo, reason)
             return
         }

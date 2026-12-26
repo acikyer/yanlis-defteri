@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.processing.intake
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.processing.VisionOutcome
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler.Companion.PROCESSING_WORK
 import com.yanlisdefteri.app.processing.work.WorkTestEnvironment
 import com.yanlisdefteri.core.edit.NormRect
@@ -332,6 +333,68 @@ class ImportServiceTest {
             assertTrue(service.reprocess(failed, region))
             assertEquals(region, harness.photo(failed).regions)
             assertEquals(3, startedRuns())
+        }
+
+    @Test
+    fun addedRegionsBecomeANewRecordOfTheSameImage() =
+        runBlocking<Unit> {
+            environment.vision.fallback = VisionOutcome.NotConfigured
+            val id = harness.add(subject = Subject.MATH).single()
+            harness.run()
+            val original = harness.photo(id)
+            val question = harness.questions().single()
+            val regions = listOf(NormRect(0.0, 0.5, 1.0, 0.9))
+
+            val added = service.addRegions(original, regions)
+
+            val queued = intake.enqueued.last().single()
+            assertEquals(
+                NewPhoto(original.originalFile, original.source, subjectHint = Subject.MATH, regions = regions),
+                queued,
+            )
+            assertEquals(1, startedRuns())
+            environment.awaitWorks(PROCESSING_WORK) { works -> works.all { it.state.isFinished } }
+            val photo = harness.photo(added)
+            assertEquals(PhotoState.DONE, photo.state)
+            assertEquals(regions, photo.regions)
+            val kept =
+                harness.data.questions
+                    .observeBatch(original.batchId)
+                    .first()
+                    .single { it.photoId == id }
+            assertEquals(question, kept)
+        }
+
+    @Test
+    fun emptyRegionListIsRejected() =
+        runBlocking<Unit> {
+            val id = harness.add().single()
+            val photo = harness.photo(id)
+
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { service.addRegions(photo, emptyList()) }
+            }
+
+            assertTrue(intake.enqueued.isEmpty())
+            assertEquals(0, startedRuns())
+        }
+
+    @Test
+    fun failedRegionEnqueueKeepsTheSharedImage() =
+        runBlocking<Unit> {
+            val photo = harness.photo(harness.add().single())
+            intake.onEnqueue = { throw IllegalStateException("veritabanı") }
+
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { service.addRegions(photo, listOf(NormRect(0.0, 0.0, 1.0, 0.5))) }
+            }
+
+            assertTrue(
+                harness.data.files
+                    .file(photo.originalFile)
+                    .exists(),
+            )
+            assertEquals(0, startedRuns())
         }
 
     @Test
