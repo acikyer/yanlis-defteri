@@ -123,6 +123,7 @@ class ScanScreenTest {
     }
 
     @Test
+    @Covers("KRK-07", "KRK-08")
     fun cameraProblemsExplainAndOfferOnlyWorkingButtons() {
         show()
 
@@ -144,6 +145,7 @@ class ScanScreenTest {
     }
 
     @Test
+    @Covers("KRK-06")
     fun foundQuestionCanBeLeftWithoutAnAnswer() {
         state = ScanState.Found(sampleQuestion())
         show()

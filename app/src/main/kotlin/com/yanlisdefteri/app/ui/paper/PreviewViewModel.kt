@@ -16,6 +16,7 @@ import com.yanlisdefteri.app.paper.PaperSettings
 import com.yanlisdefteri.app.paper.SaveResult
 import com.yanlisdefteri.app.paper.image.PaperImageException
 import com.yanlisdefteri.core.sheet.SheetFileName
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -25,14 +26,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 private data class Source(
     val entries: List<PaperEntry>,
-    val settings: PaperSettings,
+    /** Okunamadıysa null. */
+    val settings: PaperSettings?,
     val attempt: Int,
 )
 
@@ -65,8 +69,16 @@ class PreviewViewModel(
             } else {
                 flowOf(fixedIds.distinct().map { PaperEntry(it) })
             }
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val settings =
+            attempts.flatMapLatest { number ->
+                dependencies.settingsStore.settings
+                    .orNullOnFailure("Ayarlar okunamadı")
+                    .map { number to it }
+            }
         viewModelScope.launch {
-            combine(entries, dependencies.settingsStore.settings, attempts, ::Source)
+            combine(entries, settings) { queued, (number, current) -> Source(queued, current, number) }
                 .distinctUntilChanged()
                 .collectLatest(::build)
         }
@@ -87,7 +99,10 @@ class PreviewViewModel(
 
     fun shareFailed() = mutable.update { it.copy(message = PreviewMessage.ShareFailed) }
 
-    fun permissionDenied(blocked: Boolean) = mutable.update { it.copy(message = PreviewMessage.PermissionDenied(blocked)) }
+    fun permissionDenied(
+        kind: SaveKind,
+        blocked: Boolean,
+    ) = mutable.update { it.copy(message = PreviewMessage.PermissionDenied(kind, blocked)) }
 
     fun save(kind: SaveKind) {
         val pdf = readyPdf()
@@ -122,7 +137,7 @@ class PreviewViewModel(
     private suspend fun build(source: Source) {
         saveJob?.cancel()
         mutable.update { it.copy(content = PreviewContent.Making, saving = false, message = null) }
-        val content = attempt("PDF hazırlanamadı") { make(source) } ?: PreviewContent.Failed()
+        val content = source.settings?.let { attempt("PDF hazırlanamadı") { make(source, it) } } ?: PreviewContent.Failed()
         // İptale uymayan bir üretici eski kâğıdı geri getirmesin.
         currentCoroutineContext().ensureActive()
         mutable.update { it.copy(content = content) }
@@ -133,7 +148,10 @@ class PreviewViewModel(
         }
     }
 
-    private suspend fun make(source: Source): PreviewContent {
+    private suspend fun make(
+        source: Source,
+        settings: PaperSettings,
+    ): PreviewContent {
         val found = dependencies.questions.byIds(source.entries.map { it.questionId }).associateBy { it.id }
         val items = source.entries.mapNotNull { entry -> found[entry.questionId]?.let { PaperItem(it, entry.size) } }
         if (items.isEmpty()) return PreviewContent.Empty
@@ -141,8 +159,8 @@ class PreviewViewModel(
         val request =
             PaperRequest(
                 items = items,
-                settings = source.settings,
-                title = source.settings.customTitle ?: SheetFileName.defaultTitle(questions.map { it.subject }),
+                settings = settings,
+                title = settings.customTitle ?: SheetFileName.defaultTitle(questions.map { it.subject }),
                 date = LocalDate.now(dependencies.clock),
             )
         return try {

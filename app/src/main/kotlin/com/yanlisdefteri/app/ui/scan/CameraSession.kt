@@ -3,19 +3,17 @@ package com.yanlisdefteri.app.ui.scan
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.util.Log
-import android.util.Size
 import android.view.View
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.TorchState
 import androidx.camera.core.UseCaseGroup
-import androidx.camera.core.resolutionselector.AspectRatioStrategy
-import androidx.camera.core.resolutionselector.ResolutionSelector
-import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.runtime.Composable
@@ -38,10 +36,11 @@ import com.yanlisdefteri.app.scan.LuminanceFrame
 import com.yanlisdefteri.app.scan.QrFrameReader
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 private const val TAG = "CameraSession"
-private const val ANALYSIS_WIDTH = 1280
-private const val ANALYSIS_HEIGHT = 960
+private const val FOCUS_HOLD_SECONDS = 3L
+private const val MIDDLE = 0.5f
 
 /** Önizleme, kod okuma ve flaş; yaşam döngüsüne bağlıdır. */
 internal class CameraSession(
@@ -146,6 +145,7 @@ internal class CameraSession(
             useCases = preview to analysis
             camera = bound
             observe(bound)
+            bound.aimAtCentre()
         } catch (failure: IllegalStateException) {
             fail(failure)
         } catch (failure: IllegalArgumentException) {
@@ -164,21 +164,11 @@ internal class CameraSession(
         rotation: Int,
         mirrored: Boolean,
     ): ImageAnalysis {
-        val resolution =
-            ResolutionSelector
-                .Builder()
-                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-                .setResolutionStrategy(
-                    ResolutionStrategy(
-                        Size(ANALYSIS_WIDTH, ANALYSIS_HEIGHT),
-                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
-                    ),
-                ).build()
         val analysis =
             ImageAnalysis
                 .Builder()
                 .setTargetRotation(rotation)
-                .setResolutionSelector(resolution)
+                .setResolutionSelector(analysisResolution())
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
         analysis.setAnalyzer(analysisExecutor) { image -> analyze(image, mirrored) }
@@ -212,6 +202,15 @@ internal class CameraSession(
         Log.w(TAG, "Kamera açılamadı", failure)
         onFailure()
     }
+}
+
+private fun Camera.aimAtCentre() {
+    val maximum = cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+    cameraControl.setZoomRatio(defaultZoom(maximum))
+    val centre = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(MIDDLE, MIDDLE)
+    // Süre dolunca kamera sürekli odaklamaya döner.
+    val action = FocusMeteringAction.Builder(centre).setAutoCancelDuration(FOCUS_HOLD_SECONDS, TimeUnit.SECONDS).build()
+    cameraControl.startFocusAndMetering(action)
 }
 
 private fun ImageProxy.toLuminanceFrame(): LuminanceFrame {

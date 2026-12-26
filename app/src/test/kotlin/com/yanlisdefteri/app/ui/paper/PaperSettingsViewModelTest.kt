@@ -133,6 +133,45 @@ class PaperSettingsViewModelTest {
         }
 
     @Test
+    fun aPickedLogoArrivingBeforeTheSettingsIsKept() =
+        runTest {
+            val fixture = PaperFixture()
+            val store = BrokenSettingsStore(fixture.store)
+            val gate = CompletableDeferred<Unit>()
+            store.failing = false
+            store.gate = gate
+            val logo = syntheticImage("L")
+            fixture.store.nextLogo = logo
+            val model = PaperSettingsViewModel(fixture.dependencies.copy(settingsStore = store))
+
+            model.pickLogo(source)
+            gate.complete(Unit)
+
+            assertEquals(
+                logo,
+                model.state.value.settings
+                    ?.logo,
+            )
+            assertTrue(logo.exists())
+            assertFalse(model.state.value.importingLogo)
+        }
+
+    @Test
+    fun unreadableSettingsAreSaidAndCanBeRetried() =
+        runTest {
+            val fixture = PaperFixture()
+            val store = BrokenSettingsStore(fixture.store)
+            val model = PaperSettingsViewModel(fixture.dependencies.copy(settingsStore = store))
+            assertTrue(model.state.value.loadFailed)
+
+            store.failing = false
+            model.load()
+
+            assertFalse(model.state.value.loadFailed)
+            assertEquals(PaperSettings(), model.state.value.settings)
+        }
+
+    @Test
     fun removedLogoStaysRemovedAfterProcessDeath() =
         runTest {
             val fixture = PaperFixture(store = FakeSettingsStore(PaperSettings(logo = syntheticImage("L"))))

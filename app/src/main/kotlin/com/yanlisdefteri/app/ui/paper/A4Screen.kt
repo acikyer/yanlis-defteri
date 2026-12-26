@@ -61,6 +61,7 @@ fun A4Screen(
                 .verticalScroll(scroll)
                 .padding(horizontal = 20.dp, vertical = 4.dp),
         ) {
+            if (state.settingsUnreadable) ReadFailure(stringResource(R.string.paper_settings_unreadable), actions.onRetry)
             SectionTitle(stringResource(R.string.paper_layout), Modifier.padding(bottom = 10.dp))
             TemplateCards(state.layout, actions.onSelectLayout)
             OrderHeader(actions.onAddQuestions)
@@ -79,7 +80,7 @@ fun A4Screen(
                 text = stringResource(R.string.paper_preview_action),
                 onClick = actions.onPreview,
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.loading && state.items.isNotEmpty(),
+                enabled = !state.loading && !state.settingsUnreadable && state.items.isNotEmpty(),
             )
         }
     }
@@ -124,8 +125,7 @@ private fun OrderContent(
     }
     when {
         state.loadFailed -> {
-            Notice(stringResource(R.string.paper_load_failed), Modifier.padding(vertical = 8.dp), error = true)
-            AppButton(stringResource(R.string.paper_retry), actions.onRetry, Modifier.fillMaxWidth(), ButtonKind.TONAL)
+            ReadFailure(stringResource(R.string.paper_load_failed), actions.onRetry)
         }
 
         state.loading -> {

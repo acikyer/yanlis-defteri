@@ -5,6 +5,7 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -24,6 +25,12 @@ class PlacedCode(
     private val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0))
     private val cosine = cos(Math.toRadians(degrees.toDouble())).toFloat()
     private val sine = sin(Math.toRadians(degrees.toDouble())).toFloat()
+
+    /** Hızlı eleme: nokta kodu çevreleyen dairede mi. */
+    fun mayCover(
+        x: Int,
+        y: Int,
+    ): Boolean = hypot(x - centreX, y - centreY) <= side
 
     fun isInk(
         x: Float,
@@ -53,24 +60,44 @@ fun frameOf(
     rotationDegrees: Int = 0,
     crop: FrameCrop = FrameCrop(0, 0, width, height),
     noise: Int = 0,
+    blur: Boolean = false,
+    seed: Int = 7,
 ): LuminanceFrame {
-    val random = Random(7)
+    val random = Random(seed)
+    val sharp = IntArray(width * height) { shade(codes.asList(), it % width, it / width) }
+    val shades = if (blur) blurred(sharp, width) else sharp
     // Son satırda dolgu baytı olmaması gerçek kamera düzlemlerinde görülür.
     val data = ByteArray(rowStride * (height - 1) + width) { 99 }
     for (index in 0 until width * height) {
         val x = index % width
         val y = index / width
         val grain = if (noise == 0) 0 else random.nextInt(-noise, noise + 1)
-        data[y * rowStride + x] = (shade(codes.asList(), x, y) + grain).coerceIn(0, 255).toByte()
+        data[y * rowStride + x] = (shades[index] + grain).coerceIn(0, 255).toByte()
     }
     return LuminanceFrame(data, width, height, rowStride, rotationDegrees, crop)
 }
+
+/** 3x3 ortalama; hafif odak kaçıklığını taklit eder. */
+private fun blurred(
+    pixels: IntArray,
+    width: Int,
+): IntArray =
+    IntArray(pixels.size) { index ->
+        var sum = 0
+        for (dy in -1..1) {
+            for (dx in -1..1) {
+                sum += pixels[(index + dy * width + dx).coerceIn(0, pixels.size - 1)]
+            }
+        }
+        sum / 9
+    }
 
 private fun shade(
     codes: List<PlacedCode>,
     x: Int,
     y: Int,
 ): Int {
+    if (codes.none { it.mayCover(x, y) }) return PAPER
     val ink =
         (0 until SAMPLES * SAMPLES).count { sample ->
             val sx = x + (sample % SAMPLES + 0.5f) / SAMPLES

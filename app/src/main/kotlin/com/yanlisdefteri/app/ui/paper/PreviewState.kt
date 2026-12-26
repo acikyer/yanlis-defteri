@@ -44,6 +44,8 @@ sealed interface PreviewMessage {
 
     /** [blocked] ise sistem artık sormaz; izin yalnız uygulama ayarından açılır. */
     data class PermissionDenied(
+        /** İzin verilince yapılacak kayıt. */
+        val kind: SaveKind,
         val blocked: Boolean,
     ) : PreviewMessage
 }
