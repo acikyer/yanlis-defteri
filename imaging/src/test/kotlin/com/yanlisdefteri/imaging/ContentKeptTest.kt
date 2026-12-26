@@ -3,7 +3,9 @@ package com.yanlisdefteri.imaging
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.edit.NormRect
 import com.yanlisdefteri.imaging.ops.toGray
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.opencv.core.Core
 import org.opencv.core.CvType
@@ -56,7 +58,7 @@ private fun inkOf(image: Mat): Ink {
 }
 
 /** Everything a question prints must come out, whatever the tilt and however rough the box. */
-class ContentKeptTest {
+open class ContentKeptTest {
     private val engine = Engines.engine
 
     private fun check(question: Question) {
@@ -135,5 +137,16 @@ class ContentKeptTest {
         assertTrue("${shape(headed)} against ${shape(plain)}", shape(headed) / shape(plain) in 0.95..1.05)
         headed.release()
         plain.release()
+    }
+}
+
+/** The same questions printed with serifs, as most textbooks are. */
+class SerifContentKeptTest : ContentKeptTest() {
+    @Before fun printWithSerifs() {
+        Face.current = Face.SERIF
+    }
+
+    @After fun printWithoutSerifs() {
+        Face.current = Face.SANS
     }
 }

@@ -18,10 +18,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -32,14 +32,13 @@ class ImportPhotoIntakeTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
     private val stored = StoredNotebook()
     private val processing =
-        ProcessingContainer(application, stored.data, { error("Alım görüntü motorunu kurmamalı") }, false)
-    private val ledger = File(application.filesDir, "capture/test-keys-${UUID.randomUUID()}")
+        ProcessingContainer(application, stored.data, { error("Alım görüntü motorunu kurmamalı") }, emptyFlow(), false)
 
     init {
         initQuietWorkManager(application)
     }
 
-    private fun intake(file: File = ledger) = ImportPhotoIntake({ processing.importService }, file)
+    private fun intake() = ImportPhotoIntake({ processing.importService })
 
     private fun image(number: Int = 1): Uri = Uri.fromFile(drawnPhoto(number))
 
@@ -143,29 +142,4 @@ class ImportPhotoIntakeTest {
 
             assertEquals(1, intake.add(images, PhotoSource.CAMERA, requestKey = "anahtar-4").photoIds.size)
         }
-
-    @Test
-    fun unwritableKeyFileStillDeduplicatesInThisProcess() =
-        runBlocking<Unit> {
-            val blocker = File(application.cacheDir, "dosya-${UUID.randomUUID()}").apply { writeText("x") }
-            val intake = intake(File(blocker, "anahtarlar"))
-
-            val first = intake.shot("anahtar-5")
-
-            assertEquals(first, intake.shot("anahtar-5"))
-            assertEquals(1, photos().size)
-        }
-
-    @Test
-    fun ledgerKeepsOnlyTheNewestEntriesAndSkipsBrokenLines() {
-        val small = IntakeLedger(ledger, capacity = 2)
-        small.put("a", IntakeSummary(listOf("1"), 0))
-        ledger.appendText("bozuk satır\n")
-        small.put("b", IntakeSummary(listOf("2", "3"), 1))
-        small.put("c", IntakeSummary(listOf("4"), 0))
-
-        assertNull(small.find("a"))
-        assertEquals(IntakeSummary(listOf("2", "3"), 1), small.find("b"))
-        assertEquals(2, ledger.readLines().size)
-    }
 }

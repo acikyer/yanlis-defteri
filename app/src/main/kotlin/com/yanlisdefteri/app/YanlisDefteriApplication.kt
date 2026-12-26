@@ -5,19 +5,34 @@ import android.util.Log
 import androidx.work.Configuration
 import androidx.work.DelegatingWorkerFactory
 import com.yanlisdefteri.app.processing.work.ProcessingWorkerFactory
+import com.yanlisdefteri.app.review.DataReviewGateway
+import com.yanlisdefteri.app.review.DataReviewSettingsGateway
+import com.yanlisdefteri.app.review.ReviewGateway
+import com.yanlisdefteri.app.review.ReviewSettingsGateway
+import com.yanlisdefteri.app.review.reminder.ReviewDependencies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.time.Clock
 
 private const val TAG = "YanlisDefteri"
 
 class YanlisDefteriApplication :
     Application(),
-    Configuration.Provider {
+    Configuration.Provider,
+    ReviewDependencies {
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override val clock: Clock get() = container.clock
+
+    override val reviewGateway: ReviewGateway by lazy {
+        DataReviewGateway(container.data, container.curriculum, container.clock, getString(R.string.review_no_topic))
+    }
+
+    override val reviewSettingsGateway: ReviewSettingsGateway by lazy { DataReviewSettingsGateway(container.data.settings) }
 
     private val workerFactory = DelegatingWorkerFactory()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
