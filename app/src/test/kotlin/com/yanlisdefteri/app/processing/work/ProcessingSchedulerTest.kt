@@ -127,4 +127,34 @@ class ProcessingSchedulerTest {
             environment.scheduler.resume()
             assertEquals(1, environment.works(PROCESSING_WORK).size)
         }
+
+    @Test
+    fun startingWhileARetryBacksOffLeavesNothingBlocked() =
+        runBlocking<Unit> {
+            environment.queue.onUnnotified = { error("veritabanı") }
+            environment.scheduler.startProcessing()
+            environment.awaitWorks(PROCESSING_WORK) { works ->
+                works.single().run { state == WorkInfo.State.ENQUEUED && runAttemptCount > 0 }
+            }
+            environment.queue.onUnnotified = {}
+            val id = environment.harness.add().single()
+
+            environment.scheduler.startProcessing()
+
+            assertTrue(environment.works(PROCESSING_WORK).none { it.state == WorkInfo.State.BLOCKED })
+            environment.awaitWorks(PROCESSING_WORK) { works -> works.all { it.state.isFinished } }
+            assertEquals(PhotoState.DONE, environment.harness.photo(id).state)
+        }
+
+    @Test
+    fun resumeKeepsTheExistingLabelWork() =
+        runBlocking<Unit> {
+            environment.pendingQuestions()
+            environment.scheduler.startLabeling()
+            val first = environment.works(LABEL_WORK).single().id
+
+            environment.scheduler.resume()
+
+            assertEquals(first, environment.works(LABEL_WORK).single().id)
+        }
 }

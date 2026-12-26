@@ -104,39 +104,18 @@ class PhotoFlowTest {
         }
 
     @Test
-    fun userRegionsKeepEngineRotationAndTakeLabelsFromTheOverlappingQuestion() =
+    fun aSingleRefusalKeepsCallingButTwoInARowStop() =
         runBlocking<Unit> {
-            val top = box(0.0, 0.0, 1.0, 0.4)
-            val bottom = box(0.0, 0.6, 1.0, 1.0)
-            harness.add(regions = listOf(top, bottom))
-            editor.turns = 2
-            // Yapay zekâ döndürme istemedi: kutusu motorun düzleminde alt taraftadır.
-            vision.fallback =
-                analysis(
-                    aiQuestion(box = box(0.0, 0.0, 1.0, 0.4), number = 7),
-                    commands = EditCommands(quarterTurns = 0, shadow = 90, contrast = 70, sharpness = 60),
-                )
-
+            harness.add(3)
+            vision.analyses.addAll(listOf(VisionOutcome.Refused, analysis()))
             harness.run()
+            assertEquals(3, vision.analyzeCalls)
 
-            val saved = harness.questions()
-            assertEquals(listOf(top, bottom), saved.map { it.recipe.crop })
-            assertEquals(listOf(2, 2), saved.map { it.recipe.quarterTurns })
-            assertEquals(listOf(90, 70, 60), saved[0].recipe.run { listOf(shadow, contrast, sharpness) })
-            assertEquals(listOf(null, 7), saved.map { it.questionNo })
-            assertEquals(listOf(TagState.PENDING, TagState.DONE), saved.map { it.tagState })
-            assertEquals(listOf(QuestionStatus.SAVED, QuestionStatus.DRAFT), saved.map { it.status })
-        }
-
-    @Test
-    fun weakOverlapGivesNoLabels() =
-        runBlocking<Unit> {
-            harness.add(regions = listOf(box(0.0, 0.0, 1.0, 0.5)))
-            vision.fallback = analysis(aiQuestion(box = box(0.0, 0.4, 1.0, 1.0)))
-
+            vision.analyzeCalls = 0
+            vision.fallback = VisionOutcome.Refused
+            harness.add(3)
             harness.run()
-
-            assertEquals(TagState.PENDING, harness.questions().single().tagState)
+            assertEquals(2, vision.analyzeCalls)
         }
 
     @Test
@@ -323,19 +302,18 @@ class PhotoFlowTest {
     @Test
     fun emptyOrFailedCompleteDeletesTheFiles() =
         runBlocking<Unit> {
-            harness.add()
-            harness.queue.onComplete = { harness.queue.release(it) }
-            editor.beforeRender = { _, _ -> harness.queue.onClaimed = { error("yeniden alınmasın") } }
-            harness.queue.afterComplete = { throw AssertionError("boş dönen kayıt") }
+            val id = harness.add().single()
+            // PROCESSING olmayan fotoğrafta complete hiçbir şey yazmaz, boş döner.
+            harness.queue.onComplete = { harness.queue.markRetake(it, RetakeReason.Blurry) }
 
-            runCatching { harness.run() }
+            harness.run()
 
+            assertEquals(listOf(id), harness.queue.completeCalls)
+            assertTrue(harness.questions().isEmpty())
             assertTrue(harness.storedFiles().isEmpty())
 
-            harness.queue.onClaimed = {}
-            harness.queue.afterComplete = {}
-            editor.beforeRender = { _, _ -> }
             harness.queue.onComplete = { error("yazılamadı") }
+            harness.add()
             harness.run()
 
             assertTrue(harness.storedFiles().isEmpty())

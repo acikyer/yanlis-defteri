@@ -202,11 +202,12 @@ class FakeVision : VisionAssistant {
     var checkFallback: VisionOutcome<CorrectionCheck> = checkOk
     var onAnalyze: suspend () -> Unit = {}
     var onCheck: suspend () -> Unit = {}
+    var byImage: (ByteArray) -> VisionOutcome<PhotoAnalysis>? = { null }
 
     override suspend fun analyze(jpeg: ByteArray): VisionOutcome<PhotoAnalysis> {
         analyzeCalls++
         onAnalyze()
-        return analyses.removeFirstOrNull() ?: fallback
+        return byImage(jpeg) ?: analyses.removeFirstOrNull() ?: fallback
     }
 
     override suspend fun check(jpeg: ByteArray): VisionOutcome<CorrectionCheck> {
@@ -214,6 +215,10 @@ class FakeVision : VisionAssistant {
         onCheck()
         return checks.removeFirstOrNull() ?: checkFallback
     }
+}
+
+class MemoryLabelCursor : LabelCursor {
+    override var lastSkippedId: String? = null
 }
 
 /** Uygulamanın gerçek veri katmanı (Robolectric Room) ve sahte görüntü ile yapay zekâ. */

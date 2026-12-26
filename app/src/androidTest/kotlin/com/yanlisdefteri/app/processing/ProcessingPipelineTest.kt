@@ -99,6 +99,7 @@ class ProcessingPipelineTest {
                 // Yan yatmış dosya da dik işlenmiş olmalı: metin bloğu enlemesinedir.
                 assertTrue("${it.widthPx}x${it.heightPx}", it.widthPx > it.heightPx)
                 assertEquals(TagState.OFF, it.tagState)
+                assertEquals(0, it.recipe.quarterTurns)
             }
             awaitResultNotification()
         }

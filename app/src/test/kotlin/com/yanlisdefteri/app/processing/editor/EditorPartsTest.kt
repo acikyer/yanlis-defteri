@@ -71,10 +71,15 @@ class EditorPartsTest {
         vararg issues: QualityIssue,
     ) = PhotoQuality(verdict, issues.toSet(), 0.0, 0.0, null, 0)
 
-    /** Sol yarısı kırmızı, sağ yarısı mavi yatay fotoğraf. */
+    /** Köşeleri kırmızı, yeşil / mavi, sarı olan yatay fotoğraf. */
     private fun photo(orientation: Int): File {
         val bitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
-        for (x in 0 until 80) for (y in 0 until 40) bitmap.setPixel(x, y, if (x < 40) Color.RED else Color.BLUE)
+        val colors = listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW)
+        for (x in 0 until 80) {
+            for (y in 0 until 40) {
+                bitmap.setPixel(x, y, colors[x / 40 + 2 * (y / 20)])
+            }
+        }
         val file = folder.newFile("p$orientation.jpg")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it) }
         ExifInterface(file).apply {
@@ -85,33 +90,57 @@ class EditorPartsTest {
         return file
     }
 
-    private fun isRed(
-        bitmap: Bitmap,
-        x: Int,
-        y: Int,
-    ) = Color.red(bitmap.getPixel(x, y)) > 200 && Color.blue(bitmap.getPixel(x, y)) < 60
+    /** Sol üst, sağ üst, sol alt, sağ alt: R, G, B, Y. */
+    private fun cornerColors(bitmap: Bitmap): String =
+        listOf(1 to 1, 3 to 1, 1 to 3, 3 to 3)
+            .map { (x, y) ->
+                val pixel = bitmap.getPixel(bitmap.width * x / 4, bitmap.height * y / 4)
+                val red = Color.red(pixel) > 128
+                val green = Color.green(pixel) > 128
+                if (red && green) {
+                    'Y'
+                } else if (red) {
+                    'R'
+                } else if (green) {
+                    'G'
+                } else {
+                    'B'
+                }
+            }.joinToString("")
 
     @Test
     fun exifRotationAndMirrorAreApplied() {
-        // yön -> (genişlik, kırmızının bulunduğu nokta)
         val expected =
             mapOf(
-                ExifInterface.ORIENTATION_NORMAL to Triple(80, 10, 20),
-                ExifInterface.ORIENTATION_FLIP_HORIZONTAL to Triple(80, 70, 20),
-                ExifInterface.ORIENTATION_ROTATE_180 to Triple(80, 70, 20),
-                ExifInterface.ORIENTATION_FLIP_VERTICAL to Triple(80, 10, 20),
-                ExifInterface.ORIENTATION_TRANSPOSE to Triple(40, 20, 10),
-                ExifInterface.ORIENTATION_ROTATE_90 to Triple(40, 20, 10),
-                ExifInterface.ORIENTATION_TRANSVERSE to Triple(40, 20, 70),
-                ExifInterface.ORIENTATION_ROTATE_270 to Triple(40, 20, 70),
+                ExifInterface.ORIENTATION_NORMAL to (80 to "RGBY"),
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL to (80 to "GRYB"),
+                ExifInterface.ORIENTATION_ROTATE_180 to (80 to "YBGR"),
+                ExifInterface.ORIENTATION_FLIP_VERTICAL to (80 to "BYRG"),
+                ExifInterface.ORIENTATION_TRANSPOSE to (40 to "RBGY"),
+                ExifInterface.ORIENTATION_ROTATE_90 to (40 to "BRYG"),
+                ExifInterface.ORIENTATION_TRANSVERSE to (40 to "YGBR"),
+                ExifInterface.ORIENTATION_ROTATE_270 to (40 to "GYRB"),
             )
-        expected.forEach { (orientation, point) ->
+        expected.forEach { (orientation, result) ->
             val decoded = decodePhoto(photo(orientation))
 
-            assertEquals("$orientation", point.first, decoded.bitmap.width)
-            assertTrue("$orientation", isRed(decoded.bitmap, point.second, point.third))
+            assertEquals("$orientation", result.first, decoded.bitmap.width)
+            assertEquals("$orientation", result.second, cornerColors(decoded.bitmap))
             assertEquals(26.0, decoded.focal35mm)
         }
+    }
+
+    @Test
+    fun transparentPixelsBecomeWhite() {
+        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        bitmap.setPixel(0, 0, Color.BLACK)
+        val file = folder.newFile("saydam.png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+        val decoded = decodePhoto(file).bitmap
+
+        assertEquals(Color.BLACK, decoded.getPixel(0, 0))
+        assertEquals(Color.WHITE, decoded.getPixel(5, 5))
     }
 
     @Test

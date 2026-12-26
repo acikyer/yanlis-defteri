@@ -12,7 +12,7 @@ internal class VisionCircuit {
 
     fun record(outcome: VisionOutcome<*>) {
         when (outcome) {
-            VisionOutcome.Offline, VisionOutcome.Temporary -> networkFailures++
+            VisionOutcome.Offline, VisionOutcome.Temporary, VisionOutcome.Refused -> networkFailures++
             VisionOutcome.Rejected -> rejected = true
             else -> networkFailures = 0
         }
