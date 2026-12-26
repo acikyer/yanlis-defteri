@@ -4,6 +4,7 @@
 package com.yanlisdefteri.imaging.page
 
 import com.yanlisdefteri.imaging.ops.releaseOnFailure
+import com.yanlisdefteri.imaging.ops.withMats
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
@@ -47,13 +48,12 @@ fun renderPage(
             gridY[r * cols + c] = pixel[1].toFloat()
         }
     }
-    val coarseX = coarseMap(gridX, rows, cols)
-    val coarseY = coarseMap(gridY, rows, cols)
-    val out = Mat(window.height, window.width, source.type())
-    out.releaseOnFailure { renderBands(source, out, coarseX to coarseY, method, border) }
-    coarseX.release()
-    coarseY.release()
-    return out
+    return withMats { m ->
+        val coarse = m.track(coarseMap(gridX, rows, cols)) to m.track(coarseMap(gridY, rows, cols))
+        val out = Mat(window.height, window.width, source.type())
+        out.releaseOnFailure { renderBands(source, out, coarse, method, border) }
+        out
+    }
 }
 
 private fun renderBands(

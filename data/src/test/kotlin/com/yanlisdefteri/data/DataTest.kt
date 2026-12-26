@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.data.db.AppDatabase
 import com.yanlisdefteri.data.db.PhotoSource
+import com.yanlisdefteri.data.exam.BootClock
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.question.AiTags
@@ -45,6 +46,15 @@ class TestClock(
     }
 }
 
+class TestBoot(
+    var elapsed: Long = 10_000,
+    var count: Int = 1,
+) : BootClock {
+    override fun elapsedMillis(): Long = elapsed
+
+    override fun bootCount(): Int = count
+}
+
 object ReversingCipher : KeyCipher {
     override fun encrypt(plain: String) = "enc:" + plain.reversed()
 
@@ -56,6 +66,7 @@ class TestNotebook(
     root: File,
     val clock: TestClock = TestClock(),
 ) {
+    val boot = TestBoot()
     private val scope = CoroutineScope(Dispatchers.IO + Job())
     val databaseName = "test-${UUID.randomUUID()}.db"
     val context: Context = ApplicationProvider.getApplicationContext()
@@ -64,7 +75,7 @@ class TestNotebook(
     val files = FileStore(filesRoot, File(root, "cache"))
     val preferences: DataStore<Preferences> =
         PreferenceDataStoreFactory.create(scope = scope) { File(root, "settings.preferences_pb") }
-    val data = DataContainer(database, files, preferences, ReversingCipher, clock)
+    val data = DataContainer(database, files, preferences, ReversingCipher, clock, boot)
 
     fun file(
         folder: StoreFolder,

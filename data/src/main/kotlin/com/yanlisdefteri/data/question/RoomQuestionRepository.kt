@@ -2,6 +2,7 @@ package com.yanlisdefteri.data.question
 
 import com.yanlisdefteri.core.model.NotebookEntry
 import com.yanlisdefteri.core.review.ReviewSchedule
+import com.yanlisdefteri.core.text.TestName
 import com.yanlisdefteri.data.NotebookStore
 import com.yanlisdefteri.data.db.EntryRow
 import com.yanlisdefteri.data.db.PhotoState
@@ -27,7 +28,7 @@ internal class RoomQuestionRepository(
 
     override fun observeBatch(batchId: String): Flow<List<QuestionEntity>> = lists.observeBatch(batchId)
 
-    override fun observeEntries(): Flow<List<NotebookEntry>> = lists.observeEntries().map { rows -> rows.map(::entry) }
+    override fun observeEntries(): Flow<List<NotebookEntry>> = lists.observeEntries().map { rows -> rows.map { store.entry(it) } }
 
     override suspend fun get(questionId: String): QuestionEntity? = questions.get(questionId)
 
@@ -42,9 +43,26 @@ internal class RoomQuestionRepository(
     override suspend fun update(
         questionIds: List<String>,
         patch: QuestionPatch,
-    ) = store.transaction {
-        questionIds.forEach { id -> store.editQuestion(id) { it.patched(patch) } }
-        patch.bookId?.value?.let { store.db.books().touch(it, store.now()) } ?: Unit
+    ): Boolean =
+        store.transaction {
+            val bookId = patch.bookId?.value
+            if (bookId != null && store.db.books().get(bookId) == null) return@transaction false
+            for (id in questionIds) {
+                val row = questions.get(id) ?: continue
+                val patched = row.patched(patch)
+                val renames = patch.testName != null || patch.bookId != null
+                questions.update(if (renames) named(patched, questionIds) else patched)
+            }
+            bookId?.let { store.db.books().touch(it, store.now()) }
+            true
+        }
+
+    private suspend fun named(
+        row: QuestionEntity,
+        editedIds: List<String>,
+    ): QuestionEntity {
+        val name = row.testName ?: return row
+        return row.copy(testName = TestName.canonical(name, lists.testNames(row.bookId, editedIds)))
     }
 
     override suspend fun replaceImage(
@@ -54,20 +72,29 @@ internal class RoomQuestionRepository(
         listOf(image.imageFile, image.thumbFile).forEach { store.files.file(it) }
         var replaced = emptyList<String>()
         val found =
-            store.editQuestion(questionId) {
-                replaced = listOf(it.imageFile, it.thumbFile) - setOf(image.imageFile, image.thumbFile)
-                it.copy(
-                    recipe = image.recipe,
-                    imageFile = image.imageFile,
-                    thumbFile = image.thumbFile,
-                    widthPx = image.widthPx,
-                    heightPx = image.heightPx,
-                    textHeightPx = image.textHeightPx,
-                    sourceDpi = image.sourceDpi,
-                    hasColor = image.hasColor,
-                    lowQuality = image.lowQuality,
-                    contentHash = image.contentHash,
+            store.transaction {
+                val row = questions.get(questionId) ?: return@transaction false
+                val forced =
+                    store.db
+                        .photos()
+                        .get(row.photoId)
+                        ?.forceKeep == true
+                replaced = listOf(row.imageFile, row.thumbFile) - setOf(image.imageFile, image.thumbFile)
+                questions.update(
+                    row.copy(
+                        recipe = image.recipe,
+                        imageFile = image.imageFile,
+                        thumbFile = image.thumbFile,
+                        widthPx = image.widthPx,
+                        heightPx = image.heightPx,
+                        textHeightPx = image.textHeightPx,
+                        sourceDpi = image.sourceDpi,
+                        hasColor = image.hasColor,
+                        lowQuality = image.lowQuality || forced,
+                        contentHash = image.contentHash,
+                    ),
                 )
+                true
             }
         store.deleteFiles(replaced)
         return found
@@ -93,16 +120,16 @@ internal class RoomQuestionRepository(
         }
         store.deleteFiles(removed)
     }
-
-    private fun entry(row: EntryRow) =
-        NotebookEntry(
-            id = row.id,
-            createdOn = store.dayOf(row.createdAt),
-            subject = row.subject,
-            topicId = row.topicId,
-            book = row.book.orEmpty(),
-            test = row.testName.orEmpty(),
-            mistakeReason = row.mistakeReason,
-            learned = row.streak >= ReviewSchedule.LEARNED_STREAK,
-        )
 }
+
+private fun NotebookStore.entry(row: EntryRow) =
+    NotebookEntry(
+        id = row.id,
+        createdOn = dayOf(row.createdAt),
+        subject = row.subject,
+        topicId = row.topicId,
+        book = row.book.orEmpty(),
+        test = row.testName.orEmpty(),
+        mistakeReason = row.mistakeReason,
+        learned = row.streak >= ReviewSchedule.LEARNED_STREAK,
+    )

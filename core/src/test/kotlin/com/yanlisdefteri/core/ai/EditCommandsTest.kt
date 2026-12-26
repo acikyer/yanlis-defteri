@@ -130,11 +130,23 @@ class EditCommandsTest {
         val content = """{"tamam":false,"komutlar":{"dondur":92,"golge":"orta","netlik":"yok","koseler":$page}}"""
         val refined = requireNotNull(parser.check(content)).commands.refine(recipe)
         assertEquals(0, refined.quarterTurns)
-        assertEquals(3.0, refined.fineRotation, EPS)
+        assertEquals("yan dönüşte ince açı sıfırlanır", 0.0, refined.fineRotation, EPS)
         assertBox(listOf(0.1, 0.1, 0.8, 0.3), refined.crop)
         assertNull(refined.corners)
         assertEquals(listOf(100, 80, 65), listOf(refined.shadow, refined.contrast, refined.sharpness))
         assertEquals(recipe, EditCommands().refine(recipe))
+    }
+
+    @Test
+    fun fineTiltAddsUpOnlyWithoutASideTurn() {
+        val recipe = EditRecipe(fineRotation = 1.0)
+
+        fun refined(command: String) =
+            requireNotNull(parser.check("""{"tamam":false,"komutlar":{$command}}""")).commands.refine(recipe)
+        assertEquals(3.0, refined(""""dondur":2""").fineRotation, EPS)
+        assertEquals(-1.0, refined(""""dondur":178""").fineRotation, EPS)
+        assertEquals(0.0, refined(""""dondur":-88""").fineRotation, EPS)
+        assertEquals(0.0, EditCommands(quarterTurns = -1, fineRotation = 5.0).refine(recipe).fineRotation, EPS)
     }
 
     @Test

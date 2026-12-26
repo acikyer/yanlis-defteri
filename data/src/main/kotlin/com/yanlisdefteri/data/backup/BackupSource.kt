@@ -16,6 +16,12 @@ internal class BackupSource(
     val open: () -> InputStream,
 )
 
+internal class ArchiveContent(
+    val header: BackupHeader,
+    val sources: List<BackupSource>,
+    val missing: List<String>,
+)
+
 internal fun textSource(
     name: String,
     text: String,
@@ -27,10 +33,7 @@ internal fun textSource(
 internal fun fileSource(
     name: String,
     file: File,
-): BackupSource {
-    if (!file.isFile) throw BackupException(BackupFailure.MISSING_FILE)
-    return BackupSource(name, file.length()) { file.inputStream() }
-}
+): BackupSource = BackupSource(name, file.length()) { file.inputStream() }
 
 internal fun InputStream.copyTracked(
     output: OutputStream,
@@ -51,19 +54,18 @@ internal fun InputStream.copyTracked(
 /** Başlık ilk, döküm son giriştir. Akışı kapatmak çağıranın işidir. */
 internal fun writeArchive(
     output: OutputStream,
-    header: BackupHeader,
-    sources: List<BackupSource>,
+    content: ArchiveContent,
     context: CoroutineContext,
     progress: BackupProgress,
 ) {
-    val total = sources.sumOf { it.size }
+    val total = content.sources.sumOf { it.size }
     var done = 0L
     val zip = ZipOutputStream(output)
     // Görseller zaten sıkışık; hız için en hafif düzey.
     zip.setLevel(Deflater.BEST_SPEED)
-    zip.writeText(BackupNames.HEADER, BackupNames.json.encodeToString(header))
+    zip.writeText(BackupNames.HEADER, BackupNames.json.encodeToString(content.header))
     val entries =
-        sources.map { source ->
+        content.sources.map { source ->
             zip.putNextEntry(ZipEntry(source.name))
             var size = 0L
             val sha =
@@ -78,7 +80,7 @@ internal fun writeArchive(
             zip.closeEntry()
             ManifestEntry(source.name, size, sha)
         }
-    zip.writeText(BackupNames.MANIFEST, BackupNames.json.encodeToString(Manifest(entries)))
+    zip.writeText(BackupNames.MANIFEST, BackupNames.json.encodeToString(Manifest(entries, content.missing)))
     zip.finish()
     zip.flush()
 }
