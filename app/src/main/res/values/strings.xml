@@ -115,4 +115,26 @@
     <string name="teacher_empty_title">Bekleyen soru yok</string>
     <string name="teacher_empty_message">Bir soruda “Öğretmene sor” düğmesine dokunursan burada birikir.</string>
     <string name="teacher_write_failed">Kaydedilemedi. Tekrar dene.</string>
+    <string name="channel_processing">Fotoğraf işleme</string>
+    <string name="channel_results">Sonuçlar</string>
+    <string name="processing_title">Fotoğraflar işleniyor</string>
+    <string name="result_retake_title">Fotoğrafları yeniden çekmen gerekiyor</string>
+    <string name="result_failed_title">Fotoğraflar işlenemedi</string>
+    <string name="result_labels_later">Ders ve konular internet gelince dolar.</string>
+    <plurals name="processing_progress">
+        <item quantity="one">%1$d / %2$d bitti</item>
+        <item quantity="other">%1$d / %2$d bitti</item>
+    </plurals>
+    <plurals name="result_ready">
+        <item quantity="one">%d soru hazır</item>
+        <item quantity="other">%d soru hazır</item>
+    </plurals>
+    <plurals name="result_retake">
+        <item quantity="one">%d fotoğrafı yeniden çekmen gerekiyor.</item>
+        <item quantity="other">%d fotoğrafı yeniden çekmen gerekiyor.</item>
+    </plurals>
+    <plurals name="result_failed">
+        <item quantity="one">%d fotoğraf işlenemedi.</item>
+        <item quantity="other">%d fotoğraf işlenemedi.</item>
+    </plurals>
 </resources>
