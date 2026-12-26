@@ -51,12 +51,17 @@ fun SharedPhotosScreen(
     LaunchedEffect(viewModel, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { viewModel.takeShared() }
     }
+    val sayUnreadable: (Int) -> Unit = { count ->
+        if (count > 0) showLongToast(context, resources.getString(R.string.share_some_unreadable, count))
+    }
+    LaunchedEffect(state.skippedUnreadable) {
+        if (state.skippedUnreadable == 0) return@LaunchedEffect
+        sayUnreadable(state.skippedUnreadable)
+        viewModel.onSkippedShown()
+    }
     LaunchedEffect(state.finished) {
         val summary = state.finished ?: return@LaunchedEffect
-        if (summary.unreadableCount > 0) {
-            val message = resources.getString(R.string.share_some_unreadable, summary.unreadableCount)
-            showLongToast(context, message)
-        }
+        sayUnreadable(summary.unreadableCount)
         viewModel.onImportHandled()
         onImported()
     }

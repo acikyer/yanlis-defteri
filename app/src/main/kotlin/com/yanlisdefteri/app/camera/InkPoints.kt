@@ -18,11 +18,14 @@ class InkPoints {
         private set
     private var integral = IntArray(0)
     private var mask = BooleanArray(0)
+    private var shape = 0 to 0
 
     fun extract(image: LumaImage) {
         val width = image.width
         val height = image.height
-        if (mask.size != width * height) {
+        // Alan aynı kalıp en-boy değişirse integral'in sıfır kenarında eski toplamlar kalır.
+        if (shape != width to height) {
+            shape = width to height
             mask = BooleanArray(width * height)
             integral = IntArray((width + 1) * (height + 1))
             xs = IntArray(width * height)

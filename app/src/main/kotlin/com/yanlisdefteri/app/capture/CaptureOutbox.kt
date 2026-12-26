@@ -79,8 +79,14 @@ class CaptureOutbox(
     ): Boolean {
         if (!store.commit(shot)) return false
         note(shot.stored)
-        dropOlder(shot.stored)
-        waiting.add(Waiting(shot.stored, beforeAdd(shot.stored.file)))
+        if (isSuperseded(shot.stored)) {
+            // Daha yenisinin üstüne yazmasın; onu bekleyen ekran da kilitli kalmasın diye eklenmiş sayılır.
+            forget(shot.stored).delete()
+            added.add(shot.id)
+        } else {
+            dropOlder(shot.stored)
+            waiting.add(Waiting(shot.stored, beforeAdd(shot.stored.file)))
+        }
         publish()
         drain()
         return true
@@ -181,7 +187,8 @@ class CaptureOutbox(
             added.add(shot.id)
         } else if (isSuperseded(shot)) {
             // Daha yenisi varken yeniden denenirse onun üstüne yazar; sıradaki çekimden önce silinir.
-            withContext(io) { forget(shot).delete() }
+            val file = forget(shot)
+            withContext(io) { file.delete() }
         } else {
             failed[shot.id] = shot to FailedShot(shot.id, shot.replacesPhotoId, failure, ++attempts)
         }

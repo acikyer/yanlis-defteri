@@ -29,6 +29,8 @@ data class SharedPhotosUiState(
     val error: ImportError? = null,
     /** Yeni paylaşım gelince bırakılan, okunamayan eski fotoğraf sayısı. */
     val lostUnreadable: Int = 0,
+    /** Ekran kapanmadan söylenecek, okunamayan fotoğraf sayısı; [SharedPhotosViewModel.onSkippedShown] sıfırlar. */
+    val skippedUnreadable: Int = 0,
     /** İçe aktarma bitince dolar; ekran bir kez işleyip [SharedPhotosViewModel.onImportHandled] çağırır. */
     val finished: IntakeSummary? = null,
 )
@@ -64,6 +66,10 @@ class SharedPhotosViewModel(
         mutableState.update { it.copy(finished = null) }
     }
 
+    fun onSkippedShown() {
+        mutableState.update { it.copy(skippedUnreadable = 0) }
+    }
+
     private fun show(content: SharedContent.Images) {
         mutableState.update { merged(it, content) }
         inbox.consume(content)
@@ -74,7 +80,12 @@ class SharedPhotosViewModel(
         current: SharedPhotosUiState,
         content: SharedContent.Images,
     ): SharedPhotosUiState {
-        val fresh = SharedPhotosUiState(uris = content.uris, sourceName = content.sourceName)
+        val fresh =
+            SharedPhotosUiState(
+                uris = content.uris,
+                sourceName = content.sourceName,
+                skippedUnreadable = current.skippedUnreadable,
+            )
         return when (current.error) {
             null -> {
                 fresh
@@ -116,8 +127,14 @@ class SharedPhotosViewModel(
             return
         }
         // Bu arada yeni paylaşım geldiyse ekran kapanmaz, yenisi gösterilir.
-        val finished = summary.takeIf { inbox.content.value !is SharedContent.Images }
-        mutableState.update { it.copy(importing = false, finished = finished) }
+        val superseded = inbox.content.value is SharedContent.Images
+        mutableState.update {
+            it.copy(
+                importing = false,
+                finished = summary.takeUnless { superseded },
+                skippedUnreadable = if (superseded) summary.unreadableCount else 0,
+            )
+        }
     }
 
     private fun fail(error: ImportError) {
