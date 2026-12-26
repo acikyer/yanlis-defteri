@@ -107,6 +107,8 @@ dependencies {
     implementation(libs.camerax.view)
     implementation(libs.exifinterface)
     implementation(libs.zxing.core)
+    implementation(libs.work.runtime)
+    implementation(libs.coroutines.core)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
@@ -115,6 +117,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.work.testing)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.test.junit)

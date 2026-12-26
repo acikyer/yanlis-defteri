@@ -22,6 +22,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
+val CHIP_GAP = 8.dp
+val CHIP_PADDING = 15.dp
+
 @Composable
 fun Chip(
     text: String,
@@ -38,7 +41,7 @@ fun Chip(
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (selected) colors.brand else colors.tint)
                 .selectable(selected = selected, onClick = onClick)
-                .padding(horizontal = 15.dp, vertical = 8.dp),
+                .padding(horizontal = CHIP_PADDING, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -62,7 +65,7 @@ fun <T> ChipGrid(
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         options.chunked(columns).forEach { rowOptions ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
                 rowOptions.forEach { option ->
                     Chip(label(option), isSelected(option), { onClick(option) }, Modifier.weight(1f))
                 }

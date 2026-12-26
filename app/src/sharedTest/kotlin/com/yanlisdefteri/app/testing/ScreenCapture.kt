@@ -28,6 +28,7 @@ import java.io.File
 /** Ekranı açık ve koyu temada `<ad>-light.png` ve `<ad>-dark.png` olarak yazar. */
 fun ComposeContentTestRule.captureScreen(
     name: String,
+    prepare: () -> Unit = {},
     content: @Composable () -> Unit,
 ): List<File> {
     var dark by mutableStateOf(false)
@@ -38,6 +39,7 @@ fun ComposeContentTestRule.captureScreen(
             }
         }
     }
+    prepare()
     return listOf("light", "dark").map { theme ->
         runOnUiThread { dark = theme == "dark" }
         waitForIdle()
