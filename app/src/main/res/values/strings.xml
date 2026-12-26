@@ -8,4 +8,5 @@
     <string name="action_increase">Artır</string>
     <string name="bottom_nav_label">Ana menü</string>
     <string name="bottom_nav_add">Soru ekle</string>
+    <string name="question_image_error">Fotoğraf açılamadı.</string>
 </resources>
