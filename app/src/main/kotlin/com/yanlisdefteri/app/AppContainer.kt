@@ -2,6 +2,8 @@ package com.yanlisdefteri.app
 
 import android.content.Context
 import com.yanlisdefteri.core.curriculum.Curriculum
+import android.content.pm.ApplicationInfo
+import com.yanlisdefteri.app.processing.ProcessingContainer
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
 import com.yanlisdefteri.imaging.OpenCvImagingEngine
@@ -22,5 +24,10 @@ class AppContainer(
 
     val imaging: ImagingEngine by lazy {
         OpenCvImagingEngine { check(OpenCVLoader.initLocal()) { "OpenCV yüklenemedi" } }
+    }
+
+    val processing by lazy {
+        val debuggable = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        ProcessingContainer(appContext, data, { imaging }, debuggable)
     }
 }

@@ -1,0 +1,94 @@
+package com.yanlisdefteri.app.processing.intake
+
+import android.content.ContentResolver
+import android.net.Uri
+import com.yanlisdefteri.app.processing.work.ProcessingScheduler
+import com.yanlisdefteri.core.edit.NormRect
+import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.data.db.PhotoSource
+import com.yanlisdefteri.data.files.FileStore
+import com.yanlisdefteri.data.queue.NewPhoto
+import com.yanlisdefteri.data.queue.PhotoIntake
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+
+data class ImportSummary(
+    val photoIds: List<String>,
+    val unreadableCount: Int,
+)
+
+/** Gelen görselleri uygulama klasörüne kopyalayıp işlem sırasına koyar. */
+class ImportService(
+    resolver: ContentResolver,
+    private val files: FileStore,
+    private val intake: PhotoIntake,
+    private val scheduler: ProcessingScheduler,
+    private val dispatcher: CoroutineDispatcher,
+) {
+    private val copier = ImageCopier(resolver, files)
+
+    /** Yer yoksa InsufficientSpaceException, yazılamazsa IOException fırlatır. */
+    suspend fun importImages(
+        images: List<Uri>,
+        subject: Subject?,
+        source: PhotoSource,
+        replacesPhotoId: String? = null,
+    ): ImportSummary =
+        withContext(dispatcher) {
+            val copies = copyAll(images)
+            val photos =
+                copies.map { NewPhoto(it, source, subjectHint = subject, replacesPhotoId = replacesPhotoId) }
+            val ids = if (photos.isEmpty()) emptyList() else enqueue(photos)
+            ImportSummary(ids, unreadableCount = images.size - copies.size)
+        }
+
+    /** "Yine de kaydet". */
+    suspend fun forceKeep(photoId: String): Boolean = requeueAndStart { intake.forceKeep(photoId) }
+
+    suspend fun retry(photoId: String): Boolean = requeueAndStart { intake.retry(photoId) }
+
+    suspend fun reprocess(
+        photoId: String,
+        regions: List<NormRect>?,
+    ): Boolean = requeueAndStart { intake.reprocess(photoId, regions) }
+
+    private suspend fun requeueAndStart(requeue: suspend () -> Boolean): Boolean =
+        withContext(dispatcher) {
+            // Kayıt sıraya döndüyse iptal, işin başlatılmasını atlatmasın.
+            withContext(NonCancellable) {
+                requeue().also { if (it) scheduler.startProcessing() }
+            }
+        }
+
+    private suspend fun copyAll(images: List<Uri>): List<String> {
+        val copies = mutableListOf<String>()
+        var finished = false
+        try {
+            for (image in images) {
+                currentCoroutineContext().ensureActive()
+                copier.copy(image)?.let { copies += it }
+            }
+            currentCoroutineContext().ensureActive()
+            finished = true
+        } finally {
+            if (!finished) files.delete(copies)
+        }
+        return copies
+    }
+
+    private suspend fun enqueue(photos: List<NewPhoto>): List<String> =
+        withContext(NonCancellable) {
+            var saved = false
+            val ids =
+                try {
+                    intake.enqueue(photos).also { saved = true }
+                } finally {
+                    if (!saved) files.delete(photos.map { it.originalFile })
+                }
+            scheduler.startProcessing()
+            ids
+        }
+}
