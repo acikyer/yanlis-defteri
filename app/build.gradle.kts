@@ -76,6 +76,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                // Türkçe dosya adları JVM'in POSIX yerelinde yazılamaz.
+                it.environment("LC_ALL", "C.UTF-8")
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
             }
