@@ -197,7 +197,7 @@ class ImportServiceTest {
             val unreadable = service.importImages(listOf(nullStreamUri()), null, PhotoSource.SHARE, requestKey = "istek")
 
             assertEquals(ImportSummary(first.photoIds, unreadableCount = 1), again)
-            assertEquals(ImportSummary(first.photoIds, unreadableCount = 1), unreadable)
+            assertEquals(ImportSummary(first.photoIds, unreadableCount = 0), unreadable)
             assertEquals(2, kept.size)
             assertEquals(kept, files())
             assertArrayEquals(imageBytes(1), stored(harness.photo(first.photoIds[0]).originalFile))

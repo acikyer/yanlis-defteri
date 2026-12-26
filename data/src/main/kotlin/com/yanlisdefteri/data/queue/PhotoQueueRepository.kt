@@ -22,13 +22,7 @@ data class NewPhoto(
 )
 
 interface PhotoIntake {
-    /**
-     * İş sürüyorsa fotoğraflar süren partinin sonuna eklenir. Yeni kimlikleri döner.
-     *
-     * [requestKey] taşıyan bir kayıt varsa hiçbir satır yazılmaz; o anahtarlı kayıtların kimlikleri eklenme
-     * sırasıyla döner. Kayıtlar silinmişse (kullanıcı sildi ya da yeni çekim yerini aldı) anahtar serbest kalır ve
-     * fotoğraflar yeniden eklenir; bir kısmı silinmişse yalnız kalanların kimlikleri döner.
-     */
+    /** Süren partiye ekler; kayıtlı [requestKey] yazmadan o kayıtların kimliklerini döner, hepsi silindiyse yeniden ekler. */
     suspend fun enqueue(
         photos: List<NewPhoto>,
         requestKey: String? = null,

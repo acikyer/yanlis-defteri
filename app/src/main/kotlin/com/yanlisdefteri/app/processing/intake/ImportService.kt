@@ -11,6 +11,7 @@ import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.queue.NewPhoto
 import com.yanlisdefteri.data.queue.PhotoIntake
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,10 +36,7 @@ class ImportService(
     private val copier = ImageCopier(resolver, files)
     private val logger = Logger.getLogger(ImportService::class.java.name)
 
-    /**
-     * Yer yoksa InsufficientSpaceException, yazılamazsa IOException fırlatır.
-     * [requestKey] daha önce kaydedildiyse ilk eklemenin kimlikleri döner, bu çağrının kopyaları silinir.
-     */
+    /** Yer yoksa ya da yazılamazsa fırlatır; unreadableCount kaydedilmeyendir, eksikler yeni [requestKey] ile gönderilir. */
     suspend fun importImages(
         images: List<Uri>,
         subject: Subject?,
@@ -47,11 +45,17 @@ class ImportService(
         requestKey: String? = null,
     ): ImportSummary =
         withContext(dispatcher) {
-            val copies = copyAll(images)
-            val photos =
-                copies.map { NewPhoto(it, source, subjectHint = subject, replacesPhotoId = replacesPhotoId) }
-            val ids = if (photos.isEmpty() && requestKey == null) emptyList() else enqueue(photos, requestKey)
-            ImportSummary(ids, unreadableCount = images.size - copies.size)
+            // Tekrar denemede kopyalamadan bakılır; dolu disk kaydedilmiş isteği düşürmesin.
+            val earlier = requestKey?.let { enqueue(emptyList(), it) }.orEmpty()
+            val ids =
+                earlier.ifEmpty {
+                    val photos =
+                        copyAll(images).map {
+                            NewPhoto(it, source, subjectHint = subject, replacesPhotoId = replacesPhotoId)
+                        }
+                    if (photos.isEmpty() && requestKey == null) emptyList() else enqueue(photos, requestKey)
+                }
+            ImportSummary(ids, unreadableCount = (images.size - ids.size).coerceAtLeast(0))
         }
 
     /** Aynı görselden yalnız yeni çerçeveleri işleyen kayıt açar; var olan sorulara dokunmaz. */
@@ -129,7 +133,20 @@ class ImportService(
                     if (!saved) files.delete(copies)
                 }
             if (ids.isNotEmpty()) startQuietly()
-            if (requestKey != null) intake.deleteUnreferenced(copies)
+            if (requestKey != null && copies.isNotEmpty()) deleteUnreferencedQuietly(copies)
             ids
         }
+
+    // Kayıt yazıldı; silinemeyen kopyayı sonraki yetim dosya temizliği kaldırır.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun deleteUnreferencedQuietly(copies: List<String>) {
+        try {
+            intake.deleteUnreferenced(copies)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // İstisna iletisi dosya yolu taşıyabilir; yalnız türü yazılır.
+            logger.log(Level.WARNING, "Kullanılmayan kopyalar silinemedi: {0}", e.javaClass.simpleName)
+        }
+    }
 }

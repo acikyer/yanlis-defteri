@@ -96,6 +96,12 @@ internal class HookedIntake(
     val enqueued = mutableListOf<List<NewPhoto>>()
     var onEnqueue: suspend () -> Unit = {}
     var onRequeue: suspend () -> Unit = {}
+    var onCleanup: suspend () -> Unit = {}
+
+    override suspend fun deleteUnreferenced(files: List<String>) {
+        onCleanup()
+        real.deleteUnreferenced(files)
+    }
 
     override suspend fun enqueue(
         photos: List<NewPhoto>,
