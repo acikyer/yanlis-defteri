@@ -26,10 +26,12 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ANA-03 | Fotoğraf çek | Çekim ekranı açılır; kamera izni yoksa önce izin istenir |
 | ANA-04 | Galeri | Fotoğraf seçme açılır |
 | ANA-05 | {n} fotoğraf işleniyor | İşleniyor ekranı açılır; sıra boşken bu satır görünmez |
-| ANA-06 | Bugün tekrar edilecek | Kart modu bugünün sorularıyla açılır; bekleyen yoksa bu söylenir |
-| ANA-07 | {konu} bu ay {n}. yanlış | O konunun soruları açılır |
+| ANA-06 | Bugün tekrar edilecek | Kart modu bugünün sorularıyla açılır; bekleyen yoksa satır bunu yazar ve dokunulmaz |
+| ANA-07 | {konu} konusunda bu ay {n}. yanlış | O konunun soruları açılır |
 | ANA-08 | A4 hazırla | A4 hazırlama açılır |
 | ANA-09 | Süreli deneme | Deneme kurma açılır |
+| ANA-10 | {n} soru hazır | Sonuçlar açılır; kontrol bekleyen soru yokken görünmez |
+| ANA-11 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Çekim
 
@@ -199,6 +201,11 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | DEF-08 | Etiketle | Toplu etiketleme seçili sorularla açılır |
 | DEF-09 | A4 yap | A4 hazırlama seçili sorularla açılır |
 | DEF-10 | Süzmeyi temizle | Süzgeç açıkken görünür, bütün soruları geri getirir |
+| DEF-11 | Geniş | Sorular geniş ve okunur görünür |
+| DEF-12 | Sık liste | Sorular küçük satırlarla görünür |
+| DEF-13 | Kapat | Seçim kalkar, seçim çubuğu gider |
+| DEF-14 | Tümünü seç | Görünen bütün sorular seçilir, sayı güncellenir |
+| DEF-15 | Tekrar dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Süzme
 
@@ -215,6 +222,20 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | SUZ-09 | {hata nedeni} | Neden seçilir, birden çok neden birlikte seçilebilir |
 | SUZ-10 | {n} soruyu göster | Defter yalnız eşleşen sorularla açılır; sayı düğmedekiyle aynıdır |
 
+## Alttan açılan seçim sayfası
+
+| Kod | Etiket | Beklenen sonuç |
+|---|---|---|
+| SEC-01 | {seçenek} | Seçenek seçilir ve seçili görünür |
+| SEC-02 | Tamam | Seçimler geldiği ekranda görünür, sayfa kapanır |
+
+## Tarih aralığı penceresi
+
+| Kod | Etiket | Beklenen sonuç |
+|---|---|---|
+| TAR-01 | Uygula | Seçilen aralık uygulanır, pencere kapanır |
+| TAR-02 | Vazgeç | Aralık değişmeden pencere kapanır |
+
 ## Arama
 
 | Kod | Etiket | Beklenen sonuç |
@@ -229,10 +250,11 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | TOP-01 | Geri | Hiçbir soru değişmeden deftere döner |
 | TOP-02 | {ders} | Ders seçilir |
-| TOP-03 | Kitap | Kitap ve test girme açılır, seçim satırda görünür |
-| TOP-04 | Test | Kitap ve test girme açılır, seçim satırda görünür |
+| TOP-03 | Kitap | Kitap seçme sayfası alttan açılır, seçim satırda görünür |
+| TOP-04 | Test | Test seçme sayfası alttan açılır, seçim satırda görünür |
 | TOP-05 | {hata nedeni} | Neden seçilir |
 | TOP-06 | {n} soruya uygula | Yalnız dokunulan alanlar seçili sorulara yazılır, diğer alanlar aynı kalır |
+| TOP-07 | Konu | Ders seçilince görünür, o dersin konuları alttan açılır |
 
 ## Öğretmene sor
 
@@ -242,6 +264,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | OGR-02 | {soru} | Soru bilgisi açılır |
 | OGR-03 | Soruldu | Soru listeden çıkar, defterde kalır, sayı bir azalır |
 | OGR-04 | {n} soruyu PDF yapıp gönder | Önizleme bu sorularla açılır |
+| OGR-05 | Geri al | "Soruldu" denen soru listeye geri gelir |
 
 ## A4 hazırlama
 
@@ -336,7 +359,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KON-01 | Liste olarak gör | Yanlış konular listesi açılır |
 | KON-02 | Kitaplar | Kitaplar sekmesi açılır |
 | KON-03 | {ders} | O dersin konuları görünür |
-| KON-04 | {konu} | Defter yalnız o konunun sorularıyla açılır; kayıt yoksa bu söylenir |
+| KON-04 | {konu} | Defter yalnız o konunun sorularıyla açılır; kayıt yoksa "Kayıt yok" yazar ve dokunulmaz |
 
 ## Yanlış konular
 
@@ -350,8 +373,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | Kod | Etiket | Beklenen sonuç |
 |---|---|---|
 | KTP-01 | Konular | Konu haritası sekmesi açılır |
-| KTP-02 | {kitap} | Defter o kitabın sorularıyla açılır; dokunulabilir değilse düğme gibi görünmez |
-| KTP-03 | {test} | Defter o testin sorularıyla açılır; dokunulabilir değilse düğme gibi görünmez |
+| KTP-02 | {kitap} | Defter o kitabın sorularıyla açılır |
+| KTP-03 | Test {n} | Defter o kitap ve testin sorularıyla açılır |
+| KTP-04 | {n} testin hepsini göster | Kitabın kalan testleri görünür; 5 ve daha az testte düğme yoktur |
 
 ## Eski karneler
 
