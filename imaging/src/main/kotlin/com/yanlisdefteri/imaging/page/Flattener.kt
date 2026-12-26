@@ -20,6 +20,7 @@ private const val PASSES = 2
 private const val MIN_ROWS = 4
 private const val MIN_POINTS = 40
 private const val SMALL_PRINT_ZOOM = 2.0
+private const val SMALL_PRINT = 18.0
 
 // keeps the magnified copy within what a phone can spare
 private const val MAX_ZOOMED_PIXELS = 12e6
@@ -51,22 +52,32 @@ private fun rowsOf(
         Row(points)
     }
 
+private class PhotoLines(
+    val rows: List<Row>,
+    // median letter height in photo pixels
+    val height: Double,
+)
+
 /** Text lines of the photo region, found on a copy magnified [zoom] times and given in photo pixels. */
 private fun photoRows(
     gray: Mat,
     region: Rect,
     zoom: Double,
-): List<Row> {
+): PhotoLines {
     val view = gray.submat(region)
-    val sized = resized(view, zoom)
+    // unmagnified, the view itself is read so that the filters still see past the region's edges
+    val sized = if (zoom > 1) resized(view, zoom) else view
     val found = glyphsOf(sized)
+    if (sized !== view) sized.release()
     view.release()
-    sized.release()
     val baselines = LineLinker(found).link().mapNotNull { baseline(found, it) }
-    return rowsOf(baselines) { x, y, out ->
-        out[0] = region.x + x / zoom
-        out[1] = region.y + y / zoom
-    }
+    val rows =
+        rowsOf(baselines) { x, y, out ->
+            out[0] = region.x + x / zoom
+            out[1] = region.y + y / zoom
+        }
+    val height = if (baselines.isEmpty()) 0.0 else median(DoubleArray(baselines.size) { baselines[it].height }) / zoom
+    return PhotoLines(rows, height)
 }
 
 /** Page-space bounding box of an image-space polygon outline given as interleaved x, y. */
@@ -167,18 +178,21 @@ fun solvePage(
     focal35mm: Double,
 ): PageSolution? {
     val model = PageModel(gray.cols(), gray.rows(), focal35mm)
-    // letters of a page photographed from afar are too small for the text finder until magnified
+    val plain = photoRows(gray, region, 1.0)
     val zoom = minOf(SMALL_PRINT_ZOOM, sqrt(MAX_ZOOMED_PIXELS / region.area()))
-    return solveAt(gray, region, model, 1.0) ?: if (zoom > 1.2) solveAt(gray, region, model, zoom) else null
+    // letters of a page photographed from afar are too small for the text finder until magnified
+    val small = plain.height < SMALL_PRINT && zoom > 1.2
+    return solveFrom(gray, region, model, plain.rows, 1.0)
+        ?: if (small) solveFrom(gray, region, model, photoRows(gray, region, zoom).rows, zoom) else null
 }
 
-private fun solveAt(
+private fun solveFrom(
     gray: Mat,
     region: Rect,
     model: PageModel,
+    rows: List<Row>,
     zoom: Double,
 ): PageSolution? {
-    val rows = photoRows(gray, region, zoom)
     val enough = rows.size >= MIN_ROWS && rows.sumOf { it.size } >= MIN_POINTS
     return if (enough) trusted(gray, region, model, rows, zoom) else null
 }

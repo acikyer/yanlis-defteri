@@ -18,7 +18,7 @@ class Slant(
 )
 
 private const val PAPER_QUANTILE = 0.8
-private const val INK_SHARE = 0.84
+private const val INK_SHARE = 0.8
 
 private val SHEARS = DoubleArray(97) { tan(Math.toRadians(-24 + it * 0.5)) }
 
