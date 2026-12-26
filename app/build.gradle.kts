@@ -105,6 +105,7 @@ dependencies {
     implementation(libs.serialization.core)
     implementation(libs.serialization.json)
     implementation(libs.work.runtime)
+    implementation(libs.coroutines.core)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
