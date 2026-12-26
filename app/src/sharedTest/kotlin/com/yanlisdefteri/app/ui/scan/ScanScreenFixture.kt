@@ -59,6 +59,7 @@ internal class RecordedActions {
             onClose = { events += "close" },
             onToggleTorch = { events += "torch" },
             onAnswer = { events += "answer $it" },
+            onDismiss = { events += "dismiss" },
             onOpenQuestion = { events += "open $it" },
             onRequestPermission = { events += "permission" },
             onOpenSettings = { events += "settings" },

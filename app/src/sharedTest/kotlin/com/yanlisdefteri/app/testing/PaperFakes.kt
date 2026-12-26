@@ -112,6 +112,7 @@ class FakeSettingsStore(
 class FakeMaker : PaperPdfMaker {
     val requests = mutableListOf<PaperRequest>()
     var failing = false
+    var error: IOException? = null
     var pageCount = 3
     var sizeBytes = 912_000L
 
@@ -122,6 +123,7 @@ class FakeMaker : PaperPdfMaker {
         val number = requests.size
         requests += request
         gates[number]?.await()
+        error?.let { throw it }
         if (failing) throw IOException("üretilemedi")
         val name = "${request.title} 25.12.2026.pdf"
         return PaperPdf(File("sayfa-$number.pdf"), name, pageCount, sizeBytes)

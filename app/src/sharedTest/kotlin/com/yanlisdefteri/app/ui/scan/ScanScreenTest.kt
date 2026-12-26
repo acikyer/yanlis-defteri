@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.scan.ScanNotice
 import com.yanlisdefteri.app.scan.ScanState
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -43,6 +44,7 @@ class ScanScreenTest {
     }
 
     @Test
+    @Covers("KRK-01", "KRK-02")
     fun closeAndTorchReportTapsAndTorchStateIsRead() {
         show()
 
@@ -85,6 +87,7 @@ class ScanScreenTest {
     }
 
     @Test
+    @Covers("KRK-03", "KRK-04", "KRK-05")
     fun foundQuestionShowsDetailsAndReportsEveryButton() {
         state = ScanState.Found(sampleQuestion())
         show()
@@ -138,6 +141,18 @@ class ScanScreenTest {
         compose.onAllNodes(hasClickAction()).assertCountEquals(1)
 
         assertEquals(listOf("permission", "settings"), recorded.events)
+    }
+
+    @Test
+    fun foundQuestionCanBeLeftWithoutAnAnswer() {
+        state = ScanState.Found(sampleQuestion())
+        show()
+
+        compose.onNodeWithContentDescription("Vazgeç").performClick()
+        compose.runOnUiThread { state = ScanState.Found(sampleQuestion(), saving = true) }
+        compose.onNodeWithContentDescription("Vazgeç").assertIsNotEnabled()
+
+        assertEquals(listOf("dismiss"), recorded.events)
     }
 
     private fun hasState(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)

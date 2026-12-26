@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.paper
 
 import android.content.Intent
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -9,10 +10,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.yanlisdefteri.app.paper.PaperEntry
 import com.yanlisdefteri.app.paper.PaperItem
 import com.yanlisdefteri.app.paper.PaperPdf
+import com.yanlisdefteri.app.paper.PaperQuestion
 import com.yanlisdefteri.app.paper.PaperRequest
 import com.yanlisdefteri.app.paper.PaperSettings
 import com.yanlisdefteri.app.paper.SaveResult
 import com.yanlisdefteri.app.paper.autoTitle
+import com.yanlisdefteri.app.paper.image.PaperImageException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -33,6 +36,15 @@ private data class Source(
     val attempt: Int,
 )
 
+private fun brokenImage(
+    questionId: Long?,
+    questions: List<PaperQuestion>,
+): BrokenImage? {
+    if (questionId == null) return BrokenImage.Logo
+    val index = questions.indexOfFirst { it.id == questionId }
+    return questions.getOrNull(index)?.let { BrokenImage.Question(index + 1, it.topicName ?: it.subjectName) }
+}
+
 /** [fixedIds] doluysa hazırlanan kâğıda dokunmadan yalnız o sorular basılır. */
 class PreviewViewModel(
     private val dependencies: PaperDependencies,
@@ -42,6 +54,7 @@ class PreviewViewModel(
     private val attempts = MutableStateFlow(0)
     private var generation = 0
     private var saveJob: Job? = null
+    private var queuedSave: SaveKind? = null
 
     val state: StateFlow<PreviewState> = mutable.asStateFlow()
 
@@ -74,10 +87,12 @@ class PreviewViewModel(
 
     fun shareFailed() = mutable.update { it.copy(message = PreviewMessage.ShareFailed) }
 
-    fun permissionDenied() = mutable.update { it.copy(message = PreviewMessage.PermissionDenied) }
+    fun permissionDenied(blocked: Boolean) = mutable.update { it.copy(message = PreviewMessage.PermissionDenied(blocked)) }
 
     fun save(kind: SaveKind) {
         val pdf = readyPdf()
+        // İzin yanıtı yeniden kurulan ekrana PDF'ten önce gelebilir.
+        if (pdf == null) queuedSave = kind
         if (pdf == null || state.value.saving) return
         mutable.update { it.copy(saving = true, message = null) }
         saveJob =
@@ -107,10 +122,15 @@ class PreviewViewModel(
     private suspend fun build(source: Source) {
         saveJob?.cancel()
         mutable.update { it.copy(content = PreviewContent.Making, saving = false, message = null) }
-        val content = attempt("PDF hazırlanamadı") { make(source) } ?: PreviewContent.Failed
+        val content = attempt("PDF hazırlanamadı") { make(source) } ?: PreviewContent.Failed()
         // İptale uymayan bir üretici eski kâğıdı geri getirmesin.
         currentCoroutineContext().ensureActive()
         mutable.update { it.copy(content = content) }
+        val queued = queuedSave
+        if (queued != null && content !is PreviewContent.Failed) {
+            queuedSave = null
+            save(queued)
+        }
     }
 
     private suspend fun make(source: Source): PreviewContent {
@@ -125,8 +145,13 @@ class PreviewViewModel(
                 title = source.settings.customTitle ?: autoTitle(questions),
                 date = LocalDate.now(dependencies.clock),
             )
-        val pdf = dependencies.pdfMaker.make(request)
-        return PreviewContent.Ready(pdf, ++generation, questions.count { it.lowQuality })
+        return try {
+            val pdf = dependencies.pdfMaker.make(request)
+            PreviewContent.Ready(pdf, ++generation, questions.count { it.lowQuality })
+        } catch (e: PaperImageException) {
+            Log.e("Paper", "PDF hazırlanamadı", e)
+            PreviewContent.Failed(brokenImage(e.questionId, questions))
+        }
     }
 
     companion object {

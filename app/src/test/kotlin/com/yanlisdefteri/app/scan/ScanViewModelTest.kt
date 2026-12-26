@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.scan
 
+import com.yanlisdefteri.app.testing.Covers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -99,6 +100,7 @@ class ScanViewModelTest {
         }
 
     @Test
+    @Covers("KRK-03", "KRK-04")
     fun recordsEachAnswerOnceDespiteDoubleTap() =
         runTest(dispatcher) {
             for ((index, solved) in listOf(true, false).withIndex()) {
@@ -269,4 +271,36 @@ class ScanViewModelTest {
             assertEquals(emptyList<Pair<Long, Boolean>>(), questions.records)
             assertNull(notice)
         }
+
+    @Test
+    fun dismissedCodeRecordsNothingAndStaysClosedUntilItLeaves() {
+        model.onCodes(listOf(first))
+        settle()
+
+        model.dismiss()
+        model.onCodes(listOf(first))
+        settle()
+
+        assertEquals(ScanState.Searching(), model.state.value)
+        assertEquals(emptyList<Pair<Long, Boolean>>(), questions.records)
+        assertEquals(1, questions.lookups)
+        clock += CODE_LEAVE_MS
+        model.onCodes(emptyList())
+        model.onCodes(listOf(first))
+        settle()
+        assertEquals(2, questions.lookups)
+    }
+
+    @Test
+    fun dismissIsIgnoredWhileSaving() {
+        questions.recordGate = CompletableDeferred()
+        model.onCodes(listOf(first))
+        settle()
+        model.answer(true)
+        settle()
+
+        model.dismiss()
+
+        assertNotNull(model.state.value as? ScanState.Found)
+    }
 }

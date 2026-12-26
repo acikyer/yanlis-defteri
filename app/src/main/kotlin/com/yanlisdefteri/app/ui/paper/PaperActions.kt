@@ -31,4 +31,5 @@ data class PreviewActions(
     val onWhatsApp: () -> Unit,
     val onPrint: () -> Unit,
     val onSave: (SaveKind) -> Unit,
+    val onOpenSettings: () -> Unit,
 )

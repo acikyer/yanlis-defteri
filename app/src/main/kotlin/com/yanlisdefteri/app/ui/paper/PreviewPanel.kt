@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.paper.PaperPdf
 import com.yanlisdefteri.app.ui.components.AppButton
+import com.yanlisdefteri.app.ui.components.ButtonKind
 import com.yanlisdefteri.app.ui.components.topLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
@@ -59,6 +60,14 @@ internal fun PreviewPanel(
         }
         if (state.saving) Notice(stringResource(R.string.paper_saving))
         state.message?.let { Message(it) }
+        if ((state.message as? PreviewMessage.PermissionDenied)?.blocked == true) {
+            AppButton(
+                text = stringResource(R.string.paper_open_app_settings),
+                onClick = actions.onOpenSettings,
+                modifier = Modifier.fillMaxWidth(),
+                kind = ButtonKind.OUTLINED,
+            )
+        }
         AppButton(
             text = stringResource(R.string.paper_send_whatsapp),
             onClick = actions.onWhatsApp,
@@ -107,7 +116,7 @@ private fun Message(message: PreviewMessage) {
                 stringResource(R.string.paper_share_failed)
             }
 
-            PreviewMessage.PermissionDenied -> {
+            is PreviewMessage.PermissionDenied -> {
                 stringResource(R.string.paper_permission_denied)
             }
         }

@@ -1,11 +1,8 @@
 package com.yanlisdefteri.app.ui.scan
 
 import android.Manifest
-import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,19 +19,33 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.yanlisdefteri.app.scan.ScanState
 import com.yanlisdefteri.app.scan.ScanViewModel
 import com.yanlisdefteri.app.scan.ScannedQuestions
+import com.yanlisdefteri.app.ui.components.openAppSettings
 import com.yanlisdefteri.app.ui.navigation.QrScanRoute
+import com.yanlisdefteri.app.ui.navigation.isCurrent
 
-fun NavGraphBuilder.scanGraph(
+/** Kamerasız testlerde ekranın yerine başka içerik konabilir. */
+internal typealias ScanContent = @Composable (ScanViewModel, onClose: () -> Unit, onOpenQuestion: (Long) -> Unit) -> Unit
+
+internal fun NavGraphBuilder.scanGraph(
+    navController: NavController,
     questions: ScannedQuestions,
     onClose: () -> Unit,
     onOpenQuestion: (Long) -> Unit,
+    screen: ScanContent = { model, close, open -> ScanRoute(model, close, open) },
 ) {
-    composable<QrScanRoute> {
-        ScanRoute(viewModel { ScanViewModel(questions) }, onClose, onOpenQuestion)
+    composable<QrScanRoute> { entry ->
+        // Hızlı çift dokunuşta ikinci kez kapanmaz ve soru iki kez açılmaz.
+        screen(
+            viewModel { ScanViewModel(questions) },
+            { if (navController.isCurrent(entry.id)) onClose() },
+            { if (navController.isCurrent(entry.id)) onOpenQuestion(it) },
+        )
     }
 }
 
@@ -50,6 +61,7 @@ internal fun ScanRoute(
     val camera = rememberCameraSession(viewModel::onCodes) { failed = true }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val markers by viewModel.markers.collectAsStateWithLifecycle()
+    BackHandler(enabled = state is ScanState.Found, onBack = viewModel::dismiss)
     val status =
         when {
             !context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) -> CameraStatus.NO_CAMERA
@@ -66,6 +78,7 @@ internal fun ScanRoute(
                 onClose = onClose,
                 onToggleTorch = camera::toggleTorch,
                 onAnswer = viewModel::answer,
+                onDismiss = viewModel::dismiss,
                 onOpenQuestion = onOpenQuestion,
                 onRequestPermission = permission.request,
                 onOpenSettings = { openAppSettings(context) },
@@ -107,9 +120,4 @@ private fun rememberCameraPermission(): CameraPermission {
         onPauseOrDispose {}
     }
     return CameraPermission(status, request)
-}
-
-private fun openAppSettings(context: Context) {
-    val address = Uri.fromParts("package", context.packageName, null)
-    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, address).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

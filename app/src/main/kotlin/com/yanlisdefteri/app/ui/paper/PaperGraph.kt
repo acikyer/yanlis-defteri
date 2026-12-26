@@ -8,6 +8,7 @@ import com.yanlisdefteri.app.paper.PaperPdf
 import com.yanlisdefteri.app.ui.navigation.A4Route
 import com.yanlisdefteri.app.ui.navigation.PaperPreviewRoute
 import com.yanlisdefteri.app.ui.navigation.PaperSettingsRoute
+import com.yanlisdefteri.app.ui.navigation.popIfCurrent
 
 /** A4 hazırlama, kâğıt ayarları ve önizleme ekranlarını kaydeder. */
 fun NavGraphBuilder.paperGraph(
@@ -37,8 +38,4 @@ fun NavGraphBuilder.paperGraph(
             onPrint = onPrint,
         )
     }
-}
-
-private fun NavController.popIfCurrent(entryId: String) {
-    if (currentBackStackEntry?.id == entryId) popBackStack()
 }

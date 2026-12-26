@@ -3,7 +3,9 @@ package com.yanlisdefteri.app.ui.paper
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,12 +13,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yanlisdefteri.app.paper.PaperPdf
+import com.yanlisdefteri.app.ui.components.openAppSettings
 
 private const val TAG = "PaperDestinations"
 
@@ -84,15 +89,26 @@ fun PreviewDestination(
     onPrint: (PaperPdf) -> Unit,
     onShare: ((Intent) -> Unit)? = null,
     model: PreviewViewModel = viewModel(factory = PreviewViewModel.factory(dependencies, fixedIds)),
+    now: () -> Long = SystemClock::uptimeMillis,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val activity = LocalActivity.current
+    val shareGuard = remember { LaunchGuard() }
+    val printGuard = remember { LaunchGuard() }
     var pending by rememberSaveable { mutableStateOf<SaveKind?>(null) }
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             val kind = pending ?: return@rememberLauncherForActivityResult
             pending = null
-            if (granted) model.save(kind) else model.permissionDenied()
+            if (granted) {
+                model.save(kind)
+            } else {
+                val canAskAgain =
+                    activity != null &&
+                        ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                model.permissionDenied(blocked = !canAskAgain)
+            }
         }
     PreviewScreen(
         state = state,
@@ -103,7 +119,7 @@ fun PreviewDestination(
                 onToggleGrey = model::toggleGrey,
                 onRetry = model::retry,
                 onWhatsApp = {
-                    model.whatsAppIntent()?.let { intent ->
+                    model.whatsAppIntent()?.takeIf { shareGuard.tryLaunch(now()) }?.let { intent ->
                         try {
                             onShare?.invoke(intent) ?: context.startActivity(intent)
                         } catch (e: ActivityNotFoundException) {
@@ -112,7 +128,7 @@ fun PreviewDestination(
                         }
                     }
                 },
-                onPrint = { model.readyPdf()?.let(onPrint) },
+                onPrint = { model.readyPdf()?.takeIf { printGuard.tryLaunch(now()) }?.let(onPrint) },
                 onSave = { kind ->
                     if (dependencies.needsStoragePermission()) {
                         pending = kind
@@ -121,6 +137,7 @@ fun PreviewDestination(
                         model.save(kind)
                     }
                 },
+                onOpenSettings = { openAppSettings(context) },
             ),
     )
 }

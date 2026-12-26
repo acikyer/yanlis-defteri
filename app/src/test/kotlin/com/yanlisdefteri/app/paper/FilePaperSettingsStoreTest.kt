@@ -1,6 +1,8 @@
 package com.yanlisdefteri.app.paper
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yanlisdefteri.app.testing.syntheticImage
@@ -120,15 +122,57 @@ class FilePaperSettingsStoreTest {
         }
 
     @Test
-    fun unsavedLogosAreSweptOnNextStart() =
+    fun unsavedLogosAreSweptOnNextStartExceptTheNewest() =
         runTest {
             val store = open()
             val kept = store.import(50, 50)
             store.save(PaperSettings(logo = kept))
-            store.import(60, 60)
+            val old = store.import(60, 60).apply { assertTrue(setLastModified(1_000_000L)) }
+            // Süreç ölünce geri gelen ayar ekranı bu seçimi hâlâ gösterebilir.
+            val pending = store.import(70, 70).apply { assertTrue(setLastModified(2_000_000L)) }
 
             open()
 
-            assertEquals(listOf(kept), logos())
+            assertFalse(old.exists())
+            assertEquals(setOf(kept, pending), logos().toSet())
         }
+
+    @Test
+    fun thinLinesSurviveScalingDown() =
+        runTest {
+            val bitmap = Bitmap.createBitmap(3000, 3000, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.WHITE)
+            // Biri tek, biri çift sütunda: piksel atlayan küçültme ikisinden birini siler.
+            listOf(601, 1500).forEach { x -> for (y in 0 until 3000) bitmap.setPixel(x, y, Color.BLACK) }
+
+            val logo = scaled(bitmap)
+
+            listOf(200, 500).forEach { x ->
+                listOf(1, 500, 998).forEach { y ->
+                    val darkest = (x - 2..x + 2).minOf { Color.red(logo.getPixel(it, y)) }
+                    assertTrue("$x,$y: $darkest", darkest < 200)
+                }
+            }
+        }
+
+    @Test
+    fun transparentBackgroundDoesNotDarkenTheLogo() =
+        runTest {
+            val bitmap = Bitmap.createBitmap(2000, 2000, Bitmap.Config.ARGB_8888)
+            for (y in 0 until 2000) bitmap.setPixel(1001, y, Color.RED)
+
+            val logo = scaled(bitmap)
+
+            val edge = logo.getPixel(500, 500)
+            assertEquals(127.0, Color.alpha(edge).toDouble(), 2.0)
+            assertEquals(255.0, Color.red(edge).toDouble(), 2.0)
+            assertEquals(0, Color.alpha(logo.getPixel(10, 10)))
+        }
+
+    private suspend fun scaled(source: Bitmap): Bitmap {
+        val file = File(testDirectory(), "kaynak.png")
+        file.outputStream().use { source.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val logo = checkNotNull(open().importLogo(Uri.fromFile(file)))
+        return BitmapFactory.decodeFile(logo.path)
+    }
 }

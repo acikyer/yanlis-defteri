@@ -7,7 +7,9 @@ sealed interface PreviewContent {
 
     data object Empty : PreviewContent
 
-    data object Failed : PreviewContent
+    data class Failed(
+        val broken: BrokenImage? = null,
+    ) : PreviewContent
 
     data class Ready(
         val pdf: PaperPdf,
@@ -15,6 +17,16 @@ sealed interface PreviewContent {
         val generation: Int,
         val lowQualityCount: Int,
     ) : PreviewContent
+}
+
+/** Kâğıdın üretilemesine yol açan okunamayan görsel. */
+sealed interface BrokenImage {
+    data object Logo : BrokenImage
+
+    data class Question(
+        val number: Int,
+        val topic: String,
+    ) : BrokenImage
 }
 
 enum class SaveKind { PDF, IMAGES }
@@ -30,7 +42,10 @@ sealed interface PreviewMessage {
 
     data object ShareFailed : PreviewMessage
 
-    data object PermissionDenied : PreviewMessage
+    /** [blocked] ise sistem artık sormaz; izin yalnız uygulama ayarından açılır. */
+    data class PermissionDenied(
+        val blocked: Boolean,
+    ) : PreviewMessage
 }
 
 data class PreviewState(

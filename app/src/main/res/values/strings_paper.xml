@@ -68,4 +68,7 @@
     <string name="paper_export_failed">Kaydedilemedi. Yeniden dene.</string>
     <string name="paper_share_failed">Paylaşacak uygulama bulunamadı.</string>
     <string name="paper_permission_denied">Depolama izni verilmeden kaydedilemez.</string>
+    <string name="paper_open_app_settings">Ayarları aç</string>
+    <string name="paper_broken_logo">Logo görseli açılamadı. Kâğıt ayarlarından logoyu değiştir ya da kaldır.</string>
+    <string name="paper_broken_question">%1$d. sorunun (%2$s) görseli açılamadı. Bu soruyu çıkarıp yeniden dene.</string>
 </resources>

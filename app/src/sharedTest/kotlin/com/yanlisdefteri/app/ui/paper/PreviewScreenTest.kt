@@ -8,12 +8,15 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -26,11 +29,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.geometry.Offset
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.paper.PaperPdf
 import com.yanlisdefteri.app.paper.SaveResult
+import com.yanlisdefteri.app.paper.image.PaperImageException
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeQuestions
 import com.yanlisdefteri.app.testing.Landscape
 import com.yanlisdefteri.app.testing.LargeFont
@@ -39,10 +43,12 @@ import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.question
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @Suppress("TooManyFunctions") // Her test bir düğme ya da durumdur.
 @RunWith(AndroidJUnit4::class)
@@ -55,6 +61,7 @@ class PreviewScreenTest {
     private val printed = mutableListOf<PaperPdf>()
     private var shareFails = false
     private var permissionGranted = false
+    private var clock = 10_000L
 
     private val registry =
         object : ActivityResultRegistryOwner {
@@ -82,6 +89,7 @@ class PreviewScreenTest {
                     PreviewDestination(
                         dependencies = fixture.dependencies,
                         fixedIds = emptyList(),
+                        now = { clock },
                         onBack = { backCount++ },
                         onPrint = { printed += it },
                         onShare = {
@@ -167,15 +175,28 @@ class PreviewScreenTest {
     }
 
     @Test
+    @Covers("ONI-06")
     fun greyToggleGoesBothWays() {
         show(PaperFixture())
 
+        assertTrue(pageHasColor())
         button("Gri baskı").assertIsOff().performClick()
         button("Gri baskı").assertIsOn()
+        assertFalse(pageHasColor())
         button("Gri baskı").performClick().assertIsOff()
+        assertTrue(pageHasColor())
+    }
+
+    private fun pageHasColor(): Boolean {
+        compose.waitForIdle()
+        val pixels = page(1).captureToImage().toPixelMap()
+        return (0 until pixels.width).any { x ->
+            (0 until pixels.height).any { y -> pixels[x, y].let { it.red - it.blue > 0.3f } }
+        }
     }
 
     @Test
+    @Covers("ONI-01", "ONI-02", "ONI-03")
     fun sendPrintAndBackUseTheCurrentPdf() {
         show(PaperFixture())
 
@@ -190,6 +211,22 @@ class PreviewScreenTest {
     }
 
     @Test
+    fun doubleTapOpensOneShareAndOnePrint() {
+        show(PaperFixture())
+
+        repeat(2) { button("WhatsApp’la gönder").performClick() }
+        repeat(2) { button("Yazdır").performClick() }
+        assertEquals(1, shared.size)
+        assertEquals(1, printed.size)
+
+        clock += 1_000
+        button("WhatsApp’la gönder").performClick()
+        button("Yazdır").performClick()
+        assertEquals(2, shared.size)
+        assertEquals(2, printed.size)
+    }
+
+    @Test
     fun missingShareAppIsSaid() {
         shareFails = true
         show(PaperFixture())
@@ -200,6 +237,7 @@ class PreviewScreenTest {
     }
 
     @Test
+    @Covers("ONI-04", "ONI-05")
     fun pdfAndImagesSayWhereTheyWereSaved() {
         val fixture = PaperFixture()
         show(fixture)
@@ -285,6 +323,26 @@ class PreviewScreenTest {
         button("Yeniden dene").performClick()
 
         compose.onNodeWithContentDescription("Sayfa 1 / 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun brokenImageSaysWhichQuestion() {
+        val fixture = PaperFixture()
+        fixture.maker.error = PaperImageException(2, File("soru.png"))
+
+        show(fixture, "preview-broken-question")
+
+        button("2. sorunun (Üçgenler) görseli açılamadı. Bu soruyu çıkarıp yeniden dene.").assertIsDisplayed()
+    }
+
+    @Test
+    fun brokenLogoIsSaid() {
+        val fixture = PaperFixture()
+        fixture.maker.error = PaperImageException(null, File("logo.png"))
+
+        show(fixture)
+
+        button("Logo görseli açılamadı. Kâğıt ayarlarından logoyu değiştir ya da kaldır.").assertIsDisplayed()
     }
 
     @Test
