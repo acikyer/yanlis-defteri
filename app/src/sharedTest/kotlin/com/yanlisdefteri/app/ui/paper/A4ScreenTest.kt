@@ -29,7 +29,7 @@ import com.yanlisdefteri.app.testing.Landscape
 import com.yanlisdefteri.app.testing.LargeFont
 import com.yanlisdefteri.app.testing.PaperFixture
 import com.yanlisdefteri.app.testing.captureScreen
-import com.yanlisdefteri.app.testing.question
+import com.yanlisdefteri.app.testing.paperQuestion
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.core.sheet.QuestionSize
 import com.yanlisdefteri.core.sheet.SheetLayout
@@ -198,7 +198,7 @@ class A4ScreenTest {
 
     @Test
     fun dragNearTheEdgeScrollsThroughALongList() {
-        val questions = FakeQuestions((1..12).map { question("$it", "Konu $it") })
+        val questions = FakeQuestions((1..12).map { paperQuestion("$it", "Konu $it") })
         val fixture = PaperFixture(queued = (1..12).map { "$it" }, questions = questions)
         show(fixture, "a4-long")
         val handle = node("Konu 1, sürükle")
@@ -261,8 +261,8 @@ class A4ScreenTest {
 
     @Test
     fun sameTopicQuestionsAreTellable() {
-        val repeated = listOf(question("1", "Olasılık"), question("2", "Olasılık"))
-        val questions = FakeQuestions(repeated + question("3", null, Subject.TURKISH))
+        val repeated = listOf(paperQuestion("1", "Olasılık"), paperQuestion("2", "Olasılık"))
+        val questions = FakeQuestions(repeated + paperQuestion("3", null, Subject.TURKISH))
         val fixture = PaperFixture(questions = questions)
         show(fixture)
 

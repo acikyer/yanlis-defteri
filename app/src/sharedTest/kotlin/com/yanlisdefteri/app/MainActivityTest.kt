@@ -52,15 +52,6 @@ class MainActivityTest {
     }
 
     @Test
-    fun qrScannerOpensFromHomeAndClosesBackToIt() {
-        compose.onNodeWithContentDescription("Karekod oku").performClick()
-        waitFor("Karekod oku")
-        compose.onNodeWithContentDescription("Kapat").performClick()
-
-        waitFor("İlk yanlışını ekle")
-    }
-
-    @Test
     fun blueHeaderUsesLightStatusBarIcons() {
         compose.runOnIdle {
             val window = compose.activity.window

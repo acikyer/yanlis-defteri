@@ -5,7 +5,7 @@ import com.yanlisdefteri.app.paper.image.PaperImageException
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeQuestions
 import com.yanlisdefteri.app.testing.PaperFixture
-import com.yanlisdefteri.app.testing.question
+import com.yanlisdefteri.app.testing.paperQuestion
 import com.yanlisdefteri.core.sheet.QuestionSize
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
@@ -214,7 +214,8 @@ class PreviewViewModelTest {
     @Test
     fun softPrintAndLowQualityCountEachQuestionOnce() =
         runTest {
-            val questions = FakeQuestions(listOf(question("1", "Olasılık", lowQuality = true), question("2", "Üçgenler")))
+            val questions =
+                FakeQuestions(listOf(paperQuestion("1", "Olasılık", lowQuality = true), paperQuestion("2", "Üçgenler")))
             val fixture = PaperFixture(queued = listOf("1", "2"), questions = questions)
             fixture.maker.softQuestionIds = setOf("1", "2")
 

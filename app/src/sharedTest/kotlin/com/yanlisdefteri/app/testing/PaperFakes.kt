@@ -59,7 +59,7 @@ fun syntheticImage(
     return file
 }
 
-fun question(
+fun paperQuestion(
     id: String,
     topic: String?,
     subject: Subject = Subject.MATH,
@@ -76,7 +76,7 @@ fun question(
     lowQuality = lowQuality,
 )
 
-fun threeQuestions() = listOf(question("1", "Olasılık"), question("2", "Üçgenler"), question("3", "Özdeşlikler"))
+fun threeQuestions() = listOf(paperQuestion("1", "Olasılık"), paperQuestion("2", "Üçgenler"), paperQuestion("3", "Özdeşlikler"))
 
 class FakeQuestions(
     questions: List<PaperQuestion> = threeQuestions(),

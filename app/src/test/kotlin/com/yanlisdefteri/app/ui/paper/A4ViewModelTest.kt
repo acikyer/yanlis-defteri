@@ -3,7 +3,7 @@ package com.yanlisdefteri.app.ui.paper
 import androidx.lifecycle.SavedStateHandle
 import com.yanlisdefteri.app.testing.FakeQuestions
 import com.yanlisdefteri.app.testing.PaperFixture
-import com.yanlisdefteri.app.testing.question
+import com.yanlisdefteri.app.testing.paperQuestion
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.core.sheet.SheetLayout
 import kotlinx.coroutines.test.runTest
@@ -104,7 +104,9 @@ class A4ViewModelTest {
     fun spokenNamesDifferOnlyForRepeatedTopics() =
         runTest {
             val questions =
-                FakeQuestions(listOf(question("1", "Üslü"), question("2", "Üslü"), question("3", null, Subject.SCIENCE)))
+                FakeQuestions(
+                    listOf(paperQuestion("1", "Üslü"), paperQuestion("2", "Üslü"), paperQuestion("3", null, Subject.SCIENCE)),
+                )
 
             val items = model(PaperFixture(questions = questions)).state.value.items
 

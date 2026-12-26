@@ -40,7 +40,7 @@ import com.yanlisdefteri.app.testing.Landscape
 import com.yanlisdefteri.app.testing.LargeFont
 import com.yanlisdefteri.app.testing.PaperFixture
 import com.yanlisdefteri.app.testing.captureScreen
-import com.yanlisdefteri.app.testing.question
+import com.yanlisdefteri.app.testing.paperQuestion
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -348,7 +348,7 @@ class PreviewScreenTest {
 
     @Test
     fun lowQualityNoticeCountsQuestions() {
-        val soft = listOf("1" to "Olasılık", "2" to "Üçgenler").map { (id, topic) -> question(id, topic, lowQuality = true) }
+        val soft = listOf("1" to "Olasılık", "2" to "Üçgenler").map { (id, topic) -> paperQuestion(id, topic, lowQuality = true) }
         val questions = FakeQuestions(soft)
         show(PaperFixture(questions = questions), "preview-low-quality")
 
@@ -357,7 +357,7 @@ class PreviewScreenTest {
 
     @Test
     fun shrunkQuestionsAreCountedInASecondNotice() {
-        val questions = FakeQuestions(listOf(question("1", "Olasılık", lowQuality = true)))
+        val questions = FakeQuestions(listOf(paperQuestion("1", "Olasılık", lowQuality = true)))
         val fixture = PaperFixture(questions = questions)
         fixture.maker.shrunkCount = 2
         show(fixture, "preview-shrunk")
