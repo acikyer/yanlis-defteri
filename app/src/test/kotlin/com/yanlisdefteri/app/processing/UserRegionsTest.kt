@@ -106,7 +106,10 @@ class UserRegionsTest {
     fun theCheckRoundNeverTurnsAwayFromTheUserDirection() =
         runBlocking<Unit> {
             val drawn = box(0.0, 0.0, 0.5, 1.0)
-            val turnAgain = VisionOutcome.Success(CorrectionCheck(false, EditCommands(quarterTurns = 1, shadow = 90)))
+            val turnAgain =
+                VisionOutcome.Success(
+                    CorrectionCheck(false, EditCommands(quarterTurns = 1, fineRotation = 3.0, shadow = 90)),
+                )
             vision.checkFallback = turnAgain
             harness.add(regions = listOf(drawn), regionTurns = 1)
 
@@ -114,8 +117,22 @@ class UserRegionsTest {
 
             val saved = harness.questions().single()
             assertEquals(1, saved.recipe.quarterTurns)
+            assertEquals(0.0, saved.recipe.fineRotation, 0.0)
             assertEquals(box(0.0, 0.0, 1.0, 0.5), saved.recipe.crop)
             assertEquals(90, saved.recipe.shadow)
+        }
+
+    @Test
+    fun theCheckRoundStillStraightensASmallTilt() =
+        runBlocking<Unit> {
+            vision.checkFallback = VisionOutcome.Success(CorrectionCheck(false, EditCommands(fineRotation = 2.0)))
+            harness.add(regions = listOf(box(0.0, 0.0, 0.5, 1.0)), regionTurns = 1)
+
+            harness.run()
+
+            val saved = harness.questions().single()
+            assertEquals(1, saved.recipe.quarterTurns)
+            assertEquals(2.0, saved.recipe.fineRotation, 0.0)
         }
 
     @Test

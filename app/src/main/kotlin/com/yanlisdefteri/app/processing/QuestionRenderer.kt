@@ -88,8 +88,11 @@ internal class QuestionRenderer(
         }
     }
 
-    private fun EditCommands.keepingUserTurns(photo: PhotoEntity): EditCommands =
-        if (photo.regionTurns == null) this else copy(quarterTurns = null)
+    private fun EditCommands.keepingUserTurns(photo: PhotoEntity): EditCommands {
+        val turns = quarterTurns ?: 0
+        // İnce açı reddedilen dönüşün kalanıdır; tek başına uygulanırsa düz görseli eğer.
+        return if (photo.regionTurns == null || turns == 0) this else copy(quarterTurns = null, fineRotation = 0.0)
+    }
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun rerender(
