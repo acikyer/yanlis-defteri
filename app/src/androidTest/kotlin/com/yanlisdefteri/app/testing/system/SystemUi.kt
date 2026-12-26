@@ -1,0 +1,64 @@
+package com.yanlisdefteri.app.testing.system
+
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
+
+private const val TIMEOUT = 5_000L
+
+private fun tap(
+    selector: BySelector,
+    what: String,
+) {
+    val found = checkNotNull(device.wait(Until.findObject(selector), TIMEOUT)) { "$what ekranda bulunamadı" }
+    found.click()
+    device.waitForIdle()
+}
+
+/** Android izin penceresi. */
+object PermissionDialog {
+    private fun button(vararg ids: String) = By.res(Pattern.compile(".*:id/(${ids.joinToString("|")})"))
+
+    private val allow = button("permission_allow_button", "permission_allow_foreground_only_button")
+    private val deny = button("permission_deny_button", "permission_deny_and_dont_ask_again_button")
+
+    fun isShown(): Boolean = device.wait(Until.hasObject(allow), TIMEOUT)
+
+    fun grant() = tap(allow, "İzin ver düğmesi")
+
+    fun deny() = tap(deny, "Reddet düğmesi")
+}
+
+/** Sistemin paylaşma penceresi. */
+object ShareSheet {
+    private val owners = Pattern.compile("android|com\\.android\\.intentresolver")
+
+    fun isShown(): Boolean = device.wait(Until.hasObject(By.pkg(owners).depth(0)), TIMEOUT)
+
+    fun dismiss() {
+        check(device.pressBack()) { "Paylaşma penceresi kapatılamadı" }
+        device.waitForIdle()
+    }
+}
+
+object NotificationShade {
+    fun open() {
+        check(device.openNotification()) { "Bildirim gölgesi açılamadı" }
+        device.waitForIdle()
+    }
+
+    fun has(title: String): Boolean = device.wait(Until.hasObject(By.textContains(title)), TIMEOUT)
+
+    fun tap(title: String) = tap(By.textContains(title), "'$title' bildirimi")
+
+    /** Gölge açıkken "Tümünü temizle"ye basar; hiç bildirim yoksa düğme de yoktur. */
+    fun clear() {
+        device.wait(Until.findObject(By.res("com.android.systemui:id/dismiss_text")), TIMEOUT)?.click()
+        device.waitForIdle()
+    }
+
+    fun close() {
+        shell("cmd statusbar collapse")
+    }
+}

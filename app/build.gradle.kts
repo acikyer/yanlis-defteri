@@ -16,6 +16,36 @@ val extraAbis =
         .orEmpty()
 val phoneAbis = listOf("arm64-v8a", "armeabi-v7a")
 
+// Cihaz testleri düğme listesini docs'tan okur; depoda ikinci kopya tutulmaz.
+abstract class CopyCatalogTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val catalog: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val source = catalog.get().asFile
+        source.copyTo(outputDirectory.get().file(source.name).asFile, overwrite = true)
+    }
+}
+
+val copyCatalog =
+    tasks.register<CopyCatalogTask>("copyCatalog") {
+        catalog.set(rootProject.layout.projectDirectory.file("docs/test/dugme-listesi.md"))
+    }
+
+androidComponents {
+    onVariants { variant ->
+        variant.androidTest
+            ?.sources
+            ?.assets
+            ?.addGeneratedSourceDirectory(copyCatalog, CopyCatalogTask::outputDirectory)
+    }
+}
+
 android {
     namespace = "com.yanlisdefteri.app"
     compileSdk {
@@ -78,6 +108,11 @@ android {
             all {
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                it.systemProperty("catalogStrict", providers.gradleProperty("catalogStrict").getOrElse("false"))
+                // Kapsam testi bu dosyaları okur; değişince test yeniden koşmalı, rapor önbellekten de gelmeli.
+                it.inputs.dir(rootProject.file("docs/test")).withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs.dir(file("src/androidTest")).withPathSensitivity(PathSensitivity.RELATIVE)
+                it.outputs.dir(layout.buildDirectory.dir("reports/catalog"))
             }
         }
     }
@@ -102,9 +137,22 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.runner)
+    testImplementation(libs.uiautomator)
+    testImplementation(libs.espresso.intents)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.zxing.core)
+    testImplementation(libs.exifinterface)
+    testImplementation(project(":core"))
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.uiautomator)
+    androidTestImplementation(libs.espresso.intents)
+    androidTestImplementation(libs.okhttp.mockwebserver)
+    androidTestImplementation(libs.zxing.core)
+    androidTestImplementation(libs.exifinterface)
+    androidTestImplementation(project(":core"))
 }
