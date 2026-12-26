@@ -95,10 +95,16 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.navigation.compose)
     implementation(libs.serialization.core)
+    implementation(libs.serialization.json)
+    implementation(libs.coroutines.android)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(project(":core"))
 
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.compose.ui.test.junit4)
