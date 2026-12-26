@@ -9,6 +9,7 @@ import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -138,6 +139,42 @@ class BrokenBackupTest : DataTest() {
                 rejected(BackupFailure.UNSAFE_ENTRY, edited { this[it] = byteArrayOf(1) })
             }
         }
+
+    @Test
+    fun aVeryLongExtensionNeverLeavesAJournalBehind() =
+        runBlocking {
+            val source = open()
+            source.fill()
+            val expected = source.fingerprint()
+            val entries = unzip(source.backup())
+            val old = entries.keys.first { it.startsWith("files/originals/") }
+            val long = "files/originals/a." + "a".repeat(120)
+            entries[long] = checkNotNull(entries.remove(old))
+            entries.rewrite("data.json") { it.replace(old.removePrefix("files/"), long.removePrefix("files/")) }
+            entries.rewrite("manifest.json") { it.replace(old, long) }
+            val target = open()
+            target.addQuestions()
+
+            val failure = runCatching { target.restore(zip(entries)) }.exceptionOrNull()
+
+            assertNull(failure)
+            assertFalse(target.filesRoot.resolve("restore-journal.json").exists())
+            target.reopen()
+            assertEquals(expected, target.fingerprint())
+        }
+
+    @Test
+    fun aJournalWithAnInvalidNameDoesNotBlockStartup() {
+        val journal = notebook.filesRoot.apply { mkdirs() }.resolve("restore-journal.json")
+        val path = "originals/a." + "a".repeat(200)
+        journal.writeText(
+            """{"token":7,"settings":{"model":"","preferences":{}},"added":["$path"],"removed":[]}""",
+        )
+
+        notebook.reopen()
+
+        assertFalse(journal.exists())
+    }
 
     @Test
     fun inconsistentRecordsRollBackCompletely() =

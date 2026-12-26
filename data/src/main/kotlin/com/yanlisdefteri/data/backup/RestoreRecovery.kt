@@ -1,6 +1,7 @@
 package com.yanlisdefteri.data.backup
 
 import com.yanlisdefteri.data.NotebookStore
+import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.settings.ArchivedSettings
 import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
 import kotlinx.coroutines.withContext
@@ -41,7 +42,8 @@ internal class RestoreRecovery(
     }
 
     fun abandon(journal: RestoreJournal) {
-        store.files.delete(journal.added)
+        // Eski sürümün yazdığı geçersiz ad açılışı durdurmasın; o adla dosya zaten oluşmadı.
+        store.files.delete(journal.added.filter(FileStore::isStorePath))
         store.files.restoreJournal.delete()
     }
 

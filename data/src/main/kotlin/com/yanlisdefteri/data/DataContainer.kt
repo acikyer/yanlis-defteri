@@ -109,7 +109,7 @@ class DataContainer internal constructor(
                 database = AppDatabase.open(app),
                 files = FileStore(app.filesDir, app.cacheDir),
                 preferences = PreferenceDataStoreFactory.create { app.preferencesDataStoreFile("settings") },
-                cipher = AesGcmKeyCipher(AndroidKeystoreKey::get),
+                cipher = AesGcmKeyCipher(AndroidKeystoreKey::delete, AndroidKeystoreKey::get),
                 clock = clock,
                 boot = AndroidBootClock(app),
             )

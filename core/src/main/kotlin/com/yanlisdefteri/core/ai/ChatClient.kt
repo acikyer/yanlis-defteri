@@ -38,7 +38,7 @@ internal data class ChatImage(
 internal class ChatClient(
     private val settings: AiSettings,
     private val allowInsecureLocalhost: Boolean,
-    timeouts: AiTimeouts,
+    private val timeouts: AiTimeouts,
 ) {
     private val http =
         OkHttpClient
@@ -57,7 +57,26 @@ internal class ChatClient(
         image: ChatImage,
     ): AiResult<String> {
         val request = request(prompt, image) ?: return AiResult.Failure(AiError.InvalidSettings)
-        return execute(http.newCall(request))
+        val started = System.nanoTime()
+        val result = execute(http.newCall(request))
+        val rejected = (result as? AiResult.Failure)?.error == AiError.Rejected(HttpURLConnection.HTTP_BAD_REQUEST)
+        return if (rejected) repeatWithoutEffort(request, prompt, image, started) else result
+    }
+
+    // Bazı modeller reasoning_effort alanını 400 ile reddeder.
+    private suspend fun repeatWithoutEffort(
+        request: Request,
+        prompt: String,
+        image: ChatImage,
+        started: Long,
+    ): AiResult<String> {
+        val spent = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+        val left = timeouts.totalMillis - spent
+        if (left <= 0) return AiResult.Failure(AiError.Timeout)
+        val body = body(prompt, image, reasoningEffort = null).toString().toRequestBody(JSON)
+        val call = http.newCall(request.newBuilder().post(body).build())
+        call.timeout().timeout(left, TimeUnit.MILLISECONDS)
+        return execute(call)
     }
 
     private fun request(
@@ -69,7 +88,8 @@ internal class ChatClient(
         val usable = settings.model.isNotBlank() && key.all { it.code in PRINTABLE }
         val url = AiEndpoint.resolve(settings.baseUrl, allowInsecureLocalhost).takeIf { usable }
         return url?.let {
-            val builder = Request.Builder().url(it).post(body(prompt, image).toString().toRequestBody(JSON))
+            val json = body(prompt, image, reasoningEffort = "low").toString()
+            val builder = Request.Builder().url(it).post(json.toRequestBody(JSON))
             if (key.isNotEmpty()) builder.header("Authorization", "Bearer $key")
             builder.build()
         }
@@ -78,11 +98,12 @@ internal class ChatClient(
     private fun body(
         prompt: String,
         image: ChatImage,
+        reasoningEffort: String?,
     ): JsonObject =
         buildJsonObject {
             put("model", settings.model.trim())
             put("stream", false)
-            put("reasoning_effort", "low")
+            reasoningEffort?.let { put("reasoning_effort", it) }
             putJsonArray("messages") {
                 addJsonObject {
                     put("role", "user")

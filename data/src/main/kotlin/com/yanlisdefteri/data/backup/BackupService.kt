@@ -7,6 +7,7 @@ import com.yanlisdefteri.data.NotebookStore
 import com.yanlisdefteri.data.db.AppDatabase
 import com.yanlisdefteri.data.db.ExamEntity
 import com.yanlisdefteri.data.db.ExamState
+import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.files.InsufficientSpaceException
 import com.yanlisdefteri.data.settings.ArchivedSettings
 import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
@@ -127,6 +128,8 @@ internal class ZipBackupService(
             staged.paths.associateWith { path ->
                 store.files.newPath(path.substringBefore('/'), path.substringAfter('.', ""))
             }
+        // Günlüğe geçersiz ad girerse geri alma da yapılamaz.
+        ensureBackup(renamed.values.all(FileStore::isStorePath), BackupFailure.UNSAFE_ENTRY)
         val journal =
             RestoreJournal(
                 token = newToken(),
