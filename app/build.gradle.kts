@@ -104,6 +104,9 @@ dependencies {
     implementation(libs.serialization.core)
     implementation(libs.work.runtime)
     implementation(libs.coroutines.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
     implementation(libs.exifinterface)
 
     debugImplementation(libs.compose.ui.test.manifest)
@@ -120,5 +123,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.coroutines.test)
     androidTestImplementation(libs.okhttp.mockwebserver)
 }

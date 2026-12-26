@@ -2,13 +2,21 @@ package com.yanlisdefteri.app
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import com.yanlisdefteri.app.capture.DataPhotoQueue
+import com.yanlisdefteri.app.capture.ImportPhotoIntake
 import com.yanlisdefteri.app.processing.ProcessingContainer
+import com.yanlisdefteri.app.ui.navigation.CaptureDependencies
+import com.yanlisdefteri.app.ui.navigation.captureDependencies
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
 import com.yanlisdefteri.imaging.OpenCvImagingEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import org.opencv.android.OpenCVLoader
+import java.io.File
 import java.time.Clock
 
 /** Elle bağımlılık kurulumu; uygulama ömrü boyunca tek örnek. */
@@ -20,6 +28,8 @@ class AppContainer(
 
     val data: DataContainer by lazy { DataContainer.create(appContext, clock) }
 
+    val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
+
     val imaging: ImagingEngine by lazy {
         OpenCvImagingEngine { check(OpenCVLoader.initLocal()) { "OpenCV yüklenemedi" } }
     }
@@ -29,5 +39,14 @@ class AppContainer(
         ProcessingContainer(appContext, data, { imaging }, curriculum, debuggable)
     }
 
-    val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
+    /** İlk erişim ana iş parçacığından olmalı: çekim bekleme alanı oradan çağrılır. */
+    val capture: CaptureDependencies by lazy {
+        captureDependencies(
+            context = appContext,
+            intake = ImportPhotoIntake({ processing.importService }, File(appContext.filesDir, "capture/intake-keys")),
+            queue = DataPhotoQueue(data) { processing.importService.retry(it) },
+            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            clock = clock,
+        )
+    }
 }
