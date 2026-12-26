@@ -77,6 +77,9 @@ class TestNotebook(
         PreferenceDataStoreFactory.create(scope = scope) { File(root, "settings.preferences_pb") }
     val data = DataContainer(database, files, preferences, ReversingCipher, clock, boot)
 
+    /** Uygulamanın yeniden açılışındaki başlangıç adımlarını koşturur. */
+    fun reopen(): DataContainer = DataContainer(database, files, preferences, ReversingCipher, clock, boot)
+
     fun file(
         folder: StoreFolder,
         content: String = UUID.randomUUID().toString(),

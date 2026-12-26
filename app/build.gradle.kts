@@ -98,18 +98,20 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.androidx.core)
     implementation(libs.navigation.compose)
-    implementation(libs.serialization.core)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)
+    implementation(libs.serialization.core)
     implementation(libs.work.runtime)
     implementation(libs.exifinterface)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.compose.ui.test.junit4)
-    testImplementation(libs.coroutines.test)
     testImplementation(libs.work.testing)
     testImplementation(libs.okhttp.mockwebserver)
 

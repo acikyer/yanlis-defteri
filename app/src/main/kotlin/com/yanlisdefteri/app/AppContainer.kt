@@ -3,9 +3,11 @@ package com.yanlisdefteri.app
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.yanlisdefteri.app.processing.ProcessingContainer
+import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
 import com.yanlisdefteri.imaging.OpenCvImagingEngine
+import kotlinx.coroutines.flow.Flow
 import org.opencv.android.OpenCVLoader
 import java.time.Clock
 
@@ -26,4 +28,6 @@ class AppContainer(
         val debuggable = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ProcessingContainer(appContext, data, { imaging }, debuggable)
     }
+
+    val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
 }
