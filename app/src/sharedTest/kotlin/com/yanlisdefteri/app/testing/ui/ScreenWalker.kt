@@ -8,7 +8,6 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 
 /** Kaydırılan ve tembel listeleri (iç içe olanlar dahil) sonuna kadar gezerek dokunulabilir öğeleri gösterir. */
@@ -41,14 +40,9 @@ internal class ScreenWalker(
             val next = nodes(isScrollContainer).firstOrNull { isPending(it, parent, done) } ?: return false
             done += next.id
             // Yarım görünen iç liste gezilmeden önce bütün olarak ekrana getirilir.
-            if (parent != null) bringIntoView(next.id)
+            if (parent != null) rule.scrollIntoView(next.id)
             if (axes.any { scrollThrough(next.id, it, done, visit) }) return true
         }
-    }
-
-    private fun bringIntoView(id: Int) {
-        rule.onNode(hasId(id)).performScrollTo()
-        rule.waitForIdle()
     }
 
     private fun interactive(): List<SemanticsNode> = nodes(isInteractive).filter { it.layoutInfo.isPlaced }
@@ -80,8 +74,20 @@ internal class ScreenWalker(
             // Gezinti sırasında liste kaydıysa yeni görünenler adım atmadan okunur.
             moved = !stopped && container(id) != null && (offset(id, axis) != before || step(id, axis))
         }
-        if (!stopped && offset(id, axis) != null) scroll(id, axis, -FAR)
+        if (!stopped && offset(id, axis) != null) stopped = rewind(id, axis, visit)
         return stopped
+    }
+
+    // Başa sarınca iç listenin öğeleri yeniden kurulur; dış sayfa ilerlemeden görünür yerde okunmalıdır.
+    private fun rewind(
+        id: Int,
+        axis: Axis,
+        visit: (List<SemanticsNode>) -> Boolean,
+    ): Boolean {
+        scroll(id, axis, -FAR)
+        if (container(id)?.scrollParent == null) return false
+        rule.scrollIntoView(id)
+        return visit(interactive())
     }
 
     /** Yarım sayfa ilerler; liste sondaysa false döner. */

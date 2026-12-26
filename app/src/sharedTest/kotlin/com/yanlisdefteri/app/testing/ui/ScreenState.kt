@@ -36,6 +36,35 @@ private val visibleKeys =
     )
 
 internal const val NODE = "öğe "
+private const val INTENT = "niyet "
+
+private val instanceHash = Regex("@\\d+")
+
+/** İki parmak izi arasında eklenen (+) ve silinen (-) görünümler; kimlikler yeniden açılışta değiştiği için sayılmaz. */
+internal fun changes(
+    before: Map<String, String>,
+    after: Map<String, String>,
+    ignored: Set<String> = emptySet(),
+): Map<String, Int> {
+    val counts = mutableMapOf<String, Int>()
+
+    fun count(
+        snapshot: Map<String, String>,
+        sign: Int,
+    ) = snapshot.filterKeys { it !in ignored }.forEach { (key, value) ->
+        val item = key.substringBefore(' ') + " " + value.replace(instanceHash, "")
+        counts.merge(item, sign, Int::plus)
+    }
+    count(after, 1)
+    count(before, -1)
+    return counts.filterValues { it != 0 }
+}
+
+internal fun Map<String, Int>.covers(other: Map<String, Int>): Boolean =
+    other.all { (item, count) ->
+        val own = this[item] ?: 0
+        if (count > 0) own >= count else own <= count
+    }
 
 /** Kullanıcının fark edebileceği her şeyin parmak izi: ekran, açılan pencere, niyet ve öndeki uygulama. */
 internal class ScreenState(
@@ -56,7 +85,7 @@ internal class ScreenState(
     fun snapshot(): Map<String, String> =
         buildMap {
             rule.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).forEach { dump(it) }
-            put("niyetler", intents.toString())
+            intents.forEachIndexed { index, intent -> put("$INTENT$index", intent) }
             put("etkinlikler", resumedActivities().toString())
             if (Build.FINGERPRINT != "robolectric") {
                 put("paket", UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).currentPackageName.orEmpty())

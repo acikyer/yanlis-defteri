@@ -1,10 +1,7 @@
 package com.yanlisdefteri.app.testing.ui
 
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.yanlisdefteri.app.testing.catalog.LabelTemplate
 
 /** [open] ekranı her seferinde baştan kurar; [allowed] etiket kalıbı -> sessiz kalabilme nedenidir. */
@@ -35,7 +32,11 @@ class DeadButtonProbe(
         val candidates = candidates()
         requireUsable(candidates)
         val targets = candidates.filterNot { target -> templates.any { it.matches(target.name) } }
-        val problems = ScreenState(rule).use { state -> targets.mapNotNull { problemWith(it, state) } }
+        val problems =
+            ScreenState(rule).use { state ->
+                val watcher = ScreenWatcher(rule, state, waitMillis)
+                targets.mapNotNull { problemWith(it, watcher) }
+            }
         if (problems.isNotEmpty()) {
             throw AssertionError("${problems.size} sessiz düğme:\n" + problems.joinToString("\n"))
         }
@@ -63,7 +64,7 @@ class DeadButtonProbe(
         return found.entries.mapNotNull { (key, node) ->
             val name = key.second
             val ordinal = counts.merge(name, 1, Int::plus) ?: 1
-            Target(name, ordinal).takeIf { node.isClickable && node.isEnabled }
+            Target(name, ordinal).takeIf { (node.isClickable || node.isAdjustable) && node.isEnabled }
         }
     }
 
@@ -84,76 +85,61 @@ class DeadButtonProbe(
 
     private fun problemWith(
         target: Target,
-        state: ScreenState,
+        watcher: ScreenWatcher,
     ): String? {
-        open()
-        val node = find(target)
-        val fault = if (node == null) "ekran yeniden açılınca bulunamadı" else press(node, state)
+        val node = reopen(target)
+        val fault =
+            when {
+                node == null -> "ekran yeniden açılınca bulunamadı"
+                node.boundsInRoot.isEmpty -> "ekranda görünmüyor, basılamıyor"
+                else -> press(target, node, watcher)
+            }
         return fault?.let { "- '${target.name}' (${target.ordinal}.): $it" }
     }
 
-    private fun press(
-        node: SemanticsNode,
-        state: ScreenState,
-    ): String? {
-        val interaction = rule.onNode(hasId(node.id))
-        if (node.scrollParent != null) interaction.performScrollTo()
+    private fun reopen(target: Target): SemanticsNode? {
+        open()
+        val node = find(target) ?: return null
+        rule.scrollIntoView(node.id)
         rule.waitForIdle()
-        val visible = !interaction.fetchSemanticsNode().boundsInRoot.isEmpty
-        val restless = if (visible) restlessKeys(state) else null
+        return rule.onNode(hasId(node.id)).fetchSemanticsNode()
+    }
+
+    private fun press(
+        target: Target,
+        node: SemanticsNode,
+        watcher: ScreenWatcher,
+    ): String? {
+        val restless = watcher.restlessKeys()
+        val action = pressAction(rule.onNode(hasId(node.id)), node)
         return when {
-            !visible -> "ekranda görünmüyor, basılamıyor"
             restless == null -> "ekran durağan değil: dokunmadan öğe ekleniyor, siliniyor ya da pencere değişiyor"
-            reacts(interaction, state, restless) -> null
-            else -> "basınca hiçbir şey değişmedi"
+            action == null -> "üstü kapalı: başka dokunulabilir öğe örtüyor"
+            else -> reactionFault(target, node, watcher, watcher.reactionTo(action, restless))
         }
     }
 
-    private fun reacts(
-        interaction: SemanticsNodeInteraction,
-        state: ScreenState,
-        ignored: Set<String>,
+    private fun reactionFault(
+        target: Target,
+        node: SemanticsNode,
+        watcher: ScreenWatcher,
+        reaction: ScreenWatcher.Reaction?,
+    ): String? =
+        when {
+            reaction == null && node.isAdjustable -> "değeri değiştirilince hiçbir şey değişmedi"
+            reaction == null -> "basınca hiçbir şey değişmedi"
+            happensUntouched(target, watcher, reaction) -> "basınca hiçbir şey değişmedi: aynı değişiklik dokunmadan da oluyor"
+            else -> null
+        }
+
+    // Ekran yeniden açılıp en az aynı süre dokunmadan izlenir; arka plan değişikliği tepki sayılmasın.
+    private fun happensUntouched(
+        target: Target,
+        watcher: ScreenWatcher,
+        reaction: ScreenWatcher.Reaction,
     ): Boolean {
-        val before = state.snapshot()
-        interaction.performClick()
-        return watch {
-            val now = state.snapshot()
-            now.keys != before.keys || now.any { (key, value) -> key !in ignored && before[key] != value }
-        }
-    }
-
-    /** Dokunmadan kendiliğinden değişen öğeler; ekranın yapısı da değişiyorsa null. */
-    private fun restlessKeys(state: ScreenState): Set<String>? {
-        val first = state.snapshot()
-        val restless = mutableSetOf<String>()
-        val unstable =
-            watch {
-                val now = state.snapshot()
-                restless += now.keys.filter { now[it] != first[it] }
-                now.keys != first.keys || restless.any { !it.startsWith(NODE) }
-            }
-        return restless.takeUnless { unstable }
-    }
-
-    // İki gözlem aynı sanal ve gerçek süreyi kapsasın diye saat burada ilerletilir.
-    private fun watch(done: () -> Boolean): Boolean {
-        val start = System.nanoTime()
-        var advanced = 0L
-        while (true) {
-            rule.waitForIdle()
-            if (done()) return true
-            if (advanced >= waitMillis && (System.nanoTime() - start) / NANOS_PER_MILLI >= waitMillis) return false
-            if (advanced < waitMillis) {
-                rule.mainClock.advanceTimeBy(CLOCK_STEP)
-                advanced += CLOCK_STEP
-            }
-            Thread.sleep(PAUSE)
-        }
-    }
-
-    private companion object {
-        const val NANOS_PER_MILLI = 1_000_000
-        const val CLOCK_STEP = 100L
-        const val PAUSE = 10L
+        val node = reopen(target)
+        check(node != null && !node.boundsInRoot.isEmpty) { "'${target.name}' denetim için yeniden bulunamadı" }
+        return watcher.appearsUntouched(reaction)
     }
 }

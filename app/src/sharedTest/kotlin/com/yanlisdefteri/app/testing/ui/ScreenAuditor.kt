@@ -2,7 +2,6 @@ package com.yanlisdefteri.app.testing.ui
 
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.performScrollTo
 import com.yanlisdefteri.app.testing.catalog.CatalogFiles
 import com.yanlisdefteri.app.testing.catalog.CatalogRow
 import com.yanlisdefteri.app.testing.catalog.LabelMatcher
@@ -93,8 +92,7 @@ class ScreenAuditor(
     private fun bringIntoView(id: Int): SemanticsNode? {
         val present = rule.onAllNodes(hasId(id))
         if (present.fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()) return null
-        rule.onNode(hasId(id)).performScrollTo()
-        rule.waitForIdle()
+        rule.scrollIntoView(id)
         return present.fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
     }
 

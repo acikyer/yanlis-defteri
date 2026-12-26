@@ -32,7 +32,7 @@ class DeadButtonProbeTest {
 
         val pressed = DeadButtonProbe(compose, reset).probe()
 
-        assertEquals(listOf("Say", "Aç", "Gönder", "Bildirim"), pressed)
+        assertEquals(listOf("Say", "Aç", "Gönder", "Bildirim", "Gölge ayarı"), pressed)
     }
 
     @Test
