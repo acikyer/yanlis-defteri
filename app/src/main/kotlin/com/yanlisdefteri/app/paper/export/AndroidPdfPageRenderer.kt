@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.math.roundToInt
+import kotlin.math.ceil
 
 internal const val PRINT_WIDTH_PX = 2480
 
@@ -46,7 +46,7 @@ class AndroidPdfPageRenderer(
         page: PdfRenderer.Page,
         widthPx: Int,
     ): Bitmap {
-        val height = (widthPx * SheetMetrics.PAGE_HEIGHT_MM / SheetMetrics.PAGE_WIDTH_MM).roundToInt()
+        val height = ceil(widthPx * SheetMetrics.PAGE_HEIGHT_MM / SheetMetrics.PAGE_WIDTH_MM).toInt()
         val bitmap = createBitmap(widthPx, height)
         bitmap.eraseColor(Color.WHITE)
         val mode =
