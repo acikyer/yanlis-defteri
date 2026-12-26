@@ -63,20 +63,21 @@ private fun fromUserRegions(
     regions: List<NormRect>,
     analysis: PhotoAnalysis?,
 ): List<PlannedQuestion> {
-    // Çerçeveler motorun dik görüntüsündedir; yapay zekânın dönüşü ve kutusu reçeteye girmez.
+    // Kullanıcı çerçevesi çevrilmemiş fotoğraftadır; reçete ve eşleme motorun dik düzlemini kullanır.
     val commands = analysis?.commands ?: EditCommands()
     val toEngine = base.quarterTurns - (commands.quarterTurns ?: 0)
     val tone = EditCommands(shadow = commands.shadow, contrast = commands.contrast, sharpness = commands.sharpness)
     return regions.map { region ->
+        val crop = QuarterTurn.box(region, base.quarterTurns)
         val match =
             analysis
                 ?.questions
                 .orEmpty()
                 .mapNotNull { question ->
-                    question.box?.let { question to overlap(region, QuarterTurn.box(it, toEngine)) }
+                    question.box?.let { question to overlap(crop, QuarterTurn.box(it, toEngine)) }
                 }.filter { it.second >= MIN_OVERLAP }
                 .maxByOrNull { it.second }
-        PlannedQuestion(tone.applyTo(base.copy(crop = region, cropExact = true)), match?.first)
+        PlannedQuestion(tone.applyTo(base.copy(crop = crop, cropExact = true)), match?.first)
     }
 }
 

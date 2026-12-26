@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.processing.intake
 
 import android.content.ContentResolver
 import android.net.Uri
+import com.yanlisdefteri.app.processing.ensureActiveOrCleanUp
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler
 import com.yanlisdefteri.core.edit.NormRect
 import com.yanlisdefteri.core.model.Subject
@@ -15,6 +16,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.util.logging.Level
+import java.util.logging.Logger
 
 data class ImportSummary(
     val photoIds: List<String>,
@@ -30,6 +33,7 @@ class ImportService(
     private val dispatcher: CoroutineDispatcher,
 ) {
     private val copier = ImageCopier(resolver, files)
+    private val logger = Logger.getLogger(ImportService::class.java.name)
 
     /** Yer yoksa InsufficientSpaceException, yazılamazsa IOException fırlatır. */
     suspend fun importImages(
@@ -53,11 +57,23 @@ class ImportService(
     ): String {
         require(regions.isNotEmpty()) { "En az bir çerçeve gerekli" }
         val added = NewPhoto(photo.originalFile, photo.source, subjectHint = photo.subjectHint, regions = regions)
-        return withContext(dispatcher) {
-            // Kayıt yazıldıysa iptal, işin başlatılmasını atlatmasın.
-            withContext(NonCancellable) {
-                intake.enqueue(listOf(added)).single().also { scheduler.startProcessing() }
+        currentCoroutineContext().ensureActive()
+        // Dağıtıcıdan NonCancellable içinde dönülür; yazılmış kaydın sonucu iptale kurban gitmez.
+        return withContext(NonCancellable) {
+            withContext(dispatcher) {
+                intake.enqueue(listOf(added)).single().also { startQuietly() }
             }
+        }
+    }
+
+    // Kayıt sıradadır; kurulamayan işi sonraki açılış kurar.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun startQuietly() {
+        try {
+            scheduler.startProcessing()
+        } catch (e: Exception) {
+            ensureActiveOrCleanUp()
+            logger.log(Level.WARNING, "İşleme başlatılamadı", e)
         }
     }
 

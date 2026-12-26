@@ -14,6 +14,9 @@ sealed interface VisionOutcome<out T> {
     /** Anahtar ya da adres hatası. */
     data object Rejected : VisionOutcome<Nothing>
 
+    /** Yalnız bu istek reddedildi. */
+    data object Refused : VisionOutcome<Nothing>
+
     /** Cevap çözülemedi. */
     data object Unreadable : VisionOutcome<Nothing>
 }

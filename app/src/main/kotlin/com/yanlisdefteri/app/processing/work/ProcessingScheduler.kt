@@ -37,20 +37,18 @@ class ProcessingScheduler(
     private var pauses = 0
 
     /** Koşan iş biterken eklenen fotoğraf kaybolmasın diye arkasına yeni iş eklenir. */
-    fun startProcessing() {
-        enqueue(
-            PROCESSING_WORK,
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
-            OneTimeWorkRequestBuilder<ProcessingWorker>().build(),
-        )
+    suspend fun startProcessing() {
+        val works = works(PROCESSING_WORK)
+        // Geri çekilmedeki işe eklenen iş onun süresini beklerdi.
+        val backingOff =
+            works.none { it.state == WorkInfo.State.RUNNING } &&
+                works.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+        val policy = if (backingOff) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE
+        enqueue(PROCESSING_WORK, policy, OneTimeWorkRequestBuilder<ProcessingWorker>().build())
     }
 
     suspend fun startLabeling() {
-        val running =
-            workManager
-                .getWorkInfosForUniqueWorkFlow(LABEL_WORK)
-                .first()
-                .any { it.state == WorkInfo.State.RUNNING }
+        val running = works(LABEL_WORK).any { it.state == WorkInfo.State.RUNNING }
         // Geri çekilmede bekleyen iş değiştirilir ki yeni soru uzun süre beklemesin.
         val policy = if (running) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
         enqueue(LABEL_WORK, policy, labelRequest())
@@ -58,8 +56,11 @@ class ProcessingScheduler(
 
     suspend fun resume() {
         if (batches.hasWork()) startProcessing()
-        if (tags.hasPending()) startLabeling()
+        // Bekleyen ya da koşan etiket işi açılışta yerinden edilmez.
+        if (tags.hasPending()) enqueue(LABEL_WORK, ExistingWorkPolicy.KEEP, labelRequest())
     }
+
+    private suspend fun works(name: String) = workManager.getWorkInfosForUniqueWorkFlow(name).first()
 
     internal fun raiseBarrier() {
         synchronized(barrier) { pauses++ }

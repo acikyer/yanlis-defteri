@@ -6,6 +6,7 @@ import android.net.Uri
 import android.webkit.MimeTypeMap
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.files.StoreFolder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
@@ -19,13 +20,19 @@ import kotlin.coroutines.CoroutineContext
 
 /** Okuma tarafı hatası; yazma hatasından ayrılır. */
 private class SourceException(
-    cause: IOException,
+    cause: Exception,
 ) : IOException(cause)
 
+// Görseli veren uygulamanın sağlayıcısı her türlü istisnayı fırlatabilir.
+@Suppress("TooGenericExceptionCaught")
 private fun <T> reading(block: () -> T): T =
     try {
         block()
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: IOException) {
+        throw SourceException(e)
+    } catch (e: RuntimeException) {
         throw SourceException(e)
     }
 
@@ -63,9 +70,6 @@ internal class ImageCopier(
         } catch (e: SourceException) {
             logger.log(Level.WARNING, "Görsel okunamadı", e)
             null
-        } catch (e: SecurityException) {
-            logger.log(Level.WARNING, "Görsele erişim izni yok", e)
-            null
         }
     }
 
@@ -84,7 +88,7 @@ internal class ImageCopier(
     }
 
     private fun extensionOf(image: Uri): String =
-        resolver.getType(image)?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }.orEmpty()
+        reading { resolver.getType(image) }?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }.orEmpty()
 
     private fun copyCancellably(
         input: InputStream,

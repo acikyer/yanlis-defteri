@@ -100,7 +100,7 @@ class AiVisionAssistantTest {
                     500 to VisionOutcome.Temporary,
                     401 to VisionOutcome.Rejected,
                     404 to VisionOutcome.Rejected,
-                    400 to VisionOutcome.Rejected,
+                    400 to VisionOutcome.Refused,
                 )
             expected.forEach { (code, outcome) ->
                 server.enqueue(MockResponse.Builder().code(code).build())
@@ -121,6 +121,7 @@ class AiVisionAssistantTest {
         assertEquals(VisionOutcome.Temporary, AiError.Timeout.toOutcome())
         listOf(AiError.InsecureConnection, AiError.InvalidSettings, AiError.NoVision)
             .forEach { assertEquals(VisionOutcome.Rejected, it.toOutcome()) }
+        assertEquals(VisionOutcome.Refused, AiError.Rejected(413).toOutcome())
     }
 
     @Test

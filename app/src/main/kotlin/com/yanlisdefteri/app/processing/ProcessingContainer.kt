@@ -55,7 +55,13 @@ class ProcessingContainer(
             batches = data.photoQueue,
             questions = data.questions,
             queueRunner = QueueRunner(steps),
-            labelRunner = LabelRunner(data.questions, vision, QuestionJpegReader(data.files)::read),
+            labelRunner =
+                LabelRunner(
+                    data.questions,
+                    vision,
+                    PreferencesLabelCursor(context),
+                    QuestionJpegReader(data.files)::read,
+                ),
             notifications = notifications,
             scheduler = scheduler,
             locks = locks,

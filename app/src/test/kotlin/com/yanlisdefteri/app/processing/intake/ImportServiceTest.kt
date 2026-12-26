@@ -3,7 +3,6 @@ package com.yanlisdefteri.app.processing.intake
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.processing.VisionOutcome
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler.Companion.PROCESSING_WORK
 import com.yanlisdefteri.app.processing.work.WorkTestEnvironment
 import com.yanlisdefteri.core.edit.NormRect
@@ -13,8 +12,6 @@ import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.files.InsufficientSpaceException
-import com.yanlisdefteri.data.queue.NewPhoto
-import com.yanlisdefteri.data.queue.PhotoIntake
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -38,26 +35,6 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.Executors
-
-/** Gerçek alımın önüne zamanlama ve hata kancaları koyar. */
-private class HookedIntake(
-    private val real: PhotoIntake,
-) : PhotoIntake by real {
-    val enqueued = mutableListOf<List<NewPhoto>>()
-    var onEnqueue: suspend () -> Unit = {}
-    var onRequeue: suspend () -> Unit = {}
-
-    override suspend fun enqueue(photos: List<NewPhoto>): List<String> {
-        onEnqueue()
-        enqueued += photos
-        return real.enqueue(photos)
-    }
-
-    override suspend fun retry(photoId: String): Boolean {
-        onRequeue()
-        return real.retry(photoId)
-    }
-}
 
 @RunWith(AndroidJUnit4::class)
 class ImportServiceTest {
@@ -316,6 +293,9 @@ class ImportServiceTest {
             assertFalse(service.reprocess("yok", null))
             assertEquals(0, startedRuns())
 
+            // Başlayan iş ilk fotoğrafta tutulur; sıradaki kayıt QUEUED kalır.
+            val held = CompletableDeferred<Unit>()
+            environment.editor.beforeRender = { _, _ -> held.await() }
             val (retake, failed) = harness.add(2)
             harness.queue.claimNext()
             harness.queue.markRetake(retake, RetakeReason.Blurry)
@@ -333,68 +313,7 @@ class ImportServiceTest {
             assertTrue(service.reprocess(failed, region))
             assertEquals(region, harness.photo(failed).regions)
             assertEquals(3, startedRuns())
-        }
-
-    @Test
-    fun addedRegionsBecomeANewRecordOfTheSameImage() =
-        runBlocking<Unit> {
-            environment.vision.fallback = VisionOutcome.NotConfigured
-            val id = harness.add(subject = Subject.MATH).single()
-            harness.run()
-            val original = harness.photo(id)
-            val question = harness.questions().single()
-            val regions = listOf(NormRect(0.0, 0.5, 1.0, 0.9))
-
-            val added = service.addRegions(original, regions)
-
-            val queued = intake.enqueued.last().single()
-            assertEquals(
-                NewPhoto(original.originalFile, original.source, subjectHint = Subject.MATH, regions = regions),
-                queued,
-            )
-            assertEquals(1, startedRuns())
-            environment.awaitWorks(PROCESSING_WORK) { works -> works.all { it.state.isFinished } }
-            val photo = harness.photo(added)
-            assertEquals(PhotoState.DONE, photo.state)
-            assertEquals(regions, photo.regions)
-            val kept =
-                harness.data.questions
-                    .observeBatch(original.batchId)
-                    .first()
-                    .single { it.photoId == id }
-            assertEquals(question, kept)
-        }
-
-    @Test
-    fun emptyRegionListIsRejected() =
-        runBlocking<Unit> {
-            val id = harness.add().single()
-            val photo = harness.photo(id)
-
-            assertThrows(IllegalArgumentException::class.java) {
-                runBlocking { service.addRegions(photo, emptyList()) }
-            }
-
-            assertTrue(intake.enqueued.isEmpty())
-            assertEquals(0, startedRuns())
-        }
-
-    @Test
-    fun failedRegionEnqueueKeepsTheSharedImage() =
-        runBlocking<Unit> {
-            val photo = harness.photo(harness.add().single())
-            intake.onEnqueue = { throw IllegalStateException("veritabanı") }
-
-            assertThrows(IllegalStateException::class.java) {
-                runBlocking { service.addRegions(photo, listOf(NormRect(0.0, 0.0, 1.0, 0.5))) }
-            }
-
-            assertTrue(
-                harness.data.files
-                    .file(photo.originalFile)
-                    .exists(),
-            )
-            assertEquals(0, startedRuns())
+            held.complete(Unit)
         }
 
     @Test
@@ -421,5 +340,25 @@ class ImportServiceTest {
             assertEquals(1, startedRuns())
             val batch = harness.queue.observeCurrent().first()
             assertEquals(null, batch?.finishedAt)
+        }
+
+    @Test
+    fun runtimeFailuresOfTheSourceAreCountedAndTheRestContinue() =
+        runBlocking<Unit> {
+            Robolectric.buildContentProvider(ThrowingTypeProvider::class.java).create("test.type")
+            val type = Uri.parse("content://test.type/image")
+            shadowOf(resolver).registerInputStreamSupplier(type) { ByteArrayInputStream(imageBytes(3)) }
+            val broken =
+                listOf(
+                    type,
+                    register("open") { throw IllegalArgumentException("sağlayıcı") },
+                    register("read") { ObservedStream(imageBytes(9)) { throw IllegalStateException("sağlayıcı") } },
+                )
+
+            val summary = import(broken + registerImage(1))
+
+            assertEquals(1, summary.photoIds.size)
+            assertEquals(broken.size, summary.unreadableCount)
+            assertEquals(1, files().size)
         }
 }

@@ -61,5 +61,6 @@ internal fun AiError.toOutcome(): VisionOutcome<Nothing> =
         AiError.Timeout, AiError.RateLimited, is AiError.Server -> VisionOutcome.Temporary
         AiError.BadResponse -> VisionOutcome.Unreadable
         AiError.InsecureConnection, AiError.InvalidSettings, AiError.Unauthorized -> VisionOutcome.Rejected
-        AiError.NotFound, AiError.NoVision, is AiError.Rejected -> VisionOutcome.Rejected
+        AiError.NotFound, AiError.NoVision -> VisionOutcome.Rejected
+        is AiError.Rejected -> VisionOutcome.Refused
     }

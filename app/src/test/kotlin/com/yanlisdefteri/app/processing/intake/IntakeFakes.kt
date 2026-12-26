@@ -6,6 +6,8 @@ import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
+import com.yanlisdefteri.data.queue.NewPhoto
+import com.yanlisdefteri.data.queue.PhotoIntake
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.Random
@@ -62,6 +64,10 @@ class PngProvider : NullStreamProvider() {
     override fun getType(uri: Uri): String = "image/png"
 }
 
+class ThrowingTypeProvider : NullStreamProvider() {
+    override fun getType(uri: Uri): String = error("tür okunamadı")
+}
+
 /** Her okumadan önce [beforeRead] çalıştırır. */
 class ObservedStream(
     bytes: ByteArray,
@@ -82,3 +88,23 @@ class ObservedStream(
 }
 
 private const val SIDE = 96
+
+/** Gerçek alımın önüne zamanlama ve hata kancaları koyar. */
+internal class HookedIntake(
+    private val real: PhotoIntake,
+) : PhotoIntake by real {
+    val enqueued = mutableListOf<List<NewPhoto>>()
+    var onEnqueue: suspend () -> Unit = {}
+    var onRequeue: suspend () -> Unit = {}
+
+    override suspend fun enqueue(photos: List<NewPhoto>): List<String> {
+        onEnqueue()
+        enqueued += photos
+        return real.enqueue(photos)
+    }
+
+    override suspend fun retry(photoId: String): Boolean {
+        onRequeue()
+        return real.retry(photoId)
+    }
+}

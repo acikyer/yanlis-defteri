@@ -18,7 +18,7 @@ interface PhotoSession : AutoCloseable {
 
     suspend fun quarterTurns(): Int
 
-    /** Çerçeveler [turns] uygulanmış görüntüde 0..1. */
+    /** Motorun önerdiği çerçeveler [turns] uygulanmış görüntüde 0..1; kullanıcınınkiler çevrilmemiştir. */
     suspend fun regions(turns: Int): List<NormRect>
 
     /** EXIF uygulanmış, çeyrek dönüş uygulanmamış küçük kopya. */
