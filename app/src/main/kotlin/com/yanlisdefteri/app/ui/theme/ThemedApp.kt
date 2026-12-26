@@ -19,8 +19,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yanlisdefteri.app.settings.ThemeMode
 import com.yanlisdefteri.app.settings.ThemePreference
+import com.yanlisdefteri.data.settings.ThemeMode
 
 // Üç düğmeli gezinmede eski sürümlerin kullandığı varsayılan perdeler.
 private val LightScrim = Color.argb(0xE6, 0xFF, 0xFF, 0xFF)

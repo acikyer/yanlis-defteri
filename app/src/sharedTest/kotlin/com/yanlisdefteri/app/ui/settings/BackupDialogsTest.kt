@@ -77,7 +77,6 @@ class BackupDialogsTest {
                 BackupUiState.Failed(BackupOperation.RESTORE, BackupError.NOT_A_BACKUP) to "yedeği değil",
                 BackupUiState.Failed(BackupOperation.RESTORE, BackupError.CORRUPT) to "Yedek dosyası bozuk.",
                 BackupUiState.Failed(BackupOperation.RESTORE, BackupError.NEWER_VERSION) to "daha yeni bir sürümünden",
-                BackupUiState.Failed(BackupOperation.CREATE, BackupError.MISSING_FILE) to "fotoğraf dosyası bulunamadı",
                 BackupUiState.Failed(BackupOperation.RESTORE, BackupError.TOO_LARGE) to "boyuttan büyük",
             )
         val state = mutableStateOf<BackupUiState>(BackupUiState.Idle)
@@ -91,6 +90,21 @@ class BackupDialogsTest {
             compose.onNodeWithText("Tamam").performClick()
         }
         assertEquals(outcomes.size, calls.size)
+    }
+
+    @Test
+    fun skippedFilesAreSaidUnderTheSuccessTitle() {
+        showDialog(BackupUiState.Succeeded(BackupOperation.CREATE, missingFiles = 3))
+
+        compose.onNodeWithText("Yedek alındı").assertIsDisplayed()
+        compose.onNodeWithText("3 fotoğraf dosyası bulunamadığı için yedeğe girmedi.").assertIsDisplayed()
+    }
+
+    @Test
+    fun completeBackupSaysNothingAboutSkippedFiles() {
+        showDialog(BackupUiState.Succeeded(BackupOperation.CREATE))
+
+        compose.onNodeWithText("yedeğe girmedi", substring = true).assertDoesNotExist()
     }
 
     @Test

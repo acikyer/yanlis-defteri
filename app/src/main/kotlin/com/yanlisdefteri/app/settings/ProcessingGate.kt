@@ -4,3 +4,8 @@ package com.yanlisdefteri.app.settings
 interface ProcessingGate {
     suspend fun <T> whilePaused(block: suspend () -> T): T
 }
+
+/** Arka planda fotoğraf işleyen bir iş olmadığında: durdurulacak sıra yok. */
+object NoBackgroundProcessing : ProcessingGate {
+    override suspend fun <T> whilePaused(block: suspend () -> T): T = block()
+}

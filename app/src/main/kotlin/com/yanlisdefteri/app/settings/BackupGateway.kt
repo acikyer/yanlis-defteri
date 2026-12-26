@@ -4,10 +4,13 @@ import android.net.Uri
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
-enum class BackupError { NO_SPACE, UNREADABLE, NOT_A_BACKUP, CORRUPT, NEWER_VERSION, MISSING_FILE, TOO_LARGE }
+enum class BackupError { NO_SPACE, UNREADABLE, NOT_A_BACKUP, CORRUPT, NEWER_VERSION, TOO_LARGE }
 
 sealed interface BackupResult {
-    data object Success : BackupResult
+    data class Success(
+        /** Yedeklenirken bulunamayıp yedeğe giremeyen dosya sayısı. */
+        val missingFiles: Int = 0,
+    ) : BackupResult
 
     data class Failure(
         val error: BackupError,

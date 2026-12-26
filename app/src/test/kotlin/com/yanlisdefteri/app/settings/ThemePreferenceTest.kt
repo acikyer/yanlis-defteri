@@ -1,64 +1,56 @@
 package com.yanlisdefteri.app.settings
 
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
+import com.yanlisdefteri.app.integration.FakeAndroidKeyStore
+import com.yanlisdefteri.app.integration.MovableClock
+import com.yanlisdefteri.app.integration.testData
+import com.yanlisdefteri.data.settings.SettingsRepository
+import com.yanlisdefteri.data.settings.ThemeMode
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import java.io.File
+import org.robolectric.annotation.Config
+import java.io.IOException
 
 @RunWith(AndroidJUnit4::class)
+@Config(application = Application::class)
 class ThemePreferenceTest {
     @get:Rule
-    val folder = TemporaryFolder()
+    val keyStore = FakeAndroidKeyStore()
 
-    private val file: File by lazy { File(folder.root, "theme.preferences_pb") }
+    private val data = testData(ApplicationProvider.getApplicationContext<Application>(), MovableClock())
+    private val preference = DataThemePreference(data.settings)
 
-    // Aynı dosya için aynı anda tek DataStore olabilir.
-    private fun <T> withStore(block: suspend (DataStoreThemePreference, suspend (String) -> Unit) -> T): T =
+    @Test
+    fun choiceIsKeptInTheSettingsThatGoIntoTheBackup() =
         runBlocking {
-            val job = Job()
-            val store = themeDataStore(CoroutineScope(Dispatchers.IO + job)) { file }
-            val result =
-                block(DataStoreThemePreference(store)) { raw -> store.edit { it[stringPreferencesKey("theme_mode")] = raw } }
-            job.cancelAndJoin()
-            result
-        }
-
-    @Test
-    fun defaultsToSystemAndRemembersChoice() {
-        withStore { preference, _ ->
             assertEquals(ThemeMode.SYSTEM, preference.mode.first())
+
             preference.setMode(ThemeMode.DARK)
+
+            assertEquals(ThemeMode.DARK, preference.mode.first())
+            assertEquals(
+                ThemeMode.DARK,
+                data.settings.settings
+                    .first()
+                    .preferences.themeMode,
+            )
         }
-        withStore { preference, _ -> assertEquals(ThemeMode.DARK, preference.mode.first()) }
-    }
 
     @Test
-    fun corruptFileFallsBackToDefaultAndAcceptsNewChoice() {
-        file.writeBytes(byteArrayOf(1, 2, 3, 4, 5, 6, 7))
+    fun unreadableSettingsFallBackToTheSystemTheme() =
+        runBlocking {
+            val broken =
+                object : SettingsRepository by data.settings {
+                    override val settings = flow<Nothing> { throw IOException("okunamadı") }
+                }
 
-        withStore { preference, _ ->
-            assertEquals(ThemeMode.SYSTEM, preference.mode.first())
-            preference.setMode(ThemeMode.LIGHT)
-            assertEquals(ThemeMode.LIGHT, preference.mode.first())
+            assertEquals(ThemeMode.SYSTEM, DataThemePreference(broken).mode.first())
         }
-    }
-
-    @Test
-    fun unknownStoredValueFallsBackToDefault() {
-        withStore { preference, writeRaw ->
-            writeRaw("MOR")
-            assertEquals(ThemeMode.SYSTEM, preference.mode.first())
-        }
-    }
 }

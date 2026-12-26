@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.review.asksForReview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -211,7 +212,11 @@ class WidgetViewsTest {
                 application.nextStartedActivity
             }
 
-        assertEquals(listOf(WidgetDestination.REVIEW, WidgetDestination.CAMERA), opened.map(::widgetDestination))
+        val (review, camera) = opened
+        assertTrue(review.asksForReview())
+        assertFalse(review.asksForCamera())
+        assertTrue(camera.asksForCamera())
+        assertFalse(camera.asksForReview())
         assertTrue(opened.all { it.component?.className == MainActivity::class.java.name })
     }
 
@@ -234,9 +239,11 @@ class WidgetViewsTest {
     }
 
     @Test
-    fun ordinaryLaunchesHaveNoDestination() {
-        assertNull(widgetDestination(null))
-        assertNull(widgetDestination(Intent(Intent.ACTION_MAIN)))
+    fun ordinaryAndRecentsLaunchesDoNotAskForTheCamera() {
+        val tap = Intent(WidgetDestination.CAMERA.action)
+
+        assertFalse(Intent(Intent.ACTION_MAIN).asksForCamera())
+        assertFalse(tap.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY).asksForCamera())
     }
 
     @Test

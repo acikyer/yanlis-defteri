@@ -1,36 +1,18 @@
 package com.yanlisdefteri.app.report
 
 import com.yanlisdefteri.core.curriculum.Curriculum
-import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.core.model.NotebookEntry
 import com.yanlisdefteri.core.model.ReviewEvent
 import com.yanlisdefteri.core.report.WeeklyReports
-import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.question.QuestionRepository
 import com.yanlisdefteri.data.review.ReviewRepository
-import com.yanlisdefteri.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import com.yanlisdefteri.core.report.WeeklyReport as CoreReport
-
-/** Kullanıcının yüklediği konu listesi, yoksa uygulamayla gelen; okunamayan dosya hata olarak yayılır. */
-fun activeCurriculum(
-    settings: SettingsRepository,
-    files: FileStore,
-    dispatcher: CoroutineDispatcher = Dispatchers.IO,
-): Flow<Curriculum> =
-    settings.settings
-        .map { it.preferences.curriculumFile }
-        .distinctUntilChanged()
-        .map { path ->
-            if (path == null) CurriculumParser.bundled() else CurriculumParser.parse(files.file(path).readText())
-        }.flowOn(dispatcher)
 
 class DataWeeklyReportSource(
     private val questions: QuestionRepository,

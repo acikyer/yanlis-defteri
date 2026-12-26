@@ -17,13 +17,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
-import com.yanlisdefteri.app.settings.ThemeMode
 import com.yanlisdefteri.app.ui.components.SegmentedControl
 import com.yanlisdefteri.app.ui.components.SettingRow
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.components.topLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import com.yanlisdefteri.data.settings.ThemeMode
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -53,7 +53,7 @@ data class SettingsActions(
     val onModelChange: (String) -> Unit,
     val onTest: () -> Unit,
     val onThemeSelect: (ThemeMode) -> Unit,
-    val onOpenLayout: () -> Unit,
+    val onOpenLayout: (() -> Unit)?,
     val onOpenGoal: () -> Unit,
     val onOpenReports: () -> Unit,
     val onBackup: () -> Unit,
@@ -124,12 +124,14 @@ private fun SettingRows(
 ) {
     val backupText = backupSubtitle(state.lastBackup, state.today)
     Column(Modifier.fillMaxWidth().topLine(AppTheme.colors.line).padding(bottom = 16.dp)) {
-        SettingRow(
-            AppIcons.Page,
-            stringResource(R.string.settings_row_layout),
-            actions.onOpenLayout,
-            subtitle = state.subtitles.layout,
-        )
+        actions.onOpenLayout?.let { openLayout ->
+            SettingRow(
+                AppIcons.Page,
+                stringResource(R.string.settings_row_layout),
+                openLayout,
+                subtitle = state.subtitles.layout,
+            )
+        }
         SettingRow(
             AppIcons.Cards,
             stringResource(R.string.settings_row_goal),
@@ -176,7 +178,7 @@ private fun backupSubtitle(
         }
     }
 
-private fun formatDay(
+internal fun formatDay(
     date: LocalDate,
     today: LocalDate,
 ): String {

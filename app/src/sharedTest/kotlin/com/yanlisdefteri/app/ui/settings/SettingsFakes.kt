@@ -6,7 +6,7 @@ import com.yanlisdefteri.app.settings.BackupResult
 import com.yanlisdefteri.app.settings.ConnectionSettings
 import com.yanlisdefteri.app.settings.ConnectionStore
 import com.yanlisdefteri.app.settings.ConnectionTester
-import com.yanlisdefteri.app.settings.ThemeMode
+import com.yanlisdefteri.data.settings.ThemeMode
 import com.yanlisdefteri.app.settings.ThemePreference
 import com.yanlisdefteri.core.ai.AiResult
 import kotlinx.coroutines.CompletableDeferred
@@ -86,7 +86,7 @@ class FakeThemePreference(
 }
 
 class FakeBackupGateway(
-    var result: BackupResult = BackupResult.Success,
+    var result: BackupResult = BackupResult.Success(),
 ) : BackupGateway {
     override val lastBackup = MutableStateFlow<LocalDate?>(null)
     val created = mutableListOf<Uri>()

@@ -3,8 +3,8 @@ package com.yanlisdefteri.app.ui.settings
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yanlisdefteri.app.settings.ThemeMode
 import com.yanlisdefteri.app.settings.ThemePreference
+import com.yanlisdefteri.data.settings.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

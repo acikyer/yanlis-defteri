@@ -1,8 +1,7 @@
 package com.yanlisdefteri.app.settings
 
+import com.yanlisdefteri.data.settings.ThemeMode
 import kotlinx.coroutines.flow.Flow
-
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 interface ThemePreference {
     val mode: Flow<ThemeMode>

@@ -65,6 +65,7 @@ fun BackupDialogs(
                 title = if (created) R.string.backup_created_title else R.string.backup_restored_title,
                 message = if (created) R.string.backup_created_message else R.string.backup_restored_message,
                 onDismiss = onDismiss,
+                warning = state.missingFiles.takeIf { it > 0 }?.let { stringResource(R.string.backup_missing_files, it) },
             )
         }
 
@@ -113,10 +114,14 @@ private fun ResultDialog(
     @StringRes title: Int,
     @StringRes message: Int,
     onDismiss: () -> Unit,
+    warning: String? = null,
 ) {
     DialogCard(onDismiss) {
         DialogTitle(title)
         DialogMessage(message)
+        if (warning != null) {
+            Text(warning, style = AppTheme.typography.bodyMedium, color = AppTheme.colors.danger)
+        }
         AppButton(stringResource(R.string.backup_ok), onDismiss, Modifier.fillMaxWidth().padding(top = 8.dp))
     }
 }
@@ -165,6 +170,5 @@ private fun errorMessage(error: BackupError): Int =
         BackupError.NOT_A_BACKUP -> R.string.backup_error_not_backup
         BackupError.CORRUPT -> R.string.backup_error_corrupt
         BackupError.NEWER_VERSION -> R.string.backup_error_newer
-        BackupError.MISSING_FILE -> R.string.backup_error_missing_file
         BackupError.TOO_LARGE -> R.string.backup_error_too_large
     }

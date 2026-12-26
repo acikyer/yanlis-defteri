@@ -8,12 +8,12 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.settings.ThemeMode
 import com.yanlisdefteri.app.ui.theme.AppColors
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import com.yanlisdefteri.app.ui.theme.DarkAppColors
 import com.yanlisdefteri.app.ui.theme.LightAppColors
 import com.yanlisdefteri.app.ui.theme.ThemedApp
+import com.yanlisdefteri.data.settings.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

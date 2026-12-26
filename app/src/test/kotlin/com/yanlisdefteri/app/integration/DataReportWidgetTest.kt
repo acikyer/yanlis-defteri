@@ -4,35 +4,26 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.CurriculumSource
 import com.yanlisdefteri.app.report.DataWeeklyReportSource
 import com.yanlisdefteri.app.report.TopicCount
 import com.yanlisdefteri.app.report.WeekCounts
-import com.yanlisdefteri.app.report.activeCurriculum
-import com.yanlisdefteri.app.time.currentDays
 import com.yanlisdefteri.app.widget.DataWidgetSummarySource
 import com.yanlisdefteri.app.widget.WidgetSummary
 import com.yanlisdefteri.data.db.ReviewSource
 import com.yanlisdefteri.data.files.StoreFolder
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
 class DataReportWidgetTest {
@@ -46,7 +37,7 @@ class DataReportWidgetTest {
         DataWeeklyReportSource(
             data.questions,
             data.reviews,
-            activeCurriculum(data.settings, data.files),
+            CurriculumSource(data.settings.settings, data.files::file).curriculum,
             days,
             "Bilinmeyen konu",
         )
@@ -121,7 +112,7 @@ class DataReportWidgetTest {
     }
 
     @Test
-    fun uploadedCurriculumNamesTopicsAndABrokenOneIsNotIgnored() {
+    fun uploadedCurriculumNamesTopicsAndABrokenOneFallsBackToBundled() {
         runBlocking { data.addQuestion("ozel.konu") }
         val text =
             """{"version":1,"subjects":[{"id":"MATH","units":[{"id":"u","name":"Ünite",""" +
@@ -144,12 +135,14 @@ class DataReportWidgetTest {
         )
 
         useCurriculum("bozuk")
-        try {
+        assertEquals(
+            "Bilinmeyen konu",
             reports()
-            fail("Bozuk konu listesi hata vermeli")
-        } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("Konu listesi"))
-        }
+                .first()
+                .weakTopics
+                .single()
+                .name,
+        )
     }
 
     @Test
@@ -169,18 +162,4 @@ class DataReportWidgetTest {
 
         assertEquals(WidgetSummary(1, 2, 1, notebookEmpty = false), summary("2026-12-24"))
     }
-
-    @Test
-    fun currentDaysEmitsOnlyWhenTheDayChanges() =
-        runTest {
-            val seen = mutableListOf<LocalDate>()
-            val job = launch { currentDays(clock, checkMillis = 1_000).toList(seen) }
-            runCurrent()
-            advanceTimeBy(5_000)
-            clock.moveTo("2026-12-24")
-            advanceTimeBy(1_001)
-            job.cancel()
-
-            assertEquals(listOf("2026-12-23", "2026-12-24"), seen.map { it.toString() })
-        }
 }

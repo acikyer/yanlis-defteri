@@ -28,9 +28,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.settings.ConnectionSettings
-import com.yanlisdefteri.app.settings.ThemeMode
 import com.yanlisdefteri.app.ui.navigation.SettingsRoute
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.data.settings.ThemeMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,7 +100,7 @@ class SettingsDestinationTest {
             NavHost(navController, startDestination = SettingsRoute) {
                 settingsScreen(
                     dependencies,
-                    SettingsLinks({ links += "back" }, { links += "layout" }, { links += "goal" }, { links += "reports" }),
+                    SettingsLinks({ links += "back" }, { links += "goal" }, { links += "reports" }, { links += "layout" }),
                 ) { SettingsSubtitles(goal = "Günde 10 soru") }
             }
         }

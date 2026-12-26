@@ -6,8 +6,8 @@ import android.net.Uri
 import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
+import com.yanlisdefteri.app.SystemZoneClock
 import com.yanlisdefteri.app.documents.DocumentTarget
-import com.yanlisdefteri.app.time.SystemZoneClock
 import com.yanlisdefteri.data.backup.BackupException
 import com.yanlisdefteri.data.backup.BackupFailure
 import com.yanlisdefteri.data.backup.BackupService
@@ -71,6 +71,7 @@ class DataBackupGateway(
     private val gate: ProcessingGate,
     private val clock: Clock = SystemZoneClock(),
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val afterRestore: suspend () -> Unit = {},
 ) : BackupGateway {
     private val context = context.applicationContext
 
@@ -83,35 +84,33 @@ class DataBackupGateway(
     override suspend fun create(
         target: Uri,
         onProgress: (Float?) -> Unit,
-    ): BackupResult = attempt(exporting = true) { export(target, onProgress) }
+    ): BackupResult = attempt { export(target, onProgress) }
 
     override suspend fun restore(
         source: Uri,
         onProgress: (Float?) -> Unit,
     ): BackupResult =
-        attempt(exporting = false) {
+        attempt {
             if (!looksLikeBackup(source)) return@attempt BackupResult.Failure(BackupError.NOT_A_BACKUP)
             gate.whilePaused {
                 open(source).use { input ->
                     backup.restore(input) { done, total -> onProgress(fraction(done, total)) }
                 }
             }
-            BackupResult.Success
+            afterRestore()
+            BackupResult.Success()
         }
 
     // Sağlayıcı, dosya ve veritabanı hataları farklı türlerde gelir; hepsi kullanıcıya sonuç olarak söylenir.
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun attempt(
-        exporting: Boolean,
-        work: suspend () -> BackupResult,
-    ): BackupResult =
+    private suspend fun attempt(work: suspend () -> BackupResult): BackupResult =
         try {
             withContext(dispatcher) { work() }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Log.e(TAG, "Yedek işlemi başarısız", error)
-            BackupResult.Failure(errorOf(error, exporting))
+            BackupResult.Failure(errorOf(error))
         }
 
     private suspend fun export(
@@ -123,11 +122,13 @@ class DataBackupGateway(
         var previous: Long? = null
         var writing = false
         var done = false
+        var missingFiles = 0
         try {
             temporaryLock.withLock {
                 previous = settings.settings.first().lastBackupAt ?: NEVER
                 try {
-                    val archive = writeTemporary(onProgress)
+                    val (archive, missing) = writeTemporary(onProgress)
+                    missingFiles = missing
                     currentCoroutineContext().ensureActive()
                     document.openForWrite().use { output ->
                         writing = true
@@ -146,18 +147,19 @@ class DataBackupGateway(
                 previous?.let { withContext(NonCancellable) { rollBackLastBackup(it) } }
             }
         }
-        return BackupResult.Success
+        return BackupResult.Success(missingFiles)
     }
 
-    private suspend fun writeTemporary(onProgress: (Float?) -> Unit): File {
+    private suspend fun writeTemporary(onProgress: (Float?) -> Unit): Pair<File, Int> {
         deleteTemporaryDirectory(context)
         val directory = File(context.cacheDir, TEMPORARY_DIRECTORY)
         if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Geçici klasör açılamadı")
         val file = File(directory, "${UUID.randomUUID()}.zip")
-        file.outputStream().use { output ->
-            backup.export(output) { done, total -> onProgress(fraction(done, total)?.times(WRITE_SHARE)) }
-        }
-        return file
+        val result =
+            file.outputStream().use { output ->
+                backup.export(output) { done, total -> onProgress(fraction(done, total)?.times(WRITE_SHARE)) }
+            }
+        return file to result.missingFiles
     }
 
     private suspend fun copy(
@@ -211,13 +213,10 @@ private fun fraction(
     total: Long,
 ): Float? = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
 
-private fun errorOf(
-    error: Exception,
-    exporting: Boolean,
-): BackupError =
+private fun errorOf(error: Exception): BackupError =
     when {
         generateSequence<Throwable>(error) { it.cause }.any(::isOutOfSpace) -> BackupError.NO_SPACE
-        error is BackupException -> errorOf(error.failure, exporting)
+        error is BackupException -> errorOf(error.failure)
         else -> BackupError.UNREADABLE
     }
 
@@ -227,17 +226,9 @@ private fun isOutOfSpace(error: Throwable): Boolean =
         (error as? ErrnoException)?.errno == OsConstants.ENOSPC ||
         error.message?.contains("ENOSPC") == true
 
-private fun errorOf(
-    failure: BackupFailure,
-    exporting: Boolean,
-): BackupError =
+private fun errorOf(failure: BackupFailure): BackupError =
     when (failure) {
-        // Dışa aktarmada defterdeki dosya, geri yüklemede yedeğin içindeki dosya eksiktir.
-        BackupFailure.MISSING_FILE -> if (exporting) BackupError.MISSING_FILE else BackupError.CORRUPT
-
-        BackupFailure.CORRUPT, BackupFailure.UNSAFE_ENTRY -> BackupError.CORRUPT
-
+        BackupFailure.MISSING_FILE, BackupFailure.CORRUPT, BackupFailure.UNSAFE_ENTRY -> BackupError.CORRUPT
         BackupFailure.NEWER_VERSION -> BackupError.NEWER_VERSION
-
         BackupFailure.TOO_LARGE -> BackupError.TOO_LARGE
     }

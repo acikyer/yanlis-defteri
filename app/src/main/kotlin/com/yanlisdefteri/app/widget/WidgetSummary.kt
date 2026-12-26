@@ -21,6 +21,9 @@ interface WidgetSummaryOwner {
 
     /** Widget'ın bugünü uygulamanın geri kalanıyla aynı saatten gelir. */
     val clock: Clock
+
+    /** Ekranda widget varsa defter değişimlerini izlemeye başlar. */
+    fun followWidgetChanges() = Unit
 }
 
 sealed interface WidgetState {

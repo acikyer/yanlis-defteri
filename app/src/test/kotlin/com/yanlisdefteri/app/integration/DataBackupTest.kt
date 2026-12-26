@@ -88,7 +88,7 @@ class DataBackupTest {
     private fun backUp(): ByteArray {
         val output = ByteArrayOutputStream()
         writeTo(output)
-        assertEquals(BackupResult.Success, runBlocking { gateway.create(target) {} })
+        assertEquals(BackupResult.Success(), runBlocking { gateway.create(target) {} })
         return output.toByteArray()
     }
 
@@ -107,7 +107,7 @@ class DataBackupTest {
         val output = ByteArrayOutputStream()
         writeTo(output)
 
-        assertEquals(BackupResult.Success, runBlocking { gateway.create(target) { written += it } })
+        assertEquals(BackupResult.Success(), runBlocking { gateway.create(target) { written += it } })
 
         assertEquals(LocalDate.of(2026, 12, 23), lastBackup())
         assertEquals(1f, checkNotNull(written.last()), 0.001f)
@@ -118,7 +118,7 @@ class DataBackupTest {
 
         readFrom(output.toByteArray())
         val restored = mutableListOf<Float?>()
-        assertEquals(BackupResult.Success, runBlocking { gateway.restore(target) { restored += it } })
+        assertEquals(BackupResult.Success(), runBlocking { gateway.restore(target) { restored += it } })
 
         assertEquals(listOf(id), entries().map { it.id })
         val newImage = runBlocking { checkNotNull(data.questions.get(id)) }.imageFile
@@ -148,17 +148,19 @@ class DataBackupTest {
     }
 
     @Test
-    fun missingPhotoFileStopsTheBackupAndDeletesOnlyAnEmptyDocument() {
+    fun missingPhotoFileIsCountedAndTheBackupStillRestores() {
         val id = runBlocking { data.addQuestion() }
         data.files.delete(listOf(runBlocking { checkNotNull(data.questions.get(id)) }.imageFile))
-        writeTo(ByteArrayOutputStream())
+        val output = ByteArrayOutputStream()
+        writeTo(output)
 
-        assertEquals(BackupResult.Failure(BackupError.MISSING_FILE), runBlocking { gateway.create(target) {} })
-        assertEquals(listOf(target), provider.deleted)
+        assertEquals(BackupResult.Success(missingFiles = 1), runBlocking { gateway.create(target) {} })
 
-        provider.size = 10
-        assertEquals(BackupResult.Failure(BackupError.MISSING_FILE), runBlocking { gateway.create(target) {} })
-        assertEquals(1, provider.deleted.size)
+        assertTrue(provider.deleted.isEmpty())
+        assertEquals(LocalDate.of(2026, 12, 23), lastBackup())
+        readFrom(output.toByteArray())
+        assertEquals(BackupResult.Success(), runBlocking { gateway.restore(target) {} })
+        assertEquals(listOf(id), entries().map { it.id })
     }
 
     @Test
@@ -237,7 +239,7 @@ class DataBackupTest {
             assertEquals(1, temporaryFiles().size)
 
             release.countDown()
-            assertEquals(BackupResult.Success, backup.await())
+            assertEquals(BackupResult.Success(), backup.await())
             cleanup.join()
         }
         assertTrue(temporaryFiles().isEmpty())

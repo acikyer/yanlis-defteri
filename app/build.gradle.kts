@@ -102,14 +102,12 @@ dependencies {
     implementation(libs.serialization.core)
     implementation(libs.work.runtime)
     implementation(libs.coroutines.core)
-    implementation(libs.datastore.preferences)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.robolectric)
-    testImplementation(libs.coroutines.test)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.work.testing)

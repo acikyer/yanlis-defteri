@@ -32,8 +32,8 @@ fun ProgressBar(
                 .fillMaxWidth()
                 .height(6.dp)
                 .semantics { if (label != null) contentDescription = label },
-            color = AppTheme.colors.accent,
-            trackColor = AppTheme.colors.tint,
+            color = fillColor,
+            trackColor = trackColor,
         )
         return
     }

@@ -5,7 +5,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import com.yanlisdefteri.app.time.SystemZoneClock
+import com.yanlisdefteri.app.SystemZoneClock
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +27,7 @@ class ReviewWidgetProvider : AppWidgetProvider() {
         val application = context.applicationContext
         val owner = application as? WidgetSummaryOwner
         val clock = owner?.clock ?: SystemZoneClock()
+        owner?.followWidgetChanges()
         scheduleNextDayRefresh(context, ZonedDateTime.now(clock))
         val source = owner?.widgetSummarySource
         val pending = goAsync()

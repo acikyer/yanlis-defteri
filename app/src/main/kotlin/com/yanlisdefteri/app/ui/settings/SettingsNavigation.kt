@@ -21,11 +21,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.SystemZoneClock
 import com.yanlisdefteri.app.settings.BackupGateway
 import com.yanlisdefteri.app.settings.ConnectionStore
 import com.yanlisdefteri.app.settings.ConnectionTester
 import com.yanlisdefteri.app.settings.ThemePreference
-import com.yanlisdefteri.app.time.SystemZoneClock
 import com.yanlisdefteri.app.ui.navigation.SettingsRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,9 +51,10 @@ class SettingsDependencies(
 /** Başka ekranlara giden satırlar. */
 class SettingsLinks(
     val onBack: () -> Unit,
-    val onOpenLayout: () -> Unit,
     val onOpenGoal: () -> Unit,
     val onOpenReports: () -> Unit,
+    /** Hedef ekran yoksa null; satır gösterilmez. */
+    val onOpenLayout: (() -> Unit)? = null,
 )
 
 fun NavGraphBuilder.settingsScreen(

@@ -19,7 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.settings.ThemeMode
+import com.yanlisdefteri.data.settings.ThemeMode
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import com.yanlisdefteri.core.ai.AiError
@@ -154,6 +154,27 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Bağlantı bilgileri kaydedilemedi.").assertIsDisplayed()
         compose.onNodeWithText("Görünüm seçimi kaydedilemedi.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun layoutRowIsHiddenWithoutATarget() {
+        val files =
+            compose.captureScreen("settings-without-layout") {
+                SettingsScreen(
+                    SettingsUiState(
+                        Filled,
+                        theme = ThemeMode.SYSTEM,
+                        lastBackup = LastBackup.Known(LocalDate.of(2026, 12, 20)),
+                        today = LocalDate.of(2026, 12, 26),
+                        subtitles = SettingsSubtitles(goal = "Günde 10 soru, bildirim 18.00", reports = "Son karne 20 Aralık"),
+                    ),
+                    actions.copy(onOpenLayout = null),
+                )
+            }
+
+        compose.onNodeWithText("A4 düzeni").assertDoesNotExist()
+        compose.onNodeWithText("Tekrar hedefi").assertExists()
+        assertTrue(files.all { it.length() > 0 })
     }
 
     @Test

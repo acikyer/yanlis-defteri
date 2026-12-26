@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.settings.BackupError
 import com.yanlisdefteri.app.settings.BackupResult
-import com.yanlisdefteri.app.settings.ThemeMode
+import com.yanlisdefteri.data.settings.ThemeMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

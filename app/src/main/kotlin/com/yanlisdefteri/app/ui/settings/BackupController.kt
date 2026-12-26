@@ -34,6 +34,7 @@ sealed interface BackupUiState {
 
     data class Succeeded(
         val operation: BackupOperation,
+        val missingFiles: Int = 0,
     ) : BackupUiState
 
     data class Failed(
@@ -103,7 +104,7 @@ class BackupController(
                 ensureActive()
                 val finished =
                     when (result) {
-                        BackupResult.Success -> BackupUiState.Succeeded(operation)
+                        is BackupResult.Success -> BackupUiState.Succeeded(operation, result.missingFiles)
                         is BackupResult.Failure -> BackupUiState.Failed(operation, result.error)
                     }
                 // Bu arada iptal edildiyse sonuç yazılmaz.
