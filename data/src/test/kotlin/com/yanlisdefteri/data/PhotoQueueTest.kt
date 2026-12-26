@@ -207,6 +207,20 @@ class PhotoQueueTest : DataTest() {
         }
 
     @Test
+    fun theUserDirectionSurvivesEnqueueAndReprocess() =
+        runBlocking {
+            val regions = listOf(NormRect(0.0, 0.0, 1.0, 0.5))
+            val id = queue.enqueue(listOf(notebook.newPhoto().copy(regions = regions, regionTurns = 1))).single()
+            assertEquals(1, queue.get(id)?.regionTurns)
+
+            assertTrue(queue.reprocess(id, regions, 3))
+            assertEquals(3, queue.get(id)?.regionTurns)
+
+            assertTrue(queue.reprocess(id, null))
+            assertNull(queue.get(id)?.regionTurns)
+        }
+
+    @Test
     fun discardRemovesAnUnusedPhotoButNotOneBeingProcessed() =
         runBlocking {
             val photo = notebook.newPhoto()

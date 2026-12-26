@@ -36,17 +36,18 @@ class QueuePhotoRequeueTest {
         runBlocking<Unit> {
             val photo = harness.photo(harness.add().single())
 
-            requeue.addRegions(photo.id, listOf(BOX))
+            requeue.addRegions(photo.id, listOf(BOX), 1)
 
             val added = intake.enqueued.single().single()
             assertEquals(photo.originalFile, added.originalFile)
             assertEquals(listOf(BOX), added.regions)
+            assertEquals(1, added.regionTurns)
         }
 
     @Test
     fun addingToADeletedPhotoFailsWithoutQueueing() {
         assertThrows(IllegalStateException::class.java) {
-            runBlocking { requeue.addRegions("yok", listOf(BOX)) }
+            runBlocking { requeue.addRegions("yok", listOf(BOX), 0) }
         }
 
         assertTrue(intake.enqueued.isEmpty())
@@ -57,9 +58,10 @@ class QueuePhotoRequeueTest {
         runBlocking<Unit> {
             val id = harness.add().single()
 
-            assertTrue(requeue.reprocess(id, listOf(BOX)))
-            assertFalse(requeue.reprocess("yok", listOf(BOX)))
+            assertTrue(requeue.reprocess(id, listOf(BOX), 3))
+            assertFalse(requeue.reprocess("yok", listOf(BOX), 3))
 
             assertEquals(listOf(BOX), harness.photo(id).regions)
+            assertEquals(3, harness.photo(id).regionTurns)
         }
 }

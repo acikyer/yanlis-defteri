@@ -70,13 +70,16 @@ internal class GatewayFixture {
     val written = mutableListOf<QuestionImage>()
     val reprocessed = mutableListOf<List<NormRect>>()
     val added = mutableListOf<List<NormRect>>()
+    val sentTurns = mutableListOf<Int>()
 
     private val requeue =
         object : PhotoRequeue {
             override suspend fun reprocess(
                 photoId: String,
                 regions: List<NormRect>,
+                turns: Int,
             ): Boolean {
+                sentTurns += turns
                 reprocessed += regions
                 return reprocessAnswer
             }
@@ -84,8 +87,10 @@ internal class GatewayFixture {
             override suspend fun addRegions(
                 photoId: String,
                 regions: List<NormRect>,
+                turns: Int,
             ) {
                 check(!failAddRegions) { "eklenemedi" }
+                sentTurns += turns
                 added += regions
             }
         }

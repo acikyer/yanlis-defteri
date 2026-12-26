@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.processing
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.core.ai.CorrectionCheck
 import com.yanlisdefteri.core.ai.EditCommands
 import com.yanlisdefteri.core.model.RetakeReason
 import com.yanlisdefteri.data.db.PhotoSource
@@ -67,6 +68,54 @@ class UserRegionsTest {
                 assertEquals(1, saved.recipe.quarterTurns)
                 assertEquals("$turns", TagState.DONE, saved.tagState)
             }
+        }
+
+    @Test
+    fun theDirectionTheUserSawWinsOverTheEngine() =
+        runBlocking<Unit> {
+            editor.turns = 0
+            val drawn = box(0.0, 0.0, 0.5, 1.0)
+            val upright = box(0.0, 0.0, 1.0, 0.5)
+            harness.add(regions = listOf(drawn), regionTurns = 1)
+            // Yapay zekâ kutusu döndürülmemiş düzlemdedir; eşleme yine kullanıcının yönünde yapılır.
+            vision.fallback = analysis(aiQuestion(box = drawn, number = 7), commands = EditCommands(quarterTurns = 0))
+
+            harness.run()
+
+            val saved = harness.questions().single()
+            assertEquals(1, saved.recipe.quarterTurns)
+            assertEquals(upright, saved.recipe.crop)
+            assertEquals(7, saved.questionNo)
+        }
+
+    @Test
+    fun withoutAUserDirectionTheEngineDecides() =
+        runBlocking<Unit> {
+            editor.turns = 0
+            val drawn = box(0.0, 0.0, 0.5, 1.0)
+            harness.add(regions = listOf(drawn), regionTurns = null)
+
+            harness.run()
+
+            val saved = harness.questions().single()
+            assertEquals(0, saved.recipe.quarterTurns)
+            assertEquals(drawn, saved.recipe.crop)
+        }
+
+    @Test
+    fun theCheckRoundNeverTurnsAwayFromTheUserDirection() =
+        runBlocking<Unit> {
+            val drawn = box(0.0, 0.0, 0.5, 1.0)
+            val turnAgain = VisionOutcome.Success(CorrectionCheck(false, EditCommands(quarterTurns = 1, shadow = 90)))
+            vision.checkFallback = turnAgain
+            harness.add(regions = listOf(drawn), regionTurns = 1)
+
+            harness.run()
+
+            val saved = harness.questions().single()
+            assertEquals(1, saved.recipe.quarterTurns)
+            assertEquals(box(0.0, 0.0, 1.0, 0.5), saved.recipe.crop)
+            assertEquals(90, saved.recipe.shadow)
         }
 
     @Test

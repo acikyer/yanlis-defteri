@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.processing
 
+import com.yanlisdefteri.core.ai.EditCommands
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.ProcessingStep
@@ -76,6 +77,7 @@ internal class QuestionRenderer(
             check
                 ?.takeUnless { it.ok }
                 ?.commands
+                ?.keepingUserTurns(photo)
                 ?.refine(recipe)
                 ?.takeIf { it != recipe }
         } catch (e: Exception) {
@@ -85,6 +87,9 @@ internal class QuestionRenderer(
             keepFirst(photo, e)
         }
     }
+
+    private fun EditCommands.keepingUserTurns(photo: PhotoEntity): EditCommands =
+        if (photo.regionTurns == null) this else copy(quarterTurns = null)
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun rerender(

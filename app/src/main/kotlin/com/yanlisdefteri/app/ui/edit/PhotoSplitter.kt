@@ -40,7 +40,7 @@ internal class PhotoSplitter(
         val session = sessions[photoId]?.takeUnless { it.shown.isEmpty() && found.isNotEmpty() } ?: return false
         if (found.isEmpty()) {
             val regions = frames.map { it.photoRegion(session.turns) }
-            check(requeue.reprocess(photoId, regions)) { "Fotoğraf yeniden sıraya alınamadı" }
+            check(requeue.reprocess(photoId, regions, session.turns)) { "Fotoğraf yeniden sıraya alınamadı" }
         } else {
             reframe(session, photoId, originalPath, found, frames)
         }
@@ -62,7 +62,7 @@ internal class PhotoSplitter(
                 .map { it.photoRegion(session.turns) }
                 .filterNot { box -> session.added.any { it.sameAs(box) } }
         if (fresh.isNotEmpty()) {
-            requeue.addRegions(photoId, fresh)
+            requeue.addRegions(photoId, fresh, session.turns)
             session.added += fresh
         }
         val kept = frames.mapNotNull { it.questionId }.toSet()

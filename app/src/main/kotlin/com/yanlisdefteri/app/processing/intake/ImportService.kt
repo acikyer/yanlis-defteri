@@ -54,9 +54,17 @@ class ImportService(
     suspend fun addRegions(
         photo: PhotoEntity,
         regions: List<NormRect>,
+        regionTurns: Int? = null,
     ): String {
         require(regions.isNotEmpty()) { "En az bir çerçeve gerekli" }
-        val added = NewPhoto(photo.originalFile, photo.source, subjectHint = photo.subjectHint, regions = regions)
+        val added =
+            NewPhoto(
+                photo.originalFile,
+                photo.source,
+                subjectHint = photo.subjectHint,
+                regions = regions,
+                regionTurns = regionTurns,
+            )
         currentCoroutineContext().ensureActive()
         // Dağıtıcıdan NonCancellable içinde dönülür; yazılmış kaydın sonucu iptale kurban gitmez.
         return withContext(NonCancellable) {
@@ -85,7 +93,8 @@ class ImportService(
     suspend fun reprocess(
         photoId: String,
         regions: List<NormRect>?,
-    ): Boolean = requeueAndStart { intake.reprocess(photoId, regions) }
+        regionTurns: Int? = null,
+    ): Boolean = requeueAndStart { intake.reprocess(photoId, regions, regionTurns) }
 
     private suspend fun requeueAndStart(requeue: suspend () -> Boolean): Boolean =
         withContext(dispatcher) {

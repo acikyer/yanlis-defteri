@@ -26,9 +26,12 @@ internal suspend fun planQuestions(
     photo: PhotoEntity,
     analysis: PhotoAnalysis?,
 ): List<PlannedQuestion> {
-    val base = EditRecipe(quarterTurns = session.quarterTurns())
     val regions = photo.regions.orEmpty()
-    if (regions.isNotEmpty()) return fromUserRegions(base, regions, analysis)
+    if (regions.isNotEmpty()) {
+        val turns = photo.regionTurns ?: session.quarterTurns()
+        return fromUserRegions(EditRecipe(quarterTurns = turns), regions, analysis)
+    }
+    val base = EditRecipe(quarterTurns = session.quarterTurns())
     val boxed =
         analysis?.questions.orEmpty().mapNotNull { question ->
             val box = question.box.takeIf { question.main }
@@ -63,7 +66,7 @@ private fun fromUserRegions(
     regions: List<NormRect>,
     analysis: PhotoAnalysis?,
 ): List<PlannedQuestion> {
-    // Kullanıcı çerçevesi çevrilmemiş fotoğraftadır; reçete ve eşleme motorun dik düzlemini kullanır.
+    // Kullanıcı çerçevesi çevrilmemiş fotoğraftadır; reçete ve eşleme [base] yönündeki düzlemi kullanır.
     val commands = analysis?.commands ?: EditCommands()
     val toEngine = base.quarterTurns - (commands.quarterTurns ?: 0)
     val tone = EditCommands(shadow = commands.shadow, contrast = commands.contrast, sharpness = commands.sharpness)

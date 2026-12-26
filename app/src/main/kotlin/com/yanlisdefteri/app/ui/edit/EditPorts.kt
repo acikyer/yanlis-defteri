@@ -27,17 +27,19 @@ fun interface QuestionImageWriter {
     ): QuestionImage
 }
 
-/** [regions] EXIF uygulanmış, çeyrek dönüşsüz 0..1 koordinattır; alan taraf kendi yönüne çevirir. */
+/** [regions] EXIF uygulanmış, çeyrek dönüşsüz 0..1 koordinattır; [turns] kullanıcının ekranda gördüğü yöndür. */
 interface PhotoRequeue {
     /** Sorusu olmayan fotoğrafı bu çerçevelerle yeniden işler; yapamazsa false. */
     suspend fun reprocess(
         photoId: String,
         regions: List<NormRect>,
+        turns: Int,
     ): Boolean
 
     /** Eski sorulara dokunmadan ekler; ya hep ya hiç: hatada çerçeve eklenmez. */
     suspend fun addRegions(
         photoId: String,
         regions: List<NormRect>,
+        turns: Int,
     )
 }

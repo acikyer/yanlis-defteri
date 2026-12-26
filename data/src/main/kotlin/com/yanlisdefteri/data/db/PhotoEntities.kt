@@ -39,6 +39,8 @@ data class PhotoEntity(
     val retakeEdge: PageEdge? = null,
     /** null ise soru çerçeveleri otomatik bulunur. */
     val regions: List<NormRect>? = null,
+    /** Kullanıcının [regions] çizerken gördüğü çeyrek dönüş; null ise motor bulur. */
+    val regionTurns: Int? = null,
     val forceKeep: Boolean = false,
     val attempts: Int = 0,
     val replacesPhotoId: String? = null,

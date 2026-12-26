@@ -43,6 +43,7 @@ class DataEditRecoveryTest {
             val sent = fixture.added.single().single()
             assertTrue(sent.sameAs(NormRect(0.4, 0.1, 0.5, 0.9)))
             assertTrue(QuarterTurn.box(sent, 1).sameAs(NEW_BOX.toNormRect()))
+            assertEquals(listOf(1), fixture.sentTurns)
         }
 
     @Test
@@ -60,6 +61,7 @@ class DataEditRecoveryTest {
                     .single()
                     .sameAs(NormRect(0.5, 0.1, 0.6, 0.9)),
             )
+            assertEquals(listOf(3), fixture.sentTurns)
         }
 
     @Test

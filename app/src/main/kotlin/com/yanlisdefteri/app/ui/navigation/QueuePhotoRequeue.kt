@@ -12,13 +12,15 @@ internal class QueuePhotoRequeue(
     override suspend fun reprocess(
         photoId: String,
         regions: List<NormRect>,
-    ): Boolean = importService().reprocess(photoId, regions)
+        turns: Int,
+    ): Boolean = importService().reprocess(photoId, regions, turns)
 
     override suspend fun addRegions(
         photoId: String,
         regions: List<NormRect>,
+        turns: Int,
     ) {
         val photo = checkNotNull(photos.get(photoId)) { "Fotoğraf silinmiş" }
-        importService().addRegions(photo, regions)
+        importService().addRegions(photo, regions, turns)
     }
 }

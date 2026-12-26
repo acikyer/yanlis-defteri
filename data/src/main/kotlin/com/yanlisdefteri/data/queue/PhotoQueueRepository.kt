@@ -19,6 +19,7 @@ data class NewPhoto(
     val regions: List<NormRect>? = null,
     /** Yeniden çekilen fotoğrafın kimliği. */
     val replacesPhotoId: String? = null,
+    val regionTurns: Int? = null,
 )
 
 interface PhotoIntake {
@@ -35,6 +36,7 @@ interface PhotoIntake {
     suspend fun reprocess(
         photoId: String,
         regions: List<NormRect>?,
+        regionTurns: Int? = null,
     ): Boolean
 
     /** Sorusu olmayan ve işlenmeyen fotoğrafı siler. */
