@@ -100,9 +100,6 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.serialization.core)
     implementation(libs.serialization.json)
-    implementation(libs.coroutines.android)
-    implementation(libs.lifecycle.runtime.compose)
-    implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.work.runtime)
 
     debugImplementation(libs.compose.ui.test.manifest)
