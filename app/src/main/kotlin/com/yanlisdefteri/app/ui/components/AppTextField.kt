@@ -18,9 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.yanlisdefteri.app.ui.theme.AppColors
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 @Composable
@@ -31,13 +35,18 @@ fun AppTextField(
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    errorText: String? = null,
 ) {
     val colors = AppTheme.colors
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
+                .semantics { if (errorText != null) error(errorText) },
         textStyle = AppTheme.typography.bodyLarge.copy(color = colors.ink),
         keyboardOptions = keyboardOptions,
         visualTransformation = visualTransformation,
@@ -55,14 +64,33 @@ fun AppTextField(
                             .heightIn(min = 50.dp)
                             .border(
                                 width = if (focused) 2.dp else 1.5.dp,
-                                color = if (focused) colors.accent else colors.fieldBorder,
+                                color = fieldBorderColor(colors, focused, errorText != null),
                                 shape = RoundedCornerShape(12.dp),
                             ).padding(horizontal = 14.dp, vertical = 10.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     field()
                 }
+                if (errorText != null) {
+                    Text(
+                        errorText,
+                        Modifier.padding(top = 4.dp),
+                        style = AppTheme.typography.bodyMedium,
+                        color = colors.danger,
+                    )
+                }
             }
         },
     )
 }
+
+private fun fieldBorderColor(
+    colors: AppColors,
+    focused: Boolean,
+    invalid: Boolean,
+): Color =
+    when {
+        invalid -> colors.danger
+        focused -> colors.accent
+        else -> colors.fieldBorder
+    }
