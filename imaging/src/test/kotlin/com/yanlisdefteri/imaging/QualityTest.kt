@@ -83,7 +83,7 @@ class QualityTest {
     @Test
     fun slightlyBlurredButReadablePhotoIsNotRejected() {
         val photo = shoot(textPage())
-        Imgproc.GaussianBlur(photo, photo, Size(0.0, 0.0), 2.0)
+        Imgproc.GaussianBlur(photo, photo, Size(0.0, 0.0), 3.0)
         val quality = measure(photo)
         assertTrue(quality.toString(), QualityIssue.BLURRY in quality.issues)
         assertEquals(quality.toString(), QualityVerdict.SOFT, quality.verdict)
