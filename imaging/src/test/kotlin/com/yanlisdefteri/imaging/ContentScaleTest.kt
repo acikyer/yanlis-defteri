@@ -17,6 +17,7 @@ import org.opencv.imgproc.Imgproc
 private const val LIMIT = 4_600_000L
 private val WHOLE = listOf(NormPoint(0.0, 0.0), NormPoint(1.0, 0.0), NormPoint(1.0, 1.0), NormPoint(0.0, 1.0))
 private val UPPER_HALF = NormRect(0.0, 0.0, 1.0, 0.45)
+private val WIDE = NormRect(0.0, 0.0, 1.0, 0.95)
 
 private fun sized(
     image: Mat,
@@ -107,8 +108,12 @@ class ContentScaleTest {
     @Test
     fun hugeRenderedPageIsAlsoLimited() {
         val big = sized(textPage(), 8100, 6300)
-        val result = engine.process(PhotoInput(big, null), EditRecipe())
-        assertTrue("${result.image.size()}", result.image.total() <= LIMIT)
+        for (recipe in listOf(EditRecipe(), EditRecipe(crop = UPPER_HALF), EditRecipe(crop = WIDE, cropExact = true))) {
+            val result = engine.process(PhotoInput(big, null), recipe)
+            assertTrue("$recipe ${result.image.size()}", result.image.total() <= LIMIT)
+            result.image.release()
+        }
+        big.release()
     }
 
     @Test
