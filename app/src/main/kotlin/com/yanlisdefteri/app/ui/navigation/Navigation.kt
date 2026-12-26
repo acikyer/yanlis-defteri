@@ -46,6 +46,6 @@ private fun NavBackStackEntry.isTabRoot(): Boolean =
     when {
         destination.hasRoute<HomeRoute>() || destination.hasRoute<TopicsRoute>() -> true
         destination.hasRoute<NotebookRoute>() -> toRoute<NotebookRoute>() == NotebookRoute()
-        destination.hasRoute<A4Route>() -> toRoute<A4Route>() == A4Route()
+        destination.hasRoute<A4Route>() -> toRoute<A4Route>().questionIds.isEmpty()
         else -> false
     }

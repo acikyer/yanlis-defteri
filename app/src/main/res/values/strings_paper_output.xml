@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paper_saved_downloads">İndirilenler/Yanlış defteri</string>
+    <string name="paper_saved_gallery">Galeri/Yanlış defteri</string>
+    <string name="paper_allow">İzin ver</string>
+    <string name="paper_shrunk">%1$d soru sayfaya sığması için küçültüldü</string>
+</resources>

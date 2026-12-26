@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -37,6 +38,17 @@ class MainActivityTest {
 
         waitFor("Defterin boş")
         compose.onNodeWithText("0 soru").assertIsDisplayed()
+    }
+
+    @Test
+    fun a4TabOpensTheEmptyPaperAndLeadsToTheNotebook() {
+        compose.onNodeWithText("A4").performClick()
+        waitFor("A4 hazırla")
+        compose.onNodeWithText("Önizle").assertIsNotEnabled()
+
+        compose.onNodeWithText("Soru ekle").performClick()
+
+        waitFor("Defterin boş")
     }
 
     @Test

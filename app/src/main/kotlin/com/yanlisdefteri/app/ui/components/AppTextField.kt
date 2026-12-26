@@ -31,6 +31,7 @@ fun AppTextField(
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    placeholder: String? = null,
 ) {
     val colors = AppTheme.colors
     var focused by remember { mutableStateOf(false) }
@@ -60,6 +61,9 @@ fun AppTextField(
                             ).padding(horizontal = 14.dp, vertical = 10.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
+                    if (value.isEmpty() && placeholder != null) {
+                        Text(placeholder, style = AppTheme.typography.bodyLarge, color = colors.muted)
+                    }
                     field()
                 }
             }

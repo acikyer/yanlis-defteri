@@ -5,10 +5,14 @@ import android.content.pm.ApplicationInfo
 import com.yanlisdefteri.app.capture.DataPhotoQueue
 import com.yanlisdefteri.app.capture.ImportPhotoIntake
 import com.yanlisdefteri.app.processing.ProcessingContainer
+import com.yanlisdefteri.app.scan.ScannedQuestions
+import com.yanlisdefteri.app.scan.scanDependencies
 import com.yanlisdefteri.app.ui.navigation.CaptureDependencies
 import com.yanlisdefteri.app.ui.navigation.CorrectionDependencies
 import com.yanlisdefteri.app.ui.navigation.captureDependencies
 import com.yanlisdefteri.app.ui.navigation.correctionDependencies
+import com.yanlisdefteri.app.ui.paper.PaperDependencies
+import com.yanlisdefteri.app.ui.paper.paperDependencies
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.imaging.ImagingEngine
@@ -18,7 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import org.opencv.android.OpenCVLoader
-import java.io.File
 import java.time.Clock
 
 /** Elle bağımlılık kurulumu; uygulama ömrü boyunca tek örnek. */
@@ -45,7 +48,7 @@ class AppContainer(
     val capture: CaptureDependencies by lazy {
         captureDependencies(
             context = appContext,
-            intake = ImportPhotoIntake({ processing.importService }, File(appContext.filesDir, "capture/intake-keys")),
+            intake = ImportPhotoIntake({ processing.importService }),
             queue = DataPhotoQueue(data) { processing.importService.retry(it) },
             appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             clock = clock,
@@ -53,4 +56,8 @@ class AppContainer(
     }
 
     val correction: CorrectionDependencies by lazy { correctionDependencies(this) }
+
+    val paper: PaperDependencies by lazy { paperDependencies(data, appContext, clock, curriculum) }
+
+    val scannedQuestions: ScannedQuestions by lazy { scanDependencies(data, clock, curriculum) }
 }

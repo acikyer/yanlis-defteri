@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
+import com.yanlisdefteri.app.paper.export.printPaper
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import com.yanlisdefteri.app.review.OpenReviewEffect
 import com.yanlisdefteri.app.review.asksForReview
@@ -25,6 +26,7 @@ import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.navigation.ReleaseCorrectionCaches
 import com.yanlisdefteri.app.ui.navigation.TopicsSources
 import com.yanlisdefteri.app.ui.navigation.correctionGraph
+import com.yanlisdefteri.app.ui.navigation.outputGraph
 import com.yanlisdefteri.app.ui.navigation.topicsDestinations
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
@@ -66,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     correctionGraph(controller, container.correction)
                     appExamGraph(controller, examSource)
                     topicsDestinations(controller, topicsSources)
+                    outputGraph(controller, container.paper, container.scannedQuestions) { printPaper(this@MainActivity, it) }
                 }
                 OpenReviewEffect(navController, reviewRequested) { reviewRequested = false }
             }
@@ -79,12 +82,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent) {
-        if (intent.asksForReview()) reviewRequested = true
         when (container.capture.inbox.accept(intent, referrer)) {
             ShareResult.UNREADABLE -> Toast.makeText(this, R.string.share_unreadable, Toast.LENGTH_LONG).show()
-            ShareResult.IGNORED -> if (opensResults(intent)) resultsRequested = true
+            ShareResult.IGNORED -> openRequested(intent)
             ShareResult.ACCEPTED -> Unit
         }
+    }
+
+    private fun openRequested(intent: Intent) {
+        if (opensResults(intent)) resultsRequested = true
+        if (intent.asksForReview()) reviewRequested = true
     }
 
     // Son uygulamalardan dönüşte eski bildirim isteği yeniden teslim edilir.
