@@ -83,7 +83,7 @@ private fun ReviewRow(
                     Modifier
                         .defaultMinSize(minWidth = 62.dp, minHeight = 46.dp)
                         .handRing()
-                        .padding(start = 10.dp, end = 10.dp, top = 3.dp)
+                        .padding(start = 14.dp, end = 14.dp, top = 3.dp)
                         .wrapContentSize(),
                 maxLines = 1,
                 softWrap = false,

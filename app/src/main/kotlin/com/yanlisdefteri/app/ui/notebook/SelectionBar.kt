@@ -43,6 +43,7 @@ fun SelectionBar(
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .background(colors.inverse, RoundedCornerShape(18.dp))
                 .padding(start = 4.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -58,11 +59,7 @@ fun SelectionBar(
                 color = colors.onInverse,
             )
         }
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(
                 onClick = actions.onTag,
                 modifier = Modifier.heightIn(min = 48.dp),

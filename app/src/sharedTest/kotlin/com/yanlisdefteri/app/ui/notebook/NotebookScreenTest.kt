@@ -4,13 +4,17 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -29,16 +33,20 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yanlisdefteri.core.model.Subject
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")
@@ -227,6 +235,35 @@ class NotebookScreenTest {
 
         assertTrue(close.left < count.left && count.right < make.left)
         assertTrue(make.top < close.bottom && close.top < make.bottom)
+    }
+
+    @Test
+    fun selectionBarLabelsStayOnOneLineAt360() = assertSelectionLabelsOnOneLine("selection-360", 360.dp, 1.15f, 3)
+
+    @Test
+    fun selectionBarLabelsStayOnOneLineAt390() = assertSelectionLabelsOnOneLine("selection-390", 390.dp, 1.3f, 12)
+
+    private fun assertSelectionLabelsOnOneLine(
+        name: String,
+        width: Dp,
+        fontScale: Float,
+        selected: Int,
+    ) {
+        val state = readyState(selection = (1L..selected).toList())
+        compose.capture(name) {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+                Box(Modifier.requiredSize(width, 640.dp)) { NotebookScreen(state, actions) }
+            }
+        }
+
+        listOf("A4 yap", "Etiketle").forEach { label ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose
+                .onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(label, 1, layouts.single().lineCount)
+        }
     }
 
     @Test
