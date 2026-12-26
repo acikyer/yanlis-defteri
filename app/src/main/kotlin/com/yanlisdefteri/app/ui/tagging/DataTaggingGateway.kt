@@ -84,20 +84,23 @@ class DataTaggingGateway(
             settings.updatePreferences { it.copy(lastBookId = bookId, lastTestName = tags.test.ifBlank { null }) }
         }
         if (touched.isNotEmpty()) {
-            questions.update(listOf(questionId), tags.copy(bookId = bookId).toPatch(touched))
+            val written = questions.update(listOf(questionId), tags.copy(bookId = bookId).toPatch(touched))
+            check(written) { "Etiketler yazılamadı" }
         }
-        val stored = questions.get(questionId)
-        if (stored != null && stored.askTeacher != askTeacher) questions.setAskTeacher(questionId, askTeacher)
-        if (stored?.status == QuestionStatus.DRAFT) savedDrafts.add(questionId)
+        val stored = checkNotNull(questions.get(questionId)) { "Soru bulunamadı" }
+        if (stored.askTeacher != askTeacher) questions.setAskTeacher(questionId, askTeacher)
+        if (stored.status == QuestionStatus.DRAFT) savedDrafts.add(questionId)
     }
 
     override suspend fun attachSolution(
         questionId: String,
         source: SolutionSource,
+        solutionBefore: String?,
     ) = withContext(io) {
         if (source is SolutionSource.CameraFile && !File(source.path).exists()) {
             // Önceki ekleme bitip dosya silindikten sonra süreç ölmüş olabilir.
-            if (questions.get(questionId)?.solutionFile == null) throw MissingPhotoException()
+            val current = questions.get(questionId)?.solutionFile?.let { files.file(it).path }
+            if (current == null || current == solutionBefore) throw MissingPhotoException()
             return@withContext
         }
         val bitmap = readSolutionImage(source, resolver)

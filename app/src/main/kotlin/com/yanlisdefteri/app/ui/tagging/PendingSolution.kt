@@ -7,6 +7,8 @@ import java.io.FileNotFoundException
 
 internal const val SOLUTION_KEY = "tagging_solution"
 
+internal const val SOLUTION_BEFORE_KEY = "tagging_solution_before"
+
 private const val CAMERA = "camera:"
 private const val GALLERY = "gallery:"
 
@@ -24,6 +26,24 @@ internal fun SavedStateHandle.pendingSolution(): SolutionSource? {
         stored.startsWith(GALLERY) -> SolutionSource.Gallery(Uri.parse(stored.removePrefix(GALLERY)))
         else -> null
     }
+}
+
+/** Yeni fotoğraf beklemeye alınırken öncekine ait eski çözüm bilgisi düşer. */
+internal fun SavedStateHandle.holdSolution(key: String) {
+    if (get<String>(SOLUTION_KEY) != key) remove<String>(SOLUTION_BEFORE_KEY)
+    set(SOLUTION_KEY, key)
+}
+
+/** Ekleme başlamadan önceki çözüm bir kez okunur; yeniden denemede aynı değer kullanılır. */
+internal suspend fun SavedStateHandle.solutionBefore(
+    key: String,
+    read: suspend () -> String?,
+): String? {
+    get<String>(SOLUTION_BEFORE_KEY)?.let { return it.ifEmpty { null } }
+    val current = read()
+    // Okuma sürerken daha yeni bir fotoğraf beklemeye alındıysa onun kaydına yazılmaz.
+    if (get<String>(SOLUTION_KEY) == key) set(SOLUTION_BEFORE_KEY, current.orEmpty())
+    return current
 }
 
 internal fun SolutionSource.failure(cause: Exception): TaggingError {

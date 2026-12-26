@@ -53,6 +53,8 @@ data class CropDraft(
 
     fun startDrag(key: Int): CropDraft {
         val closed = endDrag()
+        // İkinci parmak basılı tutulan çerçeveyi silmiş ya da geri almış olabilir.
+        if (closed.frames.none { it.key == key }) return closed
         return closed.copy(selected = key, dragOrigin = DraftStep(closed.frames, key))
     }
 

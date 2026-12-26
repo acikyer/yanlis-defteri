@@ -8,6 +8,8 @@ import com.yanlisdefteri.data.book.BookSave
 import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.db.TagState
 import com.yanlisdefteri.data.question.AiTags
+import com.yanlisdefteri.data.question.QuestionPatch
+import com.yanlisdefteri.data.question.QuestionRepository
 import com.yanlisdefteri.data.settings.SettingsRepository
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -17,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -197,6 +200,30 @@ class DataTaggingGatewayTest {
             assertEquals(QuestionStatus.DRAFT, notebook.question(id).status)
             // Uygulama yeniden açılınca işaret durur.
             assertFalse(info(id, notebook.newGateway()).isNew)
+        }
+
+    @Test
+    fun rejectedOrOrphanedSaveFailsAndLeavesTheDraftNew() =
+        runBlocking {
+            val id = notebook.addQuestion()
+            val rejecting =
+                object : QuestionRepository by data.questions {
+                    override suspend fun update(
+                        questionIds: List<String>,
+                        patch: QuestionPatch,
+                    ) = false
+                }
+            val failing = notebook.newGateway(questions = rejecting)
+
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { failing.save(id, QuestionTags(test = "3"), setOf(InfoField.TEST), askTeacher = true) }
+            }
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { gateway.save("yok", QuestionTags(), emptySet(), askTeacher = false) }
+            }
+
+            assertTrue(info(id).isNew)
+            assertFalse(notebook.question(id).askTeacher)
         }
 
     @Test

@@ -12,6 +12,7 @@ import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.question.AiTags
 import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.question.QuestionImage
+import com.yanlisdefteri.data.question.QuestionRepository
 import com.yanlisdefteri.data.queue.NewPhoto
 import com.yanlisdefteri.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -44,8 +45,9 @@ class TaggingNotebook {
     fun newGateway(
         settings: SettingsRepository = data.settings,
         io: CoroutineDispatcher = Dispatchers.IO,
+        questions: QuestionRepository = data.questions,
     ) = DataTaggingGateway(
-        data.questions,
+        questions,
         data.books,
         settings,
         data.files,

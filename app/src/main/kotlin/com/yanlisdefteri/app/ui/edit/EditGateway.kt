@@ -1,9 +1,6 @@
 package com.yanlisdefteri.app.ui.edit
 
-/**
- * İptal edilebilir olmalı; hata durumunda istisna fırlatır.
- * Dönen görüntüler ekran boyuna küçültülmüştür (uzun kenar en çok 2048 px).
- */
+/** İptal edilebilir, hatada istisna fırlatır; dönen görüntülerin uzun kenarı en çok 2048 px. */
 interface EditGateway {
     /** Soru yoksa null. */
     suspend fun load(questionId: String): EditSource?
@@ -22,10 +19,7 @@ interface EditGateway {
     /** Fotoğraf yoksa null. */
     suspend fun loadPhoto(photoId: String): CropSource?
 
-    /**
-     * Kimlikli çerçeve o soruyu günceller, kimliksiz yeni soru açar, listede olmayan soru silinir.
-     * false: fotoğrafın soruları [loadPhoto] sonrasında hazırlanmış; hiçbir şey değişmedi, yeniden yüklenmeli.
-     */
+    /** Kimlikli çerçeve günceller, kimliksiz ekler, eksik olan silinir; false: bayat, hiçbir şey yazılmadı. */
     suspend fun split(
         photoId: String,
         frames: List<CropFrame>,

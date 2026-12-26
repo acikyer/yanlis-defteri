@@ -81,6 +81,18 @@ class CropDraftTest {
     }
 
     @Test
+    fun draggingARemovedFrameDoesNothing() {
+        val added = draft.add()
+
+        listOf(added.delete(), added.undo()).forEach { removed ->
+            val dragged = removed.startDrag(added.selected).drag { it.moved(0f, 0.1f) }
+
+            assertEquals(removed, dragged)
+            assertEquals(removed, removed.change(added.selected) { it.moved(0f, 0.1f) })
+        }
+    }
+
+    @Test
     fun historyKeepsLastTwentySteps() {
         val moved =
             (1..25).fold(draft) { current, step ->

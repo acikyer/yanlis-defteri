@@ -63,7 +63,7 @@ class DataSolutionTest {
             val id = notebook.addQuestion()
             val capture = photo("cekim", 4000, 2000, ExifInterface.ORIENTATION_ROTATE_90)
 
-            gateway.attachSolution(id, SolutionSource.CameraFile(capture.path))
+            gateway.attachSolution(id, SolutionSource.CameraFile(capture.path), null)
 
             assertEquals(1500 to 3000, size(checkNotNull(solution(id))))
             assertFalse(capture.exists())
@@ -73,10 +73,10 @@ class DataSolutionTest {
     fun replacingAndRemovingLeaveNoOldFiles() =
         runBlocking {
             val id = notebook.addQuestion()
-            gateway.attachSolution(id, SolutionSource.Gallery(Uri.fromFile(photo("bir", 600, 400))))
+            gateway.attachSolution(id, SolutionSource.Gallery(Uri.fromFile(photo("bir", 600, 400))), null)
             val first = checkNotNull(solution(id))
 
-            gateway.attachSolution(id, SolutionSource.Gallery(Uri.fromFile(photo("iki", 500, 300))))
+            gateway.attachSolution(id, SolutionSource.Gallery(Uri.fromFile(photo("iki", 500, 300))), null)
 
             assertFalse(File(first).exists())
             assertEquals(500 to 300, size(checkNotNull(solution(id))))
@@ -92,7 +92,7 @@ class DataSolutionTest {
             val broken = File(notebook.context.cacheDir, "bozuk.jpg").apply { writeText("görsel değil") }
 
             assertThrows(BrokenImageException::class.java) {
-                runBlocking { gateway.attachSolution(id, SolutionSource.CameraFile(broken.path)) }
+                runBlocking { gateway.attachSolution(id, SolutionSource.CameraFile(broken.path), null) }
             }
 
             assertTrue(broken.exists())
@@ -104,7 +104,7 @@ class DataSolutionTest {
         val missing = Uri.fromFile(File(notebook.context.cacheDir, "yok.jpg"))
 
         assertThrows(FileNotFoundException::class.java) {
-            runBlocking { gateway.attachSolution(notebook.addQuestion(), SolutionSource.Gallery(missing)) }
+            runBlocking { gateway.attachSolution(notebook.addQuestion(), SolutionSource.Gallery(missing), null) }
         }
     }
 
@@ -113,7 +113,7 @@ class DataSolutionTest {
         runBlocking {
             val capture = photo("sahipsiz", 300, 200)
 
-            gateway.attachSolution("yok", SolutionSource.CameraFile(capture.path))
+            gateway.attachSolution("yok", SolutionSource.CameraFile(capture.path), null)
 
             assertTrue(storedSolutions().isEmpty())
             assertTrue(capture.exists())
@@ -125,15 +125,35 @@ class DataSolutionTest {
             val id = notebook.addQuestion()
             val capture = photo("tek", 300, 200)
             val source = SolutionSource.CameraFile(capture.path)
-            gateway.attachSolution(id, source)
+            gateway.attachSolution(id, source, null)
             val first = solution(id)
 
-            gateway.attachSolution(id, source)
+            gateway.attachSolution(id, source, null)
 
             assertEquals(first, solution(id))
             gateway.removeSolution(id)
-            assertThrows(MissingPhotoException::class.java) { runBlocking { gateway.attachSolution(id, source) } }
+            assertThrows(MissingPhotoException::class.java) { runBlocking { gateway.attachSolution(id, source, null) } }
             Unit
+        }
+
+    @Test
+    fun missingCameraFileForAReplacementIsDoneOnlyIfTheSolutionChanged() =
+        runBlocking {
+            val id = notebook.addQuestion()
+            gateway.attachSolution(id, SolutionSource.Gallery(Uri.fromFile(photo("eski", 600, 400))), null)
+            val old = checkNotNull(solution(id))
+            val capture = photo("yeni", 300, 200)
+            val source = SolutionSource.CameraFile(capture.path)
+            capture.delete()
+
+            assertThrows(MissingPhotoException::class.java) { runBlocking { gateway.attachSolution(id, source, old) } }
+            assertEquals(old, solution(id))
+
+            gateway.attachSolution(id, SolutionSource.Gallery(Uri.fromFile(photo("eklenen", 500, 300))), old)
+            val added = solution(id)
+            gateway.attachSolution(id, source, old)
+
+            assertEquals(added, solution(id))
         }
 
     @Test

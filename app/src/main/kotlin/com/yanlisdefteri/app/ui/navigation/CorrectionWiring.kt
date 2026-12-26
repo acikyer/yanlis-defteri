@@ -20,7 +20,6 @@ import com.yanlisdefteri.imaging.ImagingEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Düzeltme grafının ekranlarını gerçek depolara, görüntü motoruna ve işlem sırasına bağlar. */
 internal fun correctionDependencies(
     container: AppContainer,
     processing: ProcessingContainer = container.processing,
@@ -90,7 +89,7 @@ private fun resubmit(processing: ProcessingContainer) =
         override suspend fun retry(photoId: String): Boolean = processing.importService.retry(photoId)
     }
 
-/** Düzeltme ekranlarının tümünden çıkılınca önizleme fotoğrafı bellekte kalmasın. */
+/** Bu graftan tümüyle çıkılınca önizleme fotoğrafı bellekte kalmasın. */
 @Composable
 internal fun ReleaseCorrectionCaches(
     navController: NavHostController,

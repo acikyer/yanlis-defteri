@@ -112,11 +112,13 @@ class FakeTaggingGateway(
     override suspend fun attachSolution(
         questionId: String,
         source: SolutionSource,
+        solutionBefore: String?,
     ) {
         write()
         attachError?.let { throw it }
         if (source is SolutionSource.CameraFile && source.path in missingFiles) {
-            if (info.value?.solutionPath == null) throw MissingPhotoException()
+            val current = info.value?.solutionPath
+            if (current == null || current == solutionBefore) throw MissingPhotoException()
             return
         }
         attached += source

@@ -1,11 +1,14 @@
 package com.yanlisdefteri.app.ui.edit
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.captureScreen
 import org.junit.Assert.assertEquals
@@ -61,6 +64,24 @@ class CropActionTest : CropScreenFixture() {
         compose.waitForIdle()
 
         assertEquals(listOf("1", null), gateway.splits.single().map { it.questionId })
+    }
+
+    @Test
+    fun frameDeletedWhileHeldIgnoresTheDrag() {
+        show()
+        val held = frame(1).fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput { down(held) }
+        compose.runOnIdle { viewModel.onEvent(CropEvent.Edit(CropDraft::delete)) }
+        compose.waitForIdle()
+        val left = draft()
+
+        compose.onRoot().performTouchInput {
+            moveBy(Offset(0f, 120f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(left, draft())
     }
 
     @Test

@@ -282,12 +282,51 @@ class TaggingSaveRulesTest {
         gateway.info.value = SAMPLE_INFO.copy(solutionPath = "/tmp/eklenen.jpg")
         gateway.missingFiles += camera.path
         handle[SOLUTION_KEY] = camera.encode()
+        handle[SOLUTION_BEFORE_KEY] = ""
 
         val model = viewModel()
 
         assertEquals(null, model.state.value.solutionError)
         assertEquals(null, handle.pendingSolution())
         assertFalse(model.state.value.dirty)
+    }
+
+    @Test
+    fun replacementLostWithTheProcessIsNotMistakenForTheOldSolution() {
+        gateway.info.value = SAMPLE_INFO.copy(solutionPath = "/tmp/eski.jpg")
+        gateway.gate = CompletableDeferred()
+        viewModel().send(TaggingEvent.AttachSolution(camera))
+        gateway.gate = null
+        gateway.missingFiles += camera.path
+
+        val restored = viewModel()
+
+        assertEquals(TaggingError.PHOTO_MISSING, restored.state.value.solutionError)
+        assertEquals(camera, handle.pendingSolution())
+    }
+
+    @Test
+    fun newerPhotoForgetsTheSolutionSeenByTheFailedOne() {
+        gateway.info.value = SAMPLE_INFO.copy(solutionPath = "/tmp/eski.jpg")
+        gateway.writeFails = true
+        val model = viewModel()
+        model.send(TaggingEvent.AttachSolution(camera))
+        gateway.info.value = SAMPLE_INFO.copy(solutionPath = "/tmp/ara.jpg")
+
+        model.send(TaggingEvent.AttachSolution(SolutionSource.CameraFile("/tmp/yeni.jpg")))
+
+        assertEquals("/tmp/ara.jpg", handle.get<String>(SOLUTION_BEFORE_KEY))
+    }
+
+    @Test
+    fun failedSaveKeepsTheScreenOpenWithTheError() {
+        gateway.writeFails = true
+        val model = viewModel()
+
+        model.send(TaggingEvent.Save)
+
+        assertEquals(TaggingError.SAVE, model.state.value.error)
+        assertFalse(model.state.value.finished)
     }
 
     @Test

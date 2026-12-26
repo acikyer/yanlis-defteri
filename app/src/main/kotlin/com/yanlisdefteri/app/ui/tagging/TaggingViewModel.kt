@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -168,12 +169,13 @@ class TaggingViewModel(
         val key = source.encode()
         val previous = attaching
         if (previous?.isActive == true && savedState.get<String>(SOLUTION_KEY) == key) return
-        savedState[SOLUTION_KEY] = key
+        savedState.holdSolution(key)
         attaching =
             write(::solutionBusy, { it.copy(solutionError = source.failure(this)) }) {
                 previous?.join()
                 local.update { it.copy(busy = solutionBusy(it.busy, true), solutionError = null) }
-                gateway.attachSolution(questionId, source)
+                val before = savedState.solutionBefore(key) { gateway.observe(questionId).first()?.solutionPath }
+                gateway.attachSolution(questionId, source, before)
                 if (savedState.get<String>(SOLUTION_KEY) == key) savedState[SOLUTION_KEY] = ""
             }
     }

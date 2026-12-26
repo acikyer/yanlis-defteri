@@ -146,7 +146,6 @@ class EditViewModel(
             }
     }
 
-    /** Kaydedilmemiş düzeltme varsa kırpmadan önce kaydedilir. */
     private fun openCrop() {
         val current = mutableState.ready?.takeUnless { it.locked } ?: return
         val open = { state: EditUiState.Ready -> state.copy(cropPhotoId = state.source.photoId) }

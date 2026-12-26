@@ -26,10 +26,11 @@ interface TaggingGateway {
         askTeacher: Boolean,
     )
 
-    /** Okunamayan Uri Security/FileNotFoundException, bozuk görsel BrokenImage, kayıp kamera dosyası MissingPhotoException. */
+    /** Kayıp kamera dosyası, çözüm [solutionBefore] yolundan değişmemişse MissingPhotoException; bozuk görsel BrokenImage. */
     suspend fun attachSolution(
         questionId: String,
         source: SolutionSource,
+        solutionBefore: String?,
     )
 
     suspend fun removeSolution(questionId: String)

@@ -125,6 +125,41 @@ class CorrectionWiringTest {
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     @Test
+    fun cachesAreKeptOnCorrectionScreensAndReleasedOutsideThem() {
+        var released = 0
+        val counting =
+            CorrectionDependencies(dependencies.edit, dependencies.tagging, dependencies.results, dependencies.sharer) {
+                released++
+            }
+        compose.setContent {
+            navController = rememberNavController()
+            ReleaseCorrectionCaches(navController, counting)
+            NavHost(navController, startDestination = HomeRoute) {
+                composable<HomeRoute> { Text(HOME) }
+                composable<ResultsRoute> {}
+                composable<DuplicateRoute> {}
+                composable<QuestionInfoRoute> {}
+                composable<EditRoute> {}
+                composable<CropRoute> {}
+            }
+        }
+        compose.waitForIdle()
+        val atHome = released
+        val screens =
+            listOf(ResultsRoute, DuplicateRoute("q"), QuestionInfoRoute("q"), EditRoute("q"), CropRoute("p"))
+
+        screens.forEach { route ->
+            compose.runOnUiThread { navController.navigate(route) }
+            compose.waitForIdle()
+        }
+        assertEquals(atHome, released)
+
+        compose.runOnUiThread { navController.popBackStack(HomeRoute, inclusive = false) }
+        compose.waitForIdle()
+        assertEquals(atHome + 1, released)
+    }
+
+    @Test
     fun questionInfoOpensTheEditorSavesTheNewImageAndReturns() {
         compose.setContent {
             YanlisDefteriTheme {

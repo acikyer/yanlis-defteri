@@ -4,7 +4,6 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.toRoute
 
-/** Sonuçlar, düzeltme, kırpma ve soru bilgisi ekranlarını birbirine bağlar. */
 fun NavGraphBuilder.correctionGraph(
     navController: NavController,
     dependencies: CorrectionDependencies,
