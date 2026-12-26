@@ -31,7 +31,6 @@ class BackupException(
 ) : IOException("Yedek işlenemedi: $failure", cause)
 
 private const val MAX_ENTRY_BYTES = 100L * 1024 * 1024
-private const val MAX_TOTAL_BYTES = 4L * 1024 * 1024 * 1024
 private const val MAX_ENTRIES = 100_000
 
 internal fun ensureBackup(
@@ -41,10 +40,9 @@ internal fun ensureBackup(
     if (!valid) throw BackupException(failure)
 }
 
-/** Geri yüklemede aşılırsa yedek reddedilir. */
+/** Aşılırsa yedek ne alınır ne geri yüklenir. */
 data class BackupLimits(
     val maxEntryBytes: Long = MAX_ENTRY_BYTES,
-    val maxTotalBytes: Long = MAX_TOTAL_BYTES,
     val maxEntries: Int = MAX_ENTRIES,
 )
 
@@ -72,6 +70,8 @@ internal data class ManifestEntry(
 @Serializable
 internal data class Manifest(
     val entries: List<ManifestEntry>,
+    /** Yedek alınırken telefonda bulunamayan dosyalar. */
+    val missing: List<String> = emptyList(),
 )
 
 @Serializable
@@ -102,4 +102,7 @@ internal object BackupNames {
     const val MANIFEST = "manifest.json"
     const val FILES = "files/"
     val json = Json { encodeDefaults = true }
+
+    // Yeni sürümün ek alanları "daha yeni yedek" denetimine ulaşabilsin.
+    val headerJson = Json { ignoreUnknownKeys = true }
 }

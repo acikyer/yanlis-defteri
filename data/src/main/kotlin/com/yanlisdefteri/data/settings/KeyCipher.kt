@@ -2,8 +2,10 @@ package com.yanlisdefteri.data.settings
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -35,6 +37,10 @@ class AesGcmKeyCipher(
         } catch (ignored: GeneralSecurityException) {
             null
         } catch (ignored: IllegalArgumentException) {
+            null
+        } catch (ignored: ProviderException) {
+            null
+        } catch (ignored: IOException) {
             null
         }
 
