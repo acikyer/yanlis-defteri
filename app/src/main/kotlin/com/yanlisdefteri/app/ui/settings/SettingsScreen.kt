@@ -53,7 +53,7 @@ data class SettingsActions(
     val onModelChange: (String) -> Unit,
     val onTest: () -> Unit,
     val onThemeSelect: (ThemeMode) -> Unit,
-    val onOpenLayout: (() -> Unit)?,
+    val onOpenLayout: () -> Unit,
     val onOpenGoal: () -> Unit,
     val onOpenReports: () -> Unit,
     val onBackup: () -> Unit,
@@ -124,14 +124,12 @@ private fun SettingRows(
 ) {
     val backupText = backupSubtitle(state.lastBackup, state.today)
     Column(Modifier.fillMaxWidth().topLine(AppTheme.colors.line).padding(bottom = 16.dp)) {
-        actions.onOpenLayout?.let { openLayout ->
-            SettingRow(
-                AppIcons.Page,
-                stringResource(R.string.settings_row_layout),
-                openLayout,
-                subtitle = state.subtitles.layout,
-            )
-        }
+        SettingRow(
+            AppIcons.Page,
+            stringResource(R.string.settings_row_layout),
+            actions.onOpenLayout,
+            subtitle = state.subtitles.layout,
+        )
         SettingRow(
             AppIcons.Cards,
             stringResource(R.string.settings_row_goal),

@@ -2,6 +2,7 @@ package com.yanlisdefteri.app
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import com.yanlisdefteri.app.ui.navigation.PaperSettingsRoute
 import com.yanlisdefteri.app.ui.navigation.ReviewSettingsRoute
 import com.yanlisdefteri.app.ui.navigation.TopicsRoute
 import com.yanlisdefteri.app.ui.navigation.openScreen
@@ -22,6 +23,7 @@ fun NavGraphBuilder.settingsDestinations(
     val container = application.container
     val summaries =
         SettingsSummarySources(
+            paper = container.paper.settingsStore.settings,
             review = application.reviewSettingsGateway.settings,
             reports = container.reportDependencies.source,
             today = { LocalDate.now(container.clock) },
@@ -29,6 +31,7 @@ fun NavGraphBuilder.settingsDestinations(
     val links =
         SettingsLinks(
             onBack = { navController.popBackStack() },
+            onOpenLayout = { navController.openScreen(PaperSettingsRoute) },
             onOpenGoal = { navController.openScreen(ReviewSettingsRoute) },
             onOpenReports = { navController.openScreen(ReportsRoute) },
         )

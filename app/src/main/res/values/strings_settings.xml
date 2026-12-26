@@ -55,6 +55,8 @@
     <string name="backup_error_newer">Bu yedek uygulamanın daha yeni bir sürümünden. Önce uygulamayı güncelle.</string>
     <string name="backup_error_too_large">Bu dosya geri yüklenebilecek boyuttan büyük.</string>
     <string name="backup_missing_files">%1$d fotoğraf dosyası bulunamadığı için yedeğe girmedi.</string>
+    <string name="settings_layout_qr_on">%1$s, karekod açık</string>
+    <string name="settings_layout_qr_off">%1$s, karekod kapalı</string>
     <string name="settings_goal_reminder">Günde %1$d soru, bildirim %2$s</string>
     <string name="settings_goal_no_reminder">Günde %1$d soru, bildirim kapalı</string>
     <string name="settings_last_report">Son karne %1$s</string>

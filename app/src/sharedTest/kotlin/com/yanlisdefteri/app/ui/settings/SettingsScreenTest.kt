@@ -157,27 +157,6 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun layoutRowIsHiddenWithoutATarget() {
-        val files =
-            compose.captureScreen("settings-without-layout") {
-                SettingsScreen(
-                    SettingsUiState(
-                        Filled,
-                        theme = ThemeMode.SYSTEM,
-                        lastBackup = LastBackup.Known(LocalDate.of(2026, 12, 20)),
-                        today = LocalDate.of(2026, 12, 26),
-                        subtitles = SettingsSubtitles(goal = "Günde 10 soru, bildirim 18.00", reports = "Son karne 20 Aralık"),
-                    ),
-                    actions.copy(onOpenLayout = null),
-                )
-            }
-
-        compose.onNodeWithText("A4 düzeni").assertDoesNotExist()
-        compose.onNodeWithText("Tekrar hedefi").assertExists()
-        assertTrue(files.all { it.length() > 0 })
-    }
-
-    @Test
     fun screenshotsMatchDesignInBothThemes() {
         val files =
             compose.captureScreen("settings") {

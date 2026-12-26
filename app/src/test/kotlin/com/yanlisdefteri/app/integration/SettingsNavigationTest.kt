@@ -87,11 +87,16 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun everyVisibleSettingsRowReturnsToSettingsAndThenHome() =
+    fun everySettingsRowReturnsToSettingsAndThenHome() =
         launch { scenario ->
             openSettings()
             waitFor("Günde 10 soru, bildirim 18.00")
-            compose.onNodeWithText("A4 düzeni").assertDoesNotExist()
+            waitFor("İki sütun, karekod açık")
+
+            click("A4 düzeni")
+            waitFor("Kâğıt ayarları")
+            scenario.back()
+            waitFor("Yapay zekâ bağlantısı")
 
             click("Tekrar hedefi")
             waitFor("Günde")

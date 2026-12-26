@@ -53,8 +53,7 @@ class SettingsLinks(
     val onBack: () -> Unit,
     val onOpenGoal: () -> Unit,
     val onOpenReports: () -> Unit,
-    /** Hedef ekran yoksa null; satır gösterilmez. */
-    val onOpenLayout: (() -> Unit)? = null,
+    val onOpenLayout: () -> Unit,
 )
 
 fun NavGraphBuilder.settingsScreen(
