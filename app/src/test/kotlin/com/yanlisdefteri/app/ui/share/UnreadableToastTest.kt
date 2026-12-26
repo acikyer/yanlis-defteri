@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.share
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.share.SharedContent
 import com.yanlisdefteri.app.testing.FakeIntake
@@ -30,7 +31,7 @@ class UnreadableToastTest {
         val intake = FakeIntake().apply { unreadable = 1 }
         val inbox = inboxWith(SharedContent.Images(sharedUris(3)))
         var imports = 0
-        val viewModel = SharedPhotosViewModel(inbox, intake, CoroutineScope(Dispatchers.Main))
+        val viewModel = SharedPhotosViewModel(inbox, intake, CoroutineScope(Dispatchers.Main), SavedStateHandle())
         compose.setContent { YanlisDefteriTheme { SharedPhotosScreen(viewModel, {}, { imports++ }) } }
 
         compose.onNodeWithText("3 fotoğrafı işle").performClick()
@@ -50,7 +51,7 @@ class UnreadableToastTest {
             }
         val inbox = inboxWith(SharedContent.Images(sharedUris(3)))
         var imports = 0
-        val viewModel = SharedPhotosViewModel(inbox, intake, CoroutineScope(Dispatchers.Main))
+        val viewModel = SharedPhotosViewModel(inbox, intake, CoroutineScope(Dispatchers.Main), SavedStateHandle())
         compose.setContent { YanlisDefteriTheme { SharedPhotosScreen(viewModel, {}, { imports++ }) } }
 
         compose.onNodeWithText("3 fotoğrafı işle").performClick()

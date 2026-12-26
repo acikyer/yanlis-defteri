@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.share
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -38,7 +39,8 @@ class SharedPhotosScreenTest {
     private var imports = 0
 
     private fun show(inbox: SharedInbox): SharedPhotosViewModel {
-        val viewModel = SharedPhotosViewModel(inbox, intake, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val viewModel = SharedPhotosViewModel(inbox, intake, scope, SavedStateHandle())
         compose.setContent {
             YanlisDefteriTheme {
                 SharedPhotosScreen(viewModel, onBack = { backs++ }, onImported = { imports++ })

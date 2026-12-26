@@ -147,6 +147,42 @@ class DataPhotoQueueTest {
             assertEquals(listOf(newPhoto), pending { it.size == 1 }.map { it.photoId })
         }
 
+    private suspend fun failNext() {
+        repeat(3) { data.photoQueue.fail(checkNotNull(data.photoQueue.claimNext()).id) }
+    }
+
+    @Test
+    fun otherProblemsOfAFinishedBatchStayAfterOneIsRetried() =
+        runBlocking<Unit> {
+            val (first, second) = stored.enqueue(2)
+            failNext()
+            failNext()
+            items { list -> list.size == 2 && list.all { it.status == QueueStatus.FAILED && !it.earlier } }
+            stored.clock.now = stored.clock.now.plusSeconds(60)
+
+            queue.retry(first)
+
+            val items = items { list -> list.any { it.earlier } }
+            assertEquals(listOf(first, second), items.map { it.photoId })
+            assertEquals(listOf(QueueStatus.QUEUED, QueueStatus.FAILED), items.map { it.status })
+            assertEquals(listOf(false, true), items.map { it.earlier })
+        }
+
+    @Test
+    fun earlierRetakeStaysUntilItIsReplaced() =
+        runBlocking<Unit> {
+            val (old) = stored.enqueue(1)
+            data.photoQueue.markRetake(checkNotNull(data.photoQueue.claimNext()).id, RetakeReason.Blurry)
+            stored.clock.now = stored.clock.now.plusSeconds(60)
+            val (new) = stored.enqueue(1)
+
+            assertEquals(listOf(new, old), items { it.size == 2 }.map { it.photoId })
+
+            val photo = NewPhoto(file(StoreFolder.ORIGINALS), PhotoSource.CAMERA, replacesPhotoId = old)
+            val (retake) = data.photoQueue.enqueue(listOf(photo))
+            assertEquals(listOf(new, retake), items { list -> list.none { it.photoId == old } }.map { it.photoId })
+        }
+
     @Test
     fun retryRequeuesAFailedPhotoAndReportsWhenItCannot() =
         runBlocking<Unit> {

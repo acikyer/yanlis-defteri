@@ -3,7 +3,6 @@ package com.yanlisdefteri.app
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -51,8 +50,10 @@ class MainActivityIntentTest {
         base().putExtra(ProcessingNotifications.EXTRA_DESTINATION, ProcessingNotifications.DESTINATION_RESULTS)
 
     private fun foreign(number: Int): Uri {
-        val uri = Uri.parse("content://baska.uygulama/foto/$number")
-        shadowOf(application.contentResolver).registerInputStreamSupplier(uri) { drawnPhoto(number).inputStream() }
+        val uri = Uri.parse("content://niyet.testi/foto/$number")
+        // Önizleme ile içe aktarma aynı anda açar; dosya her açılışta yeniden çizilirse yarım okunur.
+        val bytes = drawnPhoto(number).readBytes()
+        shadowOf(application.contentResolver).registerInputStreamSupplier(uri) { bytes.inputStream() }
         return uri
     }
 
@@ -102,13 +103,21 @@ class MainActivityIntentTest {
 
     @Test
     fun recreationDoesNotReadTheShareAgain() {
-        open(share(foreign(1))) { controller ->
+        val uri = foreign(1)
+        open(share(uri)) { controller ->
             waitFor("1 fotoğraf geldi")
+            compose.onNodeWithText("1 fotoğrafı işle").performClick()
+            waitFor("Fotoğraflar işleniyor")
+            // Süreç ölümünden sonra sistem özgün intent'i verir; kutunun eklediği "işlendi" işareti onda yoktur.
+            controller.get().intent.removeExtra("com.yanlisdefteri.app.SHARE_HANDLED")
 
             controller.recreate()
 
-            waitFor("1 fotoğraf geldi")
-            compose.onNodeWithText("1 fotoğraf geldi").assertIsDisplayed()
+            waitFor("Fotoğraflar işleniyor")
+            compose.onNodeWithText("1 fotoğraf geldi").assertDoesNotExist()
+            val queue = (application as YanlisDefteriApplication).container.data.photoQueue
+            val batch = checkNotNull(queue.observeCurrent().await { it != null })
+            assertEquals(1, queue.observePhotos(batch.batchId).await { true }.size)
         }
     }
 

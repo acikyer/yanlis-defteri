@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -33,6 +34,11 @@ class FakeQueue(
     items: List<QueueItem> = emptyList(),
 ) : PhotoQueue {
     override val items = MutableStateFlow(items)
+
+    /** Doluysa önceki partilerden kalanları da içeren etiket sırası yerine geçer. */
+    var waiting: List<QueueItem>? = null
+    override val labelPending: Flow<List<QueueItem>>
+        get() = waiting?.let(::flowOf) ?: super.labelPending
     val retried = mutableListOf<String>()
     var retryGate: CompletableDeferred<Unit>? = null
     var retryError: Exception? = null

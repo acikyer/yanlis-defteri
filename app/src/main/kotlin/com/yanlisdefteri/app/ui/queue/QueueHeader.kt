@@ -41,14 +41,14 @@ internal fun QueueHeader(
         ) {
             Text("${state.doneCount}", Modifier.alignByBaseline(), color, style = AppTheme.typography.displayLarge)
             Text(
-                text = stringResource(R.string.queue_progress, state.items.size),
+                text = stringResource(R.string.queue_progress, state.batchSize),
                 modifier = Modifier.alignByBaseline(),
                 color = color,
                 style = AppTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Normal,
             )
         }
-        HeroProgress(state.doneCount.toFloat() / state.items.size)
+        HeroProgress(state.doneCount.toFloat() / state.batchSize.coerceAtLeast(1))
         Text(statusMessage(state), Modifier.padding(top = 18.dp), color)
     }
 }

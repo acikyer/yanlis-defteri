@@ -18,9 +18,11 @@ data class QueueItem(
     val questionId: String? = null,
     /** Yalnız [QueueStatus.PROCESSING] için anlamlıdır. */
     val step: QueueStep? = null,
+    /** Önceki bir partiden kalan sorunlu fotoğraf; ilerleme sayımına girmez. */
+    val earlier: Boolean = false,
 )
 
-/** Son partinin fotoğrafları, eklenme sırasıyla. */
+/** Son partinin fotoğrafları eklenme sırasıyla, ardından önceki partilerden kalan sorunlular. */
 interface PhotoQueue {
     val items: Flow<List<QueueItem>>
 

@@ -29,13 +29,16 @@ data class QueueUiState(
     val retryFailed: Boolean = false,
     /** Çekilmiş ama sıraya yazılamamış fotoğraflar. */
     val unsavedCount: Int = 0,
+    /** Önceki partilerden kalanlar dahil etiket bekleyen fotoğraflar. */
+    val labelPendingCount: Int = 0,
 ) {
-    val readyCount: Int get() = items.count { it.status == QueueStatus.READY || it.status == QueueStatus.LABEL_PENDING }
-    val retakeCount: Int get() = items.count { it.status == QueueStatus.RETAKE }
-    val failedCount: Int get() = items.count { it.status == QueueStatus.FAILED }
-    val labelPendingCount: Int get() = items.count { it.status == QueueStatus.LABEL_PENDING }
+    private val batch: List<QueueItem> get() = items.filterNot { it.earlier }
+    val batchSize: Int get() = batch.size
+    val readyCount: Int get() = batch.count { it.status == QueueStatus.READY || it.status == QueueStatus.LABEL_PENDING }
+    val retakeCount: Int get() = batch.count { it.status == QueueStatus.RETAKE }
+    val failedCount: Int get() = batch.count { it.status == QueueStatus.FAILED }
     val doneCount: Int get() = readyCount + retakeCount + failedCount
-    val allDone: Boolean get() = items.isNotEmpty() && doneCount == items.size
+    val allDone: Boolean get() = batchSize > 0 && doneCount == batchSize
 }
 
 private data class Local(
@@ -59,8 +62,14 @@ class QueueViewModel(
     private val local = MutableStateFlow(Local(notifications.isEnabled(), notifications.shouldRequest()))
 
     val state: StateFlow<QueueUiState> =
-        combine(queue.items, connectivity.online.onStart { emit(true) }, local, outbox.state) { items, online, current, unsaved ->
-            toState(items, online, current).copy(unsavedCount = unsaved.failed.size)
+        combine(
+            queue.items,
+            queue.labelPending,
+            connectivity.online.onStart { emit(true) },
+            local,
+            outbox.state,
+        ) { items, pending, online, current, unsaved ->
+            toState(items, online, current).copy(unsavedCount = unsaved.failed.size, labelPendingCount = pending.size)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), QueueUiState())
 
     fun onRetry(photoId: String) {

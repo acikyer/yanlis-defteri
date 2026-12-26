@@ -24,12 +24,15 @@ class DataPhotoQueue(
     private val requeue: suspend (String) -> Boolean,
 ) : PhotoQueue {
     @OptIn(ExperimentalCoroutinesApi::class)
-    override val items: Flow<List<QueueItem>> =
+    private val currentBatch: Flow<List<QueueItem>> =
         data.photoQueue
             .observeCurrent()
             .map { it?.batchId }
             .distinctUntilChanged()
             .flatMapLatest(::batchItems)
+
+    override val items: Flow<List<QueueItem>> =
+        combine(currentBatch, data.photoQueue.observeProblems(), ::withEarlierProblems)
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
 
@@ -45,6 +48,14 @@ class DataPhotoQueue(
     private fun batchItems(batchId: String?): Flow<List<QueueItem>> {
         if (batchId == null) return flowOf(emptyList())
         return combine(data.photoQueue.observePhotos(batchId), data.questions.observeBatch(batchId), ::toItems)
+    }
+
+    private fun withEarlierProblems(
+        current: List<QueueItem>,
+        problems: List<PhotoEntity>,
+    ): List<QueueItem> {
+        val known = current.map { it.photoId }.toSet()
+        return current + problems.filter { it.id !in known }.map { toItem(it, null).copy(earlier = true) }
     }
 
     private fun toItems(

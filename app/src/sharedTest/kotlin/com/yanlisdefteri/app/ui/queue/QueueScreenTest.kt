@@ -3,10 +3,13 @@ package com.yanlisdefteri.app.ui.queue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.capture.QueueStatus
@@ -23,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@Suppress("TooManyFunctions")
 class QueueScreenTest {
     @get:Rule
     val compose = createComposeRule()
@@ -123,6 +127,31 @@ class QueueScreenTest {
         compose.onNodeWithText("Fotoğraf sırası").assertIsDisplayed()
         compose.onNodeWithText("Sırada fotoğraf yok").assertDoesNotExist()
         compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+    }
+
+    @Test
+    fun offlineStripCountsPendingLabelsOfEarlierBatches() {
+        connectivity.online.value = false
+        val queue = queue(QueueStatus.READY)
+        queue.waiting = List(3) { queueItem("eski-$it", QueueStatus.LABEL_PENDING) }
+
+        show(queue)
+
+        compose.onNodeWithText("İnternet yok, 3 soru etiket bekliyor").assertIsDisplayed()
+    }
+
+    @Test
+    fun earlierProblemsStayListedWithoutChangingTheProgress() {
+        val queue = queue(QueueStatus.READY)
+        queue.items.value += queueItem("eski", QueueStatus.FAILED).copy(earlier = true)
+
+        show(queue)
+
+        compose.onNodeWithText("Fotoğraflar hazır").assertIsDisplayed()
+        compose.onNodeWithText("/ 1 bitti").assertIsDisplayed()
+        compose.onNodeWithText("1 fotoğraf hazır.").assertIsDisplayed()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Yeniden dene"))
+        compose.onNodeWithText("Yeniden dene").assertIsDisplayed()
     }
 
     @Test

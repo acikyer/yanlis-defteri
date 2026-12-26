@@ -6,8 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -32,7 +38,7 @@ class AppRootTest {
     private var handled = 0
     private lateinit var controller: NavHostController
 
-    private fun show() {
+    private fun show(withDestinations: Boolean = true) {
         val dependencies = CaptureGraphHarness(compose).dependencies
         compose.setContent {
             controller = rememberNavController()
@@ -48,12 +54,28 @@ class AppRootTest {
                         requested = false
                     },
                     navController = controller,
-                ) {
-                    composable<ResultsRoute> { Text("hedef:sonuclar") }
-                    composable<QuestionInfoRoute> { Text("hedef:soru:${it.toRoute<QuestionInfoRoute>().questionId}") }
-                }
+                    destinations = if (withDestinations) testDestinations else { _ -> },
+                )
             }
         }
+    }
+
+    private val testDestinations: NavGraphBuilder.(NavHostController) -> Unit = {
+        composable<ResultsRoute> { Text("hedef:sonuclar") }
+        composable<QuestionInfoRoute> { Text("hedef:soru:${it.toRoute<QuestionInfoRoute>().questionId}") }
+    }
+
+    @Test
+    fun everyTabAndTheA4ButtonAreSafeInTheShippedGraph() {
+        show(withDestinations = false)
+
+        compose.onNodeWithText("A4 hazırla").performScrollTo().performClick()
+        listOf("Defter", "Konular", "A4", "Ana ekran", "Defter", "A4", "Konular").forEach {
+            compose.onNode(hasText(it) and isSelectable()).performClick()
+            compose.waitForIdle()
+        }
+
+        compose.onNode(hasText("Defter") and isSelectable()).assertIsSelected()
     }
 
     @Test

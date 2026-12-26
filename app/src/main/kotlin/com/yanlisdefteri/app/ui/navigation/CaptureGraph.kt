@@ -138,7 +138,9 @@ private fun SharedPhotosDestination(
     dependencies: CaptureDependencies,
 ) {
     val model =
-        viewModel { SharedPhotosViewModel(dependencies.inbox, dependencies.intake, dependencies.appScope) }
+        viewModel {
+            SharedPhotosViewModel(dependencies.inbox, dependencies.intake, dependencies.appScope, createSavedStateHandle())
+        }
     val goHome: () -> Unit = { navController.popBackStack<HomeRoute>(inclusive = false) }
     BackHandler(onBack = goHome)
     SharedPhotosScreen(

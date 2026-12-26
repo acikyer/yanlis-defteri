@@ -2,8 +2,11 @@ package com.yanlisdefteri.app.ui.share
 
 import android.database.sqlite.SQLiteFullException
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.share.ShareIntentParser
 import com.yanlisdefteri.app.share.SharedContent
+import com.yanlisdefteri.app.share.SharedInbox
 import com.yanlisdefteri.app.testing.FakeIntake
 import com.yanlisdefteri.app.testing.inboxWith
 import com.yanlisdefteri.app.testing.offer
@@ -19,6 +22,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -37,9 +41,78 @@ class SharedPhotosViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(): SharedPhotosViewModel {
+    private val saved = SavedStateHandle()
+
+    private fun viewModel(source: SharedInbox = inbox): SharedPhotosViewModel {
         val scope = CoroutineScope(Dispatchers.Main)
-        return SharedPhotosViewModel(inbox, intake, scope).also { scope.launch { it.takeShared() } }
+        return SharedPhotosViewModel(source, intake, scope, saved).also { scope.launch { it.takeShared() } }
+    }
+
+    private fun recreated() = viewModel(SharedInbox(ShareIntentParser("com.yanlisdefteri.app") { null }))
+
+    @Test
+    fun pendingShareSurvivesRecreationWithAnEmptyInbox() {
+        intake.failure = IOException("disk")
+        val first = viewModel(inboxWith(SharedContent.Images(sharedUris(2), "WhatsApp")))
+        first.onSubjectSelected(Subject.SCIENCE)
+        first.onImport()
+        intake.failure = null
+
+        val state = recreated().state.value
+
+        assertEquals(sharedUris(2), state.uris)
+        assertEquals("WhatsApp", state.sourceName)
+        assertEquals(Subject.SCIENCE, state.subject)
+    }
+
+    @Test
+    fun importedShareIsNotRestored() {
+        viewModel().onImport()
+
+        assertEquals(emptyList<Uri>(), recreated().state.value.uris)
+    }
+
+    @Test
+    fun aNewShareReplacesTheSavedOne() {
+        viewModel()
+
+        inbox.offer(SharedContent.Images(sharedUris(3)))
+
+        assertEquals(sharedUris(3), recreated().state.value.uris)
+    }
+
+    @Test
+    fun aShareArrivingDuringImportStaysSaved() {
+        intake.gate = CompletableDeferred()
+        val first = viewModel()
+        first.onImport()
+        inbox.offer(SharedContent.Images(sharedUris(3)))
+        intake.gate?.complete(Unit)
+
+        assertEquals(sharedUris(3), recreated().state.value.uris)
+    }
+
+    @Test
+    fun restoredShareIsImportedUnderTheSameRequestKey() {
+        intake.gate = CompletableDeferred()
+        viewModel().onImport()
+
+        recreated().onImport()
+
+        val (first, second) = intake.calls.map { it.requestKey }
+        assertNotNull(first)
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun restoredShareWithoutPermissionIsReportedAsUnreadable() {
+        viewModel()
+        intake.failure = SecurityException()
+        val restored = recreated()
+
+        restored.onImport()
+
+        assertEquals(ImportError.ALL_UNREADABLE, restored.state.value.error)
     }
 
     @Test

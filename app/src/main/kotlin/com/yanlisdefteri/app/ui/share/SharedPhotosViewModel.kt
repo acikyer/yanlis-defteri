@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.ui.share
 
 import android.net.Uri
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.yanlisdefteri.app.capture.IntakeSummary
 import com.yanlisdefteri.app.capture.PhotoIntake
@@ -40,8 +41,10 @@ class SharedPhotosViewModel(
     private val inbox: SharedInbox,
     private val intake: PhotoIntake,
     private val appScope: CoroutineScope,
+    savedState: SavedStateHandle,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(SharedPhotosUiState())
+    private val pending = PendingShare(savedState)
+    private val mutableState = MutableStateFlow(pending.restore())
     val state: StateFlow<SharedPhotosUiState> = mutableState.asStateFlow()
 
     /** Yalnız ekran görünürken çağrılır; altta kalan ekran yeni paylaşımı tüketmesin. */
@@ -52,7 +55,9 @@ class SharedPhotosViewModel(
     }
 
     fun onSubjectSelected(subject: Subject?) {
-        mutableState.update { if (it.importing) it else it.copy(subject = subject) }
+        if (mutableState.value.importing) return
+        pending.saveSubject(subject)
+        mutableState.update { it.copy(subject = subject) }
     }
 
     fun onImport() {
@@ -72,7 +77,9 @@ class SharedPhotosViewModel(
     }
 
     private fun show(content: SharedContent.Images) {
-        mutableState.update { merged(it, content) }
+        val next = merged(mutableState.value, content)
+        pending.save(next)
+        mutableState.value = next
         inbox.consume(content)
     }
 
@@ -111,7 +118,7 @@ class SharedPhotosViewModel(
         subject: Subject?,
     ) {
         try {
-            onImportResult(intake.add(uris, PhotoSource.SHARE, subject))
+            onImportResult(intake.add(uris, PhotoSource.SHARE, subject, requestKey = pending.requestKey))
         } catch (_: SecurityException) {
             fail(ImportError.ALL_UNREADABLE)
         } catch (e: CancellationException) {
@@ -127,6 +134,8 @@ class SharedPhotosViewModel(
             fail(ImportError.ALL_UNREADABLE)
             return
         }
+        // Güncellemeden önce silinir; hemen ardından alınan yeni paylaşımın kaydı silinmesin.
+        pending.clear()
         // Bu arada yeni paylaşım geldiyse ekran kapanmaz, yenisi gösterilir.
         val superseded = inbox.content.value is SharedContent.Images
         mutableState.update {

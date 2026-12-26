@@ -8,16 +8,13 @@ import androidx.navigation.toRoute
 
 /** Çift dokunuş aynı ekranı üst üste açmaz. */
 fun NavController.openScreen(route: Any) {
-    // Henüz eklenmemiş ekrana gitmek uygulamayı düşürür.
-    if (graph.none { it.hasRoute(route::class) }) {
-        Log.w("Navigation", "Ekran kayıtlı değil: ${route::class.simpleName}")
-        return
-    }
+    if (!isRegistered(route)) return
     navigate(route) { launchSingleTop = true }
 }
 
 /** Sekmeler birbirinin üstüne yığılmaz; her sekme kendi durumunu saklar. */
 fun NavController.openTab(route: Any) {
+    if (!isRegistered(route)) return
     popToTabRoot()
     // Başlangıç sekmesine navigate ile dönülürse saklanan yığın geri gelebilir.
     if (route == HomeRoute) {
@@ -29,6 +26,13 @@ fun NavController.openTab(route: Any) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+// Henüz eklenmemiş ekrana gitmek uygulamayı düşürür.
+private fun NavController.isRegistered(route: Any): Boolean {
+    val registered = graph.any { it.hasRoute(route::class) }
+    if (!registered) Log.w("Navigation", "Ekran kayıtlı değil: ${route::class.simpleName}")
+    return registered
 }
 
 // Parametreli ekran sekme durumu olarak saklanırsa sekme sonradan süzgeçli ya da eski seçimle açılır.
