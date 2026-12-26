@@ -27,6 +27,7 @@ import com.yanlisdefteri.app.exam.ExamError
 import com.yanlisdefteri.app.exam.ExamUiState
 import com.yanlisdefteri.app.testing.InlineImages
 import com.yanlisdefteri.app.testing.SmallScreenLargeFont
+import com.yanlisdefteri.app.testing.awaiting
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.examQuestions
 import com.yanlisdefteri.app.testing.questionImage
@@ -72,7 +73,7 @@ class ExamSolvingScreenTest {
         val state = solving()
         compose.captureScreen(
             "exam-solving",
-            ready = {
+            prepare = compose.awaiting {
                 compose.onAllNodes(hasContentDescription("5. sorunun fotoğrafı")).fetchSemanticsNodes().isNotEmpty()
             },
         ) { InlineImages { ExamSolvingScreen(state, { selected.add(it) }, { finished++ }) } }

@@ -25,7 +25,7 @@ import java.io.File
 /** Ekranı açık ve koyu temada `<ad>-light.png` ve `<ad>-dark.png` olarak yazar. */
 fun ComposeContentTestRule.captureScreen(
     name: String,
-    ready: () -> Boolean = { true },
+    prepare: () -> Unit = {},
     content: @Composable () -> Unit,
 ): List<File> {
     var dark by mutableStateOf(false)
@@ -34,13 +34,10 @@ fun ComposeContentTestRule.captureScreen(
             Box(Modifier.fillMaxSize().background(AppTheme.colors.background)) { content() }
         }
     }
-    // Arka planda yüklenen görseller ekrana gelmeden görüntü alınmasın.
-    waitUntil(timeoutMillis = 10_000) { ready() }
+    prepare()
     return listOf("light", "dark").map { theme ->
         runOnUiThread { dark = theme == "dark" }
         waitForIdle()
-        // Arka planda çözülen görseller boş çıkmasın.
-        waitUntil(timeoutMillis = 5_000, condition = ready)
         val bitmap = topRootBitmap()
         File(screenshotDirectory(), "$name-$theme.png").also { file ->
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

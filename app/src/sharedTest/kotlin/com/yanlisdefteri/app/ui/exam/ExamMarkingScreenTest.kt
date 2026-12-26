@@ -23,6 +23,7 @@ import com.yanlisdefteri.app.exam.ExamError
 import com.yanlisdefteri.app.exam.ExamUiState
 import com.yanlisdefteri.app.testing.InlineImages
 import com.yanlisdefteri.app.testing.SmallScreenLargeFont
+import com.yanlisdefteri.app.testing.awaiting
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.examQuestions
 import com.yanlisdefteri.app.testing.questionImage
@@ -61,7 +62,7 @@ class ExamMarkingScreenTest {
 
     @Test
     fun showsProgressAndSelectableMarkButtons() {
-        compose.captureScreen("exam-marking", ready = { imagesLoaded() }) {
+        compose.captureScreen("exam-marking", prepare = compose.awaiting { imagesLoaded() }) {
             InlineImages { ExamMarkingScreen(state, { id, solved -> marked.add(id to solved) }, { saves++ }) }
         }
 

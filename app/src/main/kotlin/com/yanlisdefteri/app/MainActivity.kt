@@ -18,6 +18,8 @@ import com.yanlisdefteri.app.ui.exam.DataExamSource
 import com.yanlisdefteri.app.ui.exam.appExamGraph
 import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppNavHost
+import com.yanlisdefteri.app.ui.navigation.TopicsSources
+import com.yanlisdefteri.app.ui.navigation.topicsDestinations
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import kotlinx.coroutines.launch
@@ -35,12 +37,14 @@ class MainActivity : ComponentActivity() {
         val homeSource = DataHomeSource(container.data, container.curriculum, container.clock)
         val notebookSource = DataNotebookSource(container.data, container.curriculum)
         val examSource = DataExamSource(container.data, container.curriculum)
+        val topicsSources = TopicsSources(container.curriculum, container.data.questions.observeEntries())
         setContent {
             YanlisDefteriTheme {
                 val navController = rememberNavController()
                 AppNavHost(homeSource, notebookSource, container.clock, navController = navController) { controller ->
                     dataReviewGraph(app, app, container.clock) { controller.popBackStack() }
                     appExamGraph(controller, examSource, container.clock)
+                    topicsDestinations(controller, topicsSources)
                 }
                 OpenReviewEffect(navController, reviewRequested) { reviewRequested = false }
             }

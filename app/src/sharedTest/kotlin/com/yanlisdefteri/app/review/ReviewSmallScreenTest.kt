@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.awaiting
 import com.yanlisdefteri.app.testing.captureScreen
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +42,7 @@ class ReviewSmallScreenTest {
 
         compose.captureScreen(
             "review-card-small",
-            ready = { compose.onAllNodes(hasContentDescription("Soru görseli")).fetchSemanticsNodes().isNotEmpty() },
+            prepare = compose.awaiting { compose.onAllNodes(hasContentDescription("Soru görseli")).fetchSemanticsNodes().isNotEmpty() },
         ) { SmallLargeText { CardReviewScreen(state, actions) } }
 
         listOf("Çözüm fotoğrafı", "Çözemedim", "Çözdüm").forEach { compose.onNodeWithText(it).assertIsDisplayed() }

@@ -15,6 +15,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.awaiting
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import org.junit.Assert.assertEquals
@@ -29,7 +30,7 @@ class CardReviewScreenTest : CardReviewTestBase() {
         val cards = listOf(olasilik()) + (2..7).map { reviewCard("$it") }
         val viewModel = model(FakeReviewGateway(cards))
         var suffix = "Soru görseli"
-        compose.captureScreen("review-card", ready = { imageShown(suffix)() }) {
+        compose.captureScreen("review-card", prepare = compose.awaiting { imageShown(suffix)() }) {
             CardReviewDestination(viewModel) { closed++ }
         }
 
@@ -54,7 +55,7 @@ class CardReviewScreenTest : CardReviewTestBase() {
         compose.waitUntil(5_000) { viewModel.state.value is ReviewUiState.Card }
         viewModel.turn(true)
 
-        compose.captureScreen("review-card-back", ready = imageShown("Çözüm görseli")) {
+        compose.captureScreen("review-card-back", prepare = compose.awaiting(imageShown("Çözüm görseli"))) {
             CardReviewDestination(viewModel) { closed++ }
         }
 

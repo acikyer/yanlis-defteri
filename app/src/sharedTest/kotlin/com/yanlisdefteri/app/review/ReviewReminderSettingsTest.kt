@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.yanlisdefteri.app.testing.awaiting
 import com.yanlisdefteri.app.testing.captureScreen
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -24,7 +25,7 @@ class ReviewReminderSettingsTest : ReviewSettingsTestBase() {
     fun timeDialogScreenshot() {
         val content = destination(model())
         var open = false
-        compose.captureScreen("review-time-dialog", ready = {
+        compose.captureScreen("review-time-dialog", prepare = compose.awaiting {
             if (!open) {
                 open = true
                 compose.onNodeWithText("Saat").performClick()
