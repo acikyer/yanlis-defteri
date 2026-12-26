@@ -1,6 +1,5 @@
 package com.yanlisdefteri.app.processing
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.util.logging.Level
@@ -81,10 +80,18 @@ internal class PhotoProcessor(
     ): List<EditedQuestion> =
         try {
             editor.applyPlan(photo, plan)
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
-            logger.log(Level.WARNING, "Fotoğraf ${photo.id}: plan uygulanamadı, standart düzeltmeye geçildi", e)
-            emptyList()
+            ensureActiveOrCleanUp()
+            fallBack(photo, e)
+        } catch (e: OutOfMemoryError) {
+            fallBack(photo, e)
         }
+
+    private fun fallBack(
+        photo: QueuedPhoto,
+        cause: Throwable,
+    ): List<EditedQuestion> {
+        logger.log(Level.WARNING, "Fotoğraf ${photo.id}: plan uygulanamadı, standart düzeltmeye geçildi", cause)
+        return emptyList()
+    }
 }

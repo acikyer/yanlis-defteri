@@ -163,4 +163,18 @@ class VisionRulesTest {
             assertEquals(listOf(1, 3), vision.analyzed)
             assertEquals(true, queue.completed[2L]?.labelsPending)
         }
+
+    @Test
+    fun planRunningOutOfMemoryOrTimeFallsBackToStandard() =
+        runTest {
+            val failures: List<suspend () -> Nothing> = listOf({ throw OutOfMemoryError() }, { throw leakedTimeout() })
+            failures.forEach { failure ->
+                editor.planned = { failure() }
+
+                val queue = process(photo(1))
+
+                val expected = ProcessedQuestion("standard1.jpg", mathLabels, lowQuality = false)
+                assertEquals(Completion(listOf(expected), labelsPending = false), queue.completed[1L])
+            }
+        }
 }

@@ -1,6 +1,5 @@
 package com.yanlisdefteri.app.processing
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -23,7 +22,8 @@ class QueueRunner(
         val processor = PhotoProcessor(queue, editor, vision, VisionCircuit())
         while (true) {
             currentCoroutineContext().ensureActive()
-            val photo = queue.claimNext() ?: return
+            // Kayıt PROCESSING olduktan sonra gelen iptal, dönen fotoğrafı sahipsiz bırakmasın.
+            val photo = withContext(NonCancellable) { queue.claimNext() } ?: return
             handle(processor, photo)
         }
     }
@@ -39,11 +39,10 @@ class QueueRunner(
             return
         }
         try {
+            currentCoroutineContext().ensureActive()
             processor.process(photo)
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) { queue.release(photo.id) }
-            throw e
         } catch (e: Exception) {
+            ensureActiveOrCleanUp { queue.release(photo.id) }
             recordFailure(photo, e)
         } catch (e: OutOfMemoryError) {
             recordFailure(photo, e)

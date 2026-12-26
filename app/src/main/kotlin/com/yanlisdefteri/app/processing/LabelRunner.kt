@@ -1,12 +1,11 @@
 package com.yanlisdefteri.app.processing
 
-import kotlinx.coroutines.CancellationException
 import java.util.logging.Level
 import java.util.logging.Logger
 
 enum class LabelRunResult { COMPLETED, RETRY_LATER, STOPPED }
 
-private enum class Step { DONE, DEFERRED, OFFLINE, STOPPED }
+private enum class Step { NEXT, OFFLINE, STOPPED }
 
 /** Etiket bekleyen soruları sırayla etiketler. */
 class LabelRunner(
@@ -26,12 +25,8 @@ class LabelRunner(
                     finished = true
                 }
 
-                Step.DONE -> {
+                Step.NEXT -> {
                     Unit
-                }
-
-                Step.DEFERRED -> {
-                    result = LabelRunResult.RETRY_LATER
                 }
 
                 Step.OFFLINE -> {
@@ -55,12 +50,12 @@ class LabelRunner(
             when (val outcome = vision.label(question.imagePath, question.subjectHint)) {
                 is VisionOutcome.Success -> {
                     queue.applyLabels(question.id, outcome.value)
-                    Step.DONE
+                    Step.NEXT
                 }
 
                 VisionOutcome.Unreadable -> {
                     queue.markUnlabelable(question.id)
-                    Step.DONE
+                    Step.NEXT
                 }
 
                 VisionOutcome.Offline, VisionOutcome.Temporary -> {
@@ -71,10 +66,17 @@ class LabelRunner(
                     Step.STOPPED
                 }
             }
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
-            logger.log(Level.WARNING, "Soru ${question.id} etiketlenemedi", e)
-            Step.DEFERRED
+            ensureActiveOrCleanUp()
+            skip(question, e)
         }
+
+    // Hatalı soru PENDING kalır ve sonraki kurulumda denenir; sonsuz yeniden deneme üretmez.
+    private fun skip(
+        question: PendingQuestion,
+        cause: Exception,
+    ): Step {
+        logger.log(Level.WARNING, "Soru ${question.id} etiketlenemedi", cause)
+        return Step.NEXT
+    }
 }

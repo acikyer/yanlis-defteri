@@ -1,7 +1,11 @@
 package com.yanlisdefteri.app.processing
 
 import com.yanlisdefteri.core.model.Subject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 
 fun photo(
@@ -14,6 +18,14 @@ val mathLabels = QuestionLabels(Subject.MATH, "Üslü ifadeler")
 val scienceLabels = QuestionLabels(Subject.SCIENCE, "Basınç")
 
 object FakePlan : EditPlan
+
+/** Porttan sızan gerçek bir TimeoutCancellationException üretir. */
+suspend fun leakedTimeout(): CancellationException =
+    try {
+        withTimeout(1) { awaitCancellation() }
+    } catch (e: TimeoutCancellationException) {
+        e
+    }
 
 fun analysis(
     retake: RetakeReason? = null,
@@ -40,6 +52,10 @@ class FakePhotoQueue(
     var batch = BatchResult(0, 0, 0, 0)
     var closedBatches = 0
     var closeFailure: Exception? = null
+    var onRecover: suspend () -> Unit = {}
+    var onClaimed: suspend () -> Unit = {}
+    var onComplete: suspend () -> Unit = {}
+    var onClose: suspend () -> Unit = {}
 
     override val progress = MutableStateFlow(QueueProgress(0, photos.size))
 
@@ -50,9 +66,12 @@ class FakePhotoQueue(
 
     fun queued(): List<QueuedPhoto> = waiting.toList()
 
+    fun claimEvents(): List<String> = events.filterNot { it.startsWith("complete") }
+
     override suspend fun currentProgress(): QueueProgress = progress.value
 
     override suspend fun recoverInterrupted() {
+        onRecover()
         events += "recover"
         claimed.values.toList().forEach { waiting.addLast(it) }
         claimed.clear()
@@ -63,6 +82,7 @@ class FakePhotoQueue(
         val running = next.copy(attempt = next.attempt + 1)
         claimed[running.id] = running
         events += "claim ${running.id}"
+        onClaimed()
         return running
     }
 
@@ -82,6 +102,8 @@ class FakePhotoQueue(
         questions: List<ProcessedQuestion>,
         labelsPending: Boolean,
     ) {
+        onComplete()
+        events += "complete $id"
         claimed.remove(id)
         completed[id] = Completion(questions, labelsPending)
         finishOne()
@@ -104,6 +126,7 @@ class FakePhotoQueue(
 
     override suspend fun closeBatch(): BatchResult {
         closeFailure?.let { throw it }
+        onClose()
         closedBatches++
         return batch
     }
@@ -117,9 +140,9 @@ class FakePhotoQueue(
 
 class FakePhotoEditor : PhotoEditor {
     val standardCalls = mutableListOf<Long>()
-    var inspection: (QueuedPhoto) -> Inspection = { Inspection.Usable }
+    var inspection: suspend (QueuedPhoto) -> Inspection = { Inspection.Usable }
     var beforeStandard: suspend (QueuedPhoto) -> Unit = {}
-    var planned: (QueuedPhoto) -> List<EditedQuestion> = { listOf(EditedQuestion("plan${it.id}.jpg")) }
+    var planned: suspend (QueuedPhoto) -> List<EditedQuestion> = { listOf(EditedQuestion("plan${it.id}.jpg")) }
 
     override suspend fun inspect(photo: QueuedPhoto): Inspection = inspection(photo)
 
@@ -168,12 +191,16 @@ class FakeLabelQueue(
     val applied = mutableMapOf<Long, QuestionLabels>()
     val unlabelable = mutableListOf<Long>()
 
+    var onNext: suspend () -> Unit = {}
+
     fun add(id: Long) {
         pending += id
     }
 
-    override suspend fun nextPending(afterId: Long): PendingQuestion? =
-        pending.filter { it > afterId }.minOrNull()?.let { PendingQuestion(it, "q$it.jpg", null) }
+    override suspend fun nextPending(afterId: Long): PendingQuestion? {
+        onNext()
+        return pending.filter { it > afterId }.minOrNull()?.let { PendingQuestion(it, "q$it.jpg", null) }
+    }
 
     override suspend fun applyLabels(
         id: Long,

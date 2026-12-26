@@ -9,6 +9,7 @@ import com.yanlisdefteri.app.processing.LabelRunner
 import com.yanlisdefteri.app.processing.PhotoQueue
 import com.yanlisdefteri.app.processing.QueueRunner
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
+import kotlinx.coroutines.sync.Mutex
 
 data class WorkerDependencies(
     val photoQueue: PhotoQueue,
@@ -17,7 +18,11 @@ data class WorkerDependencies(
     val labelRunner: LabelRunner,
     val notifications: ProcessingNotifications,
     val scheduler: ProcessingScheduler,
-)
+) {
+    // Durdurulan işin iptale yanıt vermeyen çağrısı sürerken yenisi aynı kayıtları almasın.
+    val processingLock = Mutex()
+    val labelLock = Mutex()
+}
 
 /** Bağımlılıklar ilk işte kurulur; zamanlayıcı WorkManager hazır olmadan oluşturulamaz. */
 class ProcessingWorkerFactory(
@@ -30,7 +35,7 @@ class ProcessingWorkerFactory(
     ): ListenableWorker? =
         when (workerClassName) {
             ProcessingWorker::class.java.name -> ProcessingWorker(appContext, workerParameters, dependencies.value)
-            LabelWorker::class.java.name -> LabelWorker(appContext, workerParameters, dependencies.value.labelRunner)
+            LabelWorker::class.java.name -> LabelWorker(appContext, workerParameters, dependencies.value)
             else -> null
         }
 }

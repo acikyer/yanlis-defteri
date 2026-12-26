@@ -1,12 +1,15 @@
 package com.yanlisdefteri.app.processing
 
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class LabelRunnerTest {
     private val queue = FakeLabelQueue(1, 2, 3)
     private val vision = FakeVision()
@@ -61,16 +64,31 @@ class LabelRunnerTest {
         runTest {
             vision.labelOutcome = { if (it == "q1.jpg") error("dosya yok") else VisionOutcome.Success(mathLabels) }
 
-            assertEquals(LabelRunResult.RETRY_LATER, runner.run())
+            assertEquals(LabelRunResult.COMPLETED, runner.run())
             assertEquals(setOf(2L, 3L), queue.applied.keys)
+            assertTrue(queue.hasPending())
             assertTrue(queue.unlabelable.isEmpty())
         }
 
     @Test
-    fun cancellationPropagatesWithoutWriting() {
-        vision.labelOutcome = { throw CancellationException("dur") }
+    fun cancellationPropagatesWithoutWriting() =
+        runTest {
+            vision.labelOutcome = { awaitCancellation() }
+            val job = launch { runner.run() }
+            runCurrent()
 
-        assertThrows(CancellationException::class.java) { runTest { runner.run() } }
-        assertTrue(queue.applied.isEmpty())
-    }
+            job.cancelAndJoin()
+
+            assertEquals(listOf("q1.jpg"), vision.labelled)
+            assertTrue(queue.applied.isEmpty())
+        }
+
+    @Test
+    fun timeoutLeakingFromTheAssistantSkipsOnlyThatQuestion() =
+        runTest {
+            vision.labelOutcome = { if (it == "q1.jpg") throw leakedTimeout() else VisionOutcome.Success(mathLabels) }
+
+            assertEquals(LabelRunResult.COMPLETED, runner.run())
+            assertEquals(setOf(2L, 3L), queue.applied.keys)
+        }
 }

@@ -8,16 +8,22 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.yanlisdefteri.app.processing.QueueProgress
+import com.yanlisdefteri.app.processing.ensureActiveOrCleanUp
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val TAG = "ProcessingWorker"
+
+private val QueueProgress.hasRemaining: Boolean
+    get() = done < total
 
 class ProcessingWorker(
     context: Context,
@@ -28,23 +34,40 @@ class ProcessingWorker(
     @Suppress("TooGenericExceptionCaught")
     override suspend fun doWork(): Result =
         try {
-            processQueue()
+            announceForeground()
+            dependencies.processingLock.withLock { processQueue() }
             Result.success()
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Fotoğraf sırası tamamlanamadı", e)
-            Result.retry()
+            ensureActiveOrCleanUp()
+            retryAfter(e)
+        } catch (e: Error) {
+            retryAfter(e)
         }
+
+    private fun retryAfter(cause: Throwable): Result {
+        Log.w(TAG, "Fotoğraf sırası tamamlanamadı", cause)
+        return Result.retry()
+    }
+
+    private suspend fun announceForeground() {
+        val queue = dependencies.photoQueue
+        if (!queue.hasWork()) return
+        val progress = queue.currentProgress()
+        if (progress.hasRemaining) enterForeground(progress)
+    }
 
     private suspend fun processQueue() {
         val queue = dependencies.photoQueue
         val notifications = dependencies.notifications
-        if (queue.hasWork()) enterForeground(queue.currentProgress())
         try {
             coroutineScope {
                 val updates =
-                    launch { queue.progress.distinctUntilChanged().collect(notifications::showProgress) }
+                    launch {
+                        queue.progress
+                            .filter { it.hasRemaining }
+                            .distinctUntilChanged()
+                            .collect(notifications::showProgress)
+                    }
                 dependencies.queueRunner.run()
                 updates.cancelAndJoin()
             }

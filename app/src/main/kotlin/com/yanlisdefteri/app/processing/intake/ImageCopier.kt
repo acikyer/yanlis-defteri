@@ -6,6 +6,7 @@ import android.net.Uri
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -14,13 +15,37 @@ import java.util.logging.Logger
 
 private const val PARTIAL_SUFFIX = ".part"
 
+/** Okuma tarafı hatası; yazma hatasından ayrılır. */
+private class SourceException(
+    cause: IOException,
+) : IOException(cause)
+
+private fun <T> reading(block: () -> T): T =
+    try {
+        block()
+    } catch (e: IOException) {
+        throw SourceException(e)
+    }
+
+private class SourceStream(
+    source: InputStream,
+) : FilterInputStream(source) {
+    override fun read(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int = reading { super.read(buffer, offset, length) }
+
+    override fun close() = reading { super.close() }
+}
+
 /** Tek görseli akışla dosyaya kopyalar. */
 internal class ImageCopier(
     private val resolver: ContentResolver,
 ) {
     private val logger = Logger.getLogger(ImageCopier::class.java.name)
 
-    /** Açılamayan ya da görsel olmayan girdide null döner. */
+    /** Okunamayan ya da görsel olmayan girdide null döner; yazma hatasını fırlatır. */
     suspend fun copy(
         image: Uri,
         target: File,
@@ -34,8 +59,8 @@ internal class ImageCopier(
                 logger.warning("Görsel açılamadı ya da görsel değil")
                 null
             }
-        } catch (e: IOException) {
-            logger.log(Level.WARNING, "Görsel kopyalanamadı", e)
+        } catch (e: SourceException) {
+            logger.log(Level.WARNING, "Görsel okunamadı", e)
             null
         } catch (e: SecurityException) {
             logger.log(Level.WARNING, "Görsele erişim izni yok", e)
@@ -50,8 +75,8 @@ internal class ImageCopier(
         image: Uri,
         file: File,
     ): Boolean {
-        val source = resolver.openInputStream(image) ?: return false
-        source.use { input -> file.outputStream().use { output -> copyCancellably(input, output) } }
+        val source = reading { resolver.openInputStream(image) } ?: return false
+        SourceStream(source).use { input -> file.outputStream().use { output -> copyCancellably(input, output) } }
         return true
     }
 

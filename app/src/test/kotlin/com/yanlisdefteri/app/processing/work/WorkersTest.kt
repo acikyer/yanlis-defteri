@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.processing.work
 
 import android.app.ForegroundServiceStartNotAllowedException
+import android.app.Notification
 import android.content.Context
 import android.content.pm.ServiceInfo
 import androidx.concurrent.futures.CallbackToFutureAdapter
@@ -14,10 +15,19 @@ import com.yanlisdefteri.app.YanlisDefteriApplication
 import com.yanlisdefteri.app.processing.BatchResult
 import com.yanlisdefteri.app.processing.FakeLabelQueue
 import com.yanlisdefteri.app.processing.FakePhotoQueue
+import com.yanlisdefteri.app.processing.QueueProgress
 import com.yanlisdefteri.app.processing.VisionOutcome
+import com.yanlisdefteri.app.processing.leakedTimeout
+import com.yanlisdefteri.app.processing.mathLabels
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import com.yanlisdefteri.app.processing.photo
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -43,6 +53,8 @@ private class RecordingForeground(
         return CallbackToFutureAdapter.getFuture { it.set(null) }
     }
 }
+
+private const val YIELDS = 50
 
 @RunWith(AndroidJUnit4::class)
 class WorkersTest {
@@ -140,6 +152,158 @@ class WorkersTest {
 
             environment.vision.labelOutcome = { VisionOutcome.Rejected }
             assertEquals(Result.success(), environment.labelWorker().doWork())
+        }
+
+    @Test
+    fun secondProcessingWorkerWaitsForTheUnresponsiveOne() =
+        runBlocking<Unit> {
+            val environment = WorkTestEnvironment(FakePhotoQueue(photo(1)))
+            val started = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            environment.vision.fallback = VisionOutcome.NotConfigured
+            environment.editor.beforeStandard = {
+                if (!started.isCompleted) {
+                    started.complete(Unit)
+                    withContext(NonCancellable) { gate.await() }
+                }
+            }
+            val first = launch { environment.processingWorker(RecordingForeground()).doWork() }
+            started.await()
+            first.cancel()
+
+            val second = launch { environment.processingWorker(RecordingForeground()).doWork() }
+            repeat(YIELDS) { yield() }
+            gate.complete(Unit)
+            joinAll(first, second)
+
+            assertEquals(1, environment.photoQueue.events.count { it == "complete 1" })
+        }
+
+    @Test
+    fun secondLabelWorkerWaitsForTheUnresponsiveOne() =
+        runBlocking<Unit> {
+            val environment = WorkTestEnvironment(labelQueue = FakeLabelQueue(1))
+            val started = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            environment.vision.labelOutcome = {
+                if (!started.isCompleted) {
+                    started.complete(Unit)
+                    withContext(NonCancellable) { gate.await() }
+                }
+                VisionOutcome.Success(mathLabels)
+            }
+            val first = launch { environment.labelWorker().doWork() }
+            started.await()
+            first.cancel()
+
+            val second = launch { environment.labelWorker().doWork() }
+            repeat(YIELDS) { yield() }
+            gate.complete(Unit)
+            joinAll(first, second)
+
+            assertEquals(listOf("q1.jpg"), environment.vision.labelled)
+        }
+
+    @Test
+    fun errorsAreRetriedSoAppendedWorkSurvives() =
+        runBlocking<Unit> {
+            val environment = WorkTestEnvironment(FakePhotoQueue(photo(1)), FakeLabelQueue(1))
+            environment.editor.inspection = { throw StackOverflowError() }
+            environment.vision.labelOutcome = { throw StackOverflowError() }
+
+            assertEquals(Result.retry(), environment.processingWorker(RecordingForeground()).doWork())
+            assertEquals(Result.retry(), environment.labelWorker().doWork())
+        }
+
+    @Test
+    fun timeoutLeakingToTheWorkerBoundaryIsRetried() =
+        runBlocking<Unit> {
+            val environment = WorkTestEnvironment(labelQueue = FakeLabelQueue(1))
+            environment.photoQueue.onClose = { throw leakedTimeout() }
+            environment.labelQueue.onNext = { throw leakedTimeout() }
+
+            assertEquals(Result.retry(), environment.processingWorker(RecordingForeground()).doWork())
+            assertEquals(Result.retry(), environment.labelWorker().doWork())
+        }
+
+    @Test
+    fun runWithoutRemainingWorkShowsNoProgress() =
+        runBlocking<Unit> {
+            listOf(QueueProgress(0, 0), QueueProgress(3, 3)).forEach { progress ->
+                val environment = WorkTestEnvironment()
+                environment.photoQueue.progress.value = progress
+                var shown: Notification? = null
+                environment.photoQueue.onRecover = {
+                    yield()
+                    shown = environment.posted(ProcessingNotifications.PROGRESS_ID)
+                }
+                val foreground = RecordingForeground()
+
+                environment.processingWorker(foreground).doWork()
+
+                assertNull("$progress", shown)
+                assertTrue(foreground.infos.isEmpty())
+            }
+        }
+
+    @Test
+    fun emptyBatchCountDoesNotEnterForeground() =
+        runBlocking<Unit> {
+            val environment = WorkTestEnvironment(FakePhotoQueue(photo(1)))
+            environment.photoQueue.progress.value = QueueProgress(0, 0)
+            val foreground = RecordingForeground()
+
+            environment.processingWorker(foreground).doWork()
+
+            assertTrue(foreground.infos.isEmpty())
+        }
+
+    @Test
+    fun cancellationDuringCompleteKeepsTheRecordAndTheNextRunReportsIt() =
+        runBlocking<Unit> {
+            val environment = WorkTestEnvironment(FakePhotoQueue(photo(1)))
+            environment.photoQueue.batch = BatchResult(1, 0, 0, 0)
+            val entered = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            environment.photoQueue.onComplete = {
+                entered.complete(Unit)
+                gate.await()
+            }
+            val job = launch { environment.processingWorker(RecordingForeground()).doWork() }
+            entered.await()
+
+            job.cancel()
+            gate.complete(Unit)
+            job.join()
+            environment.processingWorker(RecordingForeground()).doWork()
+
+            assertEquals(setOf(1L), environment.photoQueue.completed.keys)
+            assertTrue(environment.photoQueue.released.isEmpty())
+            assertNotNull(environment.posted(ProcessingNotifications.RESULT_ID))
+        }
+
+    @Test
+    fun cancellationDuringCloseBatchStillReportsTheResult() =
+        runBlocking<Unit> {
+            val environment = WorkTestEnvironment(FakePhotoQueue(photo(1)))
+            environment.photoQueue.batch = BatchResult(1, 0, 0, 0)
+            val entered = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            environment.photoQueue.onClose = {
+                entered.complete(Unit)
+                gate.await()
+            }
+            val job = launch { environment.processingWorker(RecordingForeground()).doWork() }
+            entered.await()
+
+            job.cancel()
+            gate.complete(Unit)
+            job.join()
+
+            assertTrue(job.isCancelled)
+            assertEquals(1, environment.photoQueue.closedBatches)
+            assertTrue(environment.photoQueue.released.isEmpty())
+            assertNotNull(environment.posted(ProcessingNotifications.RESULT_ID))
         }
 
     @Test

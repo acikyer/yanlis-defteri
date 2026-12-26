@@ -28,6 +28,8 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.Paths
 import java.util.concurrent.Executors
 
 @RunWith(AndroidJUnit4::class)
@@ -118,6 +120,18 @@ class ImportServiceTest {
             assertArrayEquals(imageBytes(2), kept[1].readBytes())
             assertEquals(kept.map { it.name }, files())
         }
+
+    @Test
+    fun fullDiskDeletesCopiesAndIsThrownInsteadOfCountedAsUnreadable() {
+        Files.createSymbolicLink(File(directory, "photo1.jpg.part").toPath(), Paths.get("/dev/full"))
+        val images = listOf(registerImage(1), registerImage(2))
+
+        assertThrows(IOException::class.java) { runBlocking { service.importImages(images, null) } }
+
+        assertTrue(files().isEmpty())
+        assertTrue(store.enqueued.isEmpty())
+        assertEquals(0, startedRuns())
+    }
 
     @Test
     fun nothingReadableLeavesTheOldRecordAndStartsNothing() =
