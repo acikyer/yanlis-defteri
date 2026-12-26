@@ -7,10 +7,13 @@ import com.yanlisdefteri.core.review.DailyGoal
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.data.db.BatchProgress
 import com.yanlisdefteri.data.db.QuestionStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.LocalDate
@@ -34,7 +37,11 @@ class DataHomeSource(
             combine(
                 data.reviews.observeDue(today),
                 data.reviews.observeDoneCount(today),
-                data.settings.settings.map { it.preferences.dailyGoal },
+                // Ayar okuma Keystore'da anahtar çözer.
+                data.settings.settings
+                    .map { it.preferences.dailyGoal }
+                    .distinctUntilChanged()
+                    .flowOn(Dispatchers.IO),
             ) { due, done, goal -> Triple(DailyGoal.remainingToday(due.size, goal, done), goal, done) }
         return combine(notebook, pending, review) { (entries, topics), (drafts, processing), (due, goal, done) ->
             HomeSummary(
@@ -46,7 +53,8 @@ class DataHomeSource(
                 doneToday = done,
                 repeatedMistake = repeated(entries, topics, today),
             )
-        }
+        }.distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
     }
 
     private fun progress(batch: BatchProgress?): ProcessingProgress? =
@@ -56,8 +64,10 @@ class DataHomeSource(
         entries: List<NotebookEntry>,
         topics: Curriculum,
         today: LocalDate,
-    ): RepeatedMistake? =
-        RepeatRule.warning(entries, today)?.let { warning ->
+    ): RepeatedMistake? {
+        val listed = entries.filter { entry -> entry.topicId?.let { topics.topic(it) } != null }
+        return RepeatRule.warning(listed, today)?.let { warning ->
             topics.topic(warning.topicId)?.let { RepeatedMistake(warning.topicId, it.topic.name, warning.count) }
         }
+    }
 }

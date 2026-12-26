@@ -15,10 +15,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -40,7 +42,7 @@ class NotebookViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.model(handle: SavedStateHandle = SavedStateHandle()): NotebookViewModel {
-        val model = NotebookViewModel(handle, source, TEST_CLOCK)
+        val model = NotebookViewModel(handle, source, TEST_CLOCK, UnconfinedTestDispatcher(testScheduler))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         return model
     }
@@ -95,6 +97,23 @@ class NotebookViewModelTest {
             model.toggleSelection("1")
             assertEquals(listOf("2"), model.ready().selection)
             model.clearSelection()
+            assertEquals(emptyList<String>(), model.ready().selection)
+        }
+
+    @Test
+    fun actionsUseTheLatestFilterAndSelectionWhileTheStateLags() =
+        runTest {
+            val model = NotebookViewModel(SavedStateHandle(), source, TEST_CLOCK, StandardTestDispatcher(testScheduler))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
+            runCurrent()
+            model.toggleSelection("3")
+            model.setFilter(EntryFilter(subject = Subject.MATH))
+
+            model.selectAll()
+            model.applyTags(TagPatch(bookName = "Yeni"))
+
+            assertEquals(listOf(setOf("3", "1", "2") to TagPatch(bookName = "Yeni")), source.applied)
+            runCurrent()
             assertEquals(emptyList<String>(), model.ready().selection)
         }
 
@@ -205,7 +224,7 @@ class NotebookViewModelTest {
     fun resubscribingKeepsTheLastContentWhileTheSourceIsSlow() =
         runTest {
             val slow = slowSource(source)
-            val notebook = NotebookViewModel(SavedStateHandle(), slow, TEST_CLOCK)
+            val notebook = NotebookViewModel(SavedStateHandle(), slow, TEST_CLOCK, UnconfinedTestDispatcher(testScheduler))
             val teacher = TeacherListViewModel(SavedStateHandle(), slow, TEST_CLOCK)
 
             assertNoLoadingOnResubscribe(notebook.state, NotebookUiState.Loading)

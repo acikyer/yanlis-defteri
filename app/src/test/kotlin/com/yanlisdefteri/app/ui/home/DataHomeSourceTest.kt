@@ -92,6 +92,17 @@ class DataHomeSourceTest {
         }
 
     @Test
+    fun unknownTopicWithMoreMistakesDoesNotHideAListedOne() =
+        runBlocking {
+            stored.addQuestions(5, AiTags(Subject.MATH, "bilinmeyen"))
+            stored.addQuestions(4, AiTags(Subject.MATH, topic.id))
+
+            val summary = summary { it.savedCount == 9 }
+
+            assertEquals(RepeatedMistake(topic.id, topic.name, 4), summary.repeatedMistake)
+        }
+
+    @Test
     fun dayChangesAtMidnightWhileSubscribed() =
         runBlocking {
             stored.clock.now = Instant.parse("2026-12-25T23:59:58Z")
