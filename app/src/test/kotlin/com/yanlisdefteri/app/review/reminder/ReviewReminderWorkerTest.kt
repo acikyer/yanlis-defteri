@@ -249,6 +249,20 @@ class ReviewReminderWorkerTest {
     }
 
     @Test
+    fun givingUpAfterReminderWasTurnedOffSchedulesNothing() {
+        now = at("2040-05-10T18:00")
+        val changed =
+            changingDuringRead {
+                settings.settings.value = settings.settings.value.copy(reminderEnabled = false)
+                error("okunamadı")
+            }
+
+        assertEquals(ListenableWorker.Result.failure(), runWorker(attempt = 2, from = changed))
+
+        assertTrue(work().all { it.state.isFinished })
+    }
+
+    @Test
     fun runningWorkKeepsTheNextTimeItSetForItself() {
         val factory =
             object : WorkerFactory() {
