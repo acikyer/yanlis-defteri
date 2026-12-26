@@ -13,12 +13,6 @@ private const val STRAY_ROWS = 1
 
 private const val CHOICE_SPACE = 2.5
 
-// badges run from small dots to wide pills and tall squares, set well apart from the text
-private const val BADGE_SIZE = 4.5
-private const val BADGE_WIDTH = 10
-private const val BADGE_HEIGHT = 8
-private const val BADGE_REACH = 8.0
-
 private class Band(
     val items: MutableList<Blob>,
     var bottom: Int,
@@ -70,56 +64,6 @@ internal fun withoutStrays(
         rows.removeAt(rows.lastIndex)
     }
     return rows.flatten()
-}
-
-/** Short runs hanging left of the column, where a question number is printed. */
-internal fun numbersOf(
-    sheet: Sheet,
-    junk: Junk,
-    column: Column,
-): List<Blob> {
-    val em = sheet.em
-    val wall = junk.barriers.filter { it < column.left }.maxOrNull() ?: -1.0
-    return sheet.letters.filter {
-        it !in junk.dashes && it.x > wall && it.x >= column.left - 4 * em && it.x + it.w <= column.left - 0.2 * em &&
-            it.h > 0.6 * em && it.h < 1.8 * em && it.h < 2.8 * it.w
-    }
-}
-
-private fun filled(
-    mark: Blob,
-    em: Double,
-): Boolean = mark.area * 2 > mark.w * mark.h && mark.h < BADGE_HEIGHT * em && mark.w < BADGE_WIDTH * em
-
-// past the common badge size and place only a filled shape is one; sparse ones are shadows and neighbours' letters
-private fun badgeSized(
-    mark: Blob,
-    em: Double,
-    solid: Boolean,
-): Boolean {
-    val common = maxOf(mark.w, mark.h) < BADGE_SIZE * em
-    return mark.h >= 1.5 * em && (common || solid) && mark.h < 2.8 * mark.w && mark.w < 5 * mark.h
-}
-
-/** Large question numbers and badges: at or left of the column edge, level with the first line, in the hint. */
-internal fun badgesOf(
-    sheet: Sheet,
-    junk: Junk,
-    scope: Scope,
-    box: Box,
-): List<Blob> {
-    val em = sheet.em
-    val column = scope.column
-    val wall = junk.barriers.filter { it < column.left }.maxOrNull() ?: -1.0
-    return sheet.marks.filter {
-        val solid = filled(it, em)
-        // a badge may already have pulled the column out to itself
-        val reach = if (solid) BADGE_REACH else 2.5
-        val near = it.x + it.w >= column.left - reach * em && it.x <= column.left + 0.5 * em
-        val beside = near && it.x > wall
-        val level = it.y < box.top + 1.5 * em && it.y + it.h > box.top
-        badgeSized(it, em, solid) && beside && level && sheet.inside(it) && it !in junk.dashes && !scope.foreign(it)
-    }
 }
 
 /** Rows of a block that the hint misses, above and below it, and how many it holds. */
@@ -175,6 +119,12 @@ internal fun chosen(
         val inside = weigh(block.filter { sheet.inside(it) })
         return inside * 2 >= weigh(block) || (reachOf(sheet, block).cutShort && !closed(block))
     }
-    val kept = parts.filter(::mostlyInside)
-    return kept.ifEmpty { listOfNotNull(blocks.maxByOrNull { block -> block.count { sheet.inside(it) } }) }.flatten()
+    val (kept, dropped) = parts.partition(::mostlyInside)
+    // a picture or shadow can run a neighbour's lines into a block; what is clearly pointed at stays
+    val pointed =
+        dropped
+            .filter { block -> block.any { it in figures } }
+            .flatMap { block -> block.filter { sheet.deep(it, sheet.em) } }
+    val main = kept.ifEmpty { listOfNotNull(blocks.maxByOrNull { block -> block.count { sheet.inside(it) } }) }.flatten()
+    return (main + pointed).distinct()
 }

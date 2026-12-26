@@ -21,7 +21,7 @@ private fun Blob.near(
 private fun ownMarks(
     sheet: Sheet,
     scope: Scope,
-    numbers: List<Blob>,
+    starts: List<Blob>,
     junk: Junk,
 ): List<Blob> {
     val em = sheet.em
@@ -30,7 +30,8 @@ private fun ownMarks(
     val pictures = sheet.figures.filter { it !in scope.outsized && !scope.foreign(it) }
     val figures =
         pictures
-            .filter { column.holds(it.cx) || (sheet.wellInside(it) && it.cx in walls) }
+            // a picture lying mostly beyond the hint is a shadow or a neighbour's, and would bridge blocks
+            .filter { sheet.held(it) > 0.3 && (column.holds(it.cx) || (sheet.wellInside(it) && it.cx in walls)) }
             .toSet()
     val letters =
         sheet.letters.filter {
@@ -39,7 +40,7 @@ private fun ownMarks(
         }
     val items = letters + figures
     if (items.isEmpty()) return emptyList()
-    return withoutStrays(sheet, chosen(sheet, blocksOf(items, BLOCK_GAP * em, numbers), figures), figures)
+    return withoutStrays(sheet, chosen(sheet, blocksOf(items, BLOCK_GAP * em, starts), figures), figures)
 }
 
 /** Long thin lines (axes, segments) join only the already chosen block, so they cannot bridge to a neighbour. */
@@ -80,11 +81,14 @@ private fun blockOn(sheet: Sheet): Found? {
     val scope = columnOf(sheet, junk)
     val em = sheet.em
     val numbers = numbersOf(sheet, junk, scope.column)
-    val own = ownMarks(sheet, scope, numbers, junk)
+    val lines = ownLineNumbers(sheet, junk, scope)
+    val own = ownMarks(sheet, scope, numbers + lines, junk)
     if (own.isEmpty()) return null
     val box = boxOf(own)
     val hanging = numbers.filter { it.cy > box.top - 3 * em && it.cy < box.bottom }
     hanging.forEach { box.add(it) }
+    val set = setNumbers(sheet, lines, box)
+    set.forEach { box.add(it) }
     strokes(sheet, junk, scope, box).forEach { box.add(it) }
     val badges = badgesOf(sheet, junk, scope, box)
     badges.forEach { box.add(it) }
@@ -97,7 +101,7 @@ private fun blockOn(sheet: Sheet): Found? {
     // printed colour rules that pen strokes drag into the box are erased
     val erase = junk.dashed.filter { box.gapTo(it) == 0 }
     val lined = junk.drawn.flatten() + strokes(sheet, junk, scope, box)
-    val kept = own + hanging + badges + circles + answer + joined + lined.filter { box.holds(it) }
+    val kept = own + set + hanging + badges + circles + answer + joined + lined.filter { box.holds(it) }
     return Found(padded(sheet, box), erase.map(::rectOf), kept.map(::rectOf))
 }
 

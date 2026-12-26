@@ -20,6 +20,9 @@ import kotlin.math.pow
 private const val INK = 214.0
 private const val FRINGE = 3
 private const val CONTRAST = 30
+private const val DESK = 0.25
+private const val DESK_LETTERS = 4
+private const val RIM = 7.0
 
 // a number can survive cleaning only in bits, so specks are checked against [source] before they are removed
 internal fun tidyEdges(
@@ -36,6 +39,7 @@ internal fun tidyEdges(
     val groups = componentsOf(joined, m)
     val marks = markedGroups(parts, groups, image.cols(), textHeight)
     val aligned = image.size() == source.size()
+    if (aligned) clearDesk(image, source, textHeight)
     val doomed =
         BooleanArray(groups.boxes.size) {
             it > 0 &&
@@ -50,6 +54,31 @@ internal fun tidyEdges(
     if (aligned) {
         marks.filterIndexed { i, mark -> !doomed[i] && isFaintNumber(mark, textHeight) }.forEach { restamp(image, source, it) }
     }
+}
+
+// what runs in from the border and is far darker than any ink on lit paper is the table, not the book
+private fun clearDesk(
+    image: Mat,
+    source: Mat,
+    textHeight: Double,
+) = withMats { m ->
+    val gray = m.track(toGray(source))
+    val limit = DESK * percentile(gray.bytes(), 0.8)
+    val dark = m.mat()
+    Imgproc.threshold(gray, dark, limit, 255.0, Imgproc.THRESH_BINARY_INV)
+    val parts = componentsOf(dark, m)
+    val large = textHeight * textHeight * DESK_LETTERS
+    val desk =
+        BooleanArray(parts.boxes.size) {
+            val box = parts.boxes[it]
+            val border = box.x == 0 || box.y == 0 || box.x + box.width == gray.cols() || box.y + box.height == gray.rows()
+            it > 0 && border && box.width.toDouble() * box.height > large
+        }
+    if (desk.none { it }) return@withMats
+    val mask = m.track(Mat(image.rows(), image.cols(), CvType.CV_8U))
+    mask.put(0, 0, ByteArray(parts.labels.size) { if (desk[parts.labels[it]]) -1 else 0 })
+    Imgproc.dilate(mask, mask, m.track(Mat.ones(Size(RIM, RIM), CvType.CV_8U)))
+    image.setTo(Scalar(255.0, 255.0, 255.0), mask)
 }
 
 // narrow, at the left edge and with too little ink for a whole letter
