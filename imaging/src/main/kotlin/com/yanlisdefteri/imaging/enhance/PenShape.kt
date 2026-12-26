@@ -34,7 +34,6 @@ internal class Stroke(
 /** What the pixels of one stroke tell about it. */
 internal class Tally {
     val ridge = Ridge()
-    var halfWidth = 0f
     var touchesSolid = false
     var touchesPrint = false
     private var count = 0.0
@@ -72,7 +71,7 @@ private fun isWandering(
     height: Double,
 ): Boolean {
     val long = maxOf(stroke.w, stroke.h) > 1.8 * height
-    val thin = tally.halfWidth < 0.2 * height && stroke.area < 0.3 * stroke.w * stroke.h
+    val thin = tally.ridge.usualHalfWidth() < 0.2 * height && stroke.area < 0.3 * stroke.w * stroke.h
     val straight = tally.spread() < 0.3 * height
     return long && thin && !straight && !tally.touchesSolid
 }
@@ -138,6 +137,9 @@ internal class Ridge {
         y.add(atY)
         half.add(width)
     }
+
+    // a knot where the pen turns back must not make the whole stroke count as thick
+    fun usualHalfWidth(): Double = quantile(DoubleArray(half.size) { half[it].toDouble() }, 0.9)
 }
 
 /** Hand drawn lines swell and thin with pressure; printed ones keep one width from end to end. */

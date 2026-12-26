@@ -83,15 +83,27 @@ private fun weight(
     figures: Set<Blob>,
 ): Int = if (item in figures) FIGURE_WEIGHT else 1
 
-/** More rows than a rough box would miss lie above or below the hint. */
-private fun overruns(
+/** Rows of a block that the hint misses, above and below it, and how many it holds. */
+private class Reach(
+    val above: Int,
+    val below: Int,
+    val held: Int,
+) {
+    // more rows than a rough box would miss lie above or below the hint
+    val overrun: Boolean get() = maxOf(above, below) > STRAY_ROWS
+
+    // counted by rows, as the letters on the missed row depend on its wording and typeface
+    val cutShort: Boolean get() = !overrun && held > 0 && held >= above + below
+}
+
+private fun reachOf(
     sheet: Sheet,
     block: List<Blob>,
-): Boolean {
+): Reach {
     val middle = sheet.hintBox.y + sheet.hintBox.h / 2.0
-    val (above, below) =
-        rowsOf(block).filter { row -> row.count { sheet.inside(it) } * 2 < row.size }.partition { it.first().cy < middle }
-    return maxOf(above.size, below.size) > STRAY_ROWS
+    val (held, missed) = rowsOf(block).partition { row -> row.count { sheet.inside(it) } * 2 >= row.size }
+    val above = missed.count { it.first().cy < middle }
+    return Reach(above, missed.size - above, held.size)
 }
 
 /** Keeps the blocks that lie mostly inside the hint. */
@@ -102,13 +114,13 @@ internal fun chosen(
 ): List<Blob> {
     fun mostlyInside(block: List<Blob>): Boolean {
         val inside = block.filter { sheet.inside(it) }.sumOf { weight(it, figures) }
-        return inside * 2 >= block.sumOf { weight(it, figures) }
+        return inside * 2 >= block.sumOf { weight(it, figures) } || reachOf(sheet, block).cutShort
     }
     // a rough box misses a row at each end; more than that outside it belongs to a close neighbour
     val kept =
         blocks
             .flatMap { block ->
-                if (overruns(sheet, block)) blocksOf(block, ROW_GAP * sheet.em, emptyList()) else listOf(block)
+                if (reachOf(sheet, block).overrun) blocksOf(block, ROW_GAP * sheet.em, emptyList()) else listOf(block)
             }.filter(::mostlyInside)
     return kept.ifEmpty { listOfNotNull(blocks.maxByOrNull { block -> block.count { sheet.inside(it) } }) }.flatten()
 }
