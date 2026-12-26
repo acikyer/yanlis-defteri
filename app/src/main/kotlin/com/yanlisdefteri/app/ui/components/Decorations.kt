@@ -19,7 +19,9 @@ import com.yanlisdefteri.app.ui.theme.AppTheme
 private const val GRID_ALPHA = 0.13f
 private const val RING_WIDTH = 100f
 private const val RING_HEIGHT = 60f
-private const val RING_PATH =
+
+/** 100x60 görüntü alanında elle çizilmiş halka. */
+internal const val HAND_RING_PATH =
     "M72 7C48 -1 12 5 5 25c-6 20 22 31 48 30 27-1 43-13 41-29C92 11 66 3 40 6"
 
 /** Kareli defter zemini: 18 dp aralıklı ince beyaz çizgiler. */
@@ -58,7 +60,7 @@ private fun ringPath(
     width: Float,
     height: Float,
 ): Path {
-    val path = PathParser().parsePathString(RING_PATH).toPath()
+    val path = PathParser().parsePathString(HAND_RING_PATH).toPath()
     val matrix = Matrix()
     matrix.scale(width / RING_WIDTH, height / RING_HEIGHT)
     path.transform(matrix)
