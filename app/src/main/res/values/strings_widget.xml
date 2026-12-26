@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Bugünkü tekrar</string>
+    <string name="widget_description">Bugün bekleyen tekrar sayısı ve hızlı soru çekme düğmesi.</string>
+    <string name="widget_title">Bugünkü tekrar</string>
+    <string name="widget_progress">%1$d sorudan %2$s bitti</string>
+    <string name="widget_nothing_due">Bugün tekrar yok</string>
+    <string name="widget_goal_done">Hedef bitti: %1$d soru</string>
+    <string name="widget_empty_title">Defterin boş</string>
+    <string name="widget_empty_message">İlk yanlışını çek</string>
+    <string name="widget_unavailable">Görmek için dokun</string>
+    <string name="widget_camera">Soru çek</string>
+    <string name="widget_preview_message">10 sorudan 4’ü bitti</string>
+    <string name="widget_preview_count">6</string>
+    <string name="widget_unknown_count">–</string>
+</resources>

@@ -5,7 +5,6 @@ package com.yanlisdefteri.imaging.block
 
 import com.yanlisdefteri.imaging.enhance.figureHulls
 import com.yanlisdefteri.imaging.ops.median
-import com.yanlisdefteri.imaging.ops.releaseOnFailure
 import com.yanlisdefteri.imaging.ops.toGray
 import com.yanlisdefteri.imaging.ops.withMats
 import com.yanlisdefteri.imaging.text.Blob
@@ -15,13 +14,12 @@ import com.yanlisdefteri.imaging.text.glyphs
 import com.yanlisdefteri.imaging.text.inkMask
 import org.opencv.core.Mat
 import org.opencv.core.MatOfPoint
-import org.opencv.core.MatOfPoint2f
 import org.opencv.core.Point
 import org.opencv.imgproc.Imgproc
 
 /** The window size and the rough question outline inside it. */
 class Hint(
-    val polygon: MatOfPoint2f,
+    val polygon: List<Point>,
     val box: Blob,
     val width: Int,
     val height: Int,
@@ -56,7 +54,7 @@ class Sheet(
         y: Double,
         inset: Double = 0.0,
     ): Boolean =
-        Imgproc.pointPolygonTest(hint.polygon, Point(x, y), false) >= 0 &&
+        polygonHolds(hint.polygon, x, y) &&
             (inset == 0.0 || (x - hintBox.x > inset && hintBox.x + hintBox.w - x > inset))
 
     fun inside(mark: Blob): Boolean = inside(mark.cx, mark.cy)
@@ -76,6 +74,24 @@ class Sheet(
         val h = minOf(mark.y + mark.h, hintBox.y + hintBox.h) - maxOf(mark.y, hintBox.y)
         return maxOf(w, 0).toDouble() * maxOf(h, 0) / maxOf(mark.w * mark.h, 1)
     }
+}
+
+/** True inside or on the edge; in plain Kotlin so that a sheet owns no native memory. */
+internal fun polygonHolds(
+    polygon: List<Point>,
+    x: Double,
+    y: Double,
+): Boolean {
+    var inside = false
+    for (i in polygon.indices) {
+        val a = polygon[i]
+        val b = polygon[(i + 1) % polygon.size]
+        val cross = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)
+        val onEdge = cross == 0.0 && x >= minOf(a.x, b.x) && x <= maxOf(a.x, b.x) && y >= minOf(a.y, b.y) && y <= maxOf(a.y, b.y)
+        if (onEdge) return true
+        if ((a.y > y) != (b.y > y) && x < a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y)) inside = !inside
+    }
+    return inside
 }
 
 private fun boxOf(points: List<Point>): Blob {
@@ -100,7 +116,7 @@ private fun picturesOf(
         }
     }
 
-/** Reads [bgr]; [outline] is the hint polygon in its pixel coordinates. The hint Mat lives with the result. */
+/** Reads [bgr]; [outline] is the hint polygon in its pixel coordinates. */
 fun readSheet(
     bgr: Mat,
     outline: List<Point>,
@@ -119,9 +135,5 @@ fun readSheet(
     val figures = picturesOf(bgr, em) + lineArt
     val print = Print(em, marks, letters, chains)
     val paint = paintOf(bgr, em)
-    val polygon = MatOfPoint2f()
-    return polygon.releaseOnFailure {
-        polygon.fromList(outline)
-        Sheet(print, figures, paint, Hint(polygon, boxOf(outline), bgr.cols(), bgr.rows()))
-    }
+    return Sheet(print, figures, paint, Hint(outline, boxOf(outline), bgr.cols(), bgr.rows()))
 }
