@@ -72,7 +72,8 @@ data class QuestionEntity(
 ) {
     val learned: Boolean get() = streak >= ReviewSchedule.LEARNED_STREAK
 
-    val reviewState: ReviewState get() = ReviewState(streak, nextDueDay?.let(LocalDate::ofEpochDay))
+    val reviewState: ReviewState
+        get() = ReviewState(streak, nextDueDay?.let(LocalDate::ofEpochDay), lastSolvedDay?.let(LocalDate::ofEpochDay))
 
     val files: List<String> get() = listOfNotNull(imageFile, thumbFile, solutionFile)
 

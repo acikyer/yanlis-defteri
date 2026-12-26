@@ -205,18 +205,34 @@ class BackupTest : DataTest() {
         }
 
     @Test
-    fun aMissingFileStopsTheExport() =
+    fun aMissingFileIsSkippedListedAndCounted() =
         runBlocking {
             val id = notebook.addQuestions().single()
-            notebook.files.file(checkNotNull(notebook.data.questions.get(id)).imageFile).delete()
+            val image = checkNotNull(notebook.data.questions.get(id)).imageFile
+            notebook.files.file(image).delete()
 
-            val failure = runCatching { notebook.backup() }.exceptionOrNull()
-            assertTrue(failure.toString(), failure.toString().contains("MISSING_FILE"))
-            assertEquals(
-                null,
-                notebook.data.settings.settings
-                    .first()
-                    .lastBackupAt,
-            )
+            val output = ByteArrayOutputStream()
+            val result = notebook.data.backup.export(output)
+
+            assertEquals(1, result.missingFiles)
+            val entries = entries(output.toByteArray())
+            assertFalse("files/$image" in entries)
+            assertTrue(entries.getValue("manifest.json").contains("\"missing\":[\"$image\"]"))
+        }
+
+    @Test
+    fun aBackupWithAMissingFileRestores() =
+        runBlocking {
+            val (first, second) = notebook.addQuestions(2)
+            notebook.files.file(checkNotNull(notebook.data.questions.get(first)).imageFile).delete()
+            val bytes = notebook.backup()
+
+            val target = open()
+            target.restore(bytes)
+
+            val lost = checkNotNull(target.data.questions.get(first))
+            assertFalse(target.exists(lost.imageFile))
+            assertTrue(target.exists(lost.thumbFile))
+            assertTrue(target.exists(checkNotNull(target.data.questions.get(second)).imageFile))
         }
 }

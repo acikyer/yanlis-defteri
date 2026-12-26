@@ -68,4 +68,18 @@ class CleanupTest {
         source.release()
         cleaned.release()
     }
+
+    @Test fun shadowOfThePageEdgeIsNotBroughtBackAsANumber() {
+        val source = white()
+        source.block(0, 0, 24, 400, 90.0)
+        val cleaned = white()
+        cleaned.block(18, 100, 5, 6)
+        cleaned.block(18, 124, 5, 6)
+        cleaned.block(200, 100, 300, 30)
+        tidyEdges(cleaned, source, TEXT)
+        assertEquals(0, cleaned.darkPixels(Rect(0, 90, 60, 50)))
+        assertEquals(300 * 30, cleaned.darkPixels(Rect(200, 100, 300, 30)))
+        source.release()
+        cleaned.release()
+    }
 }

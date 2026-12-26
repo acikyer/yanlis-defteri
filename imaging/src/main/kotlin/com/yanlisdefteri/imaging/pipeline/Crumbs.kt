@@ -19,10 +19,9 @@ import kotlin.math.pow
 
 private const val INK = 214.0
 private const val FRINGE = 3
+private const val CONTRAST = 30
 
-/**
- * Removes lone specks near the border, and puts a number that survives cleaning only in bits back from [source].
- */
+// a number can survive cleaning only in bits, so specks are checked against [source] before they are removed
 internal fun tidyEdges(
     image: Mat,
     source: Mat,
@@ -36,18 +35,24 @@ internal fun tidyEdges(
     Imgproc.dilate(ink, joined, m.track(Mat.ones(Size(reach, reach), CvType.CV_8U)))
     val groups = componentsOf(joined, m)
     val marks = markedGroups(parts, groups, image.cols(), textHeight)
-    val doomed = BooleanArray(groups.boxes.size) { it > 0 && isSpeck(groups.boxes[it], marks[it], image, textHeight) }
+    val aligned = image.size() == source.size()
+    val doomed =
+        BooleanArray(groups.boxes.size) {
+            it > 0 &&
+                isSpeck(groups.boxes[it], marks[it], image, textHeight) &&
+                !(aligned && isFaintNumber(marks[it], textHeight) && hasPrintBehind(source, marks[it]))
+        }
     if (doomed.any { it }) {
         val mask = m.track(Mat(image.rows(), image.cols(), CvType.CV_8U))
         mask.put(0, 0, ByteArray(groups.labels.size) { if (doomed[groups.labels[it]]) -1 else 0 })
         image.setTo(Scalar(255.0, 255.0, 255.0), mask)
     }
-    if (image.size() == source.size()) {
+    if (aligned) {
         marks.filterIndexed { i, mark -> !doomed[i] && isFaintNumber(mark, textHeight) }.forEach { restamp(image, source, it) }
     }
 }
 
-/** Narrow, at the left edge and with too little ink for a whole letter. */
+// narrow, at the left edge and with too little ink for a whole letter
 private fun isFaintNumber(
     mark: Marked,
     textHeight: Double,
@@ -56,20 +61,41 @@ private fun isFaintNumber(
     return mark.weight in 1 until (0.4 * textHeight * textHeight).toInt() && mark.left < textHeight && narrow
 }
 
+private fun areaOf(
+    mark: Marked,
+    image: Mat,
+): Rect {
+    val left = (mark.left - FRINGE).coerceAtLeast(0)
+    val top = (mark.top - FRINGE).coerceAtLeast(0)
+    return Rect(left, top, minOf(mark.right + FRINGE, image.cols()) - left, minOf(mark.bottom + FRINGE, image.rows()) - top)
+}
+
+// dust has no more print behind it than what is left of it; a pale number has far more
+private fun hasPrintBehind(
+    source: Mat,
+    mark: Marked,
+): Boolean =
+    withMats { m ->
+        val area = areaOf(mark, source)
+        val levels = m.track(toGray(m.track(source.submat(area)))).bytes()
+        val limit = percentile(levels, 0.8) - CONTRAST
+        // the shadow along the page edge is dark too, but unlike a number it runs out of the image
+        val edge = m.track(toGray(m.track(source.submat(Rect(0, area.y, FRINGE, area.height))))).bytes()
+        percentile(edge, 0.5) >= limit && levels.count { (it.toInt() and 0xff) < limit } >= 2 * mark.weight
+    }
+
 private fun restamp(
     image: Mat,
     source: Mat,
     mark: Marked,
 ) = withMats { m ->
-    val left = (mark.left - FRINGE).coerceAtLeast(0)
-    val top = (mark.top - FRINGE).coerceAtLeast(0)
-    val rect = Rect(left, top, minOf(mark.right + FRINGE, image.cols()) - left, minOf(mark.bottom + FRINGE, image.rows()) - top)
+    val rect = areaOf(mark, image)
     val gray = m.track(toGray(m.track(source.submat(rect))))
     val levels = gray.bytes()
     val paper = percentile(levels, 0.8)
     val black = percentile(levels, 0.02)
     // a flat patch has no print to bring back
-    if (paper - black < 30) return@withMats
+    if (paper - black < CONTRAST) return@withMats
     val span = 0.95 * paper - black
     // squared, so that the pale strokes come out as dark as the rest of the page
     val table = m.track(Mat(1, 256, CvType.CV_8U))
@@ -81,7 +107,7 @@ private fun restamp(
     Core.min(view, print, view)
 }
 
-/** The ink of one group of neighbouring marks. */
+// the ink of one group of neighbouring marks
 private class Marked {
     var weight = 0
     var lettered = false
