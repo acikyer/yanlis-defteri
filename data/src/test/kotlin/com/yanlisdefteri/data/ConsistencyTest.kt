@@ -101,8 +101,8 @@ class ConsistencyTest : DataTest() {
 
     @Test
     fun keystoreFailuresReadAsNoKey() {
-        assertNull(AesGcmKeyCipher { throw ProviderException("bozuk") }.decrypt("BGFiY2RlZmdoaWo="))
-        assertNull(AesGcmKeyCipher { throw IOException("okunamadı") }.decrypt("BGFiY2RlZmdoaWo="))
+        assertNull(AesGcmKeyCipher(discard = {}, key = { throw ProviderException("bozuk") }).decrypt("BGFiY2RlZmdoaWo="))
+        assertNull(AesGcmKeyCipher(discard = {}, key = { throw IOException("okunamadı") }).decrypt("BGFiY2RlZmdoaWo="))
     }
 
     @Test

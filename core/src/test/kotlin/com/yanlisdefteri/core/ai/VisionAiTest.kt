@@ -1,6 +1,7 @@
 package com.yanlisdefteri.core.ai
 
 import com.yanlisdefteri.core.curriculum.CurriculumParser
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -19,6 +20,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
 class VisionAiTest {
@@ -129,8 +135,8 @@ class VisionAiTest {
                     302 to AiError.Rejected(302),
                 )
             expected.forEach { (code, error) ->
-                // OkHttp 408 yanıtını bir kez kendisi yeniden dener.
-                repeat(if (code == 408) 2 else 1) { enqueue(code, "gizli-anahtar ${server.url("/")}") }
+                // 408'i OkHttp, 400'ü istemci bir kez yeniden dener.
+                repeat(if (code == 408 || code == 400) 2 else 1) { enqueue(code, "gizli-anahtar ${server.url("/")}") }
                 val actual = error(ai().analyze(byteArrayOf(1)))
                 assertEquals(error, actual)
                 assertFalse(actual.userMessage.contains("gizli-anahtar"))
@@ -179,23 +185,65 @@ class VisionAiTest {
     @Test
     fun cancellingStopsTheCall() =
         runBlocking {
-            server.enqueue(
-                MockResponse
-                    .Builder()
-                    .body("x")
-                    .headersDelay(20, TimeUnit.SECONDS)
-                    .build(),
-            )
-            var finished = false
-            val job =
-                launch {
-                    ai().analyze(byteArrayOf(1))
-                    finished = true
+            ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { silent ->
+                val job = launch(Dispatchers.Default) { ai(url = "http://127.0.0.1:${silent.localPort}").analyze(byteArrayOf(1)) }
+                silent.soTimeout = 5_000
+                silent.accept().use { socket ->
+                    socket.soTimeout = 5_000
+                    val input = socket.getInputStream()
+                    assertTrue(input.read() >= 0)
+                    withTimeout(2_000) { job.cancelAndJoin() }
+                    assertTrue("istemci bağlantıyı kapatmadı", closedByPeer(input))
                 }
-            kotlinx.coroutines.delay(300)
-            withTimeout(2_000) { job.cancelAndJoin() }
-            assertFalse(finished)
-            assertTrue(job.isCancelled)
+                assertTrue(job.isCancelled)
+            }
+        }
+
+    private fun closedByPeer(input: InputStream): Boolean =
+        try {
+            val buffer = ByteArray(4096)
+            while (input.read(buffer) >= 0) Unit
+            true
+        } catch (ignored: SocketTimeoutException) {
+            false
+        } catch (ignored: SocketException) {
+            true
+        }
+
+    @Test
+    fun aRejectedRequestIsRepeatedOnceWithoutReasoningEffort() =
+        runBlocking {
+            enqueue(400)
+            enqueue()
+            assertTrue(ai().analyze(byteArrayOf(1)) is AiResult.Success)
+            val first = requireNotNull(server.takeRequest().body).utf8()
+            val second = server.takeRequest()
+            assertTrue(first.contains("reasoning_effort"))
+            assertFalse(requireNotNull(second.body).utf8().contains("reasoning_effort"))
+            assertEquals("Bearer gizli-anahtar", second.headers["Authorization"])
+
+            enqueue(400)
+            enqueue(400)
+            assertEquals(AiError.Rejected(400), error(ai().analyze(byteArrayOf(1))))
+            assertEquals(4, server.requestCount)
+        }
+
+    @Test
+    fun theRepeatSharesTheTotalTimeout() =
+        runBlocking {
+            listOf(400 to 700L, 200 to 700L).forEach { (code, delay) ->
+                server.enqueue(
+                    MockResponse
+                        .Builder()
+                        .code(code)
+                        .body(reply("""{"sorular":[]}"""))
+                        .headersDelay(delay, TimeUnit.MILLISECONDS)
+                        .build(),
+                )
+            }
+            val result = ai(timeouts = AiTimeouts(totalMillis = 1_100)).analyze(byteArrayOf(1))
+            assertEquals(AiError.Timeout, error(result))
+            assertEquals(2, server.requestCount)
         }
 
     @Test
@@ -238,6 +286,12 @@ class VisionAiTest {
             "ornek.invalid",
         ).forEach { assertEquals(it, expected, resolve(it)) }
         assertEquals("https://ornek.invalid/openai/v1/chat/completions", resolve("https://ornek.invalid/openai"))
+        mapOf(
+            "https://ornek.invalid/v1beta/openai" to "https://ornek.invalid/v1beta/openai/chat/completions",
+            "https://ornek.invalid/v1beta/openai/chat/completions" to "https://ornek.invalid/v1beta/openai/chat/completions",
+            "https://ornek.invalid/api/paas/v4" to "https://ornek.invalid/api/paas/v4/chat/completions",
+            "https://ornek.invalid/api/paas/v4/chat/completions" to "https://ornek.invalid/api/paas/v4/chat/completions",
+        ).forEach { (given, resolved) -> assertEquals(resolved, resolve(given)) }
         assertNull(resolve("http://ornek.invalid"))
         assertNull(resolve("http://localhost:1"))
         assertNull(resolve("https://u:p@ornek.invalid"))
