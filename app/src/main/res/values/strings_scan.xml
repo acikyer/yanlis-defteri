@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_title">Karekod oku</string>
+    <string name="scan_close">Kapat</string>
+    <string name="scan_dismiss">Vazgeç</string>
+    <string name="scan_torch">Flaş</string>
+    <string name="scan_torch_on">Açık</string>
+    <string name="scan_torch_off">Kapalı</string>
+    <string name="scan_solved">Çözüldü</string>
+    <string name="scan_unsolved">Çözülemedi</string>
+    <string name="scan_open_question">Soru bilgisini aç</string>
+    <string name="scan_searching">Karekodu kameraya gösterin</string>
+    <string name="scan_foreign_code">Bu karekod bu uygulamaya ait değil</string>
+    <string name="scan_newer_version">Bu karekod uygulamanın daha yeni bir sürümüne ait. Uygulamayı güncelle.</string>
+    <string name="scan_missing_question">Bu soru bu telefonda kayıtlı değil</string>
+    <string name="scan_lookup_failed">Soru açılamadı. Karekodu yeniden gösterin.</string>
+    <string name="scan_recorded_solved">Çözüldü olarak kaydedildi</string>
+    <string name="scan_recorded_unsolved">Çözülemedi olarak kaydedildi</string>
+    <string name="scan_saving">Kaydediliyor…</string>
+    <string name="scan_save_failed">Kaydedilemedi. Yeniden deneyin.</string>
+    <string name="scan_permission_title">Kamera izni gerekiyor</string>
+    <string name="scan_permission_message">Karekodu okumak için kameraya izin verin.</string>
+    <string name="scan_permission_blocked">Kamera izni kapalı. Telefonun uygulama ayarından izin verin.</string>
+    <string name="scan_permission_allow">İzin ver</string>
+    <string name="scan_permission_settings">Ayarları aç</string>
+    <string name="scan_no_camera_title">Kamera yok</string>
+    <string name="scan_no_camera_message">Bu cihazda kamera olmadığı için karekod okunamıyor.</string>
+    <string name="scan_camera_failed_title">Kamera açılamadı</string>
+    <string name="scan_camera_failed_message">Ekranı kapatıp yeniden deneyin.</string>
+</resources>

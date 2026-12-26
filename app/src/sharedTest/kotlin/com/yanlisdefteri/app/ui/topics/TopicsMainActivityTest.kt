@@ -37,6 +37,8 @@ class TopicsMainActivityTest {
 
     @Test
     fun topicsTabOpensTheMapTheListAndTheBooks() {
+        // İçerik tema tercihi okununca çizilir.
+        waitFor("Konular")
         bottomTab().performClick()
 
         waitFor("3 ve üstü")

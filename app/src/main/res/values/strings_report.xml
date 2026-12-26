@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_list_title">Haftalık karneler</string>
+    <string name="report_title">Haftalık karne</string>
+    <string name="report_column_week">Hafta</string>
+    <string name="report_column_mistakes">Yanlış</string>
+    <string name="report_column_solved">Çözülen</string>
+    <string name="report_list_hint">Karneye dokununca açılır, oradan PDF yapılıp paylaşılır.</string>
+    <string name="report_list_empty_title">Henüz karne yok</string>
+    <string name="report_list_empty_message">Defterine soru ekledikçe her haftanın karnesi burada birikir.</string>
+    <string name="report_row_description">%1$s, %2$s: %3$d yanlış, %4$d çözülen</string>
+    <string name="report_not_found_title">Karne bulunamadı</string>
+    <string name="report_not_found_message">Bu haftanın kaydı yok. Listeye dönüp başka bir hafta seç.</string>
+    <string name="report_load_error_title">Karne açılamadı</string>
+    <string name="report_load_error_message">Kayıtlar okunurken bir sorun oldu.</string>
+    <string name="report_retry">Yeniden dene</string>
+    <string name="report_loading">Karne yükleniyor</string>
+
+    <string name="report_this_week">Bu hafta</string>
+    <string name="report_last_week">Geçen hafta</string>
+    <string name="report_weeks_ago">%1$d hafta önce</string>
+    <string name="report_that_week">O hafta</string>
+    <string name="report_selected_week">Bu karne</string>
+    <string name="report_previous_week">Önceki hafta</string>
+
+    <string name="report_from_last_week">Geçen haftadan</string>
+    <string name="report_from_previous_week">Önceki haftadan</string>
+    <string name="report_more">fazla</string>
+    <string name="report_less">az</string>
+    <string name="report_change_mistakes">%1$d yanlış %2$s</string>
+    <string name="report_change_solved">%1$d çözüm %2$s</string>
+    <string name="report_summary_both">%1$s %2$s, %3$s</string>
+    <string name="report_summary_same_mistakes">%1$s %2$s, yanlış sayısı aynı</string>
+    <string name="report_summary_same_solved">%1$s %2$s, çözüm sayısı aynı</string>
+    <string name="report_summary_same_last">Geçen haftayla aynı: %1$d yanlış, %2$d çözüm</string>
+    <string name="report_summary_same_previous">Önceki haftayla aynı: %1$d yanlış, %2$d çözüm</string>
+    <string name="report_summary_first">%1$s %2$d yanlış ekledin, tekrarda %3$d soru çözdün</string>
+    <string name="report_summary_nothing">%1$s yeni yanlış da tekrarda çözülen soru da yok</string>
+
+    <string name="report_new_mistakes">Yeni yanlış</string>
+    <string name="report_solved_in_review">Tekrarda çözülen</string>
+    <string name="report_bar_description">%1$s: %2$d</string>
+    <string name="report_weak_topics">En zayıf üç konu</string>
+    <string name="report_no_topics">Bu haftanın karnesinde zayıf konu yok.</string>
+    <string name="report_topic_description">%1$s, %2$d yanlış</string>
+    <string name="report_make_pdf">Karneyi PDF yap</string>
+    <string name="report_share">PDF olarak paylaş</string>
+    <string name="report_working">PDF hazırlanıyor…</string>
+    <string name="report_saved">PDF kaydedildi.</string>
+    <string name="report_saved_as">%1$s kaydedildi.</string>
+    <string name="report_save_failed">PDF kaydedilemedi. Başka bir yer seçip yeniden dene.</string>
+    <string name="report_share_failed">PDF paylaşılamadı. Yeniden dene.</string>
+    <string name="report_no_file_app">Dosya kaydedecek bir uygulama bulunamadı.</string>
+    <string name="report_no_share_app">Paylaşacak bir uygulama bulunamadı.</string>
+    <string name="report_unknown_topic">Bilinmeyen konu</string>
+</resources>
