@@ -2,7 +2,7 @@ package com.yanlisdefteri.app.ui.edit
 
 import kotlinx.serialization.Serializable
 
-private const val HISTORY_LIMIT = 50
+private const val HISTORY_LIMIT = 20
 private const val MARGIN = 0.05f
 
 @Serializable
@@ -28,19 +28,22 @@ data class CropDraft(
 ) {
     fun select(key: Int): CropDraft = copy(selected = key)
 
-    fun add(): CropDraft {
-        val key = (frames + history.flatMap { it.frames }).maxOf { it.key } + 1
-        val frame = DraftFrame(key, null, freeBox(frames.map { it.box }))
-        return remember(current()).copy(frames = ordered(frames + frame), selected = key)
-    }
+    // Ekle, sil ve geri al, ikinci parmakla sürükleme sürerken de gelebilir: açık adım önce kapanır.
+    fun add(): CropDraft =
+        with(endDrag()) {
+            val key = (frames + history.flatMap { it.frames }).maxOf { it.key } + 1
+            val frame = DraftFrame(key, null, freeBox(frames.map { it.box }))
+            remember(current()).copy(frames = ordered(frames + frame), selected = key)
+        }
 
-    fun delete(): CropDraft {
-        if (frames.size <= 1) return this
-        val index = frames.indexOfFirst { it.key == selected }
-        val left = frames.filterNot { it.key == selected }
-        val next = left[index.coerceIn(0, left.lastIndex)].key
-        return remember(current()).copy(frames = left, selected = next)
-    }
+    fun delete(): CropDraft =
+        with(endDrag()) {
+            if (frames.size <= 1) return this
+            val index = frames.indexOfFirst { it.key == selected }
+            val left = frames.filterNot { it.key == selected }
+            val next = left[index.coerceIn(0, left.lastIndex)].key
+            remember(current()).copy(frames = left, selected = next)
+        }
 
     /** Tek adımlık değişiklik: klavye ve ekran okuyucu eylemleri. */
     fun change(
@@ -48,7 +51,10 @@ data class CropDraft(
         transform: (CropBox) -> CropBox,
     ): CropDraft = startDrag(key).drag(transform).endDrag()
 
-    fun startDrag(key: Int): CropDraft = copy(selected = key, dragOrigin = DraftStep(frames, key))
+    fun startDrag(key: Int): CropDraft {
+        val closed = endDrag()
+        return closed.copy(selected = key, dragOrigin = DraftStep(closed.frames, key))
+    }
 
     /** `transform` sürükleme başındaki kutuya uygulanır; sıra bırakınca yenilenir. */
     fun drag(transform: (CropBox) -> CropBox): CropDraft {
@@ -64,10 +70,11 @@ data class CropDraft(
         return if (frames == origin.frames) done else done.remember(origin).copy(frames = ordered(frames))
     }
 
-    fun undo(): CropDraft {
-        val step = history.lastOrNull() ?: return this
-        return CropDraft(step.frames, step.selected, history.dropLast(1))
-    }
+    fun undo(): CropDraft =
+        with(endDrag()) {
+            val step = history.lastOrNull() ?: return this
+            CropDraft(step.frames, step.selected, history.dropLast(1))
+        }
 
     private fun current() = DraftStep(frames, selected)
 

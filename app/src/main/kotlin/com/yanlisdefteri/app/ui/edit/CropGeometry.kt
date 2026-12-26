@@ -17,6 +17,8 @@ private const val SHORT_NEW = 0.12f
 private const val CENTRE_SHARE = 3
 private const val CENTRE_LEFT = 0.25f
 private const val CENTRE_TOP = 0.4f
+private const val CASCADE_STEP = 0.04f
+private const val CASCADE_COUNT = 6
 
 /** Fotoğrafa göre 0..1 arasında kenarlar. */
 @Serializable
@@ -56,10 +58,13 @@ fun CropBox.resized(
     )
 }
 
-/** Eksi `delta` küçültür; kenarlar iki yana eşit açılır. */
-fun CropBox.grown(delta: Float): CropBox {
-    val w = (width + 2 * delta).coerceIn(MIN_BOX, 1f)
-    val h = (height + 2 * delta).coerceIn(MIN_BOX, 1f)
+/** Eksi değer küçültür; kenarlar iki yana eşit açılır. */
+fun CropBox.grown(
+    dx: Float,
+    dy: Float = dx,
+): CropBox {
+    val w = (width + 2 * dx).coerceIn(MIN_BOX, 1f)
+    val h = (height + 2 * dy).coerceIn(MIN_BOX, 1f)
     val x = ((left + right - w) / 2).coerceIn(0f, 1f - w)
     val y = ((top + bottom - h) / 2).coerceIn(0f, 1f - h)
     return CropBox(x, y, x + w, y + h)
@@ -70,13 +75,25 @@ private fun CropBox.overlaps(other: CropBox): Boolean =
 
 private val NewBoxSizes = listOf(WIDE_NEW to TALL_NEW, HALF_NEW to TALL_NEW, SMALL_NEW to SHORT_NEW)
 
-/** Boş yer yoksa ortaya koyar. */
+/** Boş yer yoksa ortaya, öncekilerin üstüne tam binmeyecek şekilde kaydırarak koyar. */
 fun freeBox(taken: List<CropBox>): CropBox {
     for ((width, height) in NewBoxSizes) {
         val spot = firstFreeSpot(width, height, taken)
         if (spot != null) return spot
     }
-    return CropBox(CENTRE_LEFT, CENTRE_TOP, 1 - CENTRE_LEFT, 1 - CENTRE_TOP)
+    return cascaded(taken)
+}
+
+private fun cascaded(taken: List<CropBox>): CropBox {
+    val centre = CropBox(CENTRE_LEFT, CENTRE_TOP, 1 - CENTRE_LEFT, 1 - CENTRE_TOP)
+    val offsets = (0..CASCADE_COUNT) + (-1 downTo -CASCADE_COUNT)
+    return offsets
+        .asSequence()
+        .map { centre.moved(it * CASCADE_STEP, it * CASCADE_STEP) }
+        .firstOrNull { box ->
+            taken.none { abs(it.left - box.left) < CASCADE_STEP / 2 && abs(it.top - box.top) < CASCADE_STEP / 2 }
+        }
+        ?: centre
 }
 
 private fun firstFreeSpot(

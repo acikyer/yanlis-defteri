@@ -10,6 +10,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -85,5 +88,61 @@ class CropViewModelTest {
                     .ready()
                     .draft.frames.size,
             )
+        }
+
+    @Test
+    fun splitCannotRepeatAndReturningReloadsNewIds() =
+        runTest(dispatcher) {
+            val model = model()
+            advanceUntilIdle()
+            model.onEvent(CropEvent.Split)
+            advanceUntilIdle()
+            model.consumeDone()
+
+            model.onEvent(CropEvent.Edit(CropDraft::add))
+            model.onEvent(CropEvent.Split)
+            model.onEvent(CropEvent.ConfirmDelete)
+            advanceUntilIdle()
+            assertEquals(1, gateway.splits.size)
+            assertFalse(model.ready().dirty)
+            assertNull(saved.get<String>("edit_crop_draft"))
+
+            val saved3 = THREE_FRAMES.mapIndexed { index, frame -> frame.copy(questionId = index + 10L) }
+            gateway.cropSource = CropSource(pageImage(), saved3)
+            model.onResume()
+            advanceUntilIdle()
+            model.onEvent(CropEvent.Split)
+            advanceUntilIdle()
+
+            assertEquals(saved3, gateway.splits.last())
+        }
+
+    @Test
+    fun photoWithoutFramesIsNotDirtyUntilChanged() =
+        runTest(dispatcher) {
+            gateway.cropSource = CropSource(pageImage(), emptyList())
+            val model = model()
+            advanceUntilIdle()
+            assertFalse(model.ready().dirty)
+
+            model.onEvent(CropEvent.Edit { it.change(it.selected) { box -> box.moved(0.02f, 0f) } })
+
+            assertTrue(model.ready().dirty)
+        }
+
+    @Test
+    fun dragIsStoredOnlyWhenReleased() =
+        runTest(dispatcher) {
+            val model = model()
+            advanceUntilIdle()
+            model.onEvent(CropEvent.Edit { it.select(it.selected) })
+            val before = saved.get<String>("edit_crop_draft")
+
+            model.onEvent(CropEvent.Edit { it.startDrag(it.selected) })
+            model.onEvent(CropEvent.Edit { draft -> draft.drag { it.moved(0.02f, 0.01f) } })
+            assertEquals(before, saved.get<String>("edit_crop_draft"))
+            model.onEvent(CropEvent.Edit(CropDraft::endDrag))
+
+            assertNotEquals(before, saved.get<String>("edit_crop_draft"))
         }
 }

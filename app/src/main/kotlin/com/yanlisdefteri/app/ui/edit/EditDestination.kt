@@ -18,10 +18,18 @@ fun EditDestination(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ready = state as? EditUiState.Ready
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
-    LaunchedEffect(ready?.done) {
-        if (ready?.done == true) {
+    val resumed = isResumed()
+    LaunchedEffect(ready?.done, resumed) {
+        if (resumed && ready?.done == true) {
             viewModel.consumeDone()
             onEdited()
+        }
+    }
+    LaunchedEffect(ready?.cropPhotoId, resumed) {
+        val photoId = ready?.cropPhotoId
+        if (resumed && photoId != null) {
+            viewModel.consumeCrop()
+            onCrop(photoId)
         }
     }
     val handle = { event: EditEvent ->
@@ -29,7 +37,6 @@ fun EditDestination(
         when {
             event == EditEvent.Back && ready?.dirty != true && ready?.saving != true -> onBack()
             event == EditEvent.Discard -> onBack()
-            event == EditEvent.Crop && ready != null -> onCrop(ready.source.photoId)
         }
     }
     BackHandler(enabled = ready != null && (ready.dirty || ready.saving)) { handle(EditEvent.Back) }

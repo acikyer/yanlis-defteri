@@ -20,7 +20,12 @@ sealed interface EditUiState {
         val saveFailed: Boolean = false,
         val confirmDiscard: Boolean = false,
         val done: Boolean = false,
+        /** Kayıttan ya da Kırp'tan sonra, ekrana dönülene kadar. */
+        val leaving: Boolean = false,
+        val cropPhotoId: Long? = null,
     ) : EditUiState {
+        val locked: Boolean get() = saving || leaving
+
         val dirty: Boolean get() = settings != source.settings
     }
 }

@@ -66,6 +66,10 @@
     <string name="edit_delete_dismiss">Vazgeç</string>
     <string name="edit_action_grow">Büyüt</string>
     <string name="edit_action_shrink">Küçült</string>
+    <string name="edit_action_wider">Genişlet</string>
+    <string name="edit_action_narrower">Daralt</string>
+    <string name="edit_action_taller">Uzat</string>
+    <string name="edit_action_shorter">Kısalt</string>
     <string name="edit_action_left">Sola taşı</string>
     <string name="edit_action_right">Sağa taşı</string>
     <string name="edit_action_up">Yukarı taşı</string>

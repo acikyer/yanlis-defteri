@@ -57,13 +57,15 @@ internal fun CropCanvas(
         val density = LocalDensity.current
         val area = fit(state, constraints.maxWidth, constraints.maxHeight, with(density) { CanvasPadding.toPx() })
         val latest by rememberUpdatedState(state)
+        // Alan değişince (ör. hata satırı kalkınca) süren jest iptal olmasın diye anahtar değil.
+        val latestArea by rememberUpdatedState(area)
         val events by rememberUpdatedState(onEvent)
         Box(
             Modifier
                 .align(Alignment.TopStart)
                 .size(maxWidth, maxHeight)
                 .systemGestureExclusion()
-                .pointerInput(area) { frameGestures(area, { latest }, { events(it) }) },
+                .pointerInput(Unit) { frameGestures({ latestArea }, { latest }, { events(it) }) },
         ) {
             with(density) {
                 Image(
@@ -112,7 +114,7 @@ private data class Grab(
     val corner: Corner?,
 )
 
-/** Önce seçili çerçevenin köşeleri, sonra dokunulan en küçük çerçeve. */
+/** Önce seçili çerçevenin köşeleri, sonra dokunulan çerçeve. */
 private fun grabAt(
     point: Offset,
     draft: CropDraft,
@@ -122,42 +124,46 @@ private fun grabAt(
     val selected = draft.frames.firstOrNull { it.key == draft.selected }
     val corner = selected?.let { cornerAt(point.x, point.y, area.pixels(it.box), reach) }
     if (selected != null && corner != null) return Grab(selected.key, corner)
-    return draft.frames
-        .filter {
+    val hits =
+        draft.frames.filter {
             val box = area.pixels(it.box)
             point.x in box.left..box.right && point.y in box.top..box.bottom
-        }.minByOrNull { it.box.width * it.box.height }
-        ?.let { Grab(it.key, null) }
+        }
+    return pickFrame(hits, selected) { it.box }?.let { Grab(it.key, null) }
 }
 
 private suspend fun PointerInputScope.frameGestures(
-    area: PhotoArea,
+    area: () -> PhotoArea,
     state: () -> CropUiState.Ready,
     onEvent: (CropEvent) -> Unit,
 ) {
     awaitEachGesture {
         val down = awaitFirstDown()
-        val grab = grabAt(down.position, state().draft, area, HandleReach.toPx()) ?: return@awaitEachGesture
+        val grab = grabAt(down.position, state().draft, area(), HandleReach.toPx()) ?: return@awaitEachGesture
         down.consume()
         onEvent(CropEvent.Edit { it.select(grab.key) })
         val first = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
         onEvent(CropEvent.Edit { it.startDrag(grab.key) })
         var total = first.position - down.position
         val apply = {
-            val dx = total.x / area.size.width
-            val dy = total.y / area.size.height
+            val size = area().size
+            val dx = total.x / size.width
+            val dy = total.y / size.height
             onEvent(
                 CropEvent.Edit { draft ->
                     draft.drag { box -> grab.corner?.let { box.resized(it, dx, dy) } ?: box.moved(dx, dy) }
                 },
             )
         }
-        apply()
-        drag(first.id) {
-            total += it.positionChange()
-            it.consume()
+        try {
             apply()
+            drag(first.id) {
+                total += it.positionChange()
+                it.consume()
+                apply()
+            }
+        } finally {
+            onEvent(CropEvent.Edit(CropDraft::endDrag))
         }
-        onEvent(CropEvent.Edit(CropDraft::endDrag))
     }
 }

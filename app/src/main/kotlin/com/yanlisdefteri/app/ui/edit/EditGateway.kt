@@ -1,6 +1,9 @@
 package com.yanlisdefteri.app.ui.edit
 
-/** İptal edilebilir olmalı; hata durumunda istisna fırlatır. */
+/**
+ * İptal edilebilir olmalı; hata durumunda istisna fırlatır.
+ * Dönen görüntüler ekran boyuna küçültülmüştür (uzun kenar en çok 2048 px).
+ */
 interface EditGateway {
     /** Soru yoksa null. */
     suspend fun load(questionId: Long): EditSource?

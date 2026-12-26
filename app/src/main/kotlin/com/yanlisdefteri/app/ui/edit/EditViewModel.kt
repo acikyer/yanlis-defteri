@@ -26,7 +26,6 @@ class EditViewModel(
     private val mutableState = MutableStateFlow<EditUiState>(EditUiState.Loading)
     val state: StateFlow<EditUiState> = mutableState.asStateFlow()
     private var renderJob: Job? = null
-    private var cropOpened = false
 
     init {
         load()
@@ -39,11 +38,11 @@ class EditViewModel(
             }
 
             EditEvent.Save -> {
-                save()
+                applySettings { it.copy(done = true) }
             }
 
             EditEvent.Crop -> {
-                cropOpened = true
+                openCrop()
             }
 
             EditEvent.CommitValue -> {
@@ -70,7 +69,7 @@ class EditViewModel(
     }
 
     private fun edit(event: EditEvent) {
-        val current = mutableState.ready?.takeUnless { it.saving } ?: return
+        val current = mutableState.ready?.takeUnless { it.locked } ?: return
         if (event is EditEvent.SelectTool) {
             draft.tool = event.tool
             mutableState.updateReady { it.copy(tool = event.tool) }
@@ -79,29 +78,30 @@ class EditViewModel(
         change(current.settingsAfter(event), delayMs)
     }
 
-    /** Kırpma ekranından dönülünce kaynak ve önizleme yenilenir. */
+    /** Kırpmadan ya da soru bilgisinden dönülünce kaynak ve önizleme yenilenir. */
     fun onResume() {
-        if (!cropOpened) return
-        cropOpened = false
+        val left = mutableState.ready ?: return
+        if (!left.leaving || left.done || left.cropPhotoId != null) return
+        mutableState.updateReady { it.copy(leaving = false) }
         viewModelScope.launch {
             val result = attempt { gateway.load(questionId) }
             val current = mutableState.ready ?: return@launch
             val source = result.getOrNull()
-            if (result.isSuccess && source == null) {
+            if (source == null) {
                 renderJob?.cancel()
-                mutableState.value = EditUiState.Missing
+                mutableState.value = if (result.isSuccess) EditUiState.Missing else EditUiState.Failed
                 return@launch
             }
-            if (source != null) {
-                val settings = if (current.dirty) current.settings else source.settings
-                mutableState.updateReady { it.copy(source = source, settings = settings) }
-                draft.store(mutableState.ready)
-            }
+            val settings = if (current.dirty) current.settings else source.settings
+            mutableState.updateReady { it.copy(source = source, settings = settings) }
+            draft.store(mutableState.ready)
             render()
         }
     }
 
-    fun consumeDone() = mutableState.updateReady { it.copy(done = false, saving = false) }
+    fun consumeDone() = mutableState.updateReady { it.copy(done = false) }
+
+    fun consumeCrop() = mutableState.updateReady { it.copy(cropPhotoId = null) }
 
     private fun load() {
         mutableState.value = EditUiState.Loading
@@ -146,13 +146,23 @@ class EditViewModel(
             }
     }
 
-    private fun save() {
-        val current = mutableState.ready?.takeUnless { it.saving } ?: return
+    /** Kaydedilmemiş düzeltme varsa kırpmadan önce kaydedilir. */
+    private fun openCrop() {
+        val current = mutableState.ready?.takeUnless { it.locked } ?: return
+        val open = { state: EditUiState.Ready -> state.copy(cropPhotoId = state.source.photoId) }
+        if (current.dirty) applySettings(open) else mutableState.updateReady { open(it).copy(leaving = true) }
+    }
+
+    private fun applySettings(onApplied: (EditUiState.Ready) -> EditUiState.Ready) {
+        val current = mutableState.ready?.takeUnless { it.locked } ?: return
         mutableState.updateReady { it.copy(saving = true, saveFailed = false) }
         viewModelScope.launch {
             attempt { gateway.apply(questionId, current.settings) }.fold(
                 onSuccess = {
-                    mutableState.updateReady { it.copy(source = it.source.copy(settings = current.settings), done = true) }
+                    mutableState.updateReady {
+                        val source = it.source.copy(settings = current.settings)
+                        onApplied(it.copy(source = source, saving = false, leaving = true))
+                    }
                     draft.store(mutableState.ready)
                 },
                 onFailure = { mutableState.updateReady { it.copy(saving = false, saveFailed = true) } },

@@ -1,6 +1,8 @@
 package com.yanlisdefteri.app.ui.navigation
 
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -21,19 +23,24 @@ fun NavGraphBuilder.editGraph(
         val route = entry.toRoute<EditRoute>()
         EditDestination(
             viewModel = viewModel(factory = EditViewModel.factory(gateway, route.questionId)),
-            onBack = { navController.popBackStack() },
+            onBack = { entry.ifOnTop { navController.popBackStack() } },
             onCrop = { photoId ->
-                navController.navigate(CropRoute(photoId, route.questionId)) { launchSingleTop = true }
+                entry.ifOnTop { navController.navigate(CropRoute(photoId, route.questionId)) }
             },
-            onEdited = { onEdited(route.questionId) },
+            onEdited = { entry.ifOnTop { onEdited(route.questionId) } },
         )
     }
     composable<CropRoute> { entry ->
         val route = entry.toRoute<CropRoute>()
         CropDestination(
             viewModel = viewModel(factory = CropViewModel.factory(gateway, route.photoId, route.questionId)),
-            onClose = { navController.popBackStack() },
-            onSplit = onSplit,
+            onClose = { entry.ifOnTop { navController.popBackStack() } },
+            onSplit = { entry.ifOnTop(onSplit) },
         )
     }
+}
+
+// Geçiş sürerken gelen ikinci dokunuş alttaki ekranı da kapatmasın ya da aynı ekranı yeniden açmasın.
+private fun NavBackStackEntry.ifOnTop(action: () -> Unit) {
+    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) action()
 }

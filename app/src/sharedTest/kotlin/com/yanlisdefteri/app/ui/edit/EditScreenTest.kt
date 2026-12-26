@@ -8,7 +8,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,5 +66,75 @@ class EditScreenTest : EditScreenFixture() {
 
         setSlider("Önce ve sonra", 0.2f)
         assertEquals(0.2f, splitValue())
+    }
+
+    @Test
+    fun duz01SystemBackAsksBeforeDroppingChanges() {
+        show()
+        tool("Kalem izi").performClick()
+        compose.waitForIdle()
+        compose.runOnUiThread { host.pressBack() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Değişiklikler kaydedilmedi").assertExists()
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun duz04CropWithUnsavedChangesShowsProgressThenOpens() {
+        val gate = CompletableDeferred<Unit>()
+        gateway.saveGate = gate
+        show()
+        tool("Kalem izi").performClick()
+        tool("Kırp").performClick()
+
+        compose.onNodeWithText("Kaydediliyor").assertIsNotEnabled()
+        assertTrue(events.isEmpty())
+        compose.runOnUiThread { gate.complete(Unit) }
+        compose.waitForIdle()
+
+        assertEquals(listOf("crop 7"), events)
+        assertEquals(1, gateway.applied.size)
+    }
+
+    @Test
+    fun duz04FailedSaveExplainsAndKeepsCropClosed() {
+        gateway.failSave = true
+        show()
+        tool("Kalem izi").performClick()
+        tool("Kırp").performClick()
+
+        compose.onNodeWithText("Kaydedilemedi", substring = true).assertExists()
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun duz09FailedPreviewHidesTheStaleQualityLine() {
+        show()
+        compose.onNodeWithText("Baskıya hazır, 320 dpi").assertExists()
+        gateway.failPreview = true
+        setSlider("Gölge ayarı", 90f)
+
+        compose.onNodeWithText("Önizleme hazırlanamadı. Yeniden dene").assertExists()
+        compose.onNodeWithText("dpi", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun duz10SaveFinishingInBackgroundContinuesOnReturn() {
+        val gate = CompletableDeferred<Unit>()
+        gateway.saveGate = gate
+        show()
+        compose.onNodeWithText("Tamam").performClick()
+        compose.runOnUiThread {
+            host.moveTo(Lifecycle.State.CREATED)
+            gate.complete(Unit)
+        }
+        compose.waitForIdle()
+        assertTrue(events.isEmpty())
+
+        compose.runOnUiThread { host.moveTo(Lifecycle.State.RESUMED) }
+        compose.waitForIdle()
+
+        assertEquals(listOf("edited"), events)
     }
 }
