@@ -2,6 +2,7 @@ package com.yanlisdefteri.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,8 +18,9 @@ class MainActivityTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launchOpensEmptyHome() {
-        compose.onNodeWithText("Defterin boş").assertIsDisplayed()
+    fun launchOpensWelcomeHomeWithBottomBar() {
+        compose.onNodeWithText("İlk yanlışını ekle").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Soru ekle").assertIsDisplayed()
     }
 
     @Test
