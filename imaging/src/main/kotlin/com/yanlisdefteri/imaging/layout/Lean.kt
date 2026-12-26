@@ -85,10 +85,7 @@ private fun outsideBody(
     return above to below
 }
 
-/**
- * Latin text puts far more ink above the small letters (capitals, ascenders, dots) than below them.
- * [pixels] is an ink mask [width] wide and [height] high, [lines] the text lines found in it.
- */
+/** Capitals, ascenders and dots put far more ink above the small letters of [lines] than descenders put below. */
 fun leanOf(
     pixels: ByteArray,
     width: Int,
