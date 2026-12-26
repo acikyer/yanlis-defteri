@@ -26,8 +26,9 @@ fun TaggingRoute(
         }
     LaunchedEffect(captured) {
         captured?.let {
-            onCapturedPhotoRead()
+            // Önce saklanır, sonra gezinme kaydından silinir.
             viewModel.onEvent(TaggingEvent.AttachSolution(SolutionSource.CameraFile(it)))
+            onCapturedPhotoRead()
         }
     }
     LaunchedEffect(state.finished) {

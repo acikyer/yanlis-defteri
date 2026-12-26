@@ -72,4 +72,28 @@ class InfoSaveTest {
         assertEquals(1, host.gateway.deleted)
         compose.onNodeWithText(HOME_TEXT).assertIsDisplayed()
     }
+
+    @Test
+    fun sor20DeleteFailureIsShownAndScreenStays() {
+        val host = open()
+        host.gateway.writeFails = true
+
+        host.scrollAndTap("Soruyu sil")
+        host.tap("Sil")
+
+        compose.onNodeWithText("Soru silinemedi. Yeniden dene.").assertIsDisplayed()
+        compose.onNodeWithText("Soru bilgisi").assertIsDisplayed()
+    }
+
+    @Test
+    fun sor13FieldsAreLockedWhileSaving() {
+        val host = open()
+        host.gateway.gate = CompletableDeferred()
+
+        host.tap("Kaydet")
+
+        listOf("Ders", "Kitap", "İşlem hatası", "Öğretmene sor", "Çözümü ekle", "Soruyu sil").forEach {
+            compose.onNodeWithText(it).assertIsNotEnabled()
+        }
+    }
 }

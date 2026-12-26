@@ -1,6 +1,8 @@
 package com.yanlisdefteri.app.ui.tagging
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -92,5 +94,32 @@ class InfoNavigationTest {
             host.systemBack()
             compose.onNodeWithText("Soru bilgisi").assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun sor02DoubleTapSharesOnce() {
+        val host = open()
+        host.leaveOnExit = true
+
+        tapTwice(compose.onNodeWithContentDescription("Paylaş"))
+
+        assertEquals(listOf(5L), host.shared)
+    }
+
+    @Test
+    fun sor15DoubleTapOpensCameraOnce() {
+        val host = open()
+        host.leaveOnExit = true
+        host.scrollAndTap("Çözümü ekle")
+
+        tapTwice(compose.onNodeWithText("Fotoğraf çek"))
+
+        assertEquals(1, host.cameraRequests)
+    }
+
+    private fun tapTwice(node: SemanticsNodeInteraction) {
+        val click = node.fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnUiThread { repeat(2) { click() } }
+        compose.waitForIdle()
     }
 }

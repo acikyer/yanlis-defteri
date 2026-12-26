@@ -8,7 +8,7 @@ internal fun TaggingGateway.reduce(
     event: TaggingEvent.Edit,
 ): TaggingDraft =
     when (event) {
-        is TaggingEvent.OpenPage -> draft.copy(page = event.page, pageEdits = TagEdits())
+        is TaggingEvent.OpenPage -> draft.copy(page = event.page, pageEdits = TagEdits(), parkedTopics = emptyMap())
         TaggingEvent.ClosePage -> draft.copy(page = TagPage.INFO, pageEdits = TagEdits(), newBookName = null)
         TaggingEvent.ConfirmPage -> draft.confirmed(state.tags, state.info.needsReview)
         is TaggingEvent.SelectSubject -> withSubject(draft, state.tags, event.subject)
@@ -71,10 +71,11 @@ private fun TaggingGateway.withSubject(
     current: QuestionTags,
     subject: Subject,
 ): TaggingDraft {
-    if (subject == current.subject) return draft
-    val keepsTopic = current.topicId == null || topics(subject).any { it.id == current.topicId }
-    val fields = if (keepsTopic) setOf(TagField.SUBJECT) else setOf(TagField.SUBJECT, TagField.TOPIC)
-    return draft.onPage(fields, current.copy(subject = subject, topicId = current.topicId.takeIf { keepsTopic }))
+    val left = current.subject?.let { old -> current.topicId?.let { old to it } }
+    val parked = if (left == null) draft.parkedTopics else draft.parkedTopics + left
+    val topic = current.topicId?.takeIf { id -> topics(subject).any { it.id == id } } ?: parked[subject]
+    val fields = if (topic == current.topicId) setOf(TagField.SUBJECT) else setOf(TagField.SUBJECT, TagField.TOPIC)
+    return draft.onPage(fields, current.copy(subject = subject, topicId = topic)).copy(parkedTopics = parked)
 }
 
 /** "Tamam": sayfadaki değişiklikler taslağa geçer, kontrol bekleyen alanlar onaylanmış sayılır. */

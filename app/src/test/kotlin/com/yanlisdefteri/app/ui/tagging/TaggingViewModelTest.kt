@@ -74,7 +74,8 @@ class TaggingViewModelTest {
             model.state.value.review
                 .isEmpty(),
         )
-        assertFalse(model.state.value.dirty)
+        // Onay değeri değiştirmese de çıkarken kontrol rozetinin kaybı sorulur.
+        assertTrue(model.state.value.dirty)
 
         gateway.info.value = SAMPLE_INFO.copy(tags = SAMPLE_TAGS.copy(difficulty = Difficulty.EASY))
 

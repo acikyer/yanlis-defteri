@@ -18,13 +18,15 @@ interface TaggingGateway {
 
     suspend fun lastBookAndTest(): LastBookAndTest?
 
+    /** Yalnız [touched] yazılır ve etiket onları sonradan ezmez, derse uymayan konu eklenmez; BOOK/TEST son değeri yeniler. */
     suspend fun save(
         questionId: Long,
         tags: QuestionTags,
+        touched: Set<TagField>,
         askTeacher: Boolean,
     )
 
-    /** Fotoğraf dik saklanmalı: ekran EXIF yönünü uygulamaz. */
+    /** Galeri Uri'si artık okunamıyorsa SecurityException ya da FileNotFoundException atar. */
     suspend fun attachSolution(
         questionId: Long,
         source: SolutionSource,

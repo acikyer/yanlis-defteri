@@ -80,6 +80,8 @@
     <string name="tagging_error_save">Kaydedilemedi. Yeniden dene.</string>
     <string name="tagging_error_delete">Soru silinemedi. Yeniden dene.</string>
     <string name="tagging_error_solution">Çözüm fotoğrafı kaydedilemedi. Yeniden dene.</string>
+    <string name="tagging_error_gallery">Görsel okunamıyor, izni bitmiş olabilir. Vazgeçip yeniden seç.</string>
+    <string name="tagging_error_solution_remove">Çözüm fotoğrafı silinemedi. Yeniden dene.</string>
     <string name="tagging_error_book">Kitap eklenemedi. Yeniden dene.</string>
     <string name="tagging_photo_failed">Fotoğraf açılamadı.</string>
 </resources>

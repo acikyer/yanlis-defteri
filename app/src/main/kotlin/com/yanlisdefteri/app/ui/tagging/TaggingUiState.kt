@@ -11,6 +11,8 @@ enum class TaggingError(
     SAVE(R.string.tagging_error_save),
     DELETE(R.string.tagging_error_delete),
     SOLUTION(R.string.tagging_error_solution),
+    GALLERY(R.string.tagging_error_gallery),
+    SOLUTION_REMOVE(R.string.tagging_error_solution_remove),
     BOOK(R.string.tagging_error_book),
 }
 
@@ -37,6 +39,10 @@ data class TaggingUiState(
     val daysToReview: Long? = null,
     val newBookName: String? = null,
     val dirty: Boolean = false,
+    /** Kaydederken geçide yazılacak alanlar. */
+    val touched: Set<TagField> = emptySet(),
+    /** Bekleyen çözüm fotoğrafı eklenemedi; yeniden denenebilir ya da vazgeçilebilir. */
+    val solutionError: TaggingError? = null,
     val busy: TaggingBusy = TaggingBusy(),
     val error: TaggingError? = null,
     val finished: Boolean = false,

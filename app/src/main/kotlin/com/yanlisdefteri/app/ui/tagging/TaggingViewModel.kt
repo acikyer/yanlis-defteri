@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,7 @@ private const val LOG_TAG = "Tagging"
 private data class Local(
     val busy: TaggingBusy = TaggingBusy(),
     val error: TaggingError? = null,
+    val solutionError: TaggingError? = null,
     val finished: Boolean = false,
 )
 
@@ -43,6 +45,13 @@ private sealed interface Load {
     ) : Load
 }
 
+private fun solutionBusy(
+    busy: TaggingBusy,
+    on: Boolean,
+) = busy.copy(solution = on)
+
+private fun failed(error: TaggingError): Exception.(Local) -> Local = { it.copy(error = error) }
+
 class TaggingViewModel(
     private val gateway: TaggingGateway,
     private val questionId: Long,
@@ -52,14 +61,24 @@ class TaggingViewModel(
     private val attempt = MutableStateFlow(0)
     private val local = MutableStateFlow(Local())
     private var shown = TaggingUiState()
+    private var attaching: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val load: Flow<Load> = attempt.flatMapLatest { loadOnce() }
 
     val state: StateFlow<TaggingUiState> =
-        combine(load, savedState.getStateFlow(DRAFT_KEY, ""), local) { load, json, local ->
-            render(load, decodeDraft(json), local)
+        combine(
+            load,
+            savedState.getStateFlow(DRAFT_KEY, ""),
+            savedState.getStateFlow(SOLUTION_KEY, ""),
+            local,
+        ) { load, json, solution, local ->
+            render(load, decodeDraft(json), solution.isNotEmpty(), local)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, TaggingUiState())
+
+    init {
+        savedState.pendingSolution()?.let(::attach)
+    }
 
     private fun loadOnce(): Flow<Load> =
         flow {
@@ -78,18 +97,25 @@ class TaggingViewModel(
     private fun render(
         load: Load,
         draft: TaggingDraft,
+        pending: Boolean,
         local: Local,
     ): TaggingUiState {
         val state =
             when (load) {
-                Load.Loading -> TaggingUiState(status = LoadStatus.LOADING)
-                Load.Failed -> TaggingUiState(status = LoadStatus.FAILED)
+                Load.Loading -> TaggingUiState(status = LoadStatus.LOADING, dirty = draft.hasInput)
+                Load.Failed -> TaggingUiState(status = LoadStatus.FAILED, dirty = draft.hasInput)
                 is Load.Ready -> gateway.uiState(load.data, draft, today())
             }
         // Silinen soru ekran kapanana kadar "bulunamadı" diye görünmesin.
         val leaving = local.busy.deleting || local.finished
         if (state.status != LoadStatus.MISSING || !leaving) shown = state
-        return shown.copy(busy = local.busy, error = local.error, finished = local.finished)
+        return shown.copy(
+            busy = local.busy,
+            error = local.error,
+            solutionError = local.solutionError.takeIf { pending && !local.busy.solution },
+            dirty = shown.dirty || (pending && shown.status != LoadStatus.MISSING),
+            finished = local.finished,
+        )
     }
 
     fun onEvent(event: TaggingEvent) {
@@ -100,6 +126,12 @@ class TaggingViewModel(
     }
 
     private fun edit(event: TaggingEvent.Edit) {
+        val busy = local.value.busy
+        // Kaydedilen ya da silinen soru artık değişmez.
+        val locked = busy.saving || busy.deleting || local.value.finished
+        // Kitap eklenirken penceresi kapanmaz.
+        val closing = event is TaggingEvent.SetNewBookName && event.name == null && busy.book
+        if (locked || closing) return
         // Eski bir kitap ya da kayıt hatası yeni işlemin yanında kalmasın.
         if (event is TaggingEvent.OpenPage || event is TaggingEvent.SetNewBookName) local.update { it.copy(error = null) }
         savedState.put(gateway.reduce(savedState.draft(), state.value, event))
@@ -114,15 +146,35 @@ class TaggingViewModel(
 
             // Kamera dönüşünde ekran henüz yükleniyor olabilir; fotoğraf yine de saklanır.
             is TaggingEvent.AttachSolution -> {
-                write(TaggingError.SOLUTION, { busy, on -> busy.copy(solution = on) }) {
-                    gateway.attachSolution(questionId, event.source)
-                }
+                attach(event.source)
+            }
+
+            TaggingEvent.RetrySolution -> {
+                savedState.pendingSolution()?.let(::attach)
+            }
+
+            TaggingEvent.DropSolution -> {
+                if (!current.busy.solution) savedState[SOLUTION_KEY] = ""
             }
 
             else -> {
                 if (!current.busy.writing && !current.finished) runOnLoaded(event, current)
             }
         }
+    }
+
+    private fun attach(source: SolutionSource) {
+        val key = source.encode()
+        val previous = attaching
+        if (previous?.isActive == true && savedState.get<String>(SOLUTION_KEY) == key) return
+        savedState[SOLUTION_KEY] = key
+        attaching =
+            write(::solutionBusy, { it.copy(solutionError = source.failure(this)) }) {
+                previous?.join()
+                local.update { it.copy(busy = solutionBusy(it.busy, true), solutionError = null) }
+                gateway.attachSolution(questionId, source)
+                if (savedState.get<String>(SOLUTION_KEY) == key) savedState[SOLUTION_KEY] = ""
+            }
     }
 
     private fun runOnLoaded(
@@ -140,14 +192,14 @@ class TaggingViewModel(
             }
 
             TaggingEvent.Delete -> {
-                write(TaggingError.DELETE, { busy, on -> busy.copy(deleting = on) }) {
+                write({ busy, on -> busy.copy(deleting = on) }, failed(TaggingError.DELETE)) {
                     gateway.delete(questionId)
                     local.update { it.copy(finished = true) }
                 }
             }
 
             TaggingEvent.RemoveSolution -> {
-                write(TaggingError.SOLUTION, { busy, on -> busy.copy(solution = on) }) {
+                write(::solutionBusy, failed(TaggingError.SOLUTION_REMOVE)) {
                     gateway.removeSolution(questionId)
                 }
             }
@@ -161,7 +213,7 @@ class TaggingViewModel(
     private fun addBook(current: TaggingUiState) {
         val name = current.newBookName?.trim().orEmpty()
         if (!isNewBookName(name, current.books)) return
-        write(TaggingError.BOOK, { busy, on -> busy.copy(book = on) }) {
+        write({ busy, on -> busy.copy(book = on) }, failed(TaggingError.BOOK)) {
             val id = gateway.addBook(name, current.tags.subject)
             val added = savedState.draft().onPage(setOf(TagField.BOOK), state.value.tags.copy(bookId = id))
             savedState.put(added.copy(newBookName = null))
@@ -174,19 +226,19 @@ class TaggingViewModel(
                 test = current.tags.test.trim(),
                 questionNumber = current.tags.questionNumber.trim(),
             )
-        write(TaggingError.SAVE, { busy, on -> busy.copy(saving = on) }) {
-            gateway.save(questionId, tags, current.askTeacher)
+        write({ busy, on -> busy.copy(saving = on) }, failed(TaggingError.SAVE)) {
+            gateway.save(questionId, tags, current.touched, current.askTeacher)
             local.update { it.copy(finished = true) }
         }
     }
 
     private fun write(
-        failure: TaggingError,
         mark: (TaggingBusy, Boolean) -> TaggingBusy,
+        report: Exception.(Local) -> Local,
         block: suspend () -> Unit,
-    ) {
+    ): Job {
         local.update { it.copy(busy = mark(it.busy, true), error = null) }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
@@ -195,8 +247,8 @@ class TaggingViewModel(
                 // Depolama hataları türce bilinmiyor; kullanıcıya iletilip yeniden denemesi istenir.
                 @Suppress("TooGenericExceptionCaught") e: Exception,
             ) {
-                Log.w(LOG_TAG, failure.name, e)
-                local.update { it.copy(error = failure) }
+                Log.w(LOG_TAG, "write", e)
+                local.update { e.report(it) }
             } finally {
                 local.update { it.copy(busy = mark(it.busy, false)) }
             }

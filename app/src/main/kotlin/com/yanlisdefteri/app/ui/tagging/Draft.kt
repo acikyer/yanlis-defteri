@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.tagging
 
 import androidx.lifecycle.SavedStateHandle
+import com.yanlisdefteri.core.model.Subject
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -46,8 +47,13 @@ data class TaggingDraft(
     val pageEdits: TagEdits = TagEdits(),
     val askTeacher: Boolean? = null,
     val newBookName: String? = null,
+    /** Açık sayfada ders değiştirilince bırakılan konular; derse dönülünce geri gelir. */
+    val parkedTopics: Map<Subject, String> = emptyMap(),
 ) {
     val allEdits: TagEdits get() = edits.merge(pageEdits)
+
+    /** Soru henüz okunamadıysa kaybedilecek bir giriş olup olmadığı yalnız taslaktan bilinir. */
+    val hasInput: Boolean get() = allEdits.touched.isNotEmpty() || askTeacher != null
 }
 
 private fun QuestionTags.copyFields(

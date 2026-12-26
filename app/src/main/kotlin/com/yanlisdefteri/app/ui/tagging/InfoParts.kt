@@ -1,6 +1,5 @@
 package com.yanlisdefteri.app.ui.tagging
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,11 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,11 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.ui.components.LocalImage
 import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
-
-private const val SUMMARY_PIXELS = 512
 
 @Composable
 internal fun QuestionSummary(state: TaggingUiState) {
@@ -88,16 +84,14 @@ private fun reviewText(state: TaggingUiState): String? {
 
 @Composable
 private fun QuestionThumbnail(path: String?) {
-    val photo by rememberPhoto(path, SUMMARY_PIXELS)
     val shape = RoundedCornerShape(6.dp)
     val description = stringResource(R.string.tagging_question_image)
     Box(
         modifier = Modifier.size(width = 120.dp, height = 112.dp).clip(shape).border(1.dp, AppTheme.colors.line, shape),
         contentAlignment = Alignment.Center,
     ) {
-        val bitmap = photo.bitmap
-        if (bitmap != null) {
-            Image(bitmap, description, Modifier.fillMaxSize().background(Color.White), contentScale = ContentScale.Fit)
+        if (path != null) {
+            LocalImage(path, Modifier.fillMaxSize(), description, ContentScale.Fit)
         } else {
             Icon(AppIcons.Picture, description, Modifier.size(32.dp), tint = AppTheme.colors.muted)
         }
@@ -108,6 +102,7 @@ private fun QuestionThumbnail(path: String?) {
 internal fun TagRows(
     state: TaggingUiState,
     onOpen: (TagPage) -> Unit,
+    enabled: Boolean,
 ) {
     val tags = state.tags
     val unselected = stringResource(R.string.tagging_unselected)
@@ -121,7 +116,7 @@ internal fun TagRows(
         empty: String = unselected,
     ) {
         val page = if (field in TagPage.LESSON.fields) TagPage.LESSON else TagPage.BOOK
-        TagRow(stringResource(label), value, empty, field in state.review) { onOpen(page) }
+        TagRow(stringResource(label), value, empty, field in state.review, enabled) { onOpen(page) }
     }
     row(R.string.tagging_label_subject, tags.subject?.let { subjectLabel(it) }, TagField.SUBJECT)
     row(R.string.tagging_label_topic, state.topicName, TagField.TOPIC)
@@ -138,6 +133,7 @@ private fun TagRow(
     value: String?,
     empty: String,
     needsReview: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = AppTheme.colors
@@ -146,7 +142,7 @@ private fun TagRow(
             Modifier
                 .fillMaxWidth()
                 .bottomLine(colors.line)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(enabled, role = Role.Button, onClick = onClick)
                 .heightIn(min = 48.dp)
                 .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

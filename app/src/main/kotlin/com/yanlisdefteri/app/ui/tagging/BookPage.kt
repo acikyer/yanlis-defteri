@@ -48,11 +48,18 @@ internal fun ColumnScope.BookPage(
         BookList(state.books, state.tags.bookId, { onEvent(TaggingEvent.ToggleBook(it)) })
         AddBookRow { onEvent(TaggingEvent.SetNewBookName("")) }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ShortField(R.string.tagging_label_test, state.tags.test, { onEvent(TaggingEvent.SetTest(it)) }, Modifier.weight(1f))
+            ShortField(
+                R.string.tagging_label_test,
+                state.tags.test,
+                { onEvent(TaggingEvent.SetTest(it)) },
+                KeyboardType.Text,
+                Modifier.weight(1f),
+            )
             ShortField(
                 R.string.tagging_label_number,
                 state.tags.questionNumber,
                 { onEvent(TaggingEvent.SetQuestionNumber(it)) },
+                KeyboardType.Number,
                 Modifier.weight(1f),
             )
         }
@@ -83,6 +90,7 @@ private fun ShortField(
     label: Int,
     value: String,
     onChange: (String) -> Unit,
+    keyboardType: KeyboardType,
     modifier: Modifier,
 ) {
     AppTextField(
@@ -91,7 +99,7 @@ private fun ShortField(
         onValueChange = { onChange(it.take(SHORT_TEXT)) },
         label = stringResource(label),
         modifier = modifier,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
     )
 }
 
@@ -117,7 +125,8 @@ private fun NewBookDialog(
     state: TaggingUiState,
     onEvent: (TaggingEvent) -> Unit,
 ) {
-    TaggingDialog(stringResource(R.string.tagging_add_book), { onEvent(TaggingEvent.SetNewBookName(null)) }) {
+    val close = { onEvent(TaggingEvent.SetNewBookName(null)) }
+    TaggingDialog(stringResource(R.string.tagging_add_book), close, dismissEnabled = !state.busy.book) {
         AppTextField(
             value = name,
             onValueChange = { onEvent(TaggingEvent.SetNewBookName(it)) },

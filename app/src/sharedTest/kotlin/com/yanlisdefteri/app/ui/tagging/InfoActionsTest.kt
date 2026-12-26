@@ -99,4 +99,47 @@ class InfoActionsTest {
         assertEquals(1, host.gateway.removed)
         compose.onNodeWithText("Çözümü ekle").performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun sor12FailedPhotoCanBeRetriedWithTheSameSource() {
+        val host = open()
+        host.gateway.writeFails = true
+        host.scrollAndTap("Çözümü ekle")
+        host.tap("Galeriden seç")
+        compose.onNodeWithText("Çözüm fotoğrafı kaydedilemedi. Yeniden dene.").assertIsDisplayed()
+
+        host.gateway.writeFails = false
+        host.tap("Yeniden dene")
+
+        assertEquals(PICKED_URI, (host.gateway.attached.single() as SolutionSource.Gallery).uri.toString())
+        assertEquals(1, host.pickerRequests)
+        compose.onNodeWithText("Yeniden dene").assertDoesNotExist()
+    }
+
+    @Test
+    fun sor12UnreadableGalleryPhotoCanBeGivenUp() {
+        val host = open()
+        host.gateway.attachError = SecurityException("izin yok")
+        host.scrollAndTap("Çözümü ekle")
+        host.tap("Galeriden seç")
+        compose.onNodeWithText("Görsel okunamıyor", substring = true).assertIsDisplayed()
+
+        host.tap("Vazgeç")
+
+        compose.onNodeWithText("Yeniden dene").assertDoesNotExist()
+        assertTrue(host.gateway.attached.isEmpty())
+    }
+
+    @Test
+    fun sor19FailedRemovalKeepsSolutionAndExplains() {
+        val host = open(FakeTaggingGateway(SAMPLE_INFO.copy(solutionPath = samplePhoto("keep"))))
+        host.gateway.writeFails = true
+
+        host.scrollAndTap("Çözümü gör")
+        host.tap("Çözümü sil")
+        host.tap("Sil")
+
+        compose.onNodeWithText("Çözüm fotoğrafı silinemedi. Yeniden dene.").assertIsDisplayed()
+        compose.onNodeWithText("Çözümü gör").performScrollTo().assertIsDisplayed()
+    }
 }

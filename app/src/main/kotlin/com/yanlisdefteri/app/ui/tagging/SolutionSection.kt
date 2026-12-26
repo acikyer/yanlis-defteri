@@ -1,12 +1,10 @@
 package com.yanlisdefteri.app.ui.tagging
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -24,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -32,19 +29,19 @@ import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.ButtonKind
 import com.yanlisdefteri.app.ui.components.ConfirmDialog
+import com.yanlisdefteri.app.ui.components.LocalImage
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
-
-private const val THUMBNAIL_PIXELS = 160
 
 @Composable
 internal fun AskTeacherButton(
     checked: Boolean,
     onToggle: () -> Unit,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     OutlinedSlot(
-        modifier = modifier.toggleable(value = checked, role = Role.Switch) { onToggle() },
+        modifier = modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch) { onToggle() },
         highlighted = checked,
     ) {
         SlotContent(if (checked) AppIcons.Check else AppIcons.AskTeacher, stringResource(R.string.tagging_ask_teacher))
@@ -173,13 +170,5 @@ private fun SlotContent(
 
 @Composable
 private fun SolutionThumbnail(path: String) {
-    val photo by rememberPhoto(path, THUMBNAIL_PIXELS)
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-        val bitmap = photo.bitmap
-        if (bitmap != null) {
-            Image(bitmap, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } else {
-            Icon(AppIcons.Picture, contentDescription = null, modifier = Modifier.size(24.dp), tint = AppTheme.colors.muted)
-        }
-    }
+    LocalImage(path, Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)))
 }

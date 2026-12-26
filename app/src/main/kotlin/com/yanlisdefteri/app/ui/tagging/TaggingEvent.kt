@@ -69,4 +69,8 @@ sealed interface TaggingEvent {
     ) : Command
 
     data object RemoveSolution : Command
+
+    data object RetrySolution : Command
+
+    data object DropSolution : Command
 }

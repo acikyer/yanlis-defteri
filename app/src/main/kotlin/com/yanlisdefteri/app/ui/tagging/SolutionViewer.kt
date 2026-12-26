@@ -13,12 +13,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -28,12 +31,20 @@ import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.BottomActionBar
 import com.yanlisdefteri.app.ui.components.ButtonKind
+import com.yanlisdefteri.app.ui.components.LocalImageContext
 import com.yanlisdefteri.app.ui.components.TopHeader
+import com.yanlisdefteri.app.ui.components.decodeSampledBitmap
 import com.yanlisdefteri.app.ui.theme.AppTheme
+import kotlinx.coroutines.withContext
 
 private const val VIEWER_PIXELS = 2048
 private const val MAX_ZOOM = 5f
 private const val TAP_ZOOM = 2.5f
+
+private data class Photo(
+    val bitmap: ImageBitmap? = null,
+    val loading: Boolean = true,
+)
 
 @Composable
 internal fun SolutionViewer(
@@ -64,7 +75,13 @@ private fun ZoomablePhoto(
     path: String,
     modifier: Modifier,
 ) {
-    val photo by rememberPhoto(path, VIEWER_PIXELS)
+    // LocalImage ekran boyutuna küçültür; yakınlaştırmada netlik için daha büyük açılır.
+    val context = LocalImageContext.current
+    val photo by produceState(Photo(), path) {
+        value = Photo()
+        val bitmap = withContext(context) { decodeSampledBitmap(path, VIEWER_PIXELS, VIEWER_PIXELS) }
+        value = Photo(bitmap?.asImageBitmap(), loading = false)
+    }
     var zoom by remember(path) { mutableFloatStateOf(1f) }
     var offset by remember(path) { mutableStateOf(Offset.Zero) }
 

@@ -29,9 +29,13 @@ import com.yanlisdefteri.app.ui.theme.AppTheme
 internal fun TaggingDialog(
     title: String,
     onDismiss: () -> Unit,
+    dismissEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = { if (dismissEnabled) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         // Genişlik belli olmalı: içeriğe göre ölçülen pencerede yazı alanı yerleşimi oturmuyor.
         Surface(
             modifier = Modifier.padding(horizontal = 28.dp).widthIn(max = 360.dp).fillMaxWidth(),
@@ -49,7 +53,13 @@ internal fun TaggingDialog(
                     modifier = Modifier.semantics { heading() },
                 )
                 content()
-                AppButton(stringResource(R.string.tagging_cancel), onDismiss, Modifier.fillMaxWidth(), ButtonKind.TONAL)
+                AppButton(
+                    text = stringResource(R.string.tagging_cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    kind = ButtonKind.TONAL,
+                    enabled = dismissEnabled,
+                )
             }
         }
     }

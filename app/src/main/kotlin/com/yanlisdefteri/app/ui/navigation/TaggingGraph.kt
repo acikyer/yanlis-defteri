@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.navigation
 
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -20,14 +21,19 @@ fun NavGraphBuilder.taggingGraph(
 ) {
     composable<QuestionInfoRoute> { entry ->
         val questionId = entry.toRoute<QuestionInfoRoute>().questionId
+
+        // Çift dokunuşta ikinci olay, ekran artık önde değilken gelir ve yok sayılır.
+        fun once(action: () -> Unit) {
+            if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) action()
+        }
         TaggingRoute(
             viewModel = viewModel(factory = TaggingViewModel.factory(gateway, questionId)),
             capturedPhotoPath = entry.savedStateHandle.getStateFlow<String?>(CAPTURED_PHOTO_PATH, null),
             onCapturedPhotoRead = { entry.savedStateHandle[CAPTURED_PHOTO_PATH] = null },
             // Hedefe göre kapatmak, çift dokunuşta alttaki ekranın da kapanmasını önler.
             onBack = { navController.popBackStack(entry.destination.id, inclusive = true) },
-            onShare = { onShare(questionId) },
-            onTakeSolutionPhoto = onTakeSolutionPhoto,
+            onShare = { once { onShare(questionId) } },
+            onTakeSolutionPhoto = { once(onTakeSolutionPhoto) },
         )
     }
 }

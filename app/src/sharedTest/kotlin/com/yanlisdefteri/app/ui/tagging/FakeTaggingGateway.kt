@@ -55,6 +55,8 @@ class FakeTaggingGateway(
 
     var last: LastBookAndTest? = LastBookAndTest(2, "14")
     val saved = mutableListOf<Pair<QuestionTags, Boolean>>()
+    val savedFields = mutableListOf<Set<TagField>>()
+    var attachError: Exception? = null
     val attached = mutableListOf<SolutionSource>()
     var removed = 0
     var deleted = 0
@@ -90,11 +92,21 @@ class FakeTaggingGateway(
     override suspend fun save(
         questionId: Long,
         tags: QuestionTags,
+        touched: Set<TagField>,
         askTeacher: Boolean,
     ) {
         write()
         saved += tags to askTeacher
-        info.update { it?.copy(tags = tags, askTeacher = askTeacher, needsReview = emptySet(), isNew = false) }
+        savedFields += touched
+        if (TagField.BOOK in touched || TagField.TEST in touched) last = LastBookAndTest(tags.bookId, tags.test)
+        info.update {
+            it?.copy(
+                tags = TagEdits(touched, tags).applyTo(it.tags),
+                askTeacher = askTeacher,
+                needsReview = it.needsReview - touched,
+                isNew = false,
+            )
+        }
     }
 
     override suspend fun attachSolution(
@@ -102,6 +114,7 @@ class FakeTaggingGateway(
         source: SolutionSource,
     ) {
         write()
+        attachError?.let { throw it }
         attached += source
         info.update { it?.copy(solutionPath = samplePhoto("solution-${attached.size}")) }
     }

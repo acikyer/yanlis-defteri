@@ -38,6 +38,13 @@ class TaggingTestHost(
     var cameraRequests = 0
     var pickerRequests = 0
 
+    /** Paylaşma ve kamera gerçekteki gibi ekranı arkaya alsın. */
+    var leaveOnExit = false
+
+    private fun leave() {
+        if (leaveOnExit) navController.navigate(HomeRoute)
+    }
+
     private val registry =
         object : ActivityResultRegistry() {
             override fun <I, O> onLaunch(
@@ -62,14 +69,29 @@ class TaggingTestHost(
                     navController = rememberNavController()
                     NavHost(navController, startDestination = HomeRoute) {
                         composable<HomeRoute> { Text(HOME_TEXT) }
-                        taggingGraph(navController, gateway, { shared += it }, { cameraRequests++ })
+                        taggingGraph(
+                            navController = navController,
+                            gateway = gateway,
+                            onShare = {
+                                shared += it
+                                leave()
+                            },
+                            onTakeSolutionPhoto = {
+                                cameraRequests++
+                                leave()
+                            },
+                        )
                     }
                 }
             }
         }
-        compose.runOnUiThread { navController.navigate(QuestionInfoRoute(5)) }
-        compose.waitForIdle()
+        openQuestion()
         return this
+    }
+
+    fun openQuestion(id: Long = 5) {
+        compose.runOnUiThread { navController.navigate(QuestionInfoRoute(id)) }
+        compose.waitForIdle()
     }
 
     fun tap(text: String) {
