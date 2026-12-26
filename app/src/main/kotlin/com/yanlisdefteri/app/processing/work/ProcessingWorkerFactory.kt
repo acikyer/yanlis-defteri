@@ -17,6 +17,7 @@ data class WorkerDependencies(
     val labelRunner: LabelRunner,
     val notifications: ProcessingNotifications,
     val scheduler: ProcessingScheduler,
+    val removeOrphanFiles: suspend () -> Int,
     // Durdurulan işin iptale yanıt vermeyen çağrısı sürerken yenisi aynı kayıtları almasın.
     val locks: WorkerLocks,
 )

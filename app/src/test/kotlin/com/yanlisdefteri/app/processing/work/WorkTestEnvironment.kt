@@ -30,6 +30,7 @@ class WorkTestEnvironment(
     val notificationManager: NotificationManager = application.getSystemService(NotificationManager::class.java)
     val locks = WorkerLocks()
     var labelImage: suspend () -> ByteArray? = { byteArrayOf(1) }
+    var removeOrphanFiles: suspend () -> Int = { harness.data.removeOrphanFiles() }
 
     private val lazyDependencies =
         lazy {
@@ -40,6 +41,7 @@ class WorkTestEnvironment(
                 labelRunner = LabelRunner(harness.data.questions, vision, MemoryLabelCursor()) { labelImage() },
                 notifications = ProcessingNotifications(application),
                 scheduler = ProcessingScheduler({ workManager }, queue, harness.data.questions),
+                removeOrphanFiles = { removeOrphanFiles() },
                 locks = locks,
             )
         }

@@ -64,6 +64,7 @@ class ProcessingContainer(
                 ),
             notifications = notifications,
             scheduler = scheduler,
+            removeOrphanFiles = data::removeOrphanFiles,
             locks = locks,
         )
     }

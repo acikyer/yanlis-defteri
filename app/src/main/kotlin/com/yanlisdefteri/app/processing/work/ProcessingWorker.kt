@@ -80,6 +80,18 @@ class ProcessingWorker(
         // Parti kapandıktan sonra iptal gelirse sonuç bildirimi kaybolmasın.
         withContext(NonCancellable) { reportResults() }
         if (dependencies.questions.hasPending()) dependencies.scheduler.startLabeling()
+        removeOrphans()
+    }
+
+    // İletide dosya yolu olabildiği için yalnız hatanın türü yazılır.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun removeOrphans() {
+        try {
+            dependencies.removeOrphanFiles()
+        } catch (e: Exception) {
+            ensureActiveOrCleanUp()
+            Log.w(TAG, "Sahipsiz dosyalar temizlenemedi: ${e.javaClass.simpleName}")
+        }
     }
 
     /** Bildirilmemiş partilerin toplamı tek bildirim olur. */
