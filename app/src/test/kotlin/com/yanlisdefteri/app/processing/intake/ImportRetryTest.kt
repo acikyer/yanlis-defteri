@@ -7,11 +7,14 @@ import com.yanlisdefteri.app.processing.work.WorkTestEnvironment
 import com.yanlisdefteri.core.model.RetakeReason
 import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.files.FileStore
+import com.yanlisdefteri.data.files.StoreFolder
+import com.yanlisdefteri.data.queue.NewPhoto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -46,6 +49,8 @@ class ImportRetryTest {
 
     private fun registerImage(seed: Long): Uri = register("image$seed") { ByteArrayInputStream(imageBytes(seed)) }
 
+    private fun original(): String = harness.data.files.write(StoreFolder.ORIGINALS, "jpg") { it.write(1) }
+
     private fun startedRuns(): Int = environment.works(PROCESSING_WORK).size
 
     private fun files(): List<String> = directory.list().orEmpty().sorted()
@@ -60,8 +65,42 @@ class ImportRetryTest {
 
             assertEquals(1, first.photoIds.size)
             assertEquals(1, first.unreadableCount)
-            assertEquals(first, again)
+            assertEquals(false, first.alreadySaved)
+            assertEquals(ImportSummary(first.photoIds, unreadableCount = 0, alreadySaved = true), again)
             assertEquals(first.photoIds, harness.queue.enqueue(emptyList(), "istek"))
+            assertEquals(1, files().size)
+        }
+
+    @Test
+    fun aPhotoDeletedSinceTheFirstCallIsNotCountedAsUnsaved() =
+        runBlocking<Unit> {
+            val images = listOf(registerImage(1), registerImage(2))
+            // İlk kayıt işçi başlatılmadan yazılır; fotoğraf silinirken işleniyor olamaz.
+            val first = harness.queue.enqueue(List(2) { NewPhoto(original(), PhotoSource.SHARE) }, "istek")
+            assertTrue(harness.queue.discard(first[0]))
+
+            val again = service.importImages(images, null, PhotoSource.SHARE, requestKey = "istek")
+
+            assertEquals(ImportSummary(listOf(first[1]), unreadableCount = 0, alreadySaved = true), again)
+            assertEquals(1, files().size)
+        }
+
+    @Test
+    fun aRecordWrittenWhileCopyingIsReportedAsAlreadySaved() =
+        runBlocking<Unit> {
+            var winner = emptyList<String>()
+            intake.onEnqueue = {
+                // İlk çağrı ön kontroldür; yarışan kayıt kopyalamadan sonraki yazmanın önüne girer.
+                if (intake.enqueued.size == 1) {
+                    winner = harness.queue.enqueue(listOf(NewPhoto(original(), PhotoSource.SHARE)), "istek")
+                }
+            }
+            val images = listOf(registerImage(1), registerImage(2))
+
+            val summary = service.importImages(images, null, PhotoSource.SHARE, requestKey = "istek")
+
+            assertEquals(1, winner.size)
+            assertEquals(ImportSummary(winner, unreadableCount = 0, alreadySaved = true), summary)
             assertEquals(1, files().size)
         }
 
@@ -113,7 +152,7 @@ class ImportRetryTest {
 
             val again = service(full).importImages(listOf(image), null, PhotoSource.SHARE, requestKey = "istek")
 
-            assertEquals(first, again)
+            assertEquals(first.copy(alreadySaved = true), again)
             assertEquals(openedOnce, opened)
             assertEquals(1, files().size)
             assertEquals(2, startedRuns())
@@ -131,7 +170,7 @@ class ImportRetryTest {
             val first = service.importImages(images, null, PhotoSource.CAMERA, old, requestKey = "cekim")
             val again = service.importImages(images, null, PhotoSource.CAMERA, old, requestKey = "cekim")
 
-            assertEquals(first, again)
+            assertEquals(first.copy(alreadySaved = true), again)
             assertEquals(first.photoIds, harness.queue.enqueue(emptyList(), "cekim"))
             assertEquals(old, harness.photo(first.photoIds.single()).replacesPhotoId)
             assertEquals(before + 1, files().size)

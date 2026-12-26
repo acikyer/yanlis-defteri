@@ -9,6 +9,7 @@ import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.files.FileStore
+import com.yanlisdefteri.data.queue.Enqueued
 import com.yanlisdefteri.data.queue.NewPhoto
 import com.yanlisdefteri.data.queue.PhotoIntake
 import kotlinx.coroutines.CancellationException
@@ -20,9 +21,11 @@ import kotlinx.coroutines.withContext
 import java.util.logging.Level
 import java.util.logging.Logger
 
+/** [alreadySaved] ise istek önceki bir çağrıda kaydedilmiştir ve eksik sayısı bilinmez. */
 data class ImportSummary(
     val photoIds: List<String>,
     val unreadableCount: Int,
+    val alreadySaved: Boolean = false,
 )
 
 /** Gelen görselleri uygulama klasörüne kopyalayıp işlem sırasına koyar. */
@@ -36,7 +39,7 @@ class ImportService(
     private val copier = ImageCopier(resolver, files)
     private val logger = Logger.getLogger(ImportService::class.java.name)
 
-    /** Yer yoksa ya da yazılamazsa fırlatır; unreadableCount kaydedilmeyendir, eksikler yeni [requestKey] ile gönderilir. */
+    /** Yer yoksa ya da yazılamazsa fırlatır; kaydedilemeyen görseller yeni [requestKey] ile gönderilir. */
     suspend fun importImages(
         images: List<Uri>,
         subject: Subject?,
@@ -46,16 +49,22 @@ class ImportService(
     ): ImportSummary =
         withContext(dispatcher) {
             // Tekrar denemede kopyalamadan bakılır; dolu disk kaydedilmiş isteği düşürmesin.
-            val earlier = requestKey?.let { enqueue(emptyList(), it) }.orEmpty()
-            val ids =
-                earlier.ifEmpty {
+            val earlier = requestKey?.let { enqueue(emptyList(), it) }?.takeIf { it.ids.isNotEmpty() }
+            val result =
+                earlier ?: run {
                     val photos =
                         copyAll(images).map {
                             NewPhoto(it, source, subjectHint = subject, replacesPhotoId = replacesPhotoId)
                         }
-                    if (photos.isEmpty() && requestKey == null) emptyList() else enqueue(photos, requestKey)
+                    if (photos.isEmpty() && requestKey == null) {
+                        Enqueued(emptyList(), added = false)
+                    } else {
+                        enqueue(photos, requestKey)
+                    }
                 }
-            ImportSummary(ids, unreadableCount = (images.size - ids.size).coerceAtLeast(0))
+            val alreadySaved = result.ids.isNotEmpty() && !result.added
+            val unreadableCount = if (alreadySaved) 0 else images.size - result.ids.size
+            ImportSummary(result.ids, unreadableCount, alreadySaved)
         }
 
     /** Aynı görselden yalnız yeni çerçeveleri işleyen kayıt açar; var olan sorulara dokunmaz. */
@@ -122,19 +131,19 @@ class ImportService(
     private suspend fun enqueue(
         photos: List<NewPhoto>,
         requestKey: String?,
-    ): List<String> =
+    ): Enqueued =
         withContext(NonCancellable) {
             val copies = photos.map { it.originalFile }
             var saved = false
-            val ids =
+            val result =
                 try {
-                    intake.enqueue(photos, requestKey).also { saved = true }
+                    intake.enqueueRequest(photos, requestKey).also { saved = true }
                 } finally {
                     if (!saved) files.delete(copies)
                 }
-            if (ids.isNotEmpty()) startQuietly()
+            if (result.ids.isNotEmpty()) startQuietly()
             if (requestKey != null && copies.isNotEmpty()) deleteUnreferencedQuietly(copies)
-            ids
+            result
         }
 
     // Kayıt yazıldı; silinemeyen kopyayı sonraki yetim dosya temizliği kaldırır.
