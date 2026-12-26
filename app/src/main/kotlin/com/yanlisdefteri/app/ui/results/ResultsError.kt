@@ -11,6 +11,7 @@ enum class ResultsError(
     @param:StringRes val message: Int,
 ) {
     STORAGE(R.string.results_error_storage),
+    PHOTO(R.string.results_error_photo),
     UNKNOWN(R.string.results_error_unknown),
     ;
 
@@ -22,6 +23,8 @@ enum class ResultsError(
                 is SQLiteDiskIOException,
                 is SQLiteCantOpenDatabaseException,
                 -> STORAGE
+
+                is PhotoActionRejectedException -> PHOTO
 
                 else -> UNKNOWN
             }

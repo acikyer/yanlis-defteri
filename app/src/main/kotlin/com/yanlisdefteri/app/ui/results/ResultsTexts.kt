@@ -83,29 +83,3 @@ private fun allOutcome(
         2 -> both
         else -> all
     }
-
-@get:StringRes
-val FailureReason.title: Int
-    get() =
-        when (this) {
-            FailureReason.BLURRY -> R.string.results_reason_blurry
-            FailureReason.GLARE -> R.string.results_reason_glare
-            FailureReason.LOW_RESOLUTION -> R.string.results_reason_resolution
-            FailureReason.EDGE_CUT -> R.string.results_reason_edge
-            FailureReason.COVERED -> R.string.results_reason_covered
-            FailureReason.UNREADABLE_FILE -> R.string.results_reason_unreadable
-            FailureReason.PROCESSING_ERROR -> R.string.results_reason_processing
-        }
-
-@get:StringRes
-val FailureReason.description: Int
-    get() =
-        when (this) {
-            FailureReason.BLURRY -> R.string.results_reason_blurry_detail
-            FailureReason.GLARE -> R.string.results_reason_glare_detail
-            FailureReason.LOW_RESOLUTION -> R.string.results_reason_resolution_detail
-            FailureReason.EDGE_CUT -> R.string.results_reason_edge_detail
-            FailureReason.COVERED -> R.string.results_reason_covered_detail
-            FailureReason.UNREADABLE_FILE -> R.string.results_reason_unreadable_detail
-            FailureReason.PROCESSING_ERROR -> R.string.results_reason_processing_detail
-        }

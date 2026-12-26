@@ -7,6 +7,8 @@ fun recordingActions(events: MutableList<String>) =
         onDuplicate = { events += "duplicate $it" },
         onRetake = { events += "retake $it" },
         onKeepAnyway = { events += "keep $it" },
+        onRetryPhoto = { events += "retryPhoto $it" },
+        onDiscardPhoto = { events += "discardPhoto $it" },
         onSplit = { events += "split $it" },
         onSave = { events += "save $it" },
         onRetry = { events += "retry" },

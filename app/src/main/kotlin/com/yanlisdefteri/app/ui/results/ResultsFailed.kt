@@ -28,19 +28,16 @@ import com.yanlisdefteri.app.ui.components.LocalImage
 import com.yanlisdefteri.app.ui.components.topLine
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
-/** Yazı ölçeğine bölünmüş genişlik bundan darsa "Yeniden çek" alt satıra iner. */
-internal val INLINE_RETAKE_WIDTH = 300.dp
-
 internal fun LazyListScope.failedSection(
     failed: List<FailedPhoto>,
-    busyPhotoIds: Set<Long>,
-    inlineRetake: Boolean,
+    busyPhotoIds: Set<String>,
     actions: ResultsActions,
+    onDelete: (photoId: String) -> Unit,
 ) {
     if (failed.isEmpty()) return
     item(key = "failed-title") { SectionTitle(stringResource(R.string.results_failed_title, failed.size)) }
     items(failed, key = { "failed-${it.photoId}" }) { photo ->
-        FailedRow(photo, photo.photoId in busyPhotoIds, inlineRetake, actions)
+        FailedRow(photo, photo.photoId in busyPhotoIds, actions) { onDelete(photo.photoId) }
     }
 }
 
@@ -48,10 +45,9 @@ internal fun LazyListScope.failedSection(
 private fun FailedRow(
     photo: FailedPhoto,
     busy: Boolean,
-    inlineRetake: Boolean,
     actions: ResultsActions,
+    onDelete: () -> Unit,
 ) {
-    val readable = photo.reason != FailureReason.UNREADABLE_FILE
     Column(
         Modifier.fillMaxWidth().topLine(AppTheme.colors.line).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -63,31 +59,36 @@ private fun FailedRow(
                 Modifier.size(width = 62.dp, height = 70.dp).clip(shape).border(1.dp, AppTheme.colors.line, shape),
             )
             Column(Modifier.weight(1f)) {
-                Text(stringResource(photo.reason.title), style = AppTheme.typography.titleMedium, color = AppTheme.colors.ink)
+                val reason = photo.retakeReason
                 Text(
-                    stringResource(photo.reason.description),
+                    reason?.title ?: stringResource(R.string.results_reason_processing),
+                    style = AppTheme.typography.titleMedium,
+                    color = AppTheme.colors.ink,
+                )
+                Text(
+                    reason?.description ?: stringResource(R.string.results_reason_processing_detail),
                     style = AppTheme.typography.bodyMedium,
                     color = AppTheme.colors.muted,
                 )
             }
-            if (inlineRetake) RetakeButton(!busy) { actions.onRetake(photo.photoId) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            if (!inlineRetake) RetakeButton(!busy) { actions.onRetake(photo.photoId) }
-            if (readable) {
+            AppButton(
+                stringResource(R.string.results_retake),
+                onClick = { actions.onRetake(photo.photoId) },
+                kind = ButtonKind.DANGER,
+                enabled = !busy,
+            )
+            if (photo.canKeep) {
                 LinkButton(stringResource(R.string.results_keep_anyway), !busy) { actions.onKeepAnyway(photo.photoId) }
-                LinkButton(stringResource(R.string.results_split), !busy) { actions.onSplit(photo.photoId) }
             }
+            if (photo.canRetry) {
+                LinkButton(stringResource(R.string.results_retry), !busy) { actions.onRetryPhoto(photo.photoId) }
+            }
+            LinkButton(stringResource(R.string.results_split), !busy) { actions.onSplit(photo.photoId) }
+            LinkButton(stringResource(R.string.results_delete_photo), !busy, onDelete)
         }
     }
-}
-
-@Composable
-private fun RetakeButton(
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    AppButton(stringResource(R.string.results_retake), onClick, kind = ButtonKind.DANGER, enabled = enabled)
 }
 
 @Composable

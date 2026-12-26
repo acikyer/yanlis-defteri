@@ -1,25 +1,28 @@
 package com.yanlisdefteri.app.ui.results
 
+import com.yanlisdefteri.core.model.RetakeReason
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
-enum class FailureReason { BLURRY, GLARE, LOW_RESOLUTION, EDGE_CUT, COVERED, UNREADABLE_FILE, PROCESSING_ERROR }
-
 data class DraftQuestion(
-    val id: Long,
-    val photoId: Long,
+    val id: String,
+    val photoId: String,
     val imagePath: String,
     val topicName: String?,
     val lowQuality: Boolean,
     val labelPending: Boolean,
-    val duplicateOf: Long?,
+    val duplicateOf: String?,
 )
 
+/** [retakeReason] yoksa fotoğraf işlenirken hata almıştır. */
 data class FailedPhoto(
-    val photoId: Long,
+    val photoId: String,
     val imagePath: String,
-    val reason: FailureReason,
-)
+    val retakeReason: RetakeReason? = null,
+) {
+    val canKeep: Boolean get() = retakeReason != null
+    val canRetry: Boolean get() = retakeReason == null
+}
 
 data class ResultsSnapshot(
     val drafts: List<DraftQuestion> = emptyList(),
@@ -38,19 +41,27 @@ data class DuplicatePair(
     val failedCount: Int,
 )
 
+class PhotoActionRejectedException : IllegalStateException("Fotoğraf bu işleme uygun değil.")
+
 interface ResultsGateway {
     fun observe(): Flow<ResultsSnapshot>
 
     /** İdempotenttir: kaydedilmiş kimlik yeniden gelirse kopya oluşmaz. */
-    suspend fun saveAll(ids: List<Long>)
+    suspend fun saveAll(ids: List<String>)
 
-    suspend fun keepAnyway(photoId: Long)
+    /** İş başlatılamazsa [PhotoActionRejectedException] atar; diğer fotoğraf işlemleri de öyle. */
+    suspend fun keepAnyway(photoId: String)
 
-    suspend fun discardDraft(questionId: Long)
+    suspend fun retryPhoto(photoId: String)
+
+    /** Fotoğrafı, yerini aldığı eski çekimlerle birlikte siler. */
+    suspend fun discardPhoto(photoId: String)
+
+    suspend fun discardDraft(questionId: String)
 
     /** Sorunun `duplicateOf` işaretini kaldırır. */
-    suspend fun keepBoth(questionId: Long)
+    suspend fun keepBoth(questionId: String)
 
     /** Soru ya da eşi yoksa `null`; eş silinince sorunun `duplicateOf` işareti de temizlenir. */
-    fun observeDuplicate(questionId: Long): Flow<DuplicatePair?>
+    fun observeDuplicate(questionId: String): Flow<DuplicatePair?>
 }

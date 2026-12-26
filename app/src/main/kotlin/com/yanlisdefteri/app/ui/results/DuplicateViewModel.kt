@@ -24,7 +24,7 @@ private const val KEY_DECIDED = "duplicate_decided"
 private const val DECISION_LOCK_MILLIS = 500L
 
 data class DuplicateUiState(
-    val questionId: Long = 0,
+    val questionId: String = "",
     val pair: DuplicatePair? = null,
     val loadError: ResultsError? = null,
     val actionError: ResultsError? = null,
@@ -37,10 +37,10 @@ data class DuplicateUiState(
 class DuplicateViewModel(
     private val gateway: ResultsGateway,
     private val saved: SavedStateHandle,
-    firstQuestionId: Long,
+    firstQuestionId: String,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
-    private var currentId: Long = saved[KEY_CURRENT] ?: firstQuestionId
+    private var currentId: String = saved[KEY_CURRENT] ?: firstQuestionId
     private var watching: Job? = null
     private var unlocking: Job? = null
 
@@ -56,9 +56,9 @@ class DuplicateViewModel(
         watch()
     }
 
-    fun discardNew(questionId: Long) = decide(questionId) { gateway.discardDraft(it) }
+    fun discardNew(questionId: String) = decide(questionId) { gateway.discardDraft(it) }
 
-    fun keepBoth(questionId: Long) = decide(questionId) { gateway.keepBoth(it) }
+    fun keepBoth(questionId: String) = decide(questionId) { gateway.keepBoth(it) }
 
     private fun watch() {
         watching?.cancel()
@@ -99,8 +99,8 @@ class DuplicateViewModel(
     }
 
     private fun decide(
-        questionId: Long,
-        action: suspend (Long) -> Unit,
+        questionId: String,
+        action: suspend (String) -> Unit,
     ) {
         val current = mutableState.value
         val busy = current.deciding || current.locked || current.closed
@@ -122,9 +122,9 @@ class DuplicateViewModel(
         }
     }
 
-    private suspend fun advance(decidedId: Long) {
+    private suspend fun advance(decidedId: String) {
         watching?.cancel()
-        val decided = (saved.get<LongArray>(KEY_DECIDED) ?: LongArray(0)) + decidedId
+        val decided = (saved.get<Array<String>>(KEY_DECIDED)?.toList().orEmpty() + decidedId).toTypedArray()
         saved[KEY_DECIDED] = decided
         val next = nextDuplicate(decided)
         if (next == null) {
@@ -138,7 +138,7 @@ class DuplicateViewModel(
         }
     }
 
-    private suspend fun nextDuplicate(decided: LongArray): Long? =
+    private suspend fun nextDuplicate(decided: Array<String>): String? =
         gateway
             .observe()
             // Karar kaydedildi; liste okunamazsa Sonuçlar'a dönülür, hata orada görünür.
@@ -151,7 +151,7 @@ class DuplicateViewModel(
     companion object {
         fun factory(
             gateway: ResultsGateway,
-            questionId: Long,
+            questionId: String,
         ): ViewModelProvider.Factory =
             viewModelFactory { initializer { DuplicateViewModel(gateway, createSavedStateHandle(), questionId) } }
     }

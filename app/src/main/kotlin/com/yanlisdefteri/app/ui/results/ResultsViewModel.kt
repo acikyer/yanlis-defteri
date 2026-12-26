@@ -40,7 +40,7 @@ data class ResultsUiState(
     val duplicateHint: DuplicateHint? = null,
     val saving: Boolean = false,
     val saved: Boolean = false,
-    val busyPhotoIds: Set<Long> = emptySet(),
+    val busyPhotoIds: Set<String> = emptySet(),
     val actionError: ResultsError? = null,
     val today: LocalDate = LocalDate.now(),
 )
@@ -53,9 +53,9 @@ private data class Load(
 private data class Actions(
     val saving: Boolean = false,
     val saved: Boolean = false,
-    val busyPhotoIds: Set<Long> = emptySet(),
+    val busyPhotoIds: Set<String> = emptySet(),
     val error: ResultsError? = null,
-    val savedIds: Set<Long> = emptySet(),
+    val savedIds: Set<String> = emptySet(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -119,7 +119,7 @@ class ResultsViewModel(
         attempt.update { it + 1 }
     }
 
-    fun save(ids: List<Long>) {
+    fun save(ids: List<String>) {
         val current = actions.value
         val fresh = ids.filterNot { it in current.savedIds }
         if (fresh.isEmpty() || current.saving || current.saved) return
@@ -135,11 +135,20 @@ class ResultsViewModel(
         actions.update { it.copy(saved = false) }
     }
 
-    fun keepAnyway(photoId: Long) {
+    fun keepAnyway(photoId: String) = onPhoto(photoId) { gateway.keepAnyway(photoId) }
+
+    fun retryPhoto(photoId: String) = onPhoto(photoId) { gateway.retryPhoto(photoId) }
+
+    fun discardPhoto(photoId: String) = onPhoto(photoId) { gateway.discardPhoto(photoId) }
+
+    private fun onPhoto(
+        photoId: String,
+        block: suspend () -> Unit,
+    ) {
         if (photoId in actions.value.busyPhotoIds) return
         actions.update { it.copy(busyPhotoIds = it.busyPhotoIds + photoId, error = null) }
         val release = { action: Actions -> action.copy(busyPhotoIds = action.busyPhotoIds - photoId) }
-        perform(block = { gateway.keepAnyway(photoId) }, onSuccess = release, onFailure = release)
+        perform(block = block, onSuccess = release, onFailure = release)
     }
 
     private fun perform(
@@ -161,7 +170,7 @@ class ResultsViewModel(
         }
     }
 
-    private fun hintFor(questionId: Long): Flow<DuplicateHint?> =
+    private fun hintFor(questionId: String): Flow<DuplicateHint?> =
         gateway
             .observeDuplicate(questionId)
             .map { pair -> pair?.let { DuplicateHint(it.topicName, it.existingAddedOn) } }

@@ -89,7 +89,8 @@ private fun ColumnScope.ResultsContent(
     var confirming by rememberSaveable { mutableStateOf(false) }
     val saveAll = { actions.onSave(snapshot.drafts.map { it.id }) }
     val writing = state.saving || state.saved
-    ResultsList(state, actions, writing)
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    ResultsList(state, actions, writing) { deleting = it }
     BottomActionBar {
         state.actionError?.let { ErrorText(it) }
         AppButton(
@@ -98,6 +99,15 @@ private fun ColumnScope.ResultsContent(
             modifier = Modifier.fillMaxWidth(),
             icon = AppIcons.Check,
             enabled = snapshot.drafts.isNotEmpty() && !writing,
+        )
+    }
+    deleting?.takeIf { id -> snapshot.failed.any { it.photoId == id } }?.let { id ->
+        DeletePhotoDialog(
+            onConfirm = {
+                deleting = null
+                actions.onDiscardPhoto(id)
+            },
+            onDismiss = { deleting = null },
         )
     }
     if (confirming && duplicates.isNotEmpty()) {
@@ -117,6 +127,7 @@ private fun ColumnScope.ResultsList(
     state: ResultsUiState,
     actions: ResultsActions,
     writing: Boolean,
+    onDelete: (photoId: String) -> Unit,
 ) {
     val snapshot = state.snapshot
     val duplicates = snapshot.drafts.filter { it.duplicateOf != null }
@@ -134,7 +145,7 @@ private fun ColumnScope.ResultsList(
                     }
                 }
             }
-            failedSection(snapshot.failed, busyPhotoIds, width / fontScale >= INLINE_RETAKE_WIDTH, actions)
+            failedSection(snapshot.failed, busyPhotoIds, actions, onDelete)
             if (snapshot.processingCount > 0) {
                 item(key = "processing") { ProcessingNote(snapshot.processingCount) }
             }
@@ -155,6 +166,22 @@ private fun DuplicateSaveDialog(
         dismissText = stringResource(R.string.results_cancel),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun DeletePhotoDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.results_delete_title),
+        message = stringResource(R.string.results_delete_message),
+        confirmText = stringResource(R.string.results_delete_confirm),
+        dismissText = stringResource(R.string.results_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
     )
 }
 

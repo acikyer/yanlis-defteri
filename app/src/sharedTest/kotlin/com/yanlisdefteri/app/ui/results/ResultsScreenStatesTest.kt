@@ -31,7 +31,7 @@ class ResultsScreenStatesTest {
 
     @Test
     fun saveErrorIsShownWithDraftsStillListed() {
-        val state = loaded(listOf(draft(1))).copy(actionError = ResultsError.STORAGE)
+        val state = loaded(listOf(draft("1"))).copy(actionError = ResultsError.STORAGE)
         compose.setContent { YanlisDefteriTheme { ResultsScreen(state, actions) } }
 
         compose.onNodeWithText("Telefondaki kayıtlara erişilemedi", substring = true).assertIsDisplayed()
@@ -61,16 +61,16 @@ class ResultsScreenStatesTest {
         val drafts =
             topics.mapIndexed { index, topic ->
                 draft(
-                    index + 1L,
+                    "${index + 1}",
                     topic = topic,
                     path = image,
                     lowQuality = index == 5,
                     labelPending = topic == null,
-                    duplicateOf = if (index == 0) 50 else null,
+                    duplicateOf = if (index == 0) "50" else null,
                 )
             }
         val state =
-            loaded(drafts, listOf(failed(20, path = image), failed(21, FailureReason.COVERED)), processing = 1)
+            loaded(drafts, listOf(failed("20", path = image), failed("21", reason = null)), processing = 1)
                 .copy(duplicateHint = DuplicateHint("Üçgenler", LocalDate.of(2026, 12, 12)))
 
         compose.captureScreen("results") {
@@ -80,12 +80,14 @@ class ResultsScreenStatesTest {
 
     @Test
     fun narrowScreenWithLargeFontKeepsActionsVisible() {
-        val drafts = listOf(draft(1, topic = "Üslü İfadeler"), draft(2, topic = null, labelPending = true))
-        val state = loaded(drafts, failed = listOf(failed(3)))
+        val drafts = listOf(draft("1", topic = "Üslü İfadeler"), draft("2", topic = null, labelPending = true))
+        val state = loaded(drafts, failed = listOf(failed("3")))
 
         compose.captureScreen("results-large-font") { NarrowLargeFont { ResultsScreen(state, actions) } }
 
         compose.onNodeWithText("Yeniden çek").assertIsDisplayed()
+        compose.onNodeWithText("Yine de kaydet").assertExists()
+        compose.onNodeWithText("Fotoğrafı sil").assertExists()
         compose.onNodeWithText("2 soruyu deftere kaydet").assertIsDisplayed()
     }
 }
