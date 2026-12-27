@@ -10,6 +10,7 @@ import org.opencv.core.Core
 import org.opencv.core.Mat
 import org.opencv.core.Rect
 import org.opencv.core.Scalar
+import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Graphics2D
 import java.util.Random
@@ -30,6 +31,23 @@ private fun tidied(
     val cleaned = page.clone()
     tidyEdges(cleaned, page, SIZE)
     val share = darkShare(cleaned, rect)
+    page.release()
+    cleaned.release()
+    return share
+}
+
+/** Share of the dark pixels of the drawn page that are still dark after tidying. */
+private fun survival(draw: Graphics2D.() -> Unit): Double {
+    val all = Rect(0, 0, PAGE_WIDTH, PAGE_HEIGHT)
+    val page =
+        canvas {
+            textFont(30)
+            SENTENCES.take(4).forEachIndexed { i, line -> drawString(line, 200, 300 + i * 50) }
+            draw()
+        }
+    val cleaned = page.clone()
+    tidyEdges(cleaned, page, SIZE)
+    val share = darkShare(cleaned, all) / darkShare(page, all)
     page.release()
     cleaned.release()
     return share
@@ -105,5 +123,90 @@ class DeskTest {
                 for (i in 0..3) fillRect(10 + i * 19, 500, 12, 20)
             }
         assertTrue("share=$share", share < 0.05)
+    }
+
+    @Test
+    fun aTableRunningOffTheImageIsKept() {
+        val share =
+            survival {
+                color = Color.BLACK
+                stroke = BasicStroke(3f)
+                for (i in 0..4) drawLine(0, 600 + i * 80, PAGE_WIDTH, 600 + i * 80)
+                drawLine(300, 600, 300, 920)
+            }
+        assertTrue("share=$share", share > 0.97)
+    }
+
+    @Test
+    fun aFrameAlongTheImageEdgeIsKept() {
+        val share =
+            survival {
+                color = Color.BLACK
+                stroke = BasicStroke(3f)
+                drawRect(1, 1, PAGE_WIDTH - 3, PAGE_HEIGHT - 3)
+            }
+        assertTrue("share=$share", share > 0.97)
+    }
+
+    @Test
+    fun axesRunningOffTheImageAreKept() {
+        val share =
+            survival {
+                color = Color.BLACK
+                stroke = BasicStroke(3f)
+                drawLine(100, 600, 100, PAGE_HEIGHT)
+                drawLine(0, 900, PAGE_WIDTH, 900)
+            }
+        assertTrue("share=$share", share > 0.97)
+    }
+
+    @Test
+    fun aTriangleStandingOnTheEdgeIsKept() {
+        val share =
+            survival {
+                color = Color.BLACK
+                stroke = BasicStroke(3f)
+                fillPolygon(intArrayOf(300, 800, 550), intArrayOf(PAGE_HEIGHT, PAGE_HEIGHT, PAGE_HEIGHT - 300), 3)
+            }
+        assertTrue("share=$share", share > 0.97)
+    }
+
+    @Test
+    fun aBlackFigureAgainstTheEdgeIsKept() {
+        val share =
+            survival {
+                color = Color.BLACK
+                stroke = BasicStroke(3f)
+                fillRect(PAGE_WIDTH - 300, 600, 300, 300)
+            }
+        assertTrue("share=$share", share > 0.97)
+    }
+
+    @Test
+    fun aNumberBadgeAtTheEdgeIsKept() {
+        val share =
+            survival {
+                color = Color.BLACK
+                stroke = BasicStroke(3f)
+                fillRect(0, 20, 90, 60)
+                color = Color.WHITE
+                textFont(34)
+                drawString("12", 20, 62)
+            }
+        assertTrue("share=$share", share > 0.97)
+    }
+
+    @Test
+    fun aNumberBadgeInTheCornerIsKept() {
+        val share =
+            survival {
+                color = Color.BLACK
+                stroke = BasicStroke(3f)
+                fillRect(0, 0, 90, 60)
+                color = Color.WHITE
+                textFont(34)
+                drawString("12", 20, 42)
+            }
+        assertTrue("share=$share", share > 0.97)
     }
 }
