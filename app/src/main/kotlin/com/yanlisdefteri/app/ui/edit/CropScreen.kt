@@ -47,8 +47,14 @@ private const val FADED_WHITE_ARGB = 0x66FFFFFF
 private val Night = Color(NIGHT_ARGB)
 private val FadedWhite = Color(FADED_WHITE_ARGB)
 private const val PANEL_SHARE = 0.55f
-private const val ICON_FONT_SCALE = 1.2f
 private val SidePanelWidth = 300.dp
+private val SideLayoutWidth = 560.dp
+private val ButtonGap = 10.dp
+
+// "Çerçeveyi" sözcüğünün 1,0 yazı ölçeğindeki genişliği, düğmenin iç boşluğu ve simgesi.
+private val LongestWord = 79.dp
+private val ButtonPadding = 32.dp
+private val ButtonIcon = 31.dp
 
 @Composable
 fun CropScreen(
@@ -121,11 +127,11 @@ private fun CropContent(
     onEvent: (CropEvent) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth > maxHeight) {
+        if (maxWidth > maxHeight && maxWidth >= SideLayoutWidth) {
             val panelWidth = minOf(SidePanelWidth, maxWidth / 2)
             Row(Modifier.fillMaxSize()) {
                 CropCanvas(state, onEvent, Modifier.weight(1f).fillMaxHeight())
-                CropPanel(state, onEvent, Modifier.width(panelWidth).fillMaxHeight(), narrow = true)
+                CropPanel(state, onEvent, Modifier.width(panelWidth).fillMaxHeight())
             }
         } else {
             val panelLimit = maxHeight * PANEL_SHARE
@@ -142,7 +148,6 @@ private fun CropPanel(
     state: CropUiState.Ready,
     onEvent: (CropEvent) -> Unit,
     modifier: Modifier,
-    narrow: Boolean = false,
 ) {
     val count = state.draft.frames.size
     Column(
@@ -171,7 +176,7 @@ private fun CropPanel(
                 color = AppTheme.colors.ink,
             )
         }
-        FrameButtons(state, onEvent, narrow)
+        FrameButtons(state, onEvent)
         if (state.saveFailed) {
             Text(stringResource(R.string.edit_split_failed), color = AppTheme.colors.danger)
         }
@@ -190,33 +195,63 @@ private fun CropPanel(
     }
 }
 
+/** Yer daralınca önce simgeler kalkar, sonra düğmeler alt alta dizilir; yoksa sözcük ortadan bölünür. */
 @Composable
 private fun FrameButtons(
     state: CropUiState.Ready,
     onEvent: (CropEvent) -> Unit,
-    narrow: Boolean,
 ) {
-    // Büyük yazıda ve yan panelde simgeler yer açmak için kalkar, yoksa sözcük ortadan bölünür.
-    val icons = !narrow && LocalDensity.current.fontScale <= ICON_FONT_SCALE
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        val half = Modifier.weight(1f).fillMaxHeight()
-        AppButton(
-            stringResource(R.string.edit_add_frame),
-            { onEvent(CropEvent.Edit(CropDraft::add)) },
-            half,
-            ButtonKind.TONAL,
-            AppIcons.Plus.takeIf { icons },
-            enabled = !state.locked,
-        )
-        AppButton(
-            stringResource(R.string.edit_delete_frame),
-            { onEvent(CropEvent.Edit(CropDraft::delete)) },
-            half,
-            ButtonKind.TONAL,
-            AppIcons.Close.takeIf { icons },
-            enabled = !state.locked && state.draft.frames.size > 1,
-        )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val half = (maxWidth - ButtonGap) / 2
+        val needed = LongestWord * LocalDensity.current.fontScale + ButtonPadding
+        val icons = half >= needed + ButtonIcon
+        if (half < needed) {
+            Column(verticalArrangement = Arrangement.spacedBy(ButtonGap)) {
+                AddFrameButton(state, onEvent, icons, Modifier.fillMaxWidth())
+                DeleteFrameButton(state, onEvent, icons, Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(ButtonGap)) {
+                val share = Modifier.weight(1f).fillMaxHeight()
+                AddFrameButton(state, onEvent, icons, share)
+                DeleteFrameButton(state, onEvent, icons, share)
+            }
+        }
     }
+}
+
+@Composable
+private fun AddFrameButton(
+    state: CropUiState.Ready,
+    onEvent: (CropEvent) -> Unit,
+    icons: Boolean,
+    modifier: Modifier,
+) {
+    AppButton(
+        stringResource(R.string.edit_add_frame),
+        { onEvent(CropEvent.Edit(CropDraft::add)) },
+        modifier,
+        ButtonKind.TONAL,
+        AppIcons.Plus.takeIf { icons },
+        enabled = !state.locked,
+    )
+}
+
+@Composable
+private fun DeleteFrameButton(
+    state: CropUiState.Ready,
+    onEvent: (CropEvent) -> Unit,
+    icons: Boolean,
+    modifier: Modifier,
+) {
+    AppButton(
+        stringResource(R.string.edit_delete_frame),
+        { onEvent(CropEvent.Edit(CropDraft::delete)) },
+        modifier,
+        ButtonKind.TONAL,
+        AppIcons.Close.takeIf { icons },
+        enabled = !state.locked && state.draft.frames.size > 1,
+    )
 }
 
 @Composable
