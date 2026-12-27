@@ -88,15 +88,19 @@ internal class WalkPlaces {
         now: Map<Int, Sighting>,
         distance: Offset?,
     ): Offset {
-        val kept = now.entries.firstNotNullOfOrNull { (id, seen) -> before[id]?.let { it.position - seen.position } }
-        if (kept != null || distance == null) return kept ?: Offset.Zero
+        val kept = now.entries.mapNotNull { (id, seen) -> before[id]?.let { it.position - seen.position } }
+        // Yapışkan başlık yerinde kalır; başkaları kaydıysa kaymayı o belirlemez.
+        val moved = kept.filterNot { abs(it.x) <= TOLERANCE && abs(it.y) <= TOLERANCE }.ifEmpty { kept }
+        if (moved.isNotEmpty() || distance == null) return moved.mostCommon() ?: Offset.Zero
         val named =
             now.values.flatMap { seen ->
                 before.values.filter { it.name == seen.name }.map { it.position - seen.position }
             }
         val possible = named.filter { it.x in -TOLERANCE..distance.x + TOLERANCE && it.y in -TOLERANCE..distance.y + TOLERANCE }
-        return possible.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: distance
+        return possible.mostCommon() ?: distance
     }
+
+    private fun List<Offset>.mostCommon(): Offset? = groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
 
     private fun placeOf(node: SemanticsNode): Place? {
         val trail = mutableListOf<Offset>()

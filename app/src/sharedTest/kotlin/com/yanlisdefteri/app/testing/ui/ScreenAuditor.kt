@@ -42,6 +42,12 @@ class ScreenAuditor(
         systemStrings.mapTo(mutableSetOf(), context::getString)
     }
 
+    private class Findings {
+        val matched = mutableListOf<CatalogRow>()
+        val lasting = linkedMapOf<String, List<String>>()
+        var offScreen = emptyList<String>()
+    }
+
     private class Seen(
         val name: String,
         val labels: List<String>,
@@ -66,13 +72,14 @@ class ScreenAuditor(
     fun audit(): AuditResult {
         val rows = sectionRows()
         val matcher = LabelMatcher(rows, values)
-        val problems = mutableListOf<String>()
-        val matched = mutableListOf<CatalogRow>()
-        collect().forEach { element ->
-            val row = matcher.bestOf(element.labels, fragmentCodes)
-            if (row != null) matched += row
-            problems += problemsOf(element, row)
-        }
+        val findings = Findings()
+        var passes = 0
+        // Gezinirken yeniden kurulan öğenin eski kimliği hiç görünmemiş kalır; son geçiş bunu ayırır.
+        do {
+            inspect(collect(fromStart = passes > 0), matcher, findings)
+        } while (findings.offScreen.isNotEmpty() && ++passes < MAX_PASSES)
+        val problems = (findings.lasting.values.flatten() + findings.offScreen).toMutableList()
+        val matched = findings.matched
         val unseen = matcher.unseen(matched)
         problems += unseen.filter { it.code in expected }.map { "- Beklenen görülmedi: ${it.code} '${it.label}'" }
         if (problems.isNotEmpty()) {
@@ -80,6 +87,25 @@ class ScreenAuditor(
             throw AssertionError(title + "\n" + problems.joinToString("\n"))
         }
         return AuditResult(matched.distinct(), unseen)
+    }
+
+    private fun inspect(
+        elements: Collection<Seen>,
+        matcher: LabelMatcher,
+        findings: Findings,
+    ) {
+        val found =
+            elements.flatMap { element ->
+                val row = matcher.bestOf(element.labels, fragmentCodes)
+                if (row != null) findings.matched += row
+                problemsOf(element, row).map { it to it.replace(" (${element.position})", "") }
+            }
+        // Aynı sorun her geçişte yinelenmez; bir geçişte en çok görüldüğü sayıda bildirilir.
+        found.groupBy({ it.second }, { it.first }).forEach { (key, messages) ->
+            if (messages.size > findings.lasting[key].orEmpty().size) findings.lasting[key] = messages
+        }
+        findings.offScreen =
+            elements.filterNot { it.shown }.map { "- Ekran dışında ya da boyutu sıfır: '${it.name}' (${it.position})" }
     }
 
     private fun sectionRows(): List<CatalogRow> {
@@ -92,7 +118,7 @@ class ScreenAuditor(
         return rows
     }
 
-    private fun collect(): Collection<Seen> {
+    private fun collect(fromStart: Boolean): Collection<Seen> {
         val seen = linkedMapOf<Pair<Int, List<String>>, Seen>()
         // Görsel sonradan yüklenince öğenin adı değişir; yeni adıyla bir kez daha görünür yere getirilir.
         val brought = mutableSetOf<Pair<Int, List<String>>>()
@@ -105,7 +131,7 @@ class ScreenAuditor(
                     Seen(node.displayName, labels, "x=${bounds.left.roundToInt()} y=${bounds.top.roundToInt()}")
                 }.also { it.observe(node, system = it.name in systemNames) }
         }
-        ScreenWalker(rule, unwalked).walk { nodes ->
+        ScreenWalker(rule, unwalked, fromStart).walk { nodes ->
             // Adımlar arasına denk gelen öğe, ekran dışı sayılmadan önce görünür yere kaydırılır.
             val hidden = nodes.filter { !observe(it).shown && it.scrollParent != null && it.size.width > 0 && it.size.height > 0 }
             hidden.filter { brought.add(it.id to it.labels()) }.forEach { bringIntoView(it.id)?.let(::observe) }
@@ -119,9 +145,16 @@ class ScreenAuditor(
 
     private fun bringIntoView(id: Int): SemanticsNode? {
         val present = rule.onAllNodes(hasId(id))
-        if (present.fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()) return null
-        rule.scrollIntoView(id)
-        return present.fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
+
+        fun fetch() = present.fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
+        if (fetch() == null) return null
+        // Kaydırma öğeyi yeniden kurdurursa performScrollTo hata verir; yenisi sonraki adımda görülür.
+        try {
+            rule.scrollIntoView(id)
+        } catch (gone: AssertionError) {
+            if (fetch() != null) throw gone
+        }
+        return fetch()
     }
 
     private fun problemsOf(
@@ -135,9 +168,7 @@ class ScreenAuditor(
             } else if (row == null && element.name !in systemNames) {
                 add("- Listede yok: $name")
             }
-            if (!element.shown) {
-                add("- Ekran dışında ya da boyutu sıfır: $name")
-            } else if (minOf(element.width, element.height) < MIN_TARGET_DP - TOLERANCE_DP) {
+            if (element.shown && minOf(element.width, element.height) < MIN_TARGET_DP - TOLERANCE_DP) {
                 add("- Dokunma alanı 48dp altında: $name ${element.width.roundToInt()}x${element.height.roundToInt()}dp")
             }
         }
@@ -145,5 +176,6 @@ class ScreenAuditor(
     private companion object {
         const val MIN_TARGET_DP = 48f
         const val TOLERANCE_DP = 0.5f
+        const val MAX_PASSES = 3
     }
 }
