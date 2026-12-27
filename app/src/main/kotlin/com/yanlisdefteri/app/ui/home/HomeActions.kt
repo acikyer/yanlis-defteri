@@ -12,5 +12,5 @@ data class HomeActions(
     val onOpenTopic: (String) -> Unit,
     val onStartExam: () -> Unit,
     val onRetry: () -> Unit,
-    val onDismissCorrupt: () -> Unit,
+    val onDismissCorrupt: (String) -> Unit,
 )

@@ -9,8 +9,11 @@ import java.nio.file.Files
 private const val MARKER = ".corrupt-"
 private const val RESTORED = "-restored"
 
-/** Bozuk defter kopyası: yok, saklanıyor ya da saklanırken yedek geri yüklendi. */
-enum class CorruptCopyState { NONE, KEPT, RESTORED }
+/** Saklanan en yeni bozuk defter kopyası; [restored] kopya dururken yedeğin geri yüklendiğini söyler. */
+data class CorruptCopy(
+    val name: String,
+    val restored: Boolean,
+)
 
 /** Varsayılan davranış bozuk dosyayı siler; burada kenara alınır. */
 internal class CorruptionGuardFactory(
@@ -66,21 +69,29 @@ internal fun corruptCopyOf(database: File): File? {
     val name = Regex(Regex.escape(database.name + MARKER) + "[0-9]+")
     return database.parentFile
         ?.listFiles { file -> name.matches(file.name) }
-        ?.maxByOrNull { it.name }
+        ?.maxByOrNull { copyTime(it.name) }
 }
 
 internal fun markCorruptCopyRestored(database: File) {
     corruptCopyOf(database)?.let { File(it.path + RESTORED).createNewFile() }
 }
 
-internal fun corruptCopyStateOf(database: File): CorruptCopyState {
-    val copy = corruptCopyOf(database) ?: return CorruptCopyState.NONE
-    return if (File(copy.path + RESTORED).exists()) CorruptCopyState.RESTORED else CorruptCopyState.KEPT
+internal fun corruptCopyStateOf(database: File): CorruptCopy? =
+    corruptCopyOf(database)?.let { CorruptCopy(it.name, File(it.path + RESTORED).exists()) }
+
+/** [newest] ve daha eski kopyaları siler. */
+internal fun deleteCorruptCopies(
+    database: File,
+    newest: String,
+) {
+    val name = Regex("(" + Regex.escape(database.name + MARKER) + "[0-9]+)(-wal|-shm|-journal|$RESTORED)?")
+    val limit = copyTime(newest)
+    database.parentFile
+        ?.listFiles()
+        ?.forEach { file ->
+            val copy = name.matchEntire(file.name)?.groupValues?.get(1)
+            if (copy != null && copyTime(copy) <= limit) Files.delete(file.toPath())
+        }
 }
 
-internal fun deleteCorruptCopies(database: File) {
-    val name = Regex(Regex.escape(database.name + MARKER) + "[0-9]+(-wal|-shm|-journal|$RESTORED)?")
-    database.parentFile
-        ?.listFiles { file -> name.matches(file.name) }
-        ?.forEach { Files.delete(it.toPath()) }
-}
+private fun copyTime(name: String): Long = name.substringAfterLast(MARKER).toLong()

@@ -59,7 +59,7 @@ class DataHomeSourceTest {
             val seen = Channel<HomeSummary>(Channel.UNLIMITED)
             val collecting = launch(Dispatchers.Default) { source.summary.collect { seen.send(it) } }
             val before = withTimeout(10_000) { seen.receive() }
-            assertTrue(before.databaseCorrupt)
+            assertEquals("$database.corrupt-1", before.corruptCopy)
             assertFalse(before.restoredAfterCorruption)
 
             stored.data.backup.restore(ByteArrayInputStream(backup))
@@ -70,7 +70,7 @@ class DataHomeSourceTest {
                     while (!next.restoredAfterCorruption) next = seen.receive()
                     next
                 }
-            assertTrue(after.databaseCorrupt)
+            assertEquals(before.corruptCopy, after.corruptCopy)
             collecting.cancel()
         }
 

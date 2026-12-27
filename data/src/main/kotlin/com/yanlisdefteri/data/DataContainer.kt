@@ -13,7 +13,7 @@ import com.yanlisdefteri.data.backup.ZipBackupService
 import com.yanlisdefteri.data.book.BookRepository
 import com.yanlisdefteri.data.book.RoomBookRepository
 import com.yanlisdefteri.data.db.AppDatabase
-import com.yanlisdefteri.data.db.CorruptCopyState
+import com.yanlisdefteri.data.db.CorruptCopy
 import com.yanlisdefteri.data.db.corruptCopyOf
 import com.yanlisdefteri.data.db.corruptCopyStateOf
 import com.yanlisdefteri.data.db.deleteCorruptCopies
@@ -87,13 +87,13 @@ class DataContainer internal constructor(
     /** Bozulduğu için kenara alınan veritabanı; boşsa bozulma yaşanmamıştır. */
     suspend fun corruptDatabaseCopy(): File? = withContext(store.io) { corruptCopyOf(databaseFile()) }
 
-    val corruptCopyState: Flow<CorruptCopyState> =
+    val corruptCopyState: Flow<CorruptCopy?> =
         store.corruptCopyChanges.map { withContext(store.io) { corruptCopyStateOf(databaseFile()) } }
 
     // Kopya silinince eski defterin dosyaları yetim sayılabilir; yalnız kullanıcı uyarıyı kapatınca çağrılır.
-    suspend fun dismissCorruptDatabase() =
+    suspend fun dismissCorruptDatabase(seenCopy: String) =
         store.fileLock.withLock {
-            withContext(store.io) { deleteCorruptCopies(databaseFile()) }
+            withContext(store.io) { deleteCorruptCopies(databaseFile(), seenCopy) }
             store.corruptCopyChanges.update { it + 1 }
             try {
                 // Kullanıcı silmeyi onayladı; boş defter eski fotoğrafları tutmaz.
@@ -101,6 +101,9 @@ class DataContainer internal constructor(
             } catch (e: IOException) {
                 // Kopya silindi; kalan dosyaları sonraki temizlik yeniden dener.
                 Log.w("DataContainer", "Eski dosyalar temizlenemedi", e)
+            } catch (e: SQLiteException) {
+                // Yeni defter de okunamıyorsa fotoğraflar durur; uygulama çökmez.
+                Log.w("DataContainer", "Defter okunamadı, eski dosyalar silinmedi", e)
             }
         }
 

@@ -34,7 +34,7 @@ fun NavGraphBuilder.homeGraph(
 private fun homeActions(
     navController: NavHostController,
     onRetry: () -> Unit,
-    onDismissCorrupt: () -> Unit,
+    onDismissCorrupt: (String) -> Unit,
 ) = HomeActions(
     onTakePhoto = { navController.openScreen(CameraRoute()) },
     onOpenGallery = { navController.openScreen(GalleryRoute) },

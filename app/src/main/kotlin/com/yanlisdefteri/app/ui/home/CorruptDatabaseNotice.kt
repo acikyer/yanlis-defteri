@@ -23,11 +23,13 @@ import com.yanlisdefteri.app.ui.theme.AppTheme
 
 @Composable
 internal fun CorruptDatabaseNotice(
+    copy: String,
     restored: Boolean,
     dismissFailed: Boolean,
     actions: HomeActions,
 ) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
+    // Onay yalnız açıldığı kopya içindir; yeni kopya gelince pencere kapanır.
+    var confirmingCopy by rememberSaveable { mutableStateOf<String?>(null) }
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         shape = RoundedCornerShape(18.dp),
@@ -51,19 +53,19 @@ internal fun CorruptDatabaseNotice(
             }
             AppButton(
                 stringResource(R.string.home_corrupt_delete_copy),
-                { confirming = true },
+                { confirmingCopy = copy },
                 Modifier.fillMaxWidth(),
                 ButtonKind.TONAL,
             )
         }
     }
-    if (confirming) {
+    if (confirmingCopy == copy) {
         DeleteCopyDialog(
             onConfirm = {
-                confirming = false
-                actions.onDismissCorrupt()
+                confirmingCopy = null
+                actions.onDismissCorrupt(copy)
             },
-            onDismiss = { confirming = false },
+            onDismiss = { confirmingCopy = null },
         )
     }
 }

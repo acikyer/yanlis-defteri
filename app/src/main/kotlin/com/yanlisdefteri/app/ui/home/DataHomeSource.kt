@@ -6,7 +6,6 @@ import com.yanlisdefteri.core.model.NotebookEntry
 import com.yanlisdefteri.core.review.DailyGoal
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.data.db.BatchProgress
-import com.yanlisdefteri.data.db.CorruptCopyState
 import com.yanlisdefteri.data.db.QuestionStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,8 +24,8 @@ class DataHomeSource(
     private val curriculum: Flow<Curriculum>,
     clock: Clock,
 ) : HomeSource {
-    override suspend fun dismissCorruptDatabase() {
-        data.dismissCorruptDatabase()
+    override suspend fun dismissCorruptDatabase(seenCopy: String) {
+        data.dismissCorruptDatabase(seenCopy)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,8 +57,8 @@ class DataHomeSource(
                 dailyGoal = goal,
                 doneToday = done,
                 repeatedMistake = repeated(entries, topics, today),
-                databaseCorrupt = copy != CorruptCopyState.NONE,
-                restoredAfterCorruption = copy == CorruptCopyState.RESTORED,
+                corruptCopy = copy?.name,
+                restoredAfterCorruption = copy?.restored == true,
             )
         }.distinctUntilChanged()
             .flowOn(Dispatchers.Default)

@@ -24,12 +24,12 @@ class FakeHomeSource(
     initial: HomeSummary,
 ) : HomeSource {
     override val summary = MutableStateFlow(initial)
-    var dismissals = 0
+    val dismissals = mutableListOf<String>()
     var dismissError: IOException? = null
 
-    override suspend fun dismissCorruptDatabase() {
+    override suspend fun dismissCorruptDatabase(seenCopy: String) {
         dismissError?.let { throw it }
-        dismissals++
-        summary.value = summary.value.copy(databaseCorrupt = false)
+        dismissals += seenCopy
+        summary.value = summary.value.copy(corruptCopy = null)
     }
 }

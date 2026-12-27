@@ -24,7 +24,9 @@ internal fun HomeContent(
 ) {
     val hasQuestions = summary.savedCount > 0
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp)) {
-        if (summary.databaseCorrupt) CorruptDatabaseNotice(summary.restoredAfterCorruption, dismissFailed, actions)
+        summary.corruptCopy?.let {
+            CorruptDatabaseNotice(it, summary.restoredAfterCorruption, dismissFailed, actions)
+        }
         summary.processing
             ?.takeIf { it.done < it.total }
             ?.let { ProcessingRow(it, actions.onOpenQueue) }

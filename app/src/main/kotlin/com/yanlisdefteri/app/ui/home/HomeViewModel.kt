@@ -45,11 +45,11 @@ class HomeViewModel(
 
     fun retry() = summary.retry()
 
-    fun dismissCorruptDatabase() {
+    fun dismissCorruptDatabase(seenCopy: String) {
         viewModelScope.launch {
             dismissFailed.value = false
             try {
-                source.dismissCorruptDatabase()
+                source.dismissCorruptDatabase(seenCopy)
             } catch (error: IOException) {
                 Log.w("Home", "Bozuk defter kopyası silinemedi", error)
                 dismissFailed.value = true

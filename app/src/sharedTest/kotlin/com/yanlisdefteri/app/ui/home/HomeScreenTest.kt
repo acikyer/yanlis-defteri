@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -55,14 +58,14 @@ class HomeScreenTest {
             onOpenTopic = { events += "topic:$it" },
             onStartExam = { events += "exam" },
             onRetry = { events += "retry" },
-            onDismissCorrupt = { events += "dismiss" },
+            onDismissCorrupt = { events += "dismiss:$it" },
         )
 
     private fun show(state: HomeUiState) = compose.setContent { YanlisDefteriTheme { HomeScreen(state, actions) } }
 
     @Test
     fun corruptNoticeOpensSettingsAndAsksBeforeDeleting() {
-        show(HomeUiState.Ready(emptySummary.copy(databaseCorrupt = true)))
+        show(HomeUiState.Ready(emptySummary.copy(corruptCopy = "db.corrupt-1")))
         compose.onNodeWithText("Defter dosyası bozulmuştu. Kopyası saklandı.").assertIsDisplayed()
 
         compose.onNodeWithText("Yedekten geri yükle").performScrollTo().performClick()
@@ -78,20 +81,34 @@ class HomeScreenTest {
         compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
         compose.onNodeWithText("Sil").performClick()
 
-        assertEquals(listOf("settings", "dismiss"), events)
+        assertEquals(listOf("settings", "dismiss:db.corrupt-1"), events)
         compose.onNodeWithText("Kopya silinsin mi?").assertDoesNotExist()
     }
 
     @Test
     fun afterARestoreTheNoticeOnlyOffersToDeleteTheCopy() {
-        show(HomeUiState.Ready(emptySummary.copy(databaseCorrupt = true, restoredAfterCorruption = true)))
+        show(HomeUiState.Ready(emptySummary.copy(corruptCopy = "db.corrupt-1", restoredAfterCorruption = true)))
 
         compose.onNodeWithText("Yedek geri yüklendi. Bozuk defterin kopyası hâlâ saklanıyor.").assertIsDisplayed()
         compose.onNodeWithText("Yedekten geri yükle").assertDoesNotExist()
         compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
         compose.onNodeWithText("Sil").performClick()
 
-        assertEquals(listOf("dismiss"), events)
+        assertEquals(listOf("dismiss:db.corrupt-1"), events)
+    }
+
+    @Test
+    fun aNewerCopyClosesTheOpenConfirmation() {
+        var state by mutableStateOf(HomeUiState.Ready(emptySummary.copy(corruptCopy = "db.corrupt-1")))
+        compose.setContent { YanlisDefteriTheme { HomeScreen(state, actions) } }
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
+
+        state = HomeUiState.Ready(emptySummary.copy(corruptCopy = "db.corrupt-2"))
+
+        compose.onNodeWithText("Kopya silinsin mi?").assertDoesNotExist()
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
+        compose.onNodeWithText("Sil").performClick()
+        assertEquals(listOf("dismiss:db.corrupt-2"), events)
     }
 
     @Test
