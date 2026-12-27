@@ -21,8 +21,6 @@ import kotlin.math.floor
 private const val SHRINK = 0.25
 private const val STEP = 0.045
 private const val RING = 8
-private const val NARROWEST = 0.2
-private const val SOLID = 0.7
 
 private fun square(
     m: Mats,
@@ -95,8 +93,6 @@ private fun markFills(
         val stats = m.mat()
         val level = levelMask(tone, m)
         val count = Imgproc.connectedComponentsWithStats(level, labels, stats, m.mat(), 4)
-        val smallest = 4 * (textHeight * SHRINK) * (textHeight * SHRINK)
-        val narrowest = NARROWEST * textHeight * SHRINK
         val page = Flatness(tone, level, paperPeak(tone, textHeight, m))
         val kept = m.track(Mat.zeros(tone.size(), CvType.CV_16U))
         val printed by lazy {
@@ -104,19 +100,15 @@ private fun markFills(
             labels.get(0, 0, ids)
             printedAreas(ids, count, tone.cols(), sharpSteps(bgr, tone.size(), m))
         }
+        val table = IntArray(count * 5)
+        stats.get(0, 0, table)
         val boxes = ArrayList<Rect>()
-        for (id in 1 until count) {
-            val box = IntArray(5) { stats.get(id, it)[0].toInt() }
+        for (shape in shapesOf(table, textHeight * SHRINK)) {
+            val box = shape.box
             // a shadow comes in from outside the picture, so what reaches the border must be sharp to be print
-            val outside = box[0] == 0 || box[1] == 0 || box[0] + box[2] == tone.cols() || box[1] + box[3] == tone.rows()
-            // the blurred step around a fill is not level, which would leave a small square under the size
-            val rim = if (minOf(box[2], box[3]) >= textHeight * SHRINK) 4 * (box[2] + box[3] + 4) else 0
-            val wide = box[4] + rim >= smallest
-            // a small one has to be a solid shape, unlike a blotch of show-through
-            val shaped = wide || box[4] >= SOLID * box[2] * box[3]
-            val candidate = shaped && minOf(box[2], box[3]) >= narrowest && (!outside || printed[id])
-            val around = grown(Rect(box[0], box[1], box[2], box[3]), RING, tone.size())
-            if (candidate && markFill(labels, id, page, Area(around, wide), kept)) {
+            val outside = box.x == 0 || box.y == 0 || box.x + box.width == tone.cols() || box.y + box.height == tone.rows()
+            val around = grown(box, RING, tone.size())
+            if ((!outside || printed[shape.id]) && markFill(labels, shape.id, page, Area(around, shape.wide), kept)) {
                 boxes.add(grown(scaled(around, tone.size(), bgr.size()), 0, bgr.size()))
             }
         }
