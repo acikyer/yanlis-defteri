@@ -1,9 +1,12 @@
 package com.yanlisdefteri.imaging
 
 import com.yanlisdefteri.core.edit.NormRect
+import com.yanlisdefteri.imaging.ops.rotateQuarter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.opencv.core.Mat
+import java.awt.Graphics2D
 
 class LayoutTest {
     private val engine = Engines.engine
@@ -27,9 +30,7 @@ class LayoutTest {
     fun orientationIsFoundInAllFourDirections() {
         val upright = shoot(textPage(), Shot(angle = 1.0))
         for (turns in 0..3) {
-            val turned =
-                com.yanlisdefteri.imaging.ops
-                    .rotateQuarter(upright, turns)
+            val turned = rotateQuarter(upright, turns)
             assertEquals("turned=$turns", (4 - turns) % 4, engine.detectQuarterTurns(PhotoInput(turned, 26.0)))
         }
     }
@@ -42,11 +43,39 @@ class LayoutTest {
                 repeat(24) { drawString(SENTENCES[it % SENTENCES.size], 1200, 700 + it * 65) }
             }
         for (turns in 0..3) {
-            val turned =
-                com.yanlisdefteri.imaging.ops
-                    .rotateQuarter(upright, turns)
+            val turned = rotateQuarter(upright, turns)
             assertEquals("turned=$turns", (4 - turns) % 4, engine.detectQuarterTurns(PhotoInput(turned, 26.0)))
         }
+    }
+
+    private fun assertTurnedBack(upright: Mat) {
+        for (turns in 0..3) {
+            val turned = rotateQuarter(upright, turns)
+            assertEquals("turned=$turns", (4 - turns) % 4, engine.detectQuarterTurns(PhotoInput(turned, 26.0)))
+        }
+    }
+
+    private fun ruledPage(rule: Graphics2D.(String, Int) -> Unit) =
+        shoot(
+            canvas {
+                textFont()
+                SENTENCES.forEachIndexed { i, sentence ->
+                    val y = 180 + i * 80
+                    drawString(sentence, LEFT + 100, y)
+                    rule(sentence, y)
+                }
+            },
+            Shot(angle = 0.3, pitch = 0.0, curl = 0.0),
+        )
+
+    @Test
+    fun underlinedLinesDoNotTurnThePageAround() {
+        assertTurnedBack(ruledPage { sentence, y -> fillRect(LEFT + 100, y + 6, fontMetrics.stringWidth(sentence), 3) })
+    }
+
+    @Test
+    fun linedPaperDoesNotTurnThePageAround() {
+        assertTurnedBack(ruledPage { _, y -> fillRect(0, y + 8, PAGE_WIDTH, 2) })
     }
 
     @Test

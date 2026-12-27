@@ -3,7 +3,6 @@
 
 package com.yanlisdefteri.imaging.layout
 
-import com.yanlisdefteri.imaging.ops.bytes
 import com.yanlisdefteri.imaging.ops.resized
 import com.yanlisdefteri.imaging.ops.rotateQuarter
 import com.yanlisdefteri.imaging.ops.toGray
@@ -52,7 +51,7 @@ fun quarterTurnsOf(bgr: Mat): Int =
         val upended = read(m.track(rotateQuarter(mask, 1)))
         val axis = if (level.letters >= upended.letters) 0 else 1
         val best = if (axis == 0) level else upended
-        val lean = leanOf(best.mask.bytes(), best.mask.cols(), best.mask.rows(), best.lines)
+        val lean = leanOf(best.mask, best.lines)
         when {
             lean.votes >= MIN_VOTES && lean.share >= MIN_SHARE -> axis
             lean.votes <= -MIN_VOTES && lean.share <= -MIN_SHARE -> axis + 2

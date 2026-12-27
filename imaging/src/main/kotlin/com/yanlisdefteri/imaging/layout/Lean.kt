@@ -4,7 +4,12 @@
 package com.yanlisdefteri.imaging.layout
 
 import com.yanlisdefteri.imaging.ops.median
+import com.yanlisdefteri.imaging.ops.withMats
 import com.yanlisdefteri.imaging.text.Blob
+import org.opencv.core.Core
+import org.opencv.core.CvType
+import org.opencv.core.Mat
+import org.opencv.imgproc.Imgproc
 import kotlin.math.floor
 
 private const val BINS = 81
@@ -17,6 +22,13 @@ private const val BODY = 0.6
 private const val REACH = 0.8
 private const val NEIGHBOURS = 5
 private const val LEAN = 1.15
+
+// all in glyph heights
+private const val LONGEST_STROKE = 1.2
+private const val LONGEST_SHAPE = 8.0
+private const val TALLEST_SHAPE = 4.0
+private const val THIN = 0.18
+private const val SHORTEST_RULE = 2.0
 
 /** Ink found just above and just below the bodies of the text lines; [votes] counts lines one way or the other. */
 class Lean(
@@ -38,6 +50,40 @@ private class Ink(
         y: Int,
     ): Boolean = y in 0 until height && pixels[y * width + x].toInt() != 0
 }
+
+private fun isRule(
+    piece: Blob,
+    size: Double,
+): Boolean =
+    piece.w > LONGEST_SHAPE * size || piece.h > TALLEST_SHAPE * size ||
+        (piece.w > SHORTEST_RULE * size && piece.area < THIN * size * piece.w)
+
+/** The ink of [mask] without underlines, ruled lines and table borders. */
+private fun letterInk(
+    mask: Mat,
+    size: Double,
+): Ink =
+    withMats { m ->
+        // flat rules go first, so that the letters standing on one come free of it
+        val kernel = m.track(Mat.ones(1, (LONGEST_STROKE * size).toInt() + 1, CvType.CV_8U))
+        val flat = m.mat()
+        Imgproc.morphologyEx(mask, flat, Imgproc.MORPH_OPEN, kernel)
+        val rest = m.mat()
+        Core.subtract(mask, flat, rest)
+        val labels = m.mat()
+        val stats = m.mat()
+        val count = Imgproc.connectedComponentsWithStats(rest, labels, stats, m.mat(), 8)
+        val table = IntArray(count * 5)
+        stats.get(0, 0, table)
+        val letter =
+            BooleanArray(count) {
+                val at = it * 5
+                it > 0 && !isRule(Blob(table[at], table[at + 1], table[at + 2], table[at + 3], table[at + 4]), size)
+            }
+        val label = IntArray(mask.total().toInt())
+        labels.get(0, 0, label)
+        Ink(ByteArray(label.size) { if (letter[label[it]]) 1 else 0 }, mask.cols(), mask.rows())
+    }
 
 /** Adds the columns of one letter to the line's row profile, following the local slope of the line. */
 private fun addLetter(
@@ -87,12 +133,12 @@ private fun outsideBody(
 
 /** Capitals, ascenders and dots put far more ink above the small letters of [lines] than descenders put below. */
 fun leanOf(
-    pixels: ByteArray,
-    width: Int,
-    height: Int,
+    mask: Mat,
     lines: List<List<Blob>>,
 ): Lean {
-    val ink = Ink(pixels, width, height)
+    val heights = lines.flatten().map { it.h.toDouble() }.toDoubleArray()
+    if (heights.isEmpty()) return Lean(0.0, 0.0, 0)
+    val ink = letterInk(mask, median(heights))
     val sides = lines.mapNotNull { outsideBody(ink, it) }
     val up = sides.count { it.first > LEAN * it.second }
     val down = sides.count { it.second > LEAN * it.first }
