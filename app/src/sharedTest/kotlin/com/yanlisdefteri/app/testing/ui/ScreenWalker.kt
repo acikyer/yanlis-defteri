@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performSemanticsAction
 /** Kaydırılan ve tembel listeleri (iç içe olanlar dahil) sonuna kadar gezerek dokunulabilir öğeleri gösterir. */
 internal class ScreenWalker(
     private val rule: ComposeTestRule,
+    private val unwalked: SemanticsMatcher? = null,
 ) {
     private class Axis(
         val range: SemanticsPropertyKey<ScrollAxisRange>,
@@ -37,7 +38,7 @@ internal class ScreenWalker(
     /** [visit] true dönerse gezinti durur ve kaydırma olduğu yerde kalır. */
     fun walk(visit: (List<SemanticsNode>) -> Boolean) {
         rule.waitForIdle()
-        if (!visit(interactive())) walkContainers(null, mutableSetOf(), visit)
+        if (!visit(rule.interactive())) walkContainers(null, mutableSetOf(), visit)
     }
 
     private fun walkContainers(
@@ -46,7 +47,9 @@ internal class ScreenWalker(
         visit: (List<SemanticsNode>) -> Boolean,
     ): Boolean {
         while (true) {
-            val next = rule.nodes(isScrollContainer).firstOrNull { isPending(it, parent, done) } ?: return false
+            val next =
+                rule.nodes(isScrollContainer).firstOrNull { isPending(it, parent, done) && unwalked?.matches(it) != true }
+                    ?: return false
             done += next.id
             // Yarım görünen iç liste gezilmeden önce bütün olarak ekrana getirilir.
             if (parent != null) rule.scrollIntoView(next.id)
@@ -54,33 +57,24 @@ internal class ScreenWalker(
         }
     }
 
-    private fun interactive(): List<SemanticsNode> = rule.nodes(isInteractive).filter { it.layoutInfo.isPlaced }
-
-    private fun container(id: Int): SemanticsNode? = rule.nodes(hasId(id)).firstOrNull()
-
-    private fun offset(
-        id: Int,
-        axis: Axis,
-    ): Float? = container(id)?.config?.getOrNull(axis.range)?.value?.invoke()
-
     private fun scrollThrough(
         id: Int,
         axis: Axis,
         done: MutableSet<Int>,
         visit: (List<SemanticsNode>) -> Boolean,
     ): Boolean {
-        var moved = offset(id, axis) != null
-        if (moved) scroll(id, axis, -FAR)
+        var moved = rule.offset(id, axis.range) != null
+        if (moved) toStart(id, axis)
         var steps = 0
         var stopped = false
         while (moved && !stopped) {
             check(steps++ < MAX_STEPS) { "Liste $MAX_STEPS adımda bitmedi; sonsuz liste olabilir" }
-            val before = offset(id, axis)
-            stopped = visit(interactive()) || walkContainers(id, done, visit)
+            val before = rule.offset(id, axis.range)
+            stopped = visit(rule.interactive()) || walkContainers(id, done, visit)
             // Gezinti sırasında liste kaydıysa yeni görünenler adım atmadan okunur.
-            moved = !stopped && container(id) != null && (offset(id, axis) != before || step(id, axis))
+            moved = !stopped && rule.container(id) != null && (rule.offset(id, axis.range) != before || step(id, axis))
         }
-        if (!stopped && offset(id, axis) != null) stopped = rewind(id, axis, visit)
+        if (!stopped && rule.offset(id, axis.range) != null) stopped = rewind(id, axis, visit)
         return stopped
     }
 
@@ -90,10 +84,10 @@ internal class ScreenWalker(
         axis: Axis,
         visit: (List<SemanticsNode>) -> Boolean,
     ): Boolean {
-        scroll(id, axis, -FAR)
-        if (container(id)?.scrollParent == null) return false
+        toStart(id, axis)
+        if (rule.container(id)?.scrollParent == null) return false
         rule.scrollIntoView(id)
-        return visit(interactive())
+        return visit(rule.interactive())
     }
 
     /** Yarım sayfa ilerler; liste sondaysa false döner. */
@@ -101,11 +95,26 @@ internal class ScreenWalker(
         id: Int,
         axis: Axis,
     ): Boolean {
-        val size = container(id)?.size ?: return false
-        val before = offset(id, axis)
+        val size = rule.container(id)?.size ?: return false
+        val before = rule.offset(id, axis.range)
+        val shown = rule.contents(id)
         scroll(id, axis, (if (axis.vertical) size.height else size.width) * STEP)
-        return offset(id, axis) != before
+        // Aralık bildirmeyen listenin ilerlediği içeriğinden anlaşılır.
+        return rule.offset(id, axis.range) != before || (!reports(id, axis) && rule.contents(id) != shown)
     }
+
+    // Aralığı hep sıfır bildiren listede başa sarmak içeriği bilinmeyen kadar geriye götürür.
+    private fun toStart(
+        id: Int,
+        axis: Axis,
+    ) {
+        if (reports(id, axis)) scroll(id, axis, -FAR) else places.atStart(id)
+    }
+
+    private fun reports(
+        id: Int,
+        axis: Axis,
+    ): Boolean = rule.container(id)?.config?.getOrNull(axis.range)?.reportsMovement() == true
 
     private fun scroll(
         id: Int,
@@ -131,6 +140,28 @@ internal class ScreenWalker(
 
 private fun ComposeTestRule.nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
     onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false)
+
+private fun ComposeTestRule.interactive(): List<SemanticsNode> = nodes(isInteractive).filter { it.layoutInfo.isPlaced }
+
+private fun ComposeTestRule.container(id: Int): SemanticsNode? = nodes(hasId(id)).firstOrNull()
+
+private fun ComposeTestRule.contents(id: Int): List<Pair<Int, Offset>> {
+    val pending = ArrayDeque(container(id)?.children.orEmpty())
+    return buildList {
+        while (pending.isNotEmpty()) {
+            val node = pending.removeFirst()
+            add(node.id to node.positionInRoot)
+            pending.addAll(node.children)
+        }
+    }
+}
+
+private fun ScrollAxisRange.reportsMovement(): Boolean = maxValue() > 0 || value() > 0
+
+private fun ComposeTestRule.offset(
+    id: Int,
+    range: SemanticsPropertyKey<ScrollAxisRange>,
+): Float? = container(id)?.config?.getOrNull(range)?.value?.invoke()
 
 private fun isPending(
     node: SemanticsNode,
