@@ -36,10 +36,10 @@ fun NestedRowBelowFold(lastLabel: String) {
     Column {
         Text("Seçilen $pressed")
         LazyColumn {
-            items(24) { index -> Button({ pressed = "d$index" }) { Text("${index + 1}. satır") } }
+            items(20) { index -> Button({ pressed = "d$index" }) { Text("${index + 1}. satır") } }
             item {
                 LazyRow {
-                    items(12) { index -> Button({ pressed = "y$index" }) { Text("${index + 1}. satır") } }
+                    items(8) { index -> Button({ pressed = "y$index" }) { Text("${index + 1}. satır") } }
                     item { Button({}) { Text(lastLabel) } }
                 }
             }

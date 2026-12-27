@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.testing.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -25,6 +26,14 @@ internal class ScreenWalker(
             Axis(SemanticsProperties.HorizontalScrollAxisRange, vertical = false),
         )
 
+    private var places = WalkPlaces()
+
+    /** [walk] gibidir; düğmeleri yeniden kurulsalar da değişmeyen yerleriyle verir. */
+    fun walkSpots(visit: (List<Spot>) -> Boolean) {
+        places = WalkPlaces()
+        walk { visit(places.spot(it)) }
+    }
+
     /** [visit] true dönerse gezinti durur ve kaydırma olduğu yerde kalır. */
     fun walk(visit: (List<SemanticsNode>) -> Boolean) {
         rule.waitForIdle()
@@ -37,7 +46,7 @@ internal class ScreenWalker(
         visit: (List<SemanticsNode>) -> Boolean,
     ): Boolean {
         while (true) {
-            val next = nodes(isScrollContainer).firstOrNull { isPending(it, parent, done) } ?: return false
+            val next = rule.nodes(isScrollContainer).firstOrNull { isPending(it, parent, done) } ?: return false
             done += next.id
             // Yarım görünen iç liste gezilmeden önce bütün olarak ekrana getirilir.
             if (parent != null) rule.scrollIntoView(next.id)
@@ -45,12 +54,9 @@ internal class ScreenWalker(
         }
     }
 
-    private fun interactive(): List<SemanticsNode> = nodes(isInteractive).filter { it.layoutInfo.isPlaced }
+    private fun interactive(): List<SemanticsNode> = rule.nodes(isInteractive).filter { it.layoutInfo.isPlaced }
 
-    private fun nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
-        rule.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false)
-
-    private fun container(id: Int): SemanticsNode? = nodes(hasId(id)).firstOrNull()
+    private fun container(id: Int): SemanticsNode? = rule.nodes(hasId(id)).firstOrNull()
 
     private fun offset(
         id: Int,
@@ -106,11 +112,14 @@ internal class ScreenWalker(
         axis: Axis,
         distance: Float,
     ) {
+        val along = if (axis.vertical) Offset(0f, distance) else Offset(distance, 0f)
+        if (distance > 0) places.asked(id, along)
         rule.onNode(hasId(id)).performSemanticsAction(SemanticsActions.ScrollBy) { action ->
             val handled = if (axis.vertical) action(0f, distance) else action(distance, 0f)
             check(handled) { "Liste kaydırılamadı" }
         }
         rule.waitForIdle()
+        if (distance == -FAR) places.atStart(id)
     }
 
     private companion object {
@@ -119,6 +128,9 @@ internal class ScreenWalker(
         const val MAX_STEPS = 200
     }
 }
+
+private fun ComposeTestRule.nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
+    onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false)
 
 private fun isPending(
     node: SemanticsNode,

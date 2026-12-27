@@ -25,6 +25,7 @@ private class Ordered(
 internal fun pressActions(
     interaction: SemanticsNodeInteraction,
     node: SemanticsNode,
+    log: (String) -> Unit,
 ): List<() -> Unit> =
     if (node.isAdjustable) {
         val info = node.config[SemanticsProperties.ProgressBarRangeInfo]
@@ -34,11 +35,14 @@ internal fun pressActions(
         val adjust: () -> Unit = { interaction.performSemanticsAction(SemanticsActions.SetProgress) { it(value) } }
         listOf(adjust)
     } else {
-        freePoints(node).map { point -> { interaction.performTouchInput { click(point - node.boundsInRoot.topLeft) } } }
+        freePoints(node, log).map { point -> { interaction.performTouchInput { click(point - node.boundsInRoot.topLeft) } } }
     }
 
 /** [target] içinde, içindeki ya da sonra çizilen dokunulabilir öğelerin örtmediği noktalar. */
-private fun freePoints(target: SemanticsNode): List<Offset> {
+private fun freePoints(
+    target: SemanticsNode,
+    log: (String) -> Unit,
+): List<Offset> {
     val root = generateSequence(target) { it.parent }.last()
     val drawn = mutableListOf<Ordered>()
 
@@ -72,5 +76,21 @@ private fun freePoints(target: SemanticsNode): List<Offset> {
         return (listOf(first) + others).distinct()
     }
     // Küçük öğenin 48dp'ye büyütülmüş dokunma alanından da kaçılır; yer kalmazsa görünen sınırı yeter.
-    return freeOf { it.touchBoundsInRoot }.ifEmpty { freeOf { it.boundsInRoot } }
+    val free = freeOf { it.touchBoundsInRoot }.ifEmpty { freeOf { it.boundsInRoot } }
+    log(describe(target, drawn.map { it.node }, covers, free))
+    return free
+}
+
+private fun describe(
+    target: SemanticsNode,
+    drawn: List<SemanticsNode>,
+    covers: List<SemanticsNode>,
+    free: List<Offset>,
+): String {
+    fun of(node: SemanticsNode): String {
+        val place = "${node.boundsInRoot} dokunma=${node.touchBoundsInRoot} yerleşik=${node.layoutInfo.isPlaced}"
+        return "${node.id} '${node.displayName}' $place"
+    }
+    val all = drawn.filter { isInteractive.matches(it) }.joinToString { of(it) }
+    return "hedef ${of(target)}; örten=${covers.map { it.id }}; boş nokta=$free; çizim sırası: $all"
 }
