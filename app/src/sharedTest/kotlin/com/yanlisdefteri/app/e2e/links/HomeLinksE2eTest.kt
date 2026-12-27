@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.e2e.AppE2eTest
 import com.yanlisdefteri.app.testing.Covers
+import com.yanlisdefteri.app.testing.PermissionAnswers
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.files.StoreFolder
@@ -65,6 +66,7 @@ class HomeLinksE2eTest : AppE2eTest() {
     @Test
     @Covers("ANA-05")
     fun processingRowOpensTheQueue() {
+        PermissionAnswers.allowNotifications()
         launchHome()
         absent("1 fotoğraf işleniyor")
         runBlocking { queuePhoto() }
