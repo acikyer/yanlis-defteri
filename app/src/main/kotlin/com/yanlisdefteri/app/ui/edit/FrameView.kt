@@ -49,6 +49,7 @@ internal fun FrameView(
     selected: Boolean,
     onEvent: (CropEvent) -> Unit,
     modifier: Modifier = Modifier,
+    drawn: Modifier = Modifier,
 ) {
     val brand = AppTheme.colors.brand
     val color = if (selected) brand else IdleFrame
@@ -68,20 +69,23 @@ internal fun FrameView(
             }.onKeyEvent { handleKey(it, frame.key, onEvent) }
             .focusable(),
     ) {
-        // Ayrı kutu: kenarlık tutamakların ve numaranın üstüne çizilmesin.
-        val fill = if (selected) brand.copy(alpha = 0.08f) else Color.Transparent
-        Box(Modifier.matchParentSize().background(fill).border(3.dp, color))
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .sizeIn(minWidth = 30.dp, minHeight = 30.dp)
-                .background(color, RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
-                .clearAndSetSemantics {},
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("$number", style = AppTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White)
+        // Dokunma alanı küçük çerçevede büyür; çizim gerçek yerinde kalır.
+        Box(drawn) {
+            // Ayrı kutu: kenarlık tutamakların ve numaranın üstüne çizilmesin.
+            val fill = if (selected) brand.copy(alpha = 0.08f) else Color.Transparent
+            Box(Modifier.matchParentSize().background(fill).border(3.dp, color))
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .sizeIn(minWidth = 30.dp, minHeight = 30.dp)
+                    .background(color, RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
+                    .clearAndSetSemantics {},
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("$number", style = AppTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White)
+            }
+            if (selected) Handles()
         }
-        if (selected) Handles()
     }
 }
 
