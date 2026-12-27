@@ -47,7 +47,7 @@ class UserRegionsTest {
             assertEquals(listOf(90, 70, 60), saved[0].recipe.run { listOf(shadow, contrast, sharpness) })
             assertEquals(listOf(null, 7), saved.map { it.questionNo })
             assertEquals(listOf(TagState.PENDING, TagState.DONE), saved.map { it.tagState })
-            assertEquals(listOf(QuestionStatus.SAVED, QuestionStatus.DRAFT), saved.map { it.status })
+            assertEquals(listOf(QuestionStatus.DRAFT, QuestionStatus.DRAFT), saved.map { it.status })
         }
 
     @Test
@@ -192,6 +192,8 @@ class UserRegionsTest {
 
             harness.run()
 
-            assertEquals(TagState.PENDING, harness.questions().single().tagState)
+            val question = harness.questions().single()
+            assertEquals(TagState.PENDING, question.tagState)
+            assertEquals(QuestionStatus.DRAFT, question.status)
         }
 }

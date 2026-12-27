@@ -42,8 +42,11 @@ class YanlisDefteriApplication :
 
     override val reviewSettingsGateway: ReviewSettingsGateway by lazy { DataReviewSettingsGateway(container.data.settings) }
 
+    override val widgetSummarySource: WidgetSummarySource get() = container.widgetSummarySource
+
     private val workerFactory = DelegatingWorkerFactory()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var widgetRefresh: Job? = null
 
     /** Açılışta yarım kalan işleri kuran görev. */
     lateinit var startup: Job
@@ -55,9 +58,9 @@ class YanlisDefteriApplication :
     override fun onCreate() {
         super.onCreate()
         workerFactory.addFactory(ProcessingWorkerFactory(lazy { container.processing.workerDependencies }))
+        startup = scope.launch { resumeProcessing() }
         scope.launch { clearBackupLeftovers(this@YanlisDefteriApplication) }
         followWidgetChanges()
-        startup = scope.launch { resumeProcessing() }
     }
 
     // Açılışta kurulamayan iş uygulamayı düşürmemeli; bir sonraki alımda yine kurulur.
@@ -71,10 +74,6 @@ class YanlisDefteriApplication :
             Log.w(TAG, "Bekleyen işler başlatılamadı", e)
         }
     }
-
-    override val widgetSummarySource: WidgetSummarySource get() = container.widgetSummarySource
-
-    private var widgetRefresh: Job? = null
 
     // Widget yokken veritabanı yalnız izlemek için açılmaz.
     override fun followWidgetChanges() {

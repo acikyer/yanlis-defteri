@@ -96,7 +96,7 @@ class AppContainer(
                 syncReviewReminder(application, application)
             })
         SettingsDependencies(
-            connectionStore = DataConnectionStore(data.settings),
+            connectionStore = DataConnectionStore(data.settings) { processing.scheduler.startLabeling() },
             connectionTester = VisionConnectionTester(data.settings, debuggable),
             themePreference = themePreference,
             backupGateway = backup,
