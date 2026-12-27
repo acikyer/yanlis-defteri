@@ -7,7 +7,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.rule.IntentsRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -63,7 +63,7 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
         pressDescription("PDF olarak paylaş")
 
         // Pencereyi Compose etkisi açar; istek gönderilene kadar Compose ilerletilmeli.
-        waitUntil { Intents.getIntents().any { it.action == Intent.ACTION_CHOOSER } }
+        awaitIntent(hasAction(Intent.ACTION_CHOOSER))
         assertTrue(ShareSheet.isShown())
         assertEquals("%PDF", header(pdf))
         ShareSheet.dismiss()

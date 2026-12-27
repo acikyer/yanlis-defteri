@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.intent.Intents
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.seed.SampleTags
@@ -36,7 +37,9 @@ import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.data.db.QuestionEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.hamcrest.Matcher
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 
@@ -134,6 +137,18 @@ abstract class AppE2eTest {
             compose.waitForIdle()
             condition()
         }
+
+    /** Espresso `intended` pencere odağı ister; gönderilen niyet odaksız da beklenebilir. Tam bir eşleşme olmalı. */
+    protected fun awaitIntent(matcher: Matcher<Intent>): Intent {
+        fun matches() = Intents.getIntents().filter(matcher::matches)
+        compose.waitUntil("Beklenen niyet gönderilmedi: $matcher", WAIT_MS) {
+            compose.waitForIdle()
+            matches().isNotEmpty()
+        }
+        val found = matches()
+        assertEquals("Niyet bir kez gönderilmeliydi: $matcher", 1, found.size)
+        return found.single()
+    }
 
     private fun texts(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes()
 
