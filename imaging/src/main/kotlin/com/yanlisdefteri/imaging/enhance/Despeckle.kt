@@ -17,6 +17,9 @@ private const val PRINTED = 190
 private const val SOLID = 100
 private const val LONG_ROW = 8
 
+// on paper brought to the white level, a printed dot is darker than this at its centre even in a soft photo
+private const val DOT = 105
+
 private class Specks(
     val labels: IntArray,
     val kill: BooleanArray,
@@ -48,6 +51,16 @@ private fun classify(
     return Specks(labels, kill, big)
 }
 
+private fun darkestOf(
+    labels: IntArray,
+    count: Int,
+    gray: ByteArray,
+): IntArray {
+    val out = IntArray(count) { 255 }
+    for (i in labels.indices) out[labels[i]] = minOf(out[labels[i]], gray[i].toInt() and 0xff)
+    return out
+}
+
 private fun printedSpecks(
     labels: IntArray,
     areas: IntArray,
@@ -56,18 +69,18 @@ private fun printedSpecks(
     limits: IntArray,
 ): List<Mark> {
     val (bigArea, tinyArea) = limits
-    val darkest = IntArray(areas.size) { 255 }
-    for (i in labels.indices) darkest[labels[i]] = minOf(darkest[labels[i]], gray[i].toInt() and 0xff)
+    val darkest = darkestOf(labels, areas.size, gray)
     return (1 until areas.size)
         .filter { areas[it] < bigArea && areas[it] >= tinyArea && darkest[it] <= PRINTED }
         .map { Mark(it, centres[2 * it], centres[2 * it + 1], areas[it], darkest[it] <= SOLID) }
 }
 
-/** Rows of [marks] that are [beside] print or long; three specks in line far from any print are chance. */
+/** Rows of [marks] that are long, dark or [beside] print; a few soft specks in line are the other side showing through. */
 private fun settled(
     marks: List<Mark>,
     rows: Set<Int>,
     textHeight: Double,
+    dark: (Mark) -> Boolean,
     beside: (Mark) -> Boolean,
 ): Set<Int> {
     val left = marks.filter { it.id in rows }.toMutableList()
@@ -82,16 +95,17 @@ private fun settled(
             left.clear()
             left.addAll(rest)
         }
-        if (row.size >= LONG_ROW || row.any(beside)) row.mapTo(found) { it.id }
+        if (row.size >= LONG_ROW || 2 * row.count(dark) >= row.size || row.any(beside)) row.mapTo(found) { it.id }
     }
     return found
 }
 
-/** Whitens isolated, tiny or faint dots; marks next to real glyphs (dots, commas) stay. */
+/** Whitens isolated, tiny or faint dots of [image], cleaned from [source]; dots and commas beside glyphs stay. */
 fun despeckle(
     image: Mat,
     figures: Mat,
     textHeight: Double,
+    source: Mat = image,
 ) = withMats { m ->
     val gray = m.track(toGray(image))
     val ink = m.mat()
@@ -117,11 +131,15 @@ fun despeckle(
     Imgproc.dilate(bigMat, near, reach)
     val beside = near.bytes()
     val dots = printedSpecks(labels, areas, values, centres, limits)
+    val depth = darkestOf(labels, count, m.track(toGray(source)).bytes())
+    val even = evenRows(dots, 2 * textHeight)
     val rows =
-        settled(dots, evenRows(dots, 2 * textHeight), textHeight) {
-            beside[it.y.toInt() * gray.cols() + it.x.toInt()].toInt() !=
-                0
-        }
+        settled(
+            dots,
+            even,
+            textHeight,
+            { depth[it.id] <= DOT },
+        ) { beside[it.y.toInt() * gray.cols() + it.x.toInt()].toInt() != 0 }
     val specks = classify(labels, areas, values, beside, limits, rows)
     val doomed = ByteArray(labels.size) { if (specks.kill[labels[it]]) -1 else 0 }
     val doomedMat = m.track(matOfBytes(gray.rows(), gray.cols(), 1, doomed))

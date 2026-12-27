@@ -97,7 +97,7 @@ fun enhance(
         Core.bitwise_or(figures, pictures, figures)
         val toned = applyTone(normalized, figures, settings, scale)
         toned.releaseOnFailure {
-            despeckle(toned, figures, textHeight)
+            despeckle(toned, figures, textHeight, normalized)
             keepFaint(toned, normalized, m.track(strokeMask(normalized, textHeight)), fills)
         }
         colorize(toned, recipe.color, pen.keptMark || Core.countNonZero(pale) > 0)

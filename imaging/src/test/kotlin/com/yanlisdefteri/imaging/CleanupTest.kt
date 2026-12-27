@@ -53,17 +53,19 @@ class CleanupTest {
         page.release()
     }
 
-    @Test fun aShortRowOfSpecksStaysOnlyBesidePrint() {
+    @Test fun aShortRowOfSoftSpecksGoesButPrintedDotsStay() {
         val page = white()
-        for (i in 0 until 4) page.block(600 + i * 22, 80, 4, 4)
-        page.block(60, 276, 60, 28)
-        for (i in 0 until 4) page.block(130 + i * 14, 300, 4, 4)
+        val source = white()
+        for (i in 0 until 4) {
+            page.block(600 + i * 22, 80, 4, 4)
+            source.block(600 + i * 22, 80, 4, 4, 140.0)
+            for (image in listOf(page, source)) image.block(600 + i * 14, 300, 4, 4)
+        }
         val pictures = Mat.zeros(page.size(), CvType.CV_8UC1)
-        despeckle(page, pictures, TEXT)
+        despeckle(page, pictures, TEXT, source)
         assertEquals(0, page.darkPixels(Rect(590, 70, 100, 30)))
-        assertEquals(4 * 4 * 4, page.darkPixels(Rect(125, 296, 60, 12)))
-        pictures.release()
-        page.release()
+        assertEquals(4 * 4 * 4, page.darkPixels(Rect(590, 296, 100, 12)))
+        listOf(pictures, page, source).forEach { it.release() }
     }
 
     @Test fun dustStrungAlongASideIsRemovedAndLettersStay() {
