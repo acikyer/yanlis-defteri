@@ -25,7 +25,6 @@ import org.junit.runner.RunWith
 /** Fotoğrafların gerçek uygulamaya girişi ve sıradaki hali; arka plan işi sıraya girer ama koşmaz. */
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
-@Suppress("TooManyFunctions") // Her akış ve sıra durumu ayrı test ister.
 class IntakeFlowE2eTest : QueueE2eBase() {
     private val sources by lazy { ForeignSources() }
 
