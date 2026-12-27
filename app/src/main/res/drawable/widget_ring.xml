@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="70dp"
+    android:height="56dp"
+    android:viewportWidth="108"
+    android:viewportHeight="68">
+    <!-- Yol 100x60 alanın dışına taşar; çizgi kesilmesin diye pay bırakılır. -->
+    <group
+        android:translateX="4"
+        android:translateY="4">
+        <path
+            android:pathData="M72,7C48,-1 12,5 5,25c-6,20 22,31 48,30 27,-1 43,-13 41,-29C92,11 66,3 40,6"
+            android:strokeColor="@color/widget_ring"
+            android:strokeLineCap="round"
+            android:strokeWidth="4" />
+    </group>
+</vector>
