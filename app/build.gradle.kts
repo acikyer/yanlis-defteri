@@ -8,6 +8,7 @@ plugins {
 
 val keystorePath = providers.environmentVariable("KEYSTORE_FILE").orNull
 val keystorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull
+val releaseSigned = !keystorePath.isNullOrEmpty() && !keystorePassword.isNullOrEmpty()
 val extraAbis =
     providers
         .gradleProperty("extraAbi")
@@ -46,6 +47,14 @@ androidComponents {
     }
 }
 
+// "2/4": birim testlerinin dört parçasından üçüncüsü; verilmezse hepsi koşar.
+val testShard =
+    providers.gradleProperty("testShard").orNull?.let { shard ->
+        val (index, count) = shard.split("/").map(String::toInt)
+        require(index in 0 until count) { "Geçersiz test parçası: $shard" }
+        index to count
+    }
+
 android {
     namespace = "com.yanlisdefteri.app"
     compileSdk {
@@ -69,9 +78,9 @@ android {
     }
 
     signingConfigs {
-        if (!keystorePath.isNullOrEmpty() && !keystorePassword.isNullOrEmpty()) {
+        if (releaseSigned) {
             create("release") {
-                storeFile = file(keystorePath)
+                storeFile = file(checkNotNull(keystorePath))
                 storePassword = keystorePassword
                 keyAlias = "yanlisdefteri"
                 keyPassword = keystorePassword
@@ -122,10 +131,29 @@ android {
                     it.inputs.dir(file(sources)).withPathSensitivity(PathSensitivity.RELATIVE)
                 }
                 it.outputs.dir(layout.buildDirectory.dir("reports/catalog"))
+                testShard?.let { (index, count) ->
+                    it.exclude { file ->
+                        // İç sınıf dosyaları dış sınıfıyla aynı parçada kalır.
+                        val testClass = file.name.substringBefore('.').substringBefore('$')
+                        !file.isDirectory && Math.floorMod(testClass.hashCode(), count) != index
+                    }
+                }
             }
         }
     }
 }
+
+val checkReleaseSigning =
+    tasks.register("checkReleaseSigning") {
+        val signed = releaseSigned
+        doLast {
+            if (!signed) {
+                throw GradleException("Release imzası yok: KEYSTORE_FILE ve KEYSTORE_PASSWORD ortam değişkenlerini ayarla.")
+            }
+        }
+    }
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
 
 kotlin {
     compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
@@ -145,6 +173,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)
+    implementation(libs.coroutines.core)
     implementation(libs.serialization.core)
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
@@ -152,11 +181,12 @@ dependencies {
     implementation(libs.exifinterface)
     implementation(libs.zxing.core)
     implementation(libs.work.runtime)
-    implementation(libs.coroutines.core)
+    implementation(libs.serialization.json)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.opencv.desktop)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
@@ -174,13 +204,14 @@ dependencies {
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.coroutines.test)
+    androidTestImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.uiautomator)
     androidTestImplementation(libs.espresso.intents)
-    androidTestImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.zxing.core)
     androidTestImplementation(libs.exifinterface)
     androidTestImplementation(project(":core"))
+    androidTestImplementation(libs.work.testing)
     androidTestUtil(libs.androidx.test.orchestrator)
     androidTestUtil(libs.androidx.test.services)
-    androidTestImplementation(libs.coroutines.test)
 }

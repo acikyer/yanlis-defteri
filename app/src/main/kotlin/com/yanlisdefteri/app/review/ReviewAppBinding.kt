@@ -10,6 +10,7 @@ import com.yanlisdefteri.app.review.reminder.EXTRA_OPEN_REVIEW
 import com.yanlisdefteri.app.review.reminder.ReviewDependencies
 import com.yanlisdefteri.app.review.reminder.ReviewReminderScheduler
 import com.yanlisdefteri.app.ui.navigation.CardReviewRoute
+import com.yanlisdefteri.app.ui.navigation.holdsUnsavedPhotos
 import com.yanlisdefteri.app.ui.reportFailure
 import com.yanlisdefteri.core.review.ReviewSchedule
 import kotlinx.coroutines.Dispatchers
@@ -68,8 +69,8 @@ fun OpenReviewEffect(
 ) {
     LaunchedEffect(requested) {
         if (!requested) return@LaunchedEffect
-        // Yığındaki kart oturumuna dönülür; yoksa deneme ya da ayar ekranı kaybolmasın diye üstüne açılır.
-        if (!navController.popBackStack<CardReviewRoute>(inclusive = false)) {
+        // Yığındaki kart oturumuna dönülür; yoksa açık ekran kaybolmasın diye üstüne açılır.
+        if (navController.holdsUnsavedPhotos() || !navController.popBackStack<CardReviewRoute>(inclusive = false)) {
             navController.navigate(CardReviewRoute) { launchSingleTop = true }
         }
         onOpened()

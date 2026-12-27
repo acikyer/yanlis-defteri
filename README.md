@@ -12,7 +12,7 @@ JDK 21 ve Android SDK (platform 37.2, build-tools 36.0.0) gerekir.
 ./gradlew connectedDebugAndroidTest   # bağlı cihaz veya sanal cihaz ister
 ```
 
-İmzalı sürüm için `KEYSTORE_FILE` ve `KEYSTORE_PASSWORD` ortam değişkenleri verilir (alias `yanlisdefteri`); yoksa `assembleRelease` imzasız APK üretir. Sürüm APK'sı yalnız ARM içindir, `-PextraAbi=x86_64` ile genişletilir.
+İmzalı sürüm için `KEYSTORE_FILE` ve `KEYSTORE_PASSWORD` ortam değişkenleri verilir (alias `yanlisdefteri`); yoksa `assembleRelease` hatayla durur. Sürüm APK'sı yalnız ARM içindir, `-PextraAbi=x86_64` ile genişletilir.
 
 Yapı için [docs/mimari.md](docs/mimari.md).
 

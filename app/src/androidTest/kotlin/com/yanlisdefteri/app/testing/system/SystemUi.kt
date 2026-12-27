@@ -27,6 +27,8 @@ object PermissionDialog {
 
     fun isShown(): Boolean = device.wait(Until.hasObject(allow), TIMEOUT)
 
+    fun canBeDenied(): Boolean = device.hasObject(deny)
+
     fun grant() = tap(allow, "İzin ver düğmesi")
 
     fun deny() = tap(deny, "Reddet düğmesi")

@@ -25,6 +25,7 @@
     <string name="scan_permission_settings">Ayarları aç</string>
     <string name="scan_no_camera_title">Kamera yok</string>
     <string name="scan_no_camera_message">Bu cihazda kamera olmadığı için karekod okunamıyor.</string>
+    <string name="scan_camera_retry">Yeniden dene</string>
     <string name="scan_camera_failed_title">Kamera açılamadı</string>
-    <string name="scan_camera_failed_message">Ekranı kapatıp yeniden deneyin.</string>
+    <string name="scan_camera_failed_message">Yeniden denemek için düğmeye dokun.</string>
 </resources>

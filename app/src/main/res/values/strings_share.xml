@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_header">Paylaşımla gelenler</string>
+    <string name="share_title">%1$d fotoğraf geldi</string>
+    <string name="share_source">%1$s%2$s paylaşıldı</string>
+    <string name="share_source_unknown">Başka uygulamadan paylaşıldı</string>
+    <string name="share_subject_title">Bu soruların dersi</string>
+    <string name="share_subject_auto">Kendisi bulsun</string>
+    <string name="share_hint">Galeride bir fotoğrafta “Paylaş”a dokunup bu uygulamayı seçince de buraya gelir.</string>
+    <string name="share_import">%1$d fotoğrafı işle</string>
+    <string name="share_photo_description">Gelen fotoğraf %1$d</string>
+    <string name="share_photo_unreadable">Gelen fotoğraf %1$d açılamadı</string>
+    <string name="share_some_unreadable">%1$d fotoğraf okunamadı, diğerleri sıraya girdi.</string>
+    <string name="share_all_unreadable">Fotoğrafların hiçbiri okunamadı. Fotoğrafları yeniden paylaş.</string>
+    <string name="share_previous_unreadable">Önceki %1$d fotoğraf okunamadı. Onları yeniden paylaş.</string>
+    <string name="share_save_failed">Fotoğraflar kaydedilemedi. Telefonda yer açıp yeniden dene.</string>
+    <string name="share_unreadable">Paylaşılan dosya açılamadı. Dosyayı yeniden paylaş.</string>
+    <string name="share_empty_title">Paylaşılan fotoğraf yok</string>
+    <string name="share_empty_message">Fotoğrafları yeniden paylaş.</string>
+</resources>

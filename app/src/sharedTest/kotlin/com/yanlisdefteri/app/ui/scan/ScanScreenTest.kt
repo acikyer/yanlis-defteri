@@ -134,15 +134,16 @@ class ScanScreenTest {
         compose.onNodeWithText("İzin ver").performClick()
         compose.runOnUiThread { camera = CameraStatus.BLOCKED }
         compose.onNodeWithText("Ayarları aç").performClick()
-        for ((status, title) in listOf(CameraStatus.NO_CAMERA to "Kamera yok", CameraStatus.FAILED to "Kamera açılamadı")) {
-            compose.runOnUiThread { camera = status }
-            compose.onNodeWithText(title).assertIsDisplayed()
-            compose.onAllNodes(hasClickAction()).assertCountEquals(1)
-        }
+        compose.runOnUiThread { camera = CameraStatus.NO_CAMERA }
+        compose.onNodeWithText("Kamera yok").assertIsDisplayed()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+        compose.runOnUiThread { camera = CameraStatus.FAILED }
+        compose.onNodeWithText("Kamera açılamadı").assertIsDisplayed()
+        compose.onNodeWithText("Yeniden dene").performClick()
         compose.runOnUiThread { camera = CameraStatus.REQUESTING }
         compose.onAllNodes(hasClickAction()).assertCountEquals(1)
 
-        assertEquals(listOf("permission", "settings"), recorded.events)
+        assertEquals(listOf("permission", "settings", "retry"), recorded.events)
     }
 
     @Test

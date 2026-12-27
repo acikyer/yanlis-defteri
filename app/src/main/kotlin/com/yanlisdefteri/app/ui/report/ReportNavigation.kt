@@ -39,15 +39,15 @@ class ReportDependencies(
 
 fun NavGraphBuilder.reportGraph(
     dependencies: ReportDependencies,
-    onBack: () -> Unit,
+    onBack: (entryId: String) -> Unit,
     onOpenReport: (ReportRoute) -> Unit,
     onTopicClick: (String) -> Unit,
 ) {
-    composable<ReportsRoute> {
+    composable<ReportsRoute> { entry ->
         val model: ReportsViewModel =
             viewModel(factory = viewModelFactory { initializer { ReportsViewModel(dependencies.source, dependencies.today) } })
         val state by model.state.collectAsStateWithLifecycle()
-        ReportsScreen(state, onBack, onOpen = { onOpenReport(ReportRoute(it.toString())) }, onRetry = model::retry)
+        ReportsScreen(state, { onBack(entry.id) }, onOpen = { onOpenReport(ReportRoute(it.toString())) }, onRetry = model::retry)
     }
     composable<ReportRoute> { entry ->
         val weekStart = parseWeek(entry.toRoute<ReportRoute>().weekStart)
@@ -60,7 +60,7 @@ fun NavGraphBuilder.reportGraph(
                         }
                     },
             )
-        ReportDestination(model, onBack, onTopicClick)
+        ReportDestination(model, { onBack(entry.id) }, onTopicClick)
     }
 }
 

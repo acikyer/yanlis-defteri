@@ -50,7 +50,7 @@ class CachedPaperPdfMaker(
         val plan = layout(request.sheetQuestions(), request.sheetOptions())
         require(plan.pages.isNotEmpty()) { "Basılacak sayfa yok" }
         val directory = File(cacheDir, PDF_CACHE_DIR)
-        if (!directory.isDirectory && !directory.mkdirs()) throw IOException("PDF klasörü oluşturulamadı")
+        if (!directory.mkdirs() && !directory.isDirectory) throw IOException("PDF klasörü oluşturulamadı")
         pruneGenerations(directory, System.currentTimeMillis())
         val displayName = SheetFileName.of(request.title, request.date)
         // Her üretim kendi klasörüne yazılır; önizlenen, paylaşılan ya da basılan dosyanın üstüne yazılmaz.

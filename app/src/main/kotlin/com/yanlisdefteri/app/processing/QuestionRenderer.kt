@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.processing
 
+import com.yanlisdefteri.core.ai.EditCommands
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.ProcessingStep
@@ -76,6 +77,7 @@ internal class QuestionRenderer(
             check
                 ?.takeUnless { it.ok }
                 ?.commands
+                ?.keepingUserTurns(photo)
                 ?.refine(recipe)
                 ?.takeIf { it != recipe }
         } catch (e: Exception) {
@@ -84,6 +86,12 @@ internal class QuestionRenderer(
         } catch (e: OutOfMemoryError) {
             keepFirst(photo, e)
         }
+    }
+
+    private fun EditCommands.keepingUserTurns(photo: PhotoEntity): EditCommands {
+        val turns = quarterTurns ?: 0
+        // İnce açı reddedilen dönüşün kalanıdır; tek başına uygulanırsa düz görseli eğer.
+        return if (photo.regionTurns == null || turns == 0) this else copy(quarterTurns = null, fineRotation = 0.0)
     }
 
     @Suppress("TooGenericExceptionCaught")

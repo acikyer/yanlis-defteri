@@ -32,6 +32,7 @@ data class ScanActions(
     val onOpenQuestion: (String) -> Unit,
     val onRequestPermission: () -> Unit,
     val onOpenSettings: () -> Unit,
+    val onRetryCamera: () -> Unit,
 )
 
 /** [preview] yalnız kamera hazırken çizilir; [torchOn] flaş yoksa null olur. */

@@ -21,6 +21,8 @@ internal class NotebookStore(
     // Yedek alınırken dosyalar silinmesin diye silme ve yedek aynı kilidi kullanır.
     val fileLock = Mutex()
 
+    val corruptCopyChanges = db.corruptCopyChanges
+
     fun now(): Long = clock.millis()
 
     fun today(): LocalDate = LocalDate.now(clock)
