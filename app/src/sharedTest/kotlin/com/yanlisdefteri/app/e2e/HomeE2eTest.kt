@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.e2e
 
+import android.Manifest
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithText
@@ -9,6 +10,7 @@ import com.yanlisdefteri.app.YanlisDefteriApplication
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.seed.Seed
+import com.yanlisdefteri.app.testing.system.grantOnDevice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -32,12 +34,24 @@ class HomeE2eTest : AppE2eTest() {
     @Test
     @Covers("ANA-01")
     fun qrButtonOpensTheScanner() {
+        grantOnDevice(Manifest.permission.CAMERA)
         launchHome()
 
         tap("Karekod oku")
 
         waitDescription("Kapat")
         shown("Karekod oku")
+        absent("Süreli deneme")
+    }
+
+    @Test
+    @Covers("ANA-02")
+    fun settingsButtonOpensSettings() {
+        launchHome()
+
+        tap("Ayarlar")
+
+        shown("A4 düzeni")
         absent("Süreli deneme")
     }
 
@@ -52,8 +66,13 @@ class HomeE2eTest : AppE2eTest() {
 
         click("Bugün tekrar edilecek")
 
-        shown("1 / $count")
-        shown(topicName(checkNotNull(due.first().topicId)))
+        due.take(count).forEachIndexed { index, question ->
+            shown("${index + 1} / $count")
+            shown(topicName(checkNotNull(question.topicId)))
+            click("Çözdüm")
+        }
+        val remaining = due.drop(count).map { it.id }.toSet()
+        waitUntil { due().map { it.id }.toSet() == remaining }
     }
 
     @Test

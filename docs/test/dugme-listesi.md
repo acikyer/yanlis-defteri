@@ -274,6 +274,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | TAR-01 | Uygula | Seçilen aralık uygulanır, pencere kapanır |
 | TAR-02 | Vazgeç | Aralık değişmeden pencere kapanır |
+| TAR-03 | {gün} | Gün seçilir; ikinci gün aralığın sonu olur |
 
 ## Arama
 

@@ -13,10 +13,15 @@ class DeadButtonProbe(
     private val allowEmpty: Boolean = false,
     private val waitMillis: Long = 2_000,
 ) {
-    private data class Target(
-        val name: String,
+    private class Target(
+        val spot: Spot,
         val ordinal: Int,
-    )
+    ) {
+        val name = spot.place.name
+    }
+
+    /** Her basışta örtü kararının dayandığı veriler; beklenmeyen sonucu açıklamak içindir. */
+    val pressLog = mutableListOf<String>()
 
     private val templates = allowed.keys.map { LabelTemplate(it, values) }
 
@@ -55,40 +60,45 @@ class DeadButtonProbe(
     }
 
     private fun candidates(): List<Target> {
-        val found = linkedMapOf<Pair<Int, String>, SemanticsNode>()
-        ScreenWalker(rule).walk { nodes ->
-            nodes.forEach { found.putIfAbsent(it.id to it.displayName, it) }
+        val found = linkedMapOf<Int, Spot>()
+        ScreenWalker(rule).walkSpots { spots ->
+            spots.forEach { found.putIfAbsent(it.index, it) }
             false
         }
         val counts = mutableMapOf<String, Int>()
-        return found.entries.mapNotNull { (key, node) ->
-            val name = key.second
-            val ordinal = counts.merge(name, 1, Int::plus) ?: 1
-            Target(name, ordinal).takeIf { (node.isClickable || node.isAdjustable) && node.isEnabled }
+        return found.values.mapNotNull { spot ->
+            val ordinal = counts.merge(spot.place.name, 1, Int::plus) ?: 1
+            val node = spot.node
+            Target(spot, ordinal).takeIf { (node.isClickable || node.isAdjustable) && node.isEnabled }
         }
     }
 
+    // Önce bütün göründüğü adımda durulur; hiç görünmüyorsa (boyutu sıfır, ekran dışı) son görülen döner.
     private fun find(target: Target): SemanticsNode? {
-        val found = linkedSetOf<Pair<Int, String>>()
-        var result: SemanticsNode? = null
-        ScreenWalker(rule).walk { nodes ->
-            nodes.forEach { node ->
-                val name = node.displayName
-                if (found.add(node.id to name) && name == target.name && found.count { it.second == name } == target.ordinal) {
-                    result = node
-                }
+        var last: SemanticsNode? = null
+
+        fun walkUntil(enough: (SemanticsNode) -> Boolean): SemanticsNode? {
+            var result: SemanticsNode? = null
+            ScreenWalker(rule).walkSpots { spots ->
+                val match = spots.firstOrNull { it.place.isAt(target.spot.place) }?.node
+                if (match != null) last = match
+                result = match?.takeIf(enough)
+                result != null
             }
-            result != null
+            return result
         }
-        return result
+        return walkUntil { it.isShown() } ?: walkUntil { !it.boundsInRoot.isEmpty } ?: last
     }
+
+    private fun fetch(id: Int): SemanticsNode? =
+        rule.onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
 
     private fun problemWith(
         target: Target,
         watcher: ScreenWatcher,
         state: ScreenState,
     ): String? {
-        val press = PressTrial(rule, watcher, target.name) { reopen(target, state) }
+        val press = PressTrial(rule, watcher, target.name, pressLog::add) { reopen(target, state) }
         var fault: String? = null
         var point = 0
         do {
@@ -102,14 +112,36 @@ class DeadButtonProbe(
         return "- '${target.name}' (${target.ordinal}.): $fault"
     }
 
+    // Tembel liste düğmeyi kaydırırken yeniden kurabilir; görünür ve aynı adlı değilse ekran baştan açılır.
     private fun reopen(
         target: Target,
         state: ScreenState,
     ): Opened? {
+        var node: SemanticsNode? = null
+        var left = ATTEMPTS
+        while (left-- > 0 && node?.boundsInRoot?.isEmpty != false) node = openAt(target)
+        return node?.let { Opened(it, state.snapshot()) }
+    }
+
+    private fun openAt(target: Target): SemanticsNode? {
         open()
-        val node = find(target) ?: return null
-        rule.scrollIntoView(node.id)
+        val found = find(target) ?: return null
+        if (!found.isShown()) bringIntoView(found.id)
+        return fetch(found.id)?.takeIf { it.displayName == target.name }
+    }
+
+    // Kaydırma düğümü yeniden kurdurursa performScrollTo hata verir; sonraki açılışta yeniden aranır.
+    private fun bringIntoView(id: Int) {
+        try {
+            rule.scrollIntoView(id)
+        } catch (gone: AssertionError) {
+            if (fetch(id) != null) throw gone
+            pressLog += "kaydırırken düğüm yok oldu: ${gone.message}"
+        }
         rule.waitForIdle()
-        return Opened(rule.onNode(hasId(node.id)).fetchSemanticsNode(), state.snapshot())
+    }
+
+    private companion object {
+        const val ATTEMPTS = 3
     }
 }

@@ -1,11 +1,25 @@
 package com.yanlisdefteri.app.testing.ui
 
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yanlisdefteri.app.testing.catalog.CatalogFiles
 import com.yanlisdefteri.app.testing.catalog.CatalogRow
 import com.yanlisdefteri.app.testing.catalog.LabelMatcher
 import kotlin.math.roundToInt
+import androidx.compose.material3.R as MaterialR
+import androidx.compose.ui.R as ComposeR
+
+// Material'ın kendi denetimleri cihaz dilinde adlanır; listeye yazılamaz.
+private val systemStrings =
+    listOf(
+        ComposeR.string.close_sheet,
+        MaterialR.string.m3c_bottom_sheet_dismiss_description,
+        MaterialR.string.m3c_bottom_sheet_drag_handle_description,
+        MaterialR.string.m3c_date_picker_switch_to_input_mode,
+        MaterialR.string.m3c_date_picker_switch_to_calendar_mode,
+    )
 
 /** [matched] ekranda bulunan, [unseen] bu durumda görünmeyen liste satırlarıdır. */
 data class AuditResult(
@@ -13,7 +27,7 @@ data class AuditResult(
     val unseen: List<CatalogRow>,
 )
 
-/** [expected] görülmesi şart kodlardır (boş ekran geçmesin); [fragmentCodes] tek yazı parçasıyla eşleşebilenlerdir. */
+// [unwalked] yıllar süren takvim gibi listedir; kaydırılmadan yalnız görünen haliyle denetlenir.
 class ScreenAuditor(
     private val rule: ComposeTestRule,
     private val sections: List<String>,
@@ -21,7 +35,13 @@ class ScreenAuditor(
     private val values: Map<String, Set<String>> = emptyMap(),
     private val fragmentCodes: Set<String> = emptySet(),
     private val catalog: List<CatalogRow> = CatalogFiles.buttons(),
+    private val unwalked: SemanticsMatcher? = null,
 ) {
+    private val systemNames by lazy {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        systemStrings.mapTo(mutableSetOf(), context::getString)
+    }
+
     private class Seen(
         val name: String,
         val labels: List<String>,
@@ -31,8 +51,12 @@ class ScreenAuditor(
         var height = 0f
         var shown = false
 
-        fun observe(node: SemanticsNode) {
-            val (nodeWidth, nodeHeight) = node.targetSizeDp()
+        fun observe(
+            node: SemanticsNode,
+            system: Boolean,
+        ) {
+            // Material kendi denetiminin dokunma alanını görselinden büyük tutar; onda yalnız dokunuş sınırı ölçülür.
+            val (nodeWidth, nodeHeight) = if (system) node.touchSizeDp() else node.targetSizeDp()
             width = maxOf(width, nodeWidth)
             height = maxOf(height, nodeHeight)
             shown = shown || node.isShown()
@@ -70,7 +94,8 @@ class ScreenAuditor(
 
     private fun collect(): Collection<Seen> {
         val seen = linkedMapOf<Pair<Int, List<String>>, Seen>()
-        val brought = mutableSetOf<Int>()
+        // Görsel sonradan yüklenince öğenin adı değişir; yeni adıyla bir kez daha görünür yere getirilir.
+        val brought = mutableSetOf<Pair<Int, List<String>>>()
 
         fun observe(node: SemanticsNode): Seen {
             val labels = node.labels()
@@ -78,16 +103,19 @@ class ScreenAuditor(
                 .getOrPut(node.id to labels) {
                     val bounds = node.boundsInRoot
                     Seen(node.displayName, labels, "x=${bounds.left.roundToInt()} y=${bounds.top.roundToInt()}")
-                }.also { it.observe(node) }
+                }.also { it.observe(node, system = it.name in systemNames) }
         }
-        ScreenWalker(rule).walk { nodes ->
+        ScreenWalker(rule, unwalked).walk { nodes ->
             // Adımlar arasına denk gelen öğe, ekran dışı sayılmadan önce görünür yere kaydırılır.
             val hidden = nodes.filter { !observe(it).shown && it.scrollParent != null && it.size.width > 0 && it.size.height > 0 }
-            hidden.map { it.id }.filter(brought::add).forEach { bringIntoView(it)?.let(::observe) }
+            hidden.filter { brought.add(it.id to it.labels()) }.forEach { bringIntoView(it.id)?.let(::observe) }
             false
         }
-        return seen.values
+        return seen.filterNot { (key, element) -> !element.shown && seen.hasShownAs(key) }.values
     }
+
+    private fun Map<Pair<Int, List<String>>, Seen>.hasShownAs(key: Pair<Int, List<String>>) =
+        any { (other, element) -> other.first == key.first && element.shown && other.second.containsAll(key.second) }
 
     private fun bringIntoView(id: Int): SemanticsNode? {
         val present = rule.onAllNodes(hasId(id))
@@ -104,7 +132,7 @@ class ScreenAuditor(
             val name = "'${element.name}' (${element.position})"
             if (element.labels.isEmpty()) {
                 add("- Etiketsiz öğe: $name")
-            } else if (row == null) {
+            } else if (row == null && element.name !in systemNames) {
                 add("- Listede yok: $name")
             }
             if (!element.shown) {

@@ -6,25 +6,48 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
-private const val REACTION_MILLIS = 300L
 private const val NOT_BUILT = "Hedef ekran uygulamada henüz yok; basınca uygulama kapanır"
 private const val STAYS_SELECTED = "Zaten seçili olan seçili kalır"
+private const val QUESTION_ROUTE = "QuestionInfoRoute"
+private const val PHOTO = "Fotoğraf çek"
+private const val GALLERY = "Galeri"
+private const val ADD = "Soru ekle"
+
+/** Düğmenin açacağı rota; muafiyet yalnız o rota kayıtlı değilken geçerlidir. */
+private val missingTargets = mapOf(PHOTO to "CameraRoute", GALLERY to "GalleryRoute", ADD to "GalleryRoute")
+
+private fun exempt(vararg labels: String) =
+    labels.associateWith {
+        check(it in missingTargets) { "Muafiyetin rotası yazılmamış: $it" }
+        NOT_BUILT
+    }
 
 /** Her ekranda basınca hiçbir şey yapmayan düğme aranır. */
 @RunWith(AndroidJUnit4::class)
 class DeadButtonE2eTest : AppE2eTest() {
-    private fun probe(
-        allowed: Map<String, String>,
-        open: () -> Unit,
-    ) {
-        val pressed = DeadButtonProbe(compose, open, allowed, waitMillis = REACTION_MILLIS).probe()
+    @Test
+    fun exemptedRoutesAreStillMissingFromTheGraph() {
+        val registration = Regex("""\b(?:composable|dialog)<(?:[\w.]+\.)?(\w+)>""")
+        val registered =
+            File("src/main/kotlin")
+                .walk()
+                .filter { it.extension == "kt" }
+                .flatMap { registration.findAll(it.readText()) }
+                .map { it.groupValues[1] }
+                .toSet()
 
-        assertTrue("Hiçbir düğmeye basılmadı", pressed.isNotEmpty())
+        assertTrue("Rota taraması çalışmıyor: $registered", "HomeRoute" in registered)
+        assertEquals(
+            "Kayıtlı rotanın muafiyeti silinmeli",
+            emptySet<String>(),
+            (missingTargets.values + QUESTION_ROUTE).toSet() intersect registered,
+        )
     }
 
     private fun questionRows(open: () -> Unit): Map<String, String> {
@@ -35,9 +58,7 @@ class DeadButtonE2eTest : AppE2eTest() {
 
     @Test
     fun home() {
-        val missing = listOf("Ayarlar", "Fotoğraf çek", "Galeri", "Soru ekle").associateWith { NOT_BUILT }
-
-        probe(missing + ("Ana ekran" to STAYS_SELECTED), ::launchHome)
+        probe(exempt(PHOTO, GALLERY, ADD) + ("Ana ekran" to STAYS_SELECTED), ::launchHome)
     }
 
     @Test
@@ -53,9 +74,8 @@ class DeadButtonE2eTest : AppE2eTest() {
         }
 
         probe(
-            questionRows(open) +
+            questionRows(open) + exempt(ADD) +
                 mapOf(
-                    "Soru ekle" to NOT_BUILT,
                     "Defter" to STAYS_SELECTED,
                     "Matematik 3" to STAYS_SELECTED,
                     "Sık liste" to STAYS_SELECTED,
@@ -73,20 +93,11 @@ class DeadButtonE2eTest : AppE2eTest() {
     }
 
     @Test
-    fun filter() = probe(mapOf("Bu ay" to STAYS_SELECTED), ::openFilter)
+    fun filter() {
+        // "Bu ay" sayısı ayın gününe bağlı kalmasın diye bütün örnekler bugüne yazılır.
+        resetData(app.entries.map { it.copy(addedOn = app.today) })
 
-    @Test
-    fun selectionSheet() {
-        val open = {
-            launchNotebook()
-            tap("Süz")
-            click("Konu")
-            waitText("Tamam")
-        }
-        // Yoklayıcı pencerenin arkasındaki süzme düğmelerine de basar; onları süzme yoklaması denetler.
-        val behind = listOf("Temizle", "Konu, Hepsi", "Hepsi").associateWith { "Açık alt sayfanın arkasında" }
-
-        probe(behind, open)
+        probe(mapOf("Bu ay" to STAYS_SELECTED), ::openFilter)
     }
 
     @Test

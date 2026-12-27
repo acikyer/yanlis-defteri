@@ -59,9 +59,12 @@ class ProbeBlindSpotTest {
     fun fullyCoveredButtonIsReported() {
         val reset = compose.setResettableContent { CoveredButton() }
 
-        val message = failureOf(DeadButtonProbe(compose, reset))
+        val probe = DeadButtonProbe(compose, reset)
 
-        assertTrue(message, message.contains("'Aç' (1.): üstü kapalı"))
+        val message = runCatching { probe.probe() }.exceptionOrNull()?.message.orEmpty()
+
+        val diagnosis = (listOf(message) + probe.pressLog).joinToString("\n")
+        assertTrue(diagnosis, message.contains("'Aç' (1.): üstü kapalı"))
     }
 
     @Test

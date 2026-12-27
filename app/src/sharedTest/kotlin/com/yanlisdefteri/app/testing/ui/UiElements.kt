@@ -54,14 +54,11 @@ internal val SemanticsNode.isClickable: Boolean
             config.contains(SemanticsActions.OnLongClick) ||
             config.contains(SemanticsProperties.ToggleableState)
 
-/** Ekran okuyucu gibi: açıklama varsa o, yoksa görünen yazı. Yazı alanının değeri ad sayılmaz. */
+/** Açıklamalar ve görünen yazılar birlikte addır: birleşik kartta görsel açıklaması başlığı gizlemesin. */
 internal fun SemanticsNode.labels(): List<String> {
     val described = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
-    val names =
-        described
-            .ifEmpty { config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
+    val written = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+    val names = (described + written).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     return if (names.size > 1) listOf(names.joinToString(", ")) + names else names
 }
 
@@ -75,6 +72,11 @@ internal fun SemanticsNode.targetSizeDp(): Pair<Float, Float> {
     val reserved = Size(layoutInfo.width.toFloat(), layoutInfo.height.toFloat())
     val touch = if (isClickable) touchBoundsInRoot.size else reserved
     return minOf(touch.width, reserved.width) / density to minOf(touch.height, reserved.height) / density
+}
+
+internal fun SemanticsNode.touchSizeDp(): Pair<Float, Float> {
+    val density = layoutInfo.density.density
+    return touchBoundsInRoot.width / density to touchBoundsInRoot.height / density
 }
 
 internal fun SemanticsNode.isShown(): Boolean {

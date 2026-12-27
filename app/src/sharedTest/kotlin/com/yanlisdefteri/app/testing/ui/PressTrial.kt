@@ -22,6 +22,7 @@ internal class PressTrial(
     private val rule: ComposeTestRule,
     private val watcher: ScreenWatcher,
     private val name: String,
+    private val log: (String) -> Unit,
     private val reopen: () -> Opened?,
 ) {
     private class Pressed(
@@ -52,7 +53,9 @@ internal class PressTrial(
         point: Int,
         wholeWindow: Boolean,
     ): Trial {
-        val actions = pressActions(rule.onNode(hasId(opened.node.id)), opened.node)
+        // İzleme süresinde yerleşim tamamlanmış olabilir; örtü kararı taze düğümle verilir.
+        val interaction = rule.onNode(hasId(opened.node.id))
+        val actions = pressActions(interaction, interaction.fetchSemanticsNode(), log)
         val action = actions.getOrNull(point)
         val reaction = action?.let { watcher.reactionTo(it, restless, wholeWindow) }
         val what = if (opened.node.isAdjustable) "değeri değiştirilince" else "basınca"
