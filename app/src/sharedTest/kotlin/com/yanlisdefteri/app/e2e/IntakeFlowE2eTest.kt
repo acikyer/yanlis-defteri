@@ -45,7 +45,6 @@ class IntakeFlowE2eTest : QueueE2eBase() {
         assertEquals(count, rows.map { it.originalFile }.distinct().size)
     }
 
-    // AKIS-11'in "işlenince defterde görünür" kısmı sonuç ekranlarını beklediği için kod yazılmadı.
     @Test
     fun oneSharedImageIsQueuedWithTheChosenSubject() = shareImagesAndImport(1)
 

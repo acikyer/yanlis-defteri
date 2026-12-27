@@ -31,8 +31,28 @@ private val SECOND =
         "A) 240        B) 300        C) 360        D) 420",
     )
 
+private val THIRD =
+    listOf(
+        "3. Bir otobüs saatte 80 kilometre hızla yol almaktadır.",
+        "Yolculuk sabah saat dokuzda başlamış, öğlen bir saat mola verilmiştir.",
+        "Varılacak şehir 480 kilometre uzaktadır.",
+        "Buna göre otobüs şehre saat kaçta ulaşır?",
+        "A) 14.00      B) 15.00      C) 16.00      D) 17.00",
+    )
+
 /** Kodla çizilmiş, arası geniş boşluklu iki uydurma soru. */
-internal fun twoQuestionPage(directory: File): File {
+internal fun twoQuestionPage(directory: File): File = page(directory, listOf(FIRST_TOP to FIRST, SECOND_TOP to SECOND))
+
+/** Tek soruluk sayfa; [index] birbirinden farklı üç uydurma sorudan birini seçer. */
+internal fun oneQuestionPage(
+    directory: File,
+    index: Int,
+): File = page(directory, listOf(FIRST_TOP to listOf(FIRST, SECOND, THIRD)[index]))
+
+private fun page(
+    directory: File,
+    questions: List<Pair<Float, List<String>>>,
+): File {
     val bitmap = Bitmap.createBitmap(PAGE_WIDTH, PAGE_HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.drawColor(Color.rgb(242, 242, 240))
@@ -41,10 +61,10 @@ internal fun twoQuestionPage(directory: File): File {
             color = Color.BLACK
             textSize = TEXT_SIZE
         }
-    listOf(FIRST_TOP to FIRST, SECOND_TOP to SECOND).forEach { (top, lines) ->
+    questions.forEach { (top, lines) ->
         lines.forEachIndexed { index, line -> canvas.drawText(line, 110f, top + index * LINE_GAP, paint) }
     }
-    val file = File.createTempFile("iki-soru", ".jpg", directory)
+    val file = File.createTempFile("soru-sayfasi", ".jpg", directory)
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
     return file
 }

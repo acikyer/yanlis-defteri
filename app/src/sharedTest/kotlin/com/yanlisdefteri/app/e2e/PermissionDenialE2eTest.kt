@@ -19,7 +19,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** AKIS-28'in kamera ve fotoğraf izni kısmı; bildirim izni doğrulanmadığı için kod yazılmadı. */
+/** Kamera ve fotoğraf izni reddi; kamera ve bildirimin birlikte reddi flow/PermissionDenialFlowTest içindedir. */
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
 class PermissionDenialE2eTest : AppE2eTest() {

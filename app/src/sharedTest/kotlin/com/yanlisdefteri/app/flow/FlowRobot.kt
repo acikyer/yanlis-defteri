@@ -23,10 +23,10 @@ internal class FlowRobot(
     private val before = mutableSetOf<String>()
     private val photosBefore = mutableSetOf<String>()
 
-    fun setUp() =
+    fun setUp(allowNotifications: Boolean = true) =
         runBlocking {
             application.startup.join()
-            FlowDevice.prepare(application)
+            FlowDevice.prepare(application, allowNotifications)
             data.settings.setConnection("", "")
             before += stored().map { it.id }
             photosBefore += photos()
