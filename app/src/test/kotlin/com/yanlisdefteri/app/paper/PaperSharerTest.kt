@@ -5,11 +5,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import com.yanlisdefteri.app.paper.export.FileProviderPaperSharer
+import com.yanlisdefteri.app.testing.forgetFileProviderRoots
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -24,6 +26,9 @@ class PaperSharerTest {
     val folder = TemporaryFolder()
 
     private val sharer get() = FileProviderPaperSharer(context)
+
+    @Before
+    fun forgetProviderRoots() = forgetFileProviderRoots()
 
     private fun install(packageName: String) {
         val manager = shadowOf(context.packageManager)
@@ -58,7 +63,6 @@ class PaperSharerTest {
         }
     }
 
-    // FileProvider kök klasörü süreç boyunca önbelleğe aldığı için tek test içinde sırayla denenir.
     @Test
     fun prefersWhatsAppThenBusinessThenChooserAndSharesOnlyPdfCache() {
         val pdf = pdf()

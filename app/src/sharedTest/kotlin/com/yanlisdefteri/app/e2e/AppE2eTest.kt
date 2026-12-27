@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.e2e
 
+import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -63,9 +64,9 @@ abstract class AppE2eTest {
     }
 
     /** Açık etkinlik varsa kapatır; yeni etkinlik ana ekrandan başlar. */
-    protected fun launch() {
+    protected fun launch(intent: Intent? = null) {
         scenario?.close()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = if (intent == null) ActivityScenario.launch(MainActivity::class.java) else ActivityScenario.launch(intent)
         compose.waitForIdle()
     }
 
