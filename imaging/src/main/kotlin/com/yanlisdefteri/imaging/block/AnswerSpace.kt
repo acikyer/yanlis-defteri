@@ -11,7 +11,7 @@ private const val SHORT_LINE = 2.5
 private const val MIN_DOTS = 10
 
 // an empty frame to write in is lower than a picture and mostly blank inside its outline
-private const val FRAME_HEIGHT = 3
+private const val FRAME_HEIGHT = 3.3
 private const val FRAME_INK = 0.4
 
 private fun isAnswerFrame(

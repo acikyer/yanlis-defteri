@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 
 /** Ayrı pencerede açılan düğmeler de denetime girer. */
 @RunWith(AndroidJUnit4::class)
-class OverlayAuditTest {
+open class OverlayAuditTest {
     @get:Rule
     val compose = createComposeRule()
 

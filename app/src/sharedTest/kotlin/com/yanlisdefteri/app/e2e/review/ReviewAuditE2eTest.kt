@@ -13,7 +13,7 @@ private fun codes(
 ) = (1..last).map { "$prefix-%02d".format(it) }
 
 @RunWith(AndroidJUnit4::class)
-class ReviewAuditE2eTest : ReviewE2eTest() {
+open class ReviewAuditE2eTest : ReviewE2eTest() {
     private fun audit(
         section: String,
         expected: List<String>,
@@ -50,7 +50,7 @@ class ReviewAuditE2eTest : ReviewE2eTest() {
     @Test
     fun examSetup() {
         launchHome()
-        click("Süreli deneme")
+        scrollClick("Süreli deneme")
         waitText("Defterde 3 var")
 
         audit("Süreli deneme kurma", codes("DEK", 5), mapOf("ders" to Subject.entries.map { it.shortName }.toSet()))
@@ -59,7 +59,7 @@ class ReviewAuditE2eTest : ReviewE2eTest() {
     @Test
     fun examSolving() {
         launchHome()
-        click("Süreli deneme")
+        scrollClick("Süreli deneme")
         click("Denemeyi başlat")
         waitDescription("1. sorunun fotoğrafı")
 
@@ -69,12 +69,49 @@ class ReviewAuditE2eTest : ReviewE2eTest() {
     @Test
     fun examMarking() {
         launchHome()
-        click("Süreli deneme")
+        scrollClick("Süreli deneme")
         click("Denemeyi başlat")
         click("Bitir")
         click("Denemeyi bitir")
         waitText("Sonucu kaydet")
 
         audit("Deneme sonrası işaretleme", codes("ISR", 3))
+    }
+
+    @Test
+    fun examFinishConfirmation() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        click("Denemeyi başlat")
+        click("Bitir")
+        waitText("Denemeyi bitir")
+
+        audit("Süreli deneme", listOf("DEN-05", "DEN-06"))
+    }
+
+    @Test
+    fun examLeaveConfirmation() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        click("Denemeyi başlat")
+        waitDescription("1. sorunun fotoğrafı")
+        systemBack()
+        waitText("Kaydetmeden çık")
+
+        audit("Süreli deneme", listOf("DEN-06", "DEN-07"))
+    }
+
+    @Test
+    fun examMarkingLeaveConfirmation() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        click("Denemeyi başlat")
+        click("Bitir")
+        click("Denemeyi bitir")
+        waitText("Sonucu kaydet")
+        systemBack()
+        waitText("Denemeden çıkılsın mı?")
+
+        audit("Deneme sonrası işaretleme", listOf("ISR-04", "ISR-05"))
     }
 }

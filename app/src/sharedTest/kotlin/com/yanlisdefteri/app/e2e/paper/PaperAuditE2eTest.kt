@@ -15,7 +15,7 @@ private fun codes(
 ) = numbers.map { "$prefix-%02d".format(it) }
 
 @RunWith(AndroidJUnit4::class)
-class PaperAuditE2eTest : PaperE2eTest() {
+open class PaperAuditE2eTest : PaperE2eTest() {
     private fun audit(
         sections: List<String>,
         expected: List<String>,

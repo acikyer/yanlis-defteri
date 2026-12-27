@@ -123,15 +123,18 @@ class DeadButtonProbe(
         return "- '${target.name}' (${target.ordinal}.): $fault"
     }
 
-    // Tembel liste düğmeyi kaydırırken yeniden kurabilir; görünür ve aynı adlı değilse ekran baştan açılır.
+    // Düğme kaydırılırken ya da parmak izi alınırken yeniden kurulabilir; görünür ve aynı adlı kalmazsa ekran baştan açılır.
     private fun reopen(
         target: Target,
         state: ScreenState,
     ): Opened? {
-        var node: SemanticsNode? = null
+        var opened: Opened? = null
         var left = ATTEMPTS
-        while (left-- > 0 && node?.boundsInRoot?.isEmpty != false) node = openAt(target)
-        return node?.let { Opened(it, state.snapshot()) }
+        while (left-- > 0 && opened?.node?.boundsInRoot?.isEmpty != false) {
+            if (left < ATTEMPTS - 1) pressLog += "'${target.name}' kaybolduğu için ekran yeniden açıldı"
+            opened = openAt(target)?.let { Opened(it, state.snapshot()) }
+        }
+        return opened
     }
 
     private fun openAt(target: Target): SemanticsNode? {

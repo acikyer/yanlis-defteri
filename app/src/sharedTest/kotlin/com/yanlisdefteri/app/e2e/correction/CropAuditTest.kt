@@ -22,7 +22,7 @@ private val BEHIND_DISCARD = TOOLBAR + "3. çerçeve" + "4. çerçeve" + "4 soru
 
 /** Soruları ayır ekranının her durumunda listede olmayan, adsız, küçük ya da sessiz düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
-class CropAuditTest {
+open class CropAuditTest {
     @get:Rule
     val compose = createComposeRule()
 

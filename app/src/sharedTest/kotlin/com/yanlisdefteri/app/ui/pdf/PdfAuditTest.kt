@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 
 /** PDF ekranının durumları: listede olmayan, küçük ya da sessiz düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
-class PdfAuditTest {
+open class PdfAuditTest {
     @get:Rule
     val compose = createComposeRule()
 
