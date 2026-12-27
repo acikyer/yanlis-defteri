@@ -119,13 +119,16 @@ class ResultsViewModel(
         attempt.update { it + 1 }
     }
 
-    fun save(ids: List<String>) {
+    fun save(
+        ids: List<String>,
+        keepDuplicates: Boolean,
+    ) {
         val current = actions.value
         val fresh = ids.filterNot { it in current.savedIds }
         if (fresh.isEmpty() || current.saving || current.saved) return
         actions.update { it.copy(saving = true, error = null) }
         perform(
-            block = { gateway.saveAll(fresh) },
+            block = { gateway.saveAll(fresh, keepDuplicates) },
             onSuccess = { it.copy(saving = false, saved = true, savedIds = it.savedIds + fresh) },
             onFailure = { it.copy(saving = false) },
         )

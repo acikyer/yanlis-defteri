@@ -18,11 +18,8 @@ internal fun FileStore.path(stored: String): String = file(stored).absolutePath
 
 internal fun Clock.day(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
 
-internal fun QuestionEntity.openDuplicateId(): String? =
-    duplicateOfId.takeIf {
-        status == QuestionStatus.DRAFT &&
-            duplicateDecision == null
-    }
+internal fun QuestionEntity.openDuplicateId(expected: QuestionStatus = QuestionStatus.DRAFT): String? =
+    duplicateOfId.takeIf { status == expected && duplicateDecision == null }
 
 internal fun QuestionEntity.topicName(topics: Curriculum): String? = topicId?.let { topics.topic(it)?.topic?.name }
 

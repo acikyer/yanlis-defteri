@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.tagging
 
+import com.yanlisdefteri.app.testing.Covers
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -54,6 +55,7 @@ class InfoStateTest {
     }
 
     @Test
+    @Covers("SOR-23")
     fun loadFailureCanBeRetried() {
         val gateway = FakeTaggingGateway().apply { loadFails = true }
         val host = open(gateway)

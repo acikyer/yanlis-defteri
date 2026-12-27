@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import java.time.Clock
 
-@Suppress("LongParameterList")
+// İşlevlerin çoğu ResultsGateway sözleşmesinindir.
+@Suppress("LongParameterList", "TooManyFunctions")
 class DataResultsGateway(
     private val questions: QuestionRepository,
     private val photoQueue: PhotoQueueRepository,
@@ -49,7 +50,10 @@ class DataResultsGateway(
         }.distinctUntilChanged()
             .flowOn(io)
 
-    override suspend fun saveAll(ids: List<String>) = questions.save(ids)
+    override suspend fun saveAll(
+        ids: List<String>,
+        keepDuplicates: Boolean,
+    ) = questions.save(ids, keepDuplicates)
 
     // Sıraya alma ile işlemenin başlatılması arasında iptal, fotoğrafı bekler halde bırakmasın.
     override suspend fun keepAnyway(photoId: String) {
@@ -81,12 +85,23 @@ class DataResultsGateway(
 
     override suspend fun keepBoth(questionId: String) = questions.keepBoth(questionId)
 
+    override suspend fun discardSavedDuplicate(questionId: String) {
+        if (questions.get(questionId)?.openDuplicateId(QuestionStatus.SAVED) != null) questions.delete(listOf(questionId))
+    }
+
+    override fun observeDuplicate(questionId: String): Flow<DuplicatePair?> = duplicate(questionId, QuestionStatus.DRAFT)
+
+    override fun observeSavedDuplicate(questionId: String): Flow<DuplicatePair?> = duplicate(questionId, QuestionStatus.SAVED)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeDuplicate(questionId: String): Flow<DuplicatePair?> =
+    private fun duplicate(
+        questionId: String,
+        status: QuestionStatus,
+    ): Flow<DuplicatePair?> =
         questions
             .observe(questionId)
             .flatMapLatest { question ->
-                val twinId = question?.openDuplicateId()
+                val twinId = question?.openDuplicateId(status)
                 if (question == null || twinId == null) flowOf(null) else pair(question, twinId)
             }.distinctUntilChanged()
             .flowOn(io)
@@ -114,6 +129,7 @@ class DataResultsGateway(
             topicName = twin.topicName(topics),
             reviewCount = answers.size,
             failedCount = answers.count { !it.solved },
+            existingIsDraft = twin.status == QuestionStatus.DRAFT,
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.tagging
 
+import com.yanlisdefteri.app.testing.Covers
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -27,6 +28,7 @@ class InfoActionsTest {
     private fun open(gateway: FakeTaggingGateway = FakeTaggingGateway()) = TaggingTestHost(compose, gateway).open()
 
     @Test
+    @Covers("SOR-10")
     fun sor10ReasonSelectsOneAndSecondTapClears() {
         val host = open()
 

@@ -105,7 +105,25 @@ class ResultsScreenTest {
         compose.onNodeWithText("2 soruyu deftere kaydet").performClick()
         compose.onNodeWithText("Yine de ekle").performClick()
 
-        assertEquals(listOf("save [1, 2]"), events)
+        assertEquals(listOf("save [1, 2] ikisi de"), events)
+    }
+
+    @Test
+    fun copiesOfAnUnsavedQuestionAreNotCalledNotebookQuestions() {
+        show(loaded(listOf(draft("1"), draft("2", duplicateOf = "1"))))
+
+        compose.onNodeWithText("1 soru iki kez eklendi").assertIsDisplayed()
+        compose.onNodeWithText("2 soruyu deftere kaydet").performClick()
+        compose.onNodeWithText("1 soru iki kez eklendi, yine de eklensin mi?").assertIsDisplayed()
+    }
+
+    @Test
+    fun notebookAndSameSelectionCopiesShareOneSentence() {
+        show(loaded(listOf(draft("1"), draft("2", duplicateOf = "1"), draft("3", duplicateOf = "50"))))
+
+        compose.onNodeWithText("2 soru zaten eklenmiş").assertIsDisplayed()
+        compose.onNodeWithText("3 soruyu deftere kaydet").performClick()
+        compose.onNodeWithText("2 soru zaten eklenmiş, yine de eklensin mi?").assertIsDisplayed()
     }
 
     @Test

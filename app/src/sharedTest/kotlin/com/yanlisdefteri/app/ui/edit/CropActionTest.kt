@@ -10,15 +10,18 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.captureScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@Suppress("TooManyFunctions") // Her test bir ekran davranışıdır.
 @RunWith(AndroidJUnit4::class)
 class CropActionTest : CropScreenFixture() {
     @Test
+    @Covers("KIR-04")
     fun kir04AddSelectsNewFrameAndRaisesCount() {
         show()
         compose.onNodeWithText("Çerçeve ekle").performClick()
@@ -31,14 +34,33 @@ class CropActionTest : CropScreenFixture() {
     }
 
     @Test
+    @Covers("KIR-05")
     fun kir05DeleteRemovesSelectedAndStopsAtOne() {
         show()
+        val selected = draft().selected
         compose.onNodeWithText("Çerçeveyi sil").performClick()
+        assertEquals(2, draft().frames.size)
+        assertTrue(draft().frames.none { it.key == selected })
         frame(3).assertDoesNotExist()
         compose.onNodeWithText("Çerçeveyi sil").performClick()
 
         compose.onNodeWithText("Çerçeveyi sil").assertIsNotEnabled()
         compose.onNodeWithText("1 soruyu kes").assertExists()
+    }
+
+    @Test
+    @Covers("KIR-12")
+    fun kir12RetryReadsThePhotoAgain() {
+        gateway.failLoad = true
+        show()
+        compose.onNodeWithText("Açılamadı").assertExists()
+        gateway.failLoad = false
+
+        compose.onNodeWithText("Yeniden dene").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Açılamadı").assertDoesNotExist()
+        compose.onNodeWithText("3 soruyu ayrı ayrı kes").assertExists()
     }
 
     @Test

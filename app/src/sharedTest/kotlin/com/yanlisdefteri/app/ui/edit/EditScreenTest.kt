@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,6 +58,7 @@ class EditScreenTest : EditScreenFixture() {
     }
 
     @Test
+    @Covers("DUZ-03")
     fun duz03BeforeAfterFollowsDragAndSetProgress() {
         show()
         assertEquals(0.5f, splitValue())
@@ -115,7 +117,8 @@ class EditScreenTest : EditScreenFixture() {
         gateway.failPreview = true
         setSlider("Gölge ayarı", 90f)
 
-        compose.onNodeWithText("Önizleme hazırlanamadı. Yeniden dene").assertExists()
+        compose.onNodeWithText("Önizleme hazırlanamadı.").assertExists()
+        compose.onNodeWithText("Yeniden dene").assertExists()
         compose.onNodeWithText("dpi", substring = true).assertDoesNotExist()
     }
 

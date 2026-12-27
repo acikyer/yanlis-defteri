@@ -39,6 +39,8 @@ data class DuplicatePair(
     val topicName: String?,
     val reviewCount: Int,
     val failedCount: Int,
+    /** Eş henüz deftere girmedi; aynı seçimde iki kopya. */
+    val existingIsDraft: Boolean = false,
 )
 
 class PhotoActionRejectedException : IllegalStateException("Fotoğraf bu işleme uygun değil.")
@@ -46,8 +48,11 @@ class PhotoActionRejectedException : IllegalStateException("Fotoğraf bu işleme
 interface ResultsGateway {
     fun observe(): Flow<ResultsSnapshot>
 
-    /** İdempotenttir: kaydedilmiş kimlik yeniden gelirse kopya oluşmaz. */
-    suspend fun saveAll(ids: List<String>)
+    /** İdempotenttir: kaydedilmiş kimlik yeniden gelirse kopya oluşmaz. [keepDuplicates] uyarılılara "ikisi de kalsın" yazar. */
+    suspend fun saveAll(
+        ids: List<String>,
+        keepDuplicates: Boolean = false,
+    )
 
     /** İş başlatılamazsa [PhotoActionRejectedException] atar; diğer fotoğraf işlemleri de öyle. */
     suspend fun keepAnyway(photoId: String)
@@ -64,4 +69,10 @@ interface ResultsGateway {
 
     /** Soru ya da eşi yoksa `null`; eş silinince sorunun `duplicateOf` işareti de temizlenir. */
     fun observeDuplicate(questionId: String): Flow<DuplicatePair?>
+
+    /** [observeDuplicate] gibi, ama soru defterdeyse; taslakta `null`. */
+    fun observeSavedDuplicate(questionId: String): Flow<DuplicatePair?>
+
+    /** Eşine karar verilmemiş defter sorusunu siler. */
+    suspend fun discardSavedDuplicate(questionId: String)
 }

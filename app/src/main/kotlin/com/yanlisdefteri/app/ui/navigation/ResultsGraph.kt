@@ -40,8 +40,9 @@ fun NavGraphBuilder.resultsGraph(
         )
     }
     composable<DuplicateRoute> { entry ->
-        val questionId = entry.toRoute<DuplicateRoute>().questionId
-        DuplicateDestination(entry, viewModel(factory = DuplicateViewModel.factory(gateway, questionId)), navController)
+        val route = entry.toRoute<DuplicateRoute>()
+        val factory = DuplicateViewModel.factory(gateway, route.questionId, route.savedQuestion)
+        DuplicateDestination(entry, viewModel(factory = factory), navController, onNotebook = onSaved)
     }
 }
 
@@ -85,12 +86,19 @@ private fun DuplicateDestination(
     entry: NavBackStackEntry,
     viewModel: DuplicateViewModel,
     navController: NavController,
+    onNotebook: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Adıyla çıkmak, çift dokunuşta alttaki ekranın da kapanmasını önler.
     val close: () -> Unit = { navController.popBackStack<DuplicateRoute>(inclusive = true) }
     LaunchedEffect(state.closed) {
-        if (state.closed) close()
+        if (state.removed) {
+            // Silinen sorunun bilgi ekranı sekme yığınında saklanıp geri gelmesin.
+            navController.popBackStack<QuestionInfoRoute>(inclusive = true)
+            onNotebook()
+        } else if (state.closed) {
+            close()
+        }
     }
     DuplicateScreen(
         state = state,

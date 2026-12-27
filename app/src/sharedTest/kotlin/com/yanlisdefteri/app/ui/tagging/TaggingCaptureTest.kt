@@ -67,7 +67,7 @@ private fun Sized(
 
 @Composable
 private fun Screen(state: TaggingUiState) {
-    TaggingScreen(state, {}, TaggingExits({}, {}, {}, {}, {}))
+    TaggingScreen(state, {}, TaggingExits({}, {}, {}, {}, {}, {}))
 }
 
 @RunWith(AndroidJUnit4::class)

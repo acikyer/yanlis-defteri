@@ -33,6 +33,7 @@ fun TaggingRoute(
     onShare: suspend (SharedQuestion) -> Unit,
     onTakeSolutionPhoto: () -> Unit,
     onEditImage: () -> Unit,
+    onDuplicate: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val captured by capturedPhotoPath.collectAsStateWithLifecycle()
@@ -58,6 +59,7 @@ fun TaggingRoute(
             TaggingExits(
                 onBack = onBack,
                 onEditImage = onEditImage,
+                onDuplicate = onDuplicate,
                 onShare = { share(state) },
                 onTakePhoto = onTakeSolutionPhoto,
                 onPickPhoto = {

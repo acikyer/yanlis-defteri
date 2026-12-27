@@ -9,6 +9,6 @@ data class ResultsActions(
     val onRetryPhoto: (photoId: String) -> Unit,
     val onDiscardPhoto: (photoId: String) -> Unit,
     val onSplit: (photoId: String) -> Unit,
-    val onSave: (questionIds: List<String>) -> Unit,
+    val onSave: (questionIds: List<String>, keepDuplicates: Boolean) -> Unit,
     val onRetry: () -> Unit,
 )

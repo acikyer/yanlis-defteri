@@ -90,8 +90,8 @@ class ResultsViewModelTest {
             gateway.gate = CompletableDeferred()
             val viewModel = results(gateway)
 
-            viewModel.save(listOf("1"))
-            viewModel.save(listOf("1"))
+            viewModel.save(listOf("1"), false)
+            viewModel.save(listOf("1"), false)
             assertTrue(viewModel.state.value.saving)
             gateway.gate?.complete(Unit)
 
@@ -108,7 +108,7 @@ class ResultsViewModelTest {
             gateway.failure = IllegalStateException("x")
             val viewModel = results(gateway)
 
-            viewModel.save(listOf("1"))
+            viewModel.save(listOf("1"), false)
 
             assertEquals(ResultsError.UNKNOWN, viewModel.state.value.actionError)
             assertFalse(viewModel.state.value.saving)
@@ -116,7 +116,7 @@ class ResultsViewModelTest {
             assertEquals(1, viewModel.state.value.snapshot.drafts.size)
 
             gateway.failure = null
-            viewModel.save(listOf("1"))
+            viewModel.save(listOf("1"), false)
 
             assertNull(viewModel.state.value.actionError)
             assertTrue(viewModel.state.value.saved)
@@ -285,9 +285,9 @@ class ResultsViewModelTest {
             gateway.delaySavedList = true
             val viewModel = results(gateway)
 
-            viewModel.save(listOf("1", "2"))
+            viewModel.save(listOf("1", "2"), false)
             viewModel.consumeSaved()
-            viewModel.save(listOf("1", "2"))
+            viewModel.save(listOf("1", "2"), false)
 
             assertTrue(
                 viewModel.state.value.snapshot.drafts

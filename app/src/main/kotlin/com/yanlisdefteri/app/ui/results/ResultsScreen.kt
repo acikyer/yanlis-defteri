@@ -87,7 +87,7 @@ private fun ColumnScope.ResultsContent(
     val snapshot = state.snapshot
     val duplicates = snapshot.drafts.filter { it.duplicateOf != null }
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val saveAll = { actions.onSave(snapshot.drafts.map { it.id }) }
+    val saveAll = { keep: Boolean -> actions.onSave(snapshot.drafts.map { it.id }, keep) }
     val writing = state.saving || state.saved
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     ResultsList(state, actions, writing) { deleting = it }
@@ -95,7 +95,7 @@ private fun ColumnScope.ResultsContent(
         state.actionError?.let { ErrorText(it) }
         AppButton(
             text = stringResource(R.string.results_save, snapshot.drafts.size),
-            onClick = { if (duplicates.isEmpty()) saveAll() else confirming = true },
+            onClick = { if (duplicates.isEmpty()) saveAll(false) else confirming = true },
             modifier = Modifier.fillMaxWidth(),
             icon = AppIcons.Check,
             enabled = snapshot.drafts.isNotEmpty() && !writing,
@@ -113,9 +113,10 @@ private fun ColumnScope.ResultsContent(
     if (confirming && duplicates.isNotEmpty()) {
         DuplicateSaveDialog(
             count = duplicates.size,
+            kind = twinKind(snapshot.drafts),
             onConfirm = {
                 confirming = false
-                saveAll()
+                saveAll(true)
             },
             onDismiss = { confirming = false },
         )
@@ -140,7 +141,8 @@ private fun ColumnScope.ResultsList(
             questionGrid(snapshot.drafts, columns, !writing, actions.onEdit)
             if (duplicates.isNotEmpty()) {
                 item(key = "duplicate") {
-                    DuplicateRow(duplicates.size, state.duplicateHint, state.today, !writing) {
+                    val kind = twinKind(snapshot.drafts)
+                    DuplicateRow(duplicates.size, kind, state.duplicateHint, state.today, !writing) {
                         actions.onDuplicate(duplicates.first().id)
                     }
                 }
@@ -156,12 +158,13 @@ private fun ColumnScope.ResultsList(
 @Composable
 private fun DuplicateSaveDialog(
     count: Int,
+    kind: TwinKind,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ConfirmDialog(
         title = stringResource(R.string.results_confirm_title),
-        message = stringResource(R.string.results_confirm_message, count),
+        message = stringResource(kind.confirm, count),
         confirmText = stringResource(R.string.results_confirm_add),
         dismissText = stringResource(R.string.results_cancel),
         onConfirm = onConfirm,

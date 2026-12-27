@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.captureScreen
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -21,9 +22,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@Suppress("TooManyFunctions") // Her test bir ekran davranışıdır.
 @RunWith(AndroidJUnit4::class)
 class EditToolTest : EditScreenFixture() {
     @Test
+    @Covers("DUZ-05", "DUZ-11")
     fun duz05RotateTurnsImageAndShowsItsSetting() {
         show()
         tool("Döndür").performClick().assertIsSelected()
@@ -37,6 +40,7 @@ class EditToolTest : EditScreenFixture() {
     }
 
     @Test
+    @Covers("DUZ-06")
     fun duz06ShadowToolIsSelectedWithItsSetting() {
         show()
         tool("Netlik").performClick()
@@ -47,6 +51,7 @@ class EditToolTest : EditScreenFixture() {
     }
 
     @Test
+    @Covers("DUZ-07")
     fun duz07SharpnessToolShowsItsSetting() {
         show()
         tool("Netlik").performClick().assertIsSelected()
@@ -56,6 +61,7 @@ class EditToolTest : EditScreenFixture() {
     }
 
     @Test
+    @Covers("DUZ-08", "DUZ-15")
     fun duz08PenToolTurnsRemovalOnAndRowTogglesIt() {
         show()
         tool("Kalem izi").performClick().assertIsSelected()
@@ -67,6 +73,7 @@ class EditToolTest : EditScreenFixture() {
     }
 
     @Test
+    @Covers("DUZ-09")
     fun duz09SliderRedrawsWithNewSetting() {
         show()
         setSlider("Gölge ayarı", 90f)
@@ -121,6 +128,38 @@ class EditToolTest : EditScreenFixture() {
         compose.onNodeWithText("Yeniden dene").performClick()
 
         compose.onNodeWithText("Soru bulunamadı").assertExists()
+    }
+
+    @Test
+    @Covers("DUZ-16")
+    fun duz16RetryReadsThePhotoAgain() {
+        gateway.failLoad = true
+        show()
+        compose.onNodeWithText("Açılamadı").assertExists()
+        gateway.failLoad = false
+
+        compose.onNodeWithText("Yeniden dene").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Açılamadı").assertDoesNotExist()
+        compose.onNodeWithText("Tamam").assertIsEnabled()
+    }
+
+    @Test
+    @Covers("DUZ-17")
+    fun duz17RetryPreparesThePreviewAgain() {
+        gateway.failPreview = true
+        show()
+        compose.onNodeWithText("Önizleme hazırlanamadı.").assertExists()
+        val tried = gateway.previews.size
+        gateway.failPreview = false
+
+        compose.onNodeWithText("Yeniden dene").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(tried + 1, gateway.previews.size)
+        compose.onNodeWithText("Önizleme hazırlanamadı.").assertDoesNotExist()
+        compose.onNodeWithText("Baskıya hazır", substring = true).assertExists()
     }
 
     @Test

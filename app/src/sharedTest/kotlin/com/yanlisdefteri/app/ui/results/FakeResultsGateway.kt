@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 
+@Suppress("TooManyFunctions") // ResultsGateway sözleşmesinin sahtesi.
 class FakeResultsGateway(
     snapshot: ResultsSnapshot = ResultsSnapshot(),
 ) : ResultsGateway {
@@ -32,8 +33,11 @@ class FakeResultsGateway(
             snapshot.collect { emit(it) }
         }
 
-    override suspend fun saveAll(ids: List<String>) {
-        run("save $ids")
+    override suspend fun saveAll(
+        ids: List<String>,
+        keepDuplicates: Boolean,
+    ) {
+        run(if (keepDuplicates) "save $ids ikisi de" else "save $ids")
         savedIds += ids
         if (!delaySavedList) publishSaved()
     }
@@ -82,6 +86,13 @@ class FakeResultsGateway(
             all[id]
         }
 
+    override fun observeSavedDuplicate(questionId: String): Flow<DuplicatePair?> = observeDuplicate(questionId)
+
+    override suspend fun discardSavedDuplicate(questionId: String) {
+        run("discardSaved $questionId")
+        pairs.update { it - questionId }
+    }
+
     private suspend fun run(call: String) {
         calls += call
         gate?.await()
@@ -108,6 +119,10 @@ fun pair(
     topic: String? = "Üçgenler",
     newPath: String = "/yok/new.png",
     existingPath: String = "/yok/old.png",
-) = DuplicatePair(newPath, existingPath, TODAY, LocalDate.of(2026, 12, 12), topic, 2, 2)
+    addedOn: LocalDate = LocalDate.of(2026, 12, 12),
+) = DuplicatePair(newPath, existingPath, TODAY, addedOn, topic, 2, 2)
 
 val TODAY: LocalDate = LocalDate.of(2026, 12, 26)
+
+/** Gerçek ViewModel bugünü kullanır; geçmiş yıl her "bugün"de aynı metni verir. */
+val PAST_DAY: LocalDate = LocalDate.of(2020, 12, 12)

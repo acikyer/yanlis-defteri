@@ -44,6 +44,8 @@ data class QuestionInfo(
     val lowQuality: Boolean = false,
     /** Kullanıcının henüz kaydetmediği soru; kitap ve test yalnız bunda hazır gelir. */
     val isNew: Boolean = false,
+    /** Soru defterde, eşi de defterde ve henüz karar verilmedi. */
+    val duplicateInNotebook: Boolean = false,
 )
 
 data class LastBookAndTest(

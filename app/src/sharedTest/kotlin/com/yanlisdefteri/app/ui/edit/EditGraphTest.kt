@@ -14,6 +14,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.ui.navigation.EditRoute
 import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.navigation.editGraph
@@ -29,6 +30,7 @@ class EditGraphTest {
     val compose = createComposeRule()
 
     @Test
+    @Covers("DUZ-04", "KIR-01")
     fun duz04CropOpensSplitScreenAndReturningReloads() {
         val gateway = FakeEditGateway()
         compose.setContent {
@@ -49,6 +51,7 @@ class EditGraphTest {
 
         compose.onNodeWithText("Düzeltme").assertExists()
         assertEquals(rendered + 1, gateway.previews.size)
+        assertEquals(0, gateway.splits.size)
     }
 
     private lateinit var navController: NavHostController

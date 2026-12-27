@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.tagging
 
+import com.yanlisdefteri.app.testing.Covers
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -25,6 +26,7 @@ class InfoNavigationTest {
     private fun open(gateway: FakeTaggingGateway = FakeTaggingGateway()) = TaggingTestHost(compose, gateway).open()
 
     @Test
+    @Covers("SOR-01")
     fun sor01BackReturnsToPreviousScreen() {
         val host = open()
 
@@ -60,6 +62,7 @@ class InfoNavigationTest {
     }
 
     @Test
+    @Covers("SOR-03", "SOR-04", "SOR-05")
     fun sor03To06LessonRowsOpenLessonPage() {
         val host = open()
 
@@ -72,6 +75,7 @@ class InfoNavigationTest {
     }
 
     @Test
+    @Covers("SOR-06")
     fun sor06ChangingDifficultyClearsCheckBadge() {
         val host = open()
         compose.onNodeWithText("Kontrol et", substring = true, useUnmergedTree = true).assertIsDisplayed()
@@ -85,6 +89,7 @@ class InfoNavigationTest {
     }
 
     @Test
+    @Covers("SOR-07", "SOR-08", "SOR-09")
     fun sor07To09BookRowsOpenBookPage() {
         val host = open()
 

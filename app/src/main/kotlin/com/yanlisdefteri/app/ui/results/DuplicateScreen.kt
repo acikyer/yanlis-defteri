@@ -14,6 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
@@ -23,6 +27,7 @@ import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.BottomActionBar
 import com.yanlisdefteri.app.ui.components.ButtonKind
+import com.yanlisdefteri.app.ui.components.ConfirmDialog
 import com.yanlisdefteri.app.ui.components.LocalImage
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.theme.AppTheme
@@ -34,8 +39,15 @@ fun DuplicateScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
+        // Eş okunmadan "defterde var" denmez.
+        val title =
+            when (state.pair?.existingIsDraft) {
+                null -> R.string.results_confirm_title
+                true -> R.string.results_duplicate_title_draft
+                false -> R.string.results_duplicate_title
+            }
         TopHeader(
-            title = stringResource(R.string.results_duplicate_title),
+            title = stringResource(title),
             subtitle = stringResource(R.string.results_duplicate_subtitle),
             onBack = actions.onBack,
         )
@@ -65,22 +77,28 @@ private fun ColumnScope.Comparison(
             imagePath = pair.newImagePath,
         )
         ComparisonCard(
-            title = stringResource(R.string.results_existing_photo),
+            title =
+                stringResource(
+                    if (pair.existingIsDraft) R.string.results_previous_photo else R.string.results_existing_photo,
+                ),
             info = pair.topicName?.let { stringResource(R.string.results_existing_info, existingDay, it) } ?: existingDay,
             imagePath = pair.existingImagePath,
         )
-        Text(
-            text = reviewText(resources, pair.reviewCount, pair.failedCount),
-            style = AppTheme.typography.bodyMedium,
-            color = AppTheme.colors.muted,
-        )
+        if (!pair.existingIsDraft) {
+            Text(
+                text = reviewText(resources, pair.reviewCount, pair.failedCount),
+                style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.muted,
+            )
+        }
     }
+    var confirming by rememberSaveable { mutableStateOf(false) }
     BottomActionBar {
         state.actionError?.let { ErrorText(it) }
         val enabled = !state.deciding && !state.locked && !state.closed
         AppButton(
             text = stringResource(R.string.results_discard_new),
-            onClick = { actions.onDiscardNew(state.questionId) },
+            onClick = { if (state.savedQuestion) confirming = true else actions.onDiscardNew(state.questionId) },
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
         )
@@ -92,6 +110,31 @@ private fun ColumnScope.Comparison(
             enabled = enabled,
         )
     }
+    if (confirming) {
+        DeleteSavedDialog(
+            onConfirm = {
+                confirming = false
+                actions.onDiscardNew(state.questionId)
+            },
+            onDismiss = { confirming = false },
+        )
+    }
+}
+
+@Composable
+private fun DeleteSavedDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.results_discard_saved_title),
+        message = stringResource(R.string.results_discard_saved_message),
+        confirmText = stringResource(R.string.results_delete_confirm),
+        dismissText = stringResource(R.string.results_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+    )
 }
 
 @Composable

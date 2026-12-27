@@ -76,6 +76,16 @@ class DuplicateScreenTest {
     }
 
     @Test
+    fun anUnsavedTwinHasNoNotebookWordingOrReviewLine() {
+        show(state.copy(pair = pair().copy(existingIsDraft = true)))
+
+        compose.onNodeWithText("Bu soru iki kez eklendi").assertIsDisplayed()
+        compose.onNodeWithText("Önceki fotoğraf").assertIsDisplayed()
+        compose.onNodeWithText("Defterdeki").assertDoesNotExist()
+        compose.onNodeWithText("Defterdeki soru", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun loadErrorOffersRetry() {
         show(DuplicateUiState(loadError = ResultsError.STORAGE))
 

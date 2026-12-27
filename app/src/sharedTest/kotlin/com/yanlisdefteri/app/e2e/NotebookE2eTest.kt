@@ -164,6 +164,9 @@ class NotebookE2eTest : AppE2eTest() {
     fun selectAllSelectsOnlyTheVisibleQuestions() {
         launchNotebook()
         click("Matematik ${math().size}")
+        // Süzme arka planda hesaplanır; liste yerleşmeden dokunuş kayan satıra gider.
+        assertListed(math())
+        waitImages()
         select(math().first())
 
         revealText("Tümünü seç")
@@ -172,6 +175,7 @@ class NotebookE2eTest : AppE2eTest() {
         shown("${math().size} soru seçili")
         revealText("Süzmeyi temizle")
         click("Süzmeyi temizle")
+        waitText("${app.entries.size} soru")
         click("Sık liste")
         app.entries.forEach {
             reveal("${name(it)} seç")

@@ -16,6 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.results.FakeResultsGateway
+import com.yanlisdefteri.app.ui.results.PAST_DAY
 import com.yanlisdefteri.app.ui.results.ResultsSnapshot
 import com.yanlisdefteri.app.ui.results.draft
 import com.yanlisdefteri.app.ui.results.pair
@@ -26,6 +27,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+private fun pastPair(topic: String) = pair(topic = topic, addedOn = PAST_DAY)
+
 @RunWith(AndroidJUnit4::class)
 class ResultsGraphTest {
     @get:Rule
@@ -34,7 +37,7 @@ class ResultsGraphTest {
     private val gateway =
         FakeResultsGateway(
             ResultsSnapshot(listOf(draft("1"), draft("2", duplicateOf = "50"), draft("3", duplicateOf = "51"))),
-        ).also { it.pairs.value = mapOf("2" to pair(topic = "Olasılık"), "3" to pair(topic = "Basınç")) }
+        ).also { it.pairs.value = listOf("2" to "Olasılık", "3" to "Basınç").associate { (id, topic) -> id to pastPair(topic) } }
 
     private val events = mutableListOf<String>()
     private lateinit var navController: NavHostController
@@ -131,7 +134,7 @@ class ResultsGraphTest {
         compose.onNodeWithText("2 soru defterde zaten var").performClick()
 
         compose.onNodeWithText("Yenisini ekleme").performClick()
-        compose.onNodeWithText("12 Aralık, Basınç").assertExists()
+        compose.onNodeWithText("12 Aralık 2020, Basınç").assertExists()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(hasText("Farklı soru, ikisi de kalsın") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }

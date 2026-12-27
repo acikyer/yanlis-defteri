@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -30,11 +31,20 @@ class CropScreenTest : CropScreenFixture() {
     }
 
     @Test
+    @Covers("KIR-10", "KIR-11")
     fun kir01CloseWithChangesAsksFirst() {
         show()
         compose.onNodeWithText("Çerçeve ekle").performClick()
+        val changed = draft().frames
         compose.onNodeWithContentDescription("Kapat").performClick()
         assertTrue(events.isEmpty())
+        compose.onNodeWithText("Düzeltmeye devam et").performClick()
+
+        compose.onNodeWithText("Düzeltmeye devam et").assertDoesNotExist()
+        assertEquals(changed, draft().frames)
+        assertTrue(events.isEmpty())
+
+        compose.onNodeWithContentDescription("Kapat").performClick()
         compose.onNodeWithText("Kaydetmeden çık").performClick()
 
         assertEquals(listOf("close"), events)
@@ -42,6 +52,7 @@ class CropScreenTest : CropScreenFixture() {
     }
 
     @Test
+    @Covers("KIR-02")
     fun kir02UndoRevertsOneDragAtATime() {
         show()
         compose.onNodeWithContentDescription("Geri al").assertIsNotEnabled()
@@ -58,6 +69,7 @@ class CropScreenTest : CropScreenFixture() {
     }
 
     @Test
+    @Covers("KIR-03")
     fun kir03TapSelectsAndCornerResizesInsidePhoto() {
         show()
         frame(1).assertIsSelected()

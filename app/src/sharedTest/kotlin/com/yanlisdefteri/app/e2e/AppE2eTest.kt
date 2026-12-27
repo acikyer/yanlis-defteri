@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -39,6 +40,7 @@ import org.junit.Rule
 
 private const val WAIT_MS = 10_000L
 private const val REACTION_MILLIS = 300L
+private const val IMAGE = "Soru görseli"
 
 /** Gerçek etkinlik, gerçek veritabanı ve gerçek gezinme. */
 @Suppress("TooManyFunctions")
@@ -115,7 +117,12 @@ abstract class AppE2eTest {
         return finishing
     }
 
-    protected fun waitUntil(condition: () -> Boolean) = compose.waitUntil(WAIT_MS, condition)
+    // Robolectric'te compose.waitUntil ana kuyruğu işletmez; yalnız veriye bakan koşul arka plan işinin dönüşünü bekletir.
+    protected fun waitUntil(condition: () -> Boolean) =
+        compose.waitUntil(WAIT_MS) {
+            compose.waitForIdle()
+            condition()
+        }
 
     private fun texts(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes()
 
@@ -127,9 +134,20 @@ abstract class AppE2eTest {
 
     protected fun waitGone(text: String) = waitUntil { texts(text).isEmpty() }
 
-    /** Geniş kartlarda görseller arka planda çözülür; yerleşim onlar gelince durur. */
+    /** Geniş kartlar görseli gelince uzar; tek kartınki yetmez, yoksa alttaki düğmeler dokunurken kayar. */
     protected fun waitImages() {
-        if (app.entries.isNotEmpty()) waitDescription("Soru görseli")
+        if (app.entries.isNotEmpty()) {
+            val names = app.entries.map(::name)
+            val card =
+                SemanticsMatcher("soru kartı") { node ->
+                    node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in names }
+                }
+            waitUntil {
+                // Önden hazırlanıp yerleştirilmeyen kart görselini hiç çözmez.
+                val cards = compose.onAllNodes(card and hasClickAction()).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }
+                cards.isNotEmpty() && cards.all { IMAGE in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+            }
+        }
         compose.waitForIdle()
     }
 
