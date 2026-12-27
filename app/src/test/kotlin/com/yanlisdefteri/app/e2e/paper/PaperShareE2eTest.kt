@@ -22,18 +22,11 @@ import java.time.Duration
 
 private const val WHATSAPP = "com.whatsapp"
 private const val TITLE_LOGO = "Logo"
-private const val SETTLE_STEPS = 10
-private const val SETTLE_STEP_MS = 50L
 
 /** Sistem pencerelerine giden niyetler; telefonda karşılığı PaperOutputDeviceE2eTest'tedir. */
 @RunWith(AndroidJUnit4::class)
 class PaperShareE2eTest : PaperE2eTest() {
     private fun send(): Intent {
-        // Ekran geçişi bitmeden gelen dokunuş düğmeye ulaşmayabilir.
-        repeat(SETTLE_STEPS) {
-            Thread.sleep(SETTLE_STEP_MS)
-            compose.waitForIdle()
-        }
         click("WhatsApp’la gönder")
         return checkNotNull(shadowOf(resumedActivity()).nextStartedActivity)
     }

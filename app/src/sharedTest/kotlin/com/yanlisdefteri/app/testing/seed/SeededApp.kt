@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import com.yanlisdefteri.app.AppContainer
 import com.yanlisdefteri.app.YanlisDefteriApplication
+import com.yanlisdefteri.app.testing.forgetFileProviderRoots
 import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.samples.SampleNotebook
+import com.yanlisdefteri.app.testing.system.onRobolectric
 import com.yanlisdefteri.data.DataContainer
 import kotlinx.coroutines.runBlocking
 import org.junit.rules.TestRule
@@ -78,6 +80,7 @@ class SeededApp : TestRule {
         object : Statement() {
             override fun evaluate() {
                 loadNativeRuntime()
+                if (onRobolectric) forgetFileProviderRoots()
                 container = install(ApplicationProvider.getApplicationContext())
                 val annotation =
                     description.getAnnotation(Seeded::class.java)
