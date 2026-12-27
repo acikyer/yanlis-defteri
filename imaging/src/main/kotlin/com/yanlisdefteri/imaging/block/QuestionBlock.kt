@@ -109,9 +109,11 @@ private fun blockOn(sheet: Sheet): Found? {
     val lines = ownLineNumbers(sheet, junk, scope)
     // where numbers hang beside the column, a numbered line inside it is a premise, not another question
     val tucked = if (numbers.isEmpty()) outdentedNumbers(sheet, scope) else emptyList()
-    val own = ownMarks(sheet, scope, numbers + lines + tucked, junk)
+    val emblems = badgeStarts(sheet, junk, scope)
+    val own = ownMarks(sheet, scope, numbers + lines + tucked + emblems, junk)
     if (own.isEmpty()) return null
     val box = boxOf(own)
+    val head = headOf(emblems, box.top, em)
     val hanging = numbers.filter { it.cy > box.top - 3 * em && it.cy < box.bottom }
     hanging.forEach { box.add(it) }
     val set = setNumbers(sheet, lines, box)
@@ -124,7 +126,7 @@ private fun blockOn(sheet: Sheet): Found? {
     // pen circles around the number belong to it
     val circles = sheet.marks.filter { it.w < 5 * em && it.h < 5 * em && it.cx > wall && hanging.any(it::around) }
     circles.forEach { box.add(it) }
-    val joined = absorb(sheet, box, looseMarks(sheet, junk, scope))
+    val joined = absorb(sheet, box, looseMarks(sheet, junk, scope).filter { it.cy > head })
     // printed colour rules that pen strokes drag into the box are erased
     val erase = junk.dashed.filter { box.gapTo(it) == 0 }
     val lined = junk.drawn.flatten() + strokes(sheet, junk, scope, box)
