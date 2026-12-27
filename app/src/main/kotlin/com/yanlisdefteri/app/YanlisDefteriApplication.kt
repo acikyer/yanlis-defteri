@@ -8,15 +8,13 @@ import com.yanlisdefteri.app.review.ReviewSettingsGateway
 import com.yanlisdefteri.app.review.reminder.ReviewDependencies
 import com.yanlisdefteri.app.settings.clearBackupLeftovers
 import com.yanlisdefteri.app.ui.todayFlow
+import com.yanlisdefteri.app.widget.WidgetFollower
 import com.yanlisdefteri.app.widget.WidgetSummaryOwner
 import com.yanlisdefteri.app.widget.WidgetSummarySource
-import com.yanlisdefteri.app.widget.hasReviewWidgets
-import com.yanlisdefteri.app.widget.refreshWidgetsOnChange
-import com.yanlisdefteri.app.widget.retryWithBackoff
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.time.Clock
 
@@ -37,7 +35,9 @@ class YanlisDefteriApplication :
     override val widgetSummarySource: WidgetSummarySource get() = container.widgetSummarySource
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var widgetRefresh: Job? = null
+    private val widgetFollower by lazy {
+        WidgetFollower(this, scope) { container.widgetSummarySource.changes(todayFlow(clock)) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -45,13 +45,11 @@ class YanlisDefteriApplication :
         followWidgetChanges()
     }
 
-    // Widget yokken veritabanı yalnız izlemek için açılmaz.
-    override fun followWidgetChanges() {
-        if (widgetRefresh != null || !hasReviewWidgets(this)) return
-        widgetRefresh =
-            scope.launch {
-                val changes = container.widgetSummarySource.changes(todayFlow(clock)).retryWithBackoff()
-                refreshWidgetsOnChange(this@YanlisDefteriApplication, changes)
-            }
+    override fun followWidgetChanges() = widgetFollower.follow()
+
+    // Yalnız testte çağrılır: izleme sonraki teste hata taşımasın.
+    override fun onTerminate() {
+        scope.cancel()
+        super.onTerminate()
     }
 }

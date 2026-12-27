@@ -5,10 +5,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.launch
 
 // Toplu kayıtta her satır için ayrı yenileme yapılmasın.
 internal const val REFRESH_DELAY_MILLIS = 500L
@@ -33,13 +38,58 @@ internal fun <T> Flow<T>.retryWithBackoff(): Flow<T> =
         true
     }
 
-/** [changes] durulunca, ekranda widget varsa yenileme ister. */
+/** [changes] durulunca, ekranda widget varsa yenileme ister; tek bir yenileme hatası izlemeyi bitirmez. */
+@Suppress("TooGenericExceptionCaught")
 internal suspend fun refreshWidgetsOnChange(
     context: Context,
     changes: Flow<*>,
 ) {
     changes.collectLatest {
         delay(REFRESH_DELAY_MILLIS)
-        if (hasReviewWidgets(context)) ReviewWidgetProvider.requestUpdate(context)
+        try {
+            if (hasReviewWidgets(context)) ReviewWidgetProvider.requestUpdate(context)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Widget yenilenemedi", error)
+        }
     }
+}
+
+/** Widget değişimlerini izleyen tek iş; iş bittiyse sonraki [follow] yeniden başlatır. */
+internal class WidgetFollower(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val changes: () -> Flow<*>,
+) {
+    private var job: Job? = null
+
+    // Widget işi uygulamayı düşürmemeli; hata kaydedilir.
+    @Suppress("TooGenericExceptionCaught")
+    fun follow() {
+        // Widget yokken veritabanı yalnız izlemek için açılmaz; iş başlamadığından sonraki çağrı kaybolmaz.
+        if (job?.isActive == true || !widgetsPresent()) return
+        job =
+            scope.launch {
+                try {
+                    // Kaynağın kurulması da akışın içinde olmalı ki hatası yeniden denensin.
+                    refreshWidgetsOnChange(context, flow { emitAll(changes()) }.retryWithBackoff())
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "Widget izleme durdu", error)
+                }
+            }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun widgetsPresent(): Boolean =
+        try {
+            hasReviewWidgets(context)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Widget izleme durdu", error)
+            false
+        }
 }
