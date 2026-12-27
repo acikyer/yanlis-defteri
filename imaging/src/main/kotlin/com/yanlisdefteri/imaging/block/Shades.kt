@@ -21,7 +21,7 @@ private const val VALLEY = 6.0
 private const val DEPTH = 0.3
 private const val FOLD_LENGTH = 14
 private const val SAMPLES = 24
-private const val SOFT = 0.3
+private const val SOFT = 0.15
 
 /** The edge of a shadow or of the lit part of the page: it leaves the hint and cuts through the text or lies under it. */
 internal fun isShade(
@@ -119,10 +119,10 @@ private fun isSoft(
     return slopes.sorted()[slopes.size / 2] >= SOFT * em
 }
 
-/** Steps from three quarters of the way down up to near the lightest tone, going out from the deepest point. */
+/** The shorter half of the way up from the dark: a rule with a tinted strip beside it is wide, but one half is a jump. */
 private fun slopeOf(tones: List<Int>): Int {
     val dark = tones.first()
-    val light = tones.max()
-    val from = tones.indexOfFirst { it > dark + (light - dark) / 4 }
-    return tones.indexOfFirst { it > dark + (light - dark) * 0.8 } - from
+    val depth = tones.max() - dark
+    val (low, middle, high) = listOf(0.25, 0.5, 0.8).map { part -> tones.indexOfFirst { it > dark + depth * part } }
+    return minOf(middle - low, high - middle)
 }

@@ -136,6 +136,23 @@ class OpenBookTest {
     }
 
     @Test
+    fun aRuleWithATintedStripIsNoFold() {
+        for (tint in listOf(190, 210)) {
+            val box =
+                boxOn(Rect(90, 200, 1010, 520)) {
+                    lines(100, 330, QUESTION.take(3).map { it.take(24) })
+                    color = Color(tint, tint, tint)
+                    fillRect(690, 215, 30, 490)
+                    color = Color(60, 60, 60)
+                    fillRect(700, 220, 10, 480)
+                    color = Color.BLACK
+                    for (i in 0..4) drawString("${40 - 10 * i} derece", 800, 250 + 105 * i)
+                }
+            assertTrue("$tint $box", box.x <= 100 && box.x + box.width > 900 && box.y + box.height > 660)
+        }
+    }
+
+    @Test
     fun aBoxOfPrintCloseBesideTheTextStays() {
         for (short in listOf(0, 50, 70)) {
             val box =
