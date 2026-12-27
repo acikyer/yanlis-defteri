@@ -17,9 +17,9 @@ object PermissionAnswers {
         )
     }
 
-    /** Telefonda [deny] pencereyi kendisi bekler. */
-    @Suppress("UNUSED_PARAMETER", "FunctionOnlyReturningConstant") // İmza Robolectric karşılığıyla aynıdır.
-    fun isAsked(onActivity: ((Activity) -> Unit) -> Unit): Boolean = true
+    /** Beklemeden bakar: Compose saati UiAutomator beklerken ilerlemez, izin de hiç istenmez. */
+    @Suppress("UNUSED_PARAMETER") // İmza Robolectric karşılığıyla aynıdır.
+    fun isAsked(onActivity: ((Activity) -> Unit) -> Unit): Boolean = PermissionDialog.canBeDenied()
 
     /** Yeniden sorulup sorulmayacağına telefonda sistem karar verir; ikinci ret kalıcıdır. */
     @Suppress("UNUSED_PARAMETER") // İmza Robolectric karşılığıyla aynıdır.
