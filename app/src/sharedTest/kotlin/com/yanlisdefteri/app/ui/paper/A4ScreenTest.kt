@@ -432,7 +432,9 @@ class A4ScreenTest {
 
     private fun SemanticsNodeInteraction.assertAtLeast48Dp() {
         val bounds = getUnclippedBoundsInRoot()
-        assertTrue("$bounds", bounds.width >= 48.dp && bounds.height >= 48.dp)
+        // Pikselden dp'ye dönüş 47,99998 verebilir.
+        val minimum = 47.99.dp
+        assertTrue("$bounds", bounds.width >= minimum && bounds.height >= minimum)
     }
 
     @Test
