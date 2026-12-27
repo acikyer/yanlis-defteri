@@ -36,7 +36,9 @@ import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 private const val COLUMNS = 2
-private val WIDE_CELL = 140.dp
+
+// Yaygın yatay telefonlarda hücre dikeydekinden küçük çıkmasın; 640 dp genişlikte 193 dp eder.
+private val WIDE_CELL = 230.dp
 
 @Composable
 fun PdfPagesContent(

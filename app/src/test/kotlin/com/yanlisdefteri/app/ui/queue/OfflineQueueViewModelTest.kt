@@ -8,9 +8,14 @@ import com.yanlisdefteri.app.testing.queueItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -52,4 +57,27 @@ class OfflineQueueViewModelTest {
         assertEquals(null, labelQuestionId(pending(null)))
         assertEquals(null, labelQuestionId())
     }
+
+    @Test
+    fun staleListIsDroppedAfterALongAbsence() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val queue = FakeQueue(listOf(pending("7")))
+            val model = OfflineQueueViewModel(queue, FakeConnectivity(false), Clock.systemUTC())
+            val first = launch { model.state.collect {} }
+            runCurrent()
+            assertEquals("7", model.state.value.labelQuestionId)
+            first.cancel()
+
+            advanceTimeBy(5_001)
+            queue.items.value = listOf(pending("8"))
+
+            assertEquals(true, model.state.value.loading)
+            assertEquals(emptyList<QueueItem>(), model.state.value.pending)
+            assertEquals(null, model.state.value.labelQuestionId)
+            val second = launch { model.state.collect {} }
+            runCurrent()
+            assertEquals("8", model.state.value.labelQuestionId)
+            second.cancel()
+        }
 }
