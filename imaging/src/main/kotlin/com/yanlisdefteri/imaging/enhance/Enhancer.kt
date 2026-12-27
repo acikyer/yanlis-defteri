@@ -74,6 +74,14 @@ fun enhance(
         // pale fills must neither count as paper nor be bleached with it
         val pale = m.track(paleMask(bgr, textHeight))
         Core.bitwise_or(hulls, pale, hulls)
+        val fills = fillMask(bgr, textHeight)
+        m.track(fills.owner)
+        m.track(fills.core)
+        val filled = m.track(fills.mask())
+        Core.bitwise_or(hulls, filled, hulls)
+        // neither is a printed picture at the border, which its own light parts would bleach
+        val pictures = m.track(borderPictures(bgr, factor))
+        Core.bitwise_or(hulls, pictures, hulls)
         val background = m.track(paperBackground(bgr, hulls, factor))
         val normalized = m.track(normalize(bgr, background, settings))
         val pen = scanPen(normalized, textHeight)
@@ -83,7 +91,13 @@ fun enhance(
         }
         val figures = m.track(figureMask(normalized, hulls, scale))
         Core.bitwise_or(figures, pale, figures)
+        // text levels would push a gray fill to black and swap which of two is darker
+        Core.bitwise_or(figures, filled, figures)
+        Core.bitwise_or(figures, pictures, figures)
         val toned = applyTone(normalized, figures, settings, scale)
-        toned.releaseOnFailure { despeckle(toned, figures, textHeight) }
+        toned.releaseOnFailure {
+            despeckle(toned, figures, textHeight)
+            keepFaint(toned, normalized, m.track(strokeMask(normalized, textHeight)), fills)
+        }
         colorize(toned, recipe.color, pen.keptMark || Core.countNonZero(pale) > 0)
     }

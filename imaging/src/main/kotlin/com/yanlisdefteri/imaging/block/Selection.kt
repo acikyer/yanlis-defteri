@@ -10,7 +10,8 @@ internal const val BLOCK_GAP = 4.5
 private const val FIGURE_WEIGHT = 12
 private const val ROW_GAP = 2.0
 private const val STRAY_ROWS = 1
-private const val BADGE_SIZE = 4.5
+private const val HELD = 0.7
+private const val CHOICE_SPACE = 2.5
 
 private class Band(
     val items: MutableList<Blob>,
@@ -65,45 +66,6 @@ internal fun withoutStrays(
     return rows.flatten()
 }
 
-/** Short runs hanging left of the column, where a question number is printed. */
-internal fun numbersOf(
-    sheet: Sheet,
-    junk: Junk,
-    column: Column,
-): List<Blob> {
-    val em = sheet.em
-    val wall = junk.barriers.filter { it < column.left }.maxOrNull() ?: -1.0
-    return sheet.letters.filter {
-        it !in junk.dashes && it.x > wall && it.x >= column.left - 4 * em && it.x + it.w <= column.left - 0.2 * em &&
-            it.h > 0.6 * em && it.h < 1.8 * em && it.h < 2.8 * it.w
-    }
-}
-
-/** Large question numbers and badges: at or left of the column edge, level with the first line, in the hint. */
-internal fun badgesOf(
-    sheet: Sheet,
-    junk: Junk,
-    scope: Scope,
-    box: Box,
-): List<Blob> {
-    val em = sheet.em
-    val column = scope.column
-    val wall = junk.barriers.filter { it < column.left }.maxOrNull() ?: -1.0
-    return sheet.marks.filter {
-        val sized = it.h >= 1.8 * em && it.h < BADGE_SIZE * em && it.w < BADGE_SIZE * em && it.h < 2.8 * it.w && it.w < 2 * it.h
-        // a badge may already have pulled the column out to itself
-        val near = it.x + it.w >= column.left - 2.5 * em && it.x <= column.left + 0.5 * em
-        val beside = near && it.x > wall
-        val level = it.y < box.top + 1.5 * em && it.y + it.h > box.top
-        sized && beside && level && sheet.inside(it) && it !in junk.dashes && !scope.foreign(it)
-    }
-}
-
-private fun weight(
-    item: Blob,
-    figures: Set<Blob>,
-): Int = if (item in figures) FIGURE_WEIGHT else 1
-
 /** Rows of a block that the hint misses, above and below it, and how many it holds. */
 private class Reach(
     val above: Int,
@@ -129,21 +91,72 @@ private fun reachOf(
     return Reach(above, missed.size - above, held.size)
 }
 
+/** Three or more short runs set wide apart, the way answer choices are printed on one row. */
+private fun spread(
+    row: List<Blob>,
+    em: Double,
+): Boolean = row.sortedBy { it.x }.zipWithNext().count { (a, b) -> b.x - (a.x + a.w) > CHOICE_SPACE * em } >= 2
+
+/** Cuts a block that runs well past the hint; a picture the hint does not hold must not bridge the cut. */
+private fun separated(
+    sheet: Sheet,
+    block: List<Blob>,
+    figures: Set<Blob>,
+): List<List<Blob>> {
+    val (loose, solid) = block.partition { it in figures && sheet.held(it) <= HELD }
+    if (solid.isEmpty() || !reachOf(sheet, solid).overrun) return listOf(block)
+    val pieces = blocksOf(solid, ROW_GAP * sheet.em, emptyList()).map { it.toMutableList() }
+
+    fun away(
+        piece: List<Blob>,
+        mark: Blob,
+    ) = maxOf(piece.minOf { it.y } - mark.cy, mark.cy - piece.maxOf { it.y + it.h }, 0.0)
+    // it stays with whatever it lies beside, so nothing is lost here
+    loose.forEach { mark -> pieces.minBy { away(it, mark) }.add(mark) }
+    return pieces
+}
+
+private fun startsQuestion(
+    block: List<Blob>,
+    starts: List<Blob>,
+): Boolean {
+    val first = rowsOf(block).first()
+    return starts.any { number -> first.any { it.y < number.y + number.h && number.y < it.y + it.h } }
+}
+
 /** Keeps the blocks that lie mostly inside the hint. */
 internal fun chosen(
     sheet: Sheet,
     blocks: List<List<Blob>>,
     figures: Set<Blob>,
+    starts: List<Blob>,
 ): List<Blob> {
-    fun mostlyInside(block: List<Blob>): Boolean {
-        val inside = block.filter { sheet.inside(it) }.sumOf { weight(it, figures) }
-        return inside * 2 >= block.sumOf { weight(it, figures) } || reachOf(sheet, block).cutShort
-    }
     // a rough box misses a row at each end; more than that outside it belongs to a close neighbour
-    val kept =
-        blocks
-            .flatMap { block ->
-                if (reachOf(sheet, block).overrun) blocksOf(block, ROW_GAP * sheet.em, emptyList()) else listOf(block)
-            }.filter(::mostlyInside)
-    return kept.ifEmpty { listOfNotNull(blocks.maxByOrNull { block -> block.count { sheet.inside(it) } }) }.flatten()
+    val parts = blocks.flatMap { block -> separated(sheet, block, figures) }
+
+    fun weigh(block: List<Blob>) = block.sumOf { if (it in figures) FIGURE_WEIGHT else 1 }
+
+    // rows missed only above belong to the neighbour above when another question starts inside the hint
+    fun neighbours(block: List<Blob>): Boolean {
+        val end = block.maxOf { it.y + it.h }
+        val next = parts.filter { other -> other.minOf { it.y } >= end && other.count { sheet.inside(it) } * 2 >= other.size }
+        // a number set further in than this block's own text is a premise of the same question
+        val outer = starts.filter { it.x < block.minOf { mark -> mark.x } + 0.8 * sheet.em }
+        val asked = next.any { other -> startsQuestion(other, outer) }
+        val closed = next.isNotEmpty() && spread(rowsOf(block).last(), sheet.em)
+        return reachOf(sheet, block).below == 0 && (asked || closed)
+    }
+
+    fun mostlyInside(block: List<Blob>): Boolean {
+        val inside = weigh(block.filter { sheet.inside(it) })
+        return inside * 2 >= weigh(block) || (reachOf(sheet, block).cutShort && !neighbours(block))
+    }
+    val (kept, dropped) = parts.partition(::mostlyInside)
+    // a picture or shadow can run a neighbour's lines into a block; what is clearly pointed at stays
+    val pointed =
+        dropped
+            .filter { block -> block.any { it in figures } }
+            .flatMap { block -> block.filter { sheet.deep(it, sheet.em) } }
+    val main = kept.ifEmpty { listOfNotNull(blocks.maxByOrNull { block -> block.count { sheet.inside(it) } }) }.flatten()
+    return (main + pointed).distinct()
 }

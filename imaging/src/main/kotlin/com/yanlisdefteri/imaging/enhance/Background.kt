@@ -173,6 +173,7 @@ fun paperBackground(
     bgr: Mat,
     exclude: Mat?,
     factor: Double,
+    photo: Mat = bgr,
 ): Mat =
     withMats { m ->
         val small = m.track(resized(bgr, factor))
@@ -183,7 +184,7 @@ fun paperBackground(
                 Imgproc.resize(it, shrunk, small.size(), 0.0, 0.0, Imgproc.INTER_NEAREST)
                 shrunk.bytes()
             }
-        val shadow = shadowOn(closed, small.rows(), small.cols(), skip, m)
+        val shadow = shadowOn(Sheet(photo, closed, small.rows(), small.cols()), skip, m)
         // a blurred reference would take the dim side of a shadow edge for print
         val local = if (shadow == null) nearbyPeak(small, m).bytes() else closed
         val paper = paperMask(small.bytes(), local, shadow?.bare, skip)

@@ -21,7 +21,7 @@ private fun Blob.near(
 private fun ownMarks(
     sheet: Sheet,
     scope: Scope,
-    numbers: List<Blob>,
+    starts: List<Blob>,
     junk: Junk,
 ): List<Blob> {
     val em = sheet.em
@@ -30,7 +30,8 @@ private fun ownMarks(
     val pictures = sheet.figures.filter { it !in scope.outsized && !scope.foreign(it) }
     val figures =
         pictures
-            .filter { column.holds(it.cx) || (sheet.wellInside(it) && it.cx in walls) }
+            // a picture lying mostly beyond the hint is a shadow or a neighbour's, and would bridge blocks
+            .filter { sheet.held(it) > 0.3 && (column.holds(it.cx) || (sheet.wellInside(it) && it.cx in walls)) }
             .toSet()
     val letters =
         sheet.letters.filter {
@@ -39,7 +40,7 @@ private fun ownMarks(
         }
     val items = letters + figures
     if (items.isEmpty()) return emptyList()
-    return withoutStrays(sheet, chosen(sheet, blocksOf(items, BLOCK_GAP * em, numbers), figures), figures)
+    return withoutStrays(sheet, chosen(sheet, blocksOf(items, BLOCK_GAP * em, starts), figures, starts), figures)
 }
 
 /** Long thin lines (axes, segments) join only the already chosen block, so they cannot bridge to a neighbour. */
@@ -67,11 +68,36 @@ private fun looseMarks(
     val em = sheet.em
     val column = scope.column
     val walls = junk.walls(column)
-    return sheet.marks.filter { mark ->
-        val small = mark.w < 12 * em && mark.h < 2 * em && mark.area > 8
-        val near = mark.cx >= column.left - 0.5 * em && mark.cx <= column.right + em
-        small && near && mark.cx in walls && !scope.foreign(mark) && !junk.besideRule(mark, em)
+    val (near, past) =
+        sheet.marks
+            .filter { mark ->
+                val small = mark.w < 12 * em && mark.h < 2 * em && mark.area > 8
+                val free = !scope.foreign(mark) && !junk.besideRule(mark, em)
+                small && free && mark.cx >= column.left - 0.5 * em && mark.cx in walls
+            }.partition { it.cx <= column.right + em }
+    return near + tails(near, past, em)
+}
+
+/** Letter strokes that carry a word on past the column, such as a last thin "III". */
+private fun tails(
+    near: List<Blob>,
+    past: List<Blob>,
+    em: Double,
+): List<Blob> {
+    val word = near.filter { it.h > 0.6 * em }.toMutableList()
+    val found = ArrayList<Blob>()
+    for (mark in past.filter { it.h > 0.6 * em }.sortedBy { it.x }) {
+        val joins =
+            word.any {
+                val level = it.y < mark.y + mark.h && mark.y < it.y + it.h
+                level && (mark.x - it.x - it.w).toDouble() in -em..0.4 * em
+            }
+        if (joins) {
+            word.add(mark)
+            found.add(mark)
+        }
     }
+    return found
 }
 
 /** The rectangle of the question the hint points at; null when nothing printed is found there. */
@@ -80,15 +106,20 @@ private fun blockOn(sheet: Sheet): Found? {
     val scope = columnOf(sheet, junk)
     val em = sheet.em
     val numbers = numbersOf(sheet, junk, scope.column)
-    val own = ownMarks(sheet, scope, numbers, junk)
+    val lines = ownLineNumbers(sheet, junk, scope)
+    // where numbers hang beside the column, a numbered line inside it is a premise, not another question
+    val tucked = if (numbers.isEmpty()) outdentedNumbers(sheet, scope) else emptyList()
+    val own = ownMarks(sheet, scope, numbers + lines + tucked, junk)
     if (own.isEmpty()) return null
     val box = boxOf(own)
     val hanging = numbers.filter { it.cy > box.top - 3 * em && it.cy < box.bottom }
     hanging.forEach { box.add(it) }
+    val set = setNumbers(sheet, lines, box)
+    set.forEach { box.add(it) }
     strokes(sheet, junk, scope, box).forEach { box.add(it) }
     val badges = badgesOf(sheet, junk, scope, box)
     badges.forEach { box.add(it) }
-    val answer = linesOfTheQuestion(sheet, junk, scope, box, own.filter { it in sheet.letters })
+    val answer = linesOfTheQuestion(sheet, junk, scope, box, own)
     val wall = junk.barriers.filter { it < scope.column.left }.maxOrNull() ?: -1.0
     // pen circles around the number belong to it
     val circles = sheet.marks.filter { it.w < 5 * em && it.h < 5 * em && it.cx > wall && hanging.any(it::around) }
@@ -97,7 +128,7 @@ private fun blockOn(sheet: Sheet): Found? {
     // printed colour rules that pen strokes drag into the box are erased
     val erase = junk.dashed.filter { box.gapTo(it) == 0 }
     val lined = junk.drawn.flatten() + strokes(sheet, junk, scope, box)
-    val kept = own + hanging + badges + circles + answer + joined + lined.filter { box.holds(it) }
+    val kept = own + set + hanging + badges + circles + answer + joined + lined.filter { box.holds(it) }
     return Found(padded(sheet, box), erase.map(::rectOf), kept.map(::rectOf))
 }
 
