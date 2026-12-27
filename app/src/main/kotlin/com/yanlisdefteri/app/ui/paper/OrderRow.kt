@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +44,8 @@ import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
+private val ONE_LINE_WIDTH = 330.dp
+
 @Composable
 internal fun OrderRow(
     item: A4Item,
@@ -61,22 +65,24 @@ internal fun OrderRow(
             .bottomLine(AppTheme.colors.line)
             .heightIn(min = 72.dp)
             .padding(vertical = 8.dp)
-    // Büyük yazıda ad kendi satırını alır; düğmeler altına iner.
-    if (LocalDensity.current.fontScale > LARGE_FONT) {
-        Column(frame) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumberAndThumbnail(item, index)
-                Name(item, Modifier.weight(1f))
+    BoxWithConstraints(frame, contentAlignment = Alignment.CenterStart) {
+        // Büyük yazıda ve dar ekranda ad kendi satırını alır; düğmeler altına iner.
+        if (maxWidth < ONE_LINE_WIDTH * LocalDensity.current.fontScale) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberAndThumbnail(item, index)
+                    Name(item, Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) {
+                    RowControls(item, position, reorder, actions)
+                }
             }
-            Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) {
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NumberAndThumbnail(item, index)
+                Name(item, Modifier.weight(1f).padding(horizontal = 8.dp))
                 RowControls(item, position, reorder, actions)
             }
-        }
-    } else {
-        Row(frame, verticalAlignment = Alignment.CenterVertically) {
-            NumberAndThumbnail(item, index)
-            Name(item, Modifier.weight(1f).padding(horizontal = 8.dp))
-            RowControls(item, position, reorder, actions)
         }
     }
 }
@@ -116,7 +122,6 @@ private fun RowControls(
         icon = AppIcons.Close,
         contentDescription = stringResource(R.string.paper_remove, item.spokenName),
         onClick = { actions.onRemove(item.id) },
-        modifier = Modifier.size(40.dp, 48.dp),
         tint = AppTheme.colors.muted,
     )
 }
@@ -132,12 +137,13 @@ private fun ScaleButton(
         onClick = onClick,
         modifier =
             Modifier
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
                 .semantics {
                     contentDescription = description
                     stateDescription = size
                 },
         shape = RoundedCornerShape(11.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp),
         colors = tonalTextButtonColors(),
     ) {
         Text(size, style = AppTheme.typography.bodyMedium)
@@ -161,7 +167,7 @@ private fun DragHandle(
     Box(
         modifier =
             Modifier
-                .size(40.dp, 48.dp)
+                .size(48.dp)
                 .onGloballyPositioned { handle.coordinates = it }
                 .semantics(mergeDescendants = true) {
                     contentDescription = description

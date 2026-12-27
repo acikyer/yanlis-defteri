@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -22,11 +25,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeQuestions
 import com.yanlisdefteri.app.testing.Landscape
 import com.yanlisdefteri.app.testing.LargeFont
+import com.yanlisdefteri.app.testing.Narrow
 import com.yanlisdefteri.app.testing.PaperFixture
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.paperQuestion
@@ -321,6 +329,53 @@ class A4ScreenTest {
         node("Özdeşlikler, boyutu değiştir").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Karekod ekle").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Önizle").assertIsDisplayed()
+    }
+
+    @Test
+    fun narrowScreenKeepsNamesReadableAndControlsLargeEnough() {
+        show(PaperFixture(), "a4-narrow") { Narrow(it) }
+
+        assertRowsFit()
+    }
+
+    @Test
+    fun narrowScreenWithLargeFontKeepsControlsLargeEnough() {
+        show(PaperFixture(), "a4-narrow-large-font") { Narrow { LargeFont(it) } }
+
+        assertRowsFit()
+    }
+
+    @Test
+    fun slightlyLargerFontKeepsNamesOnOneLine() {
+        show(PaperFixture()) { DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.3f), it) }
+
+        assertRowsFit()
+    }
+
+    @Test
+    fun ordinaryScreenKeepsControlsLargeEnough() {
+        show(PaperFixture())
+
+        assertRowsFit()
+    }
+
+    private fun assertRowsFit() {
+        listOf("Olasılık", "Üçgenler", "Özdeşlikler").forEach { name ->
+            listOf("boyutu değiştir", "sürükle", "çıkar").forEach { control ->
+                node("$name, $control")
+                    .performScrollTo()
+                    .assertIsDisplayed()
+                    .assertAtLeast48Dp()
+            }
+            val lines = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(name).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(lines)
+            assertEquals(name, 1, lines.single().lineCount)
+        }
+    }
+
+    private fun SemanticsNodeInteraction.assertAtLeast48Dp() {
+        val bounds = getUnclippedBoundsInRoot()
+        assertTrue("$bounds", bounds.width >= 48.dp && bounds.height >= 48.dp)
     }
 
     @Test
