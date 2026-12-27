@@ -10,16 +10,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.yanlisdefteri.app.share.QuestionSharer
+import com.yanlisdefteri.app.testing.ui.scrollIntoView
 import com.yanlisdefteri.app.testing.ui.setResettableContent
 import com.yanlisdefteri.app.ui.components.LocalImageContext
 import com.yanlisdefteri.app.ui.edit.CropSource
@@ -34,8 +37,8 @@ import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.navigation.NotebookRoute
 import com.yanlisdefteri.app.ui.navigation.correctionGraph
 import com.yanlisdefteri.app.ui.results.DuplicatePair
-import com.yanlisdefteri.app.ui.results.PAST_DAY
 import com.yanlisdefteri.app.ui.results.FakeResultsGateway
+import com.yanlisdefteri.app.ui.results.PAST_DAY
 import com.yanlisdefteri.app.ui.results.ResultsGateway
 import com.yanlisdefteri.app.ui.results.ResultsSnapshot
 import com.yanlisdefteri.app.ui.results.draft
@@ -43,11 +46,11 @@ import com.yanlisdefteri.app.ui.results.failed
 import com.yanlisdefteri.app.ui.results.pair
 import com.yanlisdefteri.app.ui.tagging.FakeTaggingGateway
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import java.io.IOException
 
 /** Her çizimde aynı dpi: değişiklik yalnız görüntüdeyse denetim bunu görsün. */
 private class SteadyPreviews(
@@ -171,7 +174,12 @@ internal class CorrectionHost(
     }
 
     fun scrollTap(text: String) {
-        compose.onNodeWithText(text).performScrollTo().performClick()
+        // Tembel listede öğe kaydırılana kadar kurulmaz; iç içe kaydırmada bütün zincir getirilir.
+        if (compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()) {
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        }
+        compose.scrollIntoView(compose.onNodeWithText(text).fetchSemanticsNode().id)
+        compose.onNodeWithText(text).performClick()
         compose.waitForIdle()
     }
 

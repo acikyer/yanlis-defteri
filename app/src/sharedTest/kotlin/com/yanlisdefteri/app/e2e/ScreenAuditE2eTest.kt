@@ -19,7 +19,7 @@ private fun codes(
 
 /** Her ekranda listede olmayan, adsız, küçük ya da ekran dışı öğe aranır. */
 @RunWith(AndroidJUnit4::class)
-class ScreenAuditE2eTest : AppE2eTest() {
+open class ScreenAuditE2eTest : AppE2eTest() {
     private val titles get() = app.entries.map(::name).toSet()
 
     private fun audit(

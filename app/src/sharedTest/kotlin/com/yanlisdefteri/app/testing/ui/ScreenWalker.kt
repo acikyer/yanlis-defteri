@@ -127,7 +127,20 @@ internal class ScreenWalker(
         id: Int,
         axis: Axis,
     ) {
-        if (fromStart || reports(id, axis)) scroll(id, axis, -FAR) else places.atStart(id)
+        if (fromStart || reports(id, axis)) jumpToStart(id, axis) else places.atStart(id)
+    }
+
+    // Baştan öteye kaydırmanın artığı alt sayfayı ekran dışına sürükler; tembel liste sıraya atlar.
+    private fun jumpToStart(
+        id: Int,
+        axis: Axis,
+    ) {
+        val list = rule.container(id)
+        // Pencere dışındaki listede atlanmaz: yeniden kullanılan düğüm kimliği gizli adaşı örter.
+        if (list?.config?.getOrNull(SemanticsActions.ScrollToIndex) == null || !list.isInDialog()) return scroll(id, axis, -FAR)
+        rule.onNode(hasId(id)).performSemanticsAction(SemanticsActions.ScrollToIndex) { action -> action(0) }
+        rule.waitForIdle()
+        places.atStart(id)
     }
 
     private fun reports(
@@ -161,6 +174,9 @@ private class Seen(
     val name: String,
     val lists: Set<Int>,
 )
+
+private fun SemanticsNode.isInDialog(): Boolean =
+    generateSequence(parent) { it.parent }.any { SemanticsProperties.IsDialog in it.config }
 
 private fun SemanticsNode.scrollingAncestors(): Set<Int> {
     val ancestors = generateSequence(scrollParent) { it.scrollParent }

@@ -151,6 +151,8 @@ fun cornerAt(
 ): Corner? {
     val inside = x in frame.left..frame.right && y in frame.top..frame.bottom
     val limit = if (inside) minOf(reach, minOf(abs(frame.width), abs(frame.height)) / CENTRE_SHARE) else reach
+    // Küçük çerçevenin hemen dışında, ortaya daha yakın dokunuş köşe sayılmaz.
+    val toCentre = hypot(x - (frame.left + frame.right) / 2, y - (frame.top + frame.bottom) / 2)
     val corners =
         listOf(
             Corner.TOP_LEFT to hypot(x - frame.left, y - frame.top),
@@ -158,5 +160,5 @@ fun cornerAt(
             Corner.BOTTOM_LEFT to hypot(x - frame.left, y - frame.bottom),
             Corner.BOTTOM_RIGHT to hypot(x - frame.right, y - frame.bottom),
         )
-    return corners.filter { it.second <= limit }.minByOrNull { it.second }?.first
+    return corners.filter { it.second <= limit && it.second < toCentre }.minByOrNull { it.second }?.first
 }

@@ -1,5 +1,17 @@
 package com.yanlisdefteri.app.e2e
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.system.onRobolectric
@@ -37,6 +49,52 @@ class ProbeRecyclingTest {
         val reset = compose.setResettableContent { BrieflyHiddenButton { ++openings == 3 } }
 
         assertEquals(listOf("Aç"), DeadButtonProbe(compose, reset, waitMillis = reactionWindow()).probe())
+    }
+
+    @Test
+    fun buttonLostWhileFingerprintingIsRetried() {
+        var openings = 0
+        // Dördüncü kurulum, basıştan sonraki dokunmadan karşılaştırma açılışıdır.
+        val reset =
+            compose.setResettableContent {
+                val lost = remember { ++openings == 4 }
+                var shown by remember { mutableStateOf(true) }
+                var pressed by remember { mutableStateOf(false) }
+                val name =
+                    OnPrinted("Aç") {
+                        if (lost && shown) {
+                            compose.runOnUiThread { shown = false }
+                            compose.waitForIdle()
+                        }
+                    }
+                if (shown) {
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .semantics { set(SemanticsProperties.ContentDescription, name) }
+                            .clickable { pressed = true },
+                    )
+                }
+                if (pressed) Text("Açıldı")
+            }
+
+        assertEquals(listOf("Aç"), DeadButtonProbe(compose, reset, waitMillis = reactionWindow()).probe())
+        assertEquals("Kaybolan düğmeden sonra ekran bir kez daha açılmalı", 5, openings)
+    }
+
+    /** Parmak izi metne çevrilirken [onPrinted] çalışır; düğme tam o sırada kaybolabilsin. */
+    private class OnPrinted(
+        private val name: String,
+        private val onPrinted: () -> Unit,
+    ) : AbstractList<String>() {
+        override val size = 1
+
+        override fun get(index: Int) = name
+
+        override fun toString(): String {
+            onPrinted()
+            return "[$name]"
+        }
     }
 
     @Test
