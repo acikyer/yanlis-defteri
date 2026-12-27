@@ -18,8 +18,6 @@ import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.integration.FakeAndroidKeyStore
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.PermissionAnswers
-import com.yanlisdefteri.app.testing.ai.AiMode
-import com.yanlisdefteri.app.testing.ai.AiReply
 import com.yanlisdefteri.app.testing.ai.FakeAiServer
 import com.yanlisdefteri.app.testing.shareIntent
 import com.yanlisdefteri.app.widget.WidgetDestination
@@ -31,9 +29,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-
-// Yanıt gecikmezse sıra, bildirim uyarısı görülmeden biter.
-private const val HELD_REPLY_MILLIS = 15_000L
+import java.util.concurrent.CountDownLatch
 
 /** Kamera ve bildirim izni aynı akışta reddedilir; izinler hiç verilmemiş olarak başlar. */
 @RunWith(AndroidJUnit4::class)
@@ -70,12 +66,14 @@ class PermissionDenialFlowTest {
 
             denyCamera()
 
-            FakeAiServer(fallback = AiReply(AiMode.DELAYED, delayMillis = HELD_REPLY_MILLIS)).use { server ->
+            FakeAiServer().use { server ->
+                // Yanıt hemen gelirse sıra, bildirim uyarısı görülmeden biter.
+                server.held = CountDownLatch(1)
                 runBlocking {
                     data.settings.setApiKey(FakeAiServer.KEY)
                     data.settings.setConnection(server.baseUrl, FakeAiServer.MODEL)
                 }
-                processSharedPhotoWithoutNotifications()
+                processSharedPhotoWithoutNotifications(server)
             }
         }
 
@@ -95,7 +93,7 @@ class PermissionDenialFlowTest {
         }
     }
 
-    private fun FlowRobot.processSharedPhotoWithoutNotifications() {
+    private fun FlowRobot.processSharedPhotoWithoutNotifications(server: FakeAiServer) {
         val uri = FlowDevice.share(application, oneQuestionPage(application.cacheDir, 0))
         val intent = shareIntent("image/jpeg", listOf(uri)).setClass(application, MainActivity::class.java)
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
@@ -105,6 +103,7 @@ class PermissionDenialFlowTest {
             waitFor(hasText("Bildirim kapalı, bitince buradan bakabilirsin.", substring = true))
             tap("Ayarları aç")
             awaitSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            server.held?.countDown()
             tap("Sonuçları gör")
             see("1 soru hazır")
             tap("1 soruyu deftere kaydet")

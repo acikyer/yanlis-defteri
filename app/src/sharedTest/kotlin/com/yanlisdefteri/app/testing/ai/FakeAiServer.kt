@@ -10,6 +10,7 @@ import org.json.JSONObject
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 enum class AiMode {
@@ -23,6 +24,8 @@ enum class AiMode {
     DISCONNECT,
     OUT_OF_RANGE,
 }
+
+private const val HOLD_SECONDS = 80L
 
 /** İsteğin türü, gönderilen yönergeden anlaşılır. */
 enum class AiRequestKind {
@@ -59,6 +62,10 @@ class FakeAiServer(
     private val recorded = CopyOnWriteArrayList<AiRequest>()
     private val misuses = CopyOnWriteArrayList<String>()
 
+    /** Yanıtlar bu mandal açılana kadar bekler; istek yine hemen kaydedilir. */
+    @Volatile
+    var held: CountDownLatch? = null
+
     val requests: List<AiRequest> get() = recorded
     val baseUrl: String get() = "http://$HOST:${server.port}/v1"
 
@@ -80,6 +87,7 @@ class FakeAiServer(
 
     /** Sıraya anlamsız bir kip konmuşsa test burada düşer. */
     override fun close() {
+        held?.countDown()
         server.close()
         check(misuses.isEmpty()) { misuses.joinToString("\n") }
     }
@@ -94,6 +102,7 @@ class FakeAiServer(
         val kind = if (isModels) AiRequestKind.MODELS else kindOf(json)
         recorded += AiRequest(path, request.headers["Authorization"], model, imageCount(json), body, kind)
         if (!isChat && !isModels) return json(404, error("yok"))
+        held?.await(HOLD_SECONDS, TimeUnit.SECONDS)
         val isCheck = kind == AiRequestKind.CHECK
         val reply = if (isCheck) checkScript.poll() ?: checkFallback else script.poll() ?: fallback
         return answer(reply, kind, model ?: MODEL)
