@@ -11,6 +11,7 @@ import com.yanlisdefteri.app.processing.ensureActiveOrCleanUp
 import com.yanlisdefteri.app.processing.notification.BatchSummary
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import com.yanlisdefteri.data.db.BatchProgress
+import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.db.TagState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -103,7 +104,7 @@ class ProcessingWorker(
                 dependencies.questions
                     .observeBatch(batch.batchId)
                     .first()
-                    .count { it.tagState == TagState.PENDING }
+                    .count { it.status == QuestionStatus.SAVED && it.tagState == TagState.PENDING }
             }
         dependencies.notifications.showResult(
             BatchSummary(
