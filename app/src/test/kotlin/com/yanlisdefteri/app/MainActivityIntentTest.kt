@@ -71,6 +71,8 @@ class MainActivityIntentTest {
 
     // Sonuç ekranı henüz grafikte olmadığından açılma denemesi günlükten izlenir.
     private fun resultAttempts(): Int {
+        // İçerik tema okununca çizilir; ana ekran görünmeden istek işlenmiş sayılmaz.
+        waitFor("İlk yanlışını ekle")
         compose.waitForIdle()
         return ShadowLog.getLogsForTag("Navigation").count { it.msg == RESULTS_LOG }
     }
