@@ -13,8 +13,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.navigation.CameraRoute
+import com.yanlisdefteri.app.ui.navigation.GalleryRoute
 import com.yanlisdefteri.app.ui.navigation.HomeRoute
+import com.yanlisdefteri.app.ui.navigation.PdfPagesRoute
 import com.yanlisdefteri.app.ui.navigation.SettingsRoute
+import com.yanlisdefteri.app.ui.navigation.SharedPhotosRoute
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +40,9 @@ class OpenCameraEffectTest {
                 composable<HomeRoute> { Text("ana") }
                 composable<SettingsRoute> { Text("ayar") }
                 composable<CameraRoute> { Text("kamera") }
+                composable<SharedPhotosRoute> { Text("paylaşılan") }
+                composable<GalleryRoute> { Text("galeri") }
+                composable<PdfPagesRoute> { Text("pdf") }
             }
             OpenCameraEffect(navController, requested) { requested = false }
         }
@@ -70,6 +76,34 @@ class OpenCameraEffectTest {
         compose.runOnIdle { navController.popBackStack() }
         assertEquals(special, topCamera())
     }
+
+    private fun topEntryId() = compose.runOnIdle { navController.currentBackStackEntry?.id }
+
+    private fun assertPlainCameraOpensOverSelection(selection: Any) {
+        open(coldTap = false)
+        tap()
+        go(selection)
+        val selectionId = topEntryId()
+
+        tap()
+        val cameraId = topEntryId()
+        tap()
+
+        assertEquals(cameraId, topEntryId())
+        assertEquals(CameraRoute(), topCamera())
+        assertEquals(2, cameras())
+        compose.runOnIdle { navController.popBackStack() }
+        assertEquals(selectionId, topEntryId())
+    }
+
+    @Test
+    fun tapKeepsTheSharedPhotoSelectionAboveTheCamera() = assertPlainCameraOpensOverSelection(SharedPhotosRoute)
+
+    @Test
+    fun tapKeepsTheGallerySelectionAboveTheCamera() = assertPlainCameraOpensOverSelection(GalleryRoute)
+
+    @Test
+    fun tapKeepsThePdfPageSelectionAboveTheCamera() = assertPlainCameraOpensOverSelection(PdfPagesRoute(uri = "content://pdf/1"))
 
     @Test
     fun tapKeepsTheSolutionPhotoCameraUnderThePlainOne() = assertPlainCameraOpensOver(CameraRoute(singleShot = true))
