@@ -15,14 +15,11 @@ import org.opencv.imgproc.Imgproc
 
 private const val SHARP = 0.2
 private const val VISIBLE = 20.0
+private const val SHADOW_SIDES = 3
 private const val LEFT_SIDE = 1
 private const val RIGHT_SIDE = 2
 private const val TOP_SIDE = 4
 private const val BOTTOM_SIDE = 8
-
-private fun across(sides: Int): Boolean =
-    sides and (LEFT_SIDE or RIGHT_SIDE) == LEFT_SIDE or RIGHT_SIDE ||
-        sides and (TOP_SIDE or BOTTOM_SIDE) == TOP_SIDE or BOTTOM_SIDE
 
 /** The light parts of a printed picture are not paper either, so its whole box is spared. */
 internal fun spare(
@@ -110,7 +107,7 @@ private fun sidesAt(
     return out
 }
 
-/** An area running from side to side is left to the shadow handling. */
+/** A shadow comes in over three sides or more, a printed band reaches two. */
 internal fun printedAreas(
     labels: IntArray,
     count: Int,
@@ -128,5 +125,5 @@ internal fun printedAreas(
             if (sharp[i].toInt() != 0) crisp[id]++
         }
     }
-    return BooleanArray(count) { 2 * crisp[it] > edge[it] && !across(sides[it]) }
+    return BooleanArray(count) { 2 * crisp[it] > edge[it] && sides[it].countOneBits() < SHADOW_SIDES }
 }
