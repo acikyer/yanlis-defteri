@@ -6,8 +6,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.e2e.paper.PaperE2eTest
 import com.yanlisdefteri.app.e2e.paper.PrintedPdf
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.samples.SampleEntry
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -16,8 +16,17 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class FlowTeacherE2eTest : PaperE2eTest() {
-    // Soru bilgisi ekranı gelene kadar işaret depoyla konur; bu yüzden AKIS-24 kapsanmış sayılmaz.
-    private fun mark(entry: SampleEntry) = runBlocking { app.data.questions.setAskTeacher(app.ids.getValue(entry.id), true) }
+    private fun markOnQuestionInfo(entry: SampleEntry) {
+        launchNotebook()
+        click("Sık liste")
+        revealText(name(entry))
+        click(name(entry))
+        shown("Soru bilgisi")
+        scrollClick("Öğretmene sor")
+        click("Kaydet")
+        waitGone("Soru bilgisi")
+        waitUntil { stored(entry).askTeacher }
+    }
 
     private fun sendAsPdf(count: Int): PrintedPdf {
         // Aynı adlı eski dosya yeni üretimi gizlemesin.
@@ -37,9 +46,10 @@ class FlowTeacherE2eTest : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-24")
     fun markedQuestionsBecomeThePdfAndAnAskedOneLeavesTheList() {
         val added = app.entries.first { !it.askTeacher }
-        mark(added)
+        markOnQuestionInfo(added)
         val marked = app.entries.filter { it.askTeacher || it == added }
         launchNotebook()
         tap("Öğretmene sor listesi")
