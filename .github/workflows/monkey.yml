@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Eski sürüm son v* etiketinden derlenir.
+          fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -43,10 +45,21 @@ jobs:
           keytool -genkeypair -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" \
             -alias yanlisdefteri -keyalg RSA -keysize 2048 -validity 2 -dname CN=deneme
           mkdir -p build/apks
-          for code in 1 2; do
-            ./gradlew :app:assembleRelease "-PversionCode=$code" -PextraAbi=x86_64
-            cp app/build/outputs/apk/release/app-release.apk "build/apks/v$code.apk"
-          done
+          build_apk() {
+            (cd "$1" && ./gradlew :app:assembleRelease "-PversionCode=$2" -PextraAbi=x86_64)
+            cp "$1/app/build/outputs/apk/release/app-release.apk" "build/apks/v$2.apk"
+          }
+          # Bu commit'in kendi etiketi eski sürüm sayılmaz.
+          tag=$(git for-each-ref --merged HEAD --no-contains HEAD --sort=-creatordate --count=1 --format='%(refname:short)' 'refs/tags/v*')
+          if [ -n "$tag" ]; then
+            echo "Eski sürüm (v1) $tag etiketinden derleniyor."
+            git worktree add --detach "$RUNNER_TEMP/old" "refs/tags/$tag"
+            build_apk "$RUNNER_TEMP/old" 1
+          else
+            echo "v* etiketi yok: eski sürüm (v1) de HEAD'den derleniyor."
+            build_apk . 1
+          fi
+          build_apk . 2
           rm -f "$KEYSTORE_FILE"
       - name: Sürüm yükseltme ve rastgele 5000 dokunuş
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0

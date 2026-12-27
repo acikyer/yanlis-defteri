@@ -134,9 +134,13 @@ jobs:
             **/build/outputs/connected_android_test_additional_output/
           if-no-files-found: warn
 
+  release-apk:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/monkey.yml
+
   ci-ok:
     if: always()
-    needs: [check, unit, emulator]
+    needs: [check, unit, emulator, release-apk]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -145,8 +149,12 @@ jobs:
           CHECK: ${{ needs.check.result }}
           UNIT: ${{ needs.unit.result }}
           EMULATOR: ${{ needs.emulator.result }}
+          RELEASE_APK: ${{ needs.release-apk.result }}
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "check=$CHECK unit=$UNIT emulator=$EMULATOR"
+          echo "check=$CHECK unit=$UNIT emulator=$EMULATOR release-apk=$RELEASE_APK"
           test "$CHECK" = success
           test "$UNIT" = success
           test "$EMULATOR" = success
+          # Yayın APK işi yalnız main'de koşar; atlanmış olması yalnız PR'da kabul edilir.
+          test "$RELEASE_APK" = success || { test "$EVENT" = pull_request && test "$RELEASE_APK" = skipped; }
