@@ -132,6 +132,8 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | SON-10 | Yeniden dene | İşlenemeyen fotoğraf yeniden sıraya girer; okuma hatasında bilgiler yeniden okunur |
 | SON-11 | Fotoğrafı sil | Onay sorulur |
 | SON-12 | Sil | Onay penceresinde: fotoğraf sonuçlardan çıkar |
+| SON-13 | {n} soru iki kez eklendi | Aynı soru ekranı açılır |
+| SON-14 | {n} soru zaten eklenmiş | Aynı soru ekranı açılır |
 
 ## Düzeltme
 
@@ -153,7 +155,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | DUZ-13 | Kaydetmeden çık | Onay penceresinde: değişiklikler atılır, geldiği ekrana döner |
 | DUZ-14 | Düzeltmeye devam et | Onay kapanır, değişiklikler durur |
 | DUZ-16 | Yeniden dene | Fotoğraf okunamayınca görünür, fotoğraf yeniden okunur |
-| DUZ-17 | Önizleme hazırlanamadı. Yeniden dene | Önizleme hatasında görünür, önizleme yeniden hazırlanır |
+| DUZ-17 | Yeniden dene | Önizleme hatasında görünür, önizleme yeniden hazırlanır |
 
 ## Kırpma ve soruları ayırma
 
@@ -177,9 +179,11 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | Kod | Etiket | Beklenen sonuç |
 |---|---|---|
 | AYN-01 | Geri | Sonuçlara döner, karar verilmemiş sayılır |
-| AYN-02 | Yenisini ekleme | Yeni soru sonuçlardan çıkar, defterdeki değişmez |
+| AYN-02 | Yenisini ekleme | Henüz kaydedilmemiş yeni soru sonuçlardan çıkar, defterdeki değişmez; soru defterdeyse onay sorulur |
 | AYN-03 | Farklı soru, ikisi de kalsın | Uyarı kalkar, iki soru da kalır |
 | AYN-04 | Yeniden dene | Okuma hatasında görünür, iki soru yeniden okunur |
+| AYN-05 | Sil | Onay penceresinde: kayıtlı soru çözümü ve tekrar geçmişiyle silinir, deftere dönülür |
+| AYN-06 | Vazgeç | Onay kapanır, hiçbir şey silinmez |
 
 ## Soru bilgisi
 

@@ -34,7 +34,11 @@ object SampleImages {
     const val HEIGHT = 4000
     private const val QUALITY = 90
     private const val TILT = 15f
+<<<<<<< HEAD
     private const val BLUR_HALVINGS = 5
+=======
+    private const val BLUR_SCALE = 8
+>>>>>>> origin/main
 
     fun write(
         page: SamplePage,
@@ -91,6 +95,7 @@ object SampleImages {
         Canvas(bitmap).drawPaint(paint)
     }
 
+<<<<<<< HEAD
     // Yarıya indire indire küçültüp büyütmek her cihazda aynı ve ağır bir bulanıklık verir.
     private fun blurred(source: Bitmap): Bitmap {
         var small = source
@@ -99,6 +104,12 @@ object SampleImages {
             small.recycle()
             small = half
         }
+=======
+    // Küçültüp büyütmek her cihazda aynı bulanıklığı verir.
+    private fun blurred(source: Bitmap): Bitmap {
+        val small = Bitmap.createScaledBitmap(source, WIDTH / BLUR_SCALE, HEIGHT / BLUR_SCALE, true)
+        source.recycle()
+>>>>>>> origin/main
         val result = Bitmap.createScaledBitmap(small, WIDTH, HEIGHT, true)
         small.recycle()
         return result

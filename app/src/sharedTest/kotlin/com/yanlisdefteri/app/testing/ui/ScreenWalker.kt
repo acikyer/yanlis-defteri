@@ -29,11 +29,15 @@ internal class ScreenWalker(
         )
 
     private var places = WalkPlaces()
+<<<<<<< HEAD
     private var rewound: (Int) -> Unit = {}
+=======
+>>>>>>> origin/main
 
     /** [walk] gibidir; düğmeleri değişmeyen yerleriyle verir, yeri hiç bulunamayanların adlarını döner. */
     fun walkSpots(visit: (List<Spot>) -> Boolean): List<String> {
         places = WalkPlaces()
+<<<<<<< HEAD
         val seen = linkedMapOf<Int, Seen>()
         val spotted = mutableSetOf<Int>()
         val lists = mutableSetOf<Int>()
@@ -49,6 +53,17 @@ internal class ScreenWalker(
         }
         rewound = {}
         return seen.filterKeys { it !in spotted }.values.map { it.name }
+=======
+        val seen = linkedMapOf<Int, String>()
+        val spotted = mutableSetOf<Int>()
+        walk { nodes ->
+            val spots = places.spot(nodes)
+            nodes.forEach { seen[it.id] = it.displayName }
+            spots.forEach { spotted += it.node.id }
+            visit(spots)
+        }
+        return seen.filterKeys { it !in spotted }.values.toList()
+>>>>>>> origin/main
     }
 
     /** [visit] true dönerse gezinti durur ve kaydırma olduğu yerde kalır. */
@@ -80,10 +95,14 @@ internal class ScreenWalker(
         visit: (List<SemanticsNode>) -> Boolean,
     ): Boolean {
         var moved = rule.offset(id, axis.range) != null
+<<<<<<< HEAD
         if (moved) {
             toStart(id, axis)
             rewound(id)
         }
+=======
+        if (moved) toStart(id, axis)
+>>>>>>> origin/main
         var steps = 0
         var stopped = false
         while (moved && !stopped) {
@@ -157,6 +176,7 @@ internal class ScreenWalker(
     }
 }
 
+<<<<<<< HEAD
 private class Seen(
     val name: String,
     val lists: Set<Int>,
@@ -167,6 +187,8 @@ private fun SemanticsNode.scrollingAncestors(): Set<Int> {
     return ancestors.map { it.id }.toSet()
 }
 
+=======
+>>>>>>> origin/main
 private fun ComposeTestRule.nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
     onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false)
 
@@ -174,8 +196,11 @@ private fun ComposeTestRule.interactive(): List<SemanticsNode> = nodes(isInterac
 
 private fun ComposeTestRule.container(id: Int): SemanticsNode? = nodes(hasId(id)).firstOrNull()
 
+<<<<<<< HEAD
 private fun ComposeTestRule.isShown(id: Int): Boolean = container(id)?.layoutInfo?.isPlaced == true
 
+=======
+>>>>>>> origin/main
 private fun ComposeTestRule.contents(id: Int): List<Pair<Int, Offset>> {
     val pending = ArrayDeque(container(id)?.children.orEmpty())
     return buildList {

@@ -6,10 +6,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+<<<<<<< HEAD
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+=======
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+>>>>>>> origin/main
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -101,6 +106,7 @@ fun ButtonInUnwalkableContainer() {
     Box(Modifier.semantics { scrollBy { _, _ -> true } }) { Button({}) { Text("Aç") } }
 }
 
+<<<<<<< HEAD
 /** Ortasından açılan tembel sıra; başa sarılınca ilk görünen düğmeler yeni kimlikle kurulur. */
 @Composable
 fun RowStartingInTheMiddle() {
@@ -113,6 +119,8 @@ fun RowStartingInTheMiddle() {
     }
 }
 
+=======
+>>>>>>> origin/main
 /** Tıklanan, sırada ilk gelen sabit başlığın altında aynı adlı satırlar; yalnız 12. satır ölüdür. */
 @Composable
 fun PinnedHeaderRows() {
