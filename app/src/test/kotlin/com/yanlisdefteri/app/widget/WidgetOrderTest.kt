@@ -28,7 +28,9 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
@@ -72,11 +74,13 @@ class WidgetOrderTest {
         runTest {
             val id = addWidget()
             val gate = CompletableDeferred<WidgetSummary>()
+            val newerDrawn = CountDownLatch(1)
             val receiver = ReviewWidgetProvider()
             val pendingResult = attachPendingResult(receiver)
 
-            receiver.onReceive(GatedOwner(context, gate), Intent(ReviewWidgetProvider.ACTION_REFRESH))
+            receiver.onReceive(GatedOwner(context, gate, newerDrawn), Intent(ReviewWidgetProvider.ACTION_REFRESH))
             updateReviewWidgets(context, { newer }, today)
+            newerDrawn.countDown()
             gate.complete(older)
             Shadow.extract<ShadowBroadcastPendingResult>(pendingResult).future.get(5, TimeUnit.SECONDS)
 
@@ -105,12 +109,30 @@ class WidgetOrderTest {
     private class GatedOwner(
         base: Context,
         gate: CompletableDeferred<WidgetSummary>,
+        newerDrawn: CountDownLatch,
     ) : ContextWrapper(base),
         WidgetSummaryOwner {
-        override val clock: Clock = Clock.fixed(Instant.parse("2026-12-25T12:00:00Z"), ZoneOffset.UTC)
+        override val clock: Clock = BackgroundGatedClock(newerDrawn)
 
         override val widgetSummarySource = WidgetSummarySource { gate.await() }
 
         override fun getApplicationContext(): Context = this
+    }
+
+    // Korutin yeni çizimden önce başlayıp eksik istek numarasını şansa gizlemesin.
+    private class BackgroundGatedClock(
+        private val newerDrawn: CountDownLatch,
+    ) : Clock() {
+        private val testThread = Thread.currentThread()
+        private val fixed = fixed(Instant.parse("2026-12-25T12:00:00Z"), ZoneOffset.UTC)
+
+        override fun instant(): Instant {
+            if (Thread.currentThread() != testThread) newerDrawn.await(5, TimeUnit.SECONDS)
+            return fixed.instant()
+        }
+
+        override fun getZone(): ZoneId = fixed.zone
+
+        override fun withZone(zone: ZoneId): Clock = fixed.withZone(zone)
     }
 }
