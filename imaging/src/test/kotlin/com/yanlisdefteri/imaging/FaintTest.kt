@@ -2,13 +2,18 @@ package com.yanlisdefteri.imaging
 
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.imaging.enhance.enhance
+import com.yanlisdefteri.imaging.enhance.fillMask
+import com.yanlisdefteri.imaging.enhance.keepFaint
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.opencv.core.Core
+import org.opencv.core.CvType
 import org.opencv.core.Mat
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Font
 import java.awt.Graphics2D
+import kotlin.math.abs
 
 private const val TEXT = 25.0
 private val TONES = listOf(190, 205, 225)
@@ -44,7 +49,61 @@ private fun marked(
     return count
 }
 
+/** Mean blue, green and red of a patch; a gray image gives one value. */
+private fun tone(
+    image: Mat,
+    x: Int,
+    y: Int,
+    side: Int = 40,
+): DoubleArray {
+    val part = image.submat(y, y + side, x, x + side)
+    val mean = Core.mean(part).`val`
+    part.release()
+    return mean.copyOf(image.channels())
+}
+
+private fun grid(boxes: Int): Mat =
+    canvas(1600, 2200) {
+        repeat(boxes) { i ->
+            val gray = if (i % 2 == 0) 165 else 215
+            color = Color(gray, gray, gray)
+            fillRect(80 + i % 10 * 150, 80 + i / 10 * 170, 100, 100)
+        }
+    }
+
+private fun millis(
+    page: Mat,
+    toned: Mat = page.clone(),
+): Long {
+    val start = System.nanoTime()
+    val fills = fillMask(page, TEXT)
+    val strokes = Mat.zeros(page.size(), CvType.CV_8U)
+    keepFaint(toned, page, strokes, fills)
+    val taken = (System.nanoTime() - start) / 1_000_000
+    strokes.release()
+    fills.release()
+    return taken
+}
+
 class FaintTest {
+    @Test
+    fun manyFillsCostNoFullPageEach() {
+        checkNotNull(Engines.engine)
+        val few = grid(4)
+        val many = grid(120)
+        millis(few)
+        val base = millis(few)
+        val levelled = many.clone()
+        val taken = millis(many, levelled)
+        assertTrue("few=$base many=$taken", taken < 5 * base + 200)
+        for (i in 0 until 120) {
+            val expected = if (i % 2 == 0) 165.0 else 215.0
+            val seen = tone(levelled, 110 + i % 10 * 150, 110 + i / 10 * 170)[0]
+            assertTrue("box=$i seen=$seen", abs(seen - expected) < 20)
+        }
+        listOf(few, many, levelled).forEach { it.release() }
+    }
+
     @Test
     fun grayFillsStayGray() {
         val out =
