@@ -202,7 +202,12 @@ internal class InfoDataHarness(
 
     fun waitFor(text: String) = compose.waitUntil(WAIT_MS) { present(text) }
 
-    fun waitUntil(condition: () -> Boolean) = compose.waitUntil(WAIT_MS, condition)
+    // Robolectric'te compose.waitUntil ana kuyruğu işletmez; yalnız veriye bakan koşul arka plan işinin dönüşünü bekletir.
+    fun waitUntil(condition: () -> Boolean) =
+        compose.waitUntil(WAIT_MS) {
+            compose.waitForIdle()
+            condition()
+        }
 
     fun present(text: String): Boolean = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 

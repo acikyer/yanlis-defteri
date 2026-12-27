@@ -6,44 +6,14 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
-private const val NOT_BUILT = "Hedef ekran uygulamada henüz yok; basınca uygulama kapanır"
 private const val STAYS_SELECTED = "Zaten seçili olan seçili kalır"
-private const val QUESTION_ROUTE = "QuestionInfoRoute"
 
 /** Her ekranda basınca hiçbir şey yapmayan düğme aranır. */
 @RunWith(AndroidJUnit4::class)
 class DeadButtonE2eTest : AppE2eTest() {
-    @Test
-    fun exemptedRoutesAreStillMissingFromTheGraph() {
-        val registration = Regex("""\b(?:composable|dialog)<(?:[\w.]+\.)?(\w+)>""")
-        val registered =
-            File("src/main/kotlin")
-                .walk()
-                .filter { it.extension == "kt" }
-                .flatMap { registration.findAll(it.readText()) }
-                .map { it.groupValues[1] }
-                .toSet()
-
-        assertTrue("Rota taraması çalışmıyor: $registered", "HomeRoute" in registered)
-        assertEquals(
-            "Kayıtlı rotanın muafiyeti silinmeli",
-            emptySet<String>(),
-            setOf(QUESTION_ROUTE) intersect registered,
-        )
-    }
-
-    private fun questionRows(open: () -> Unit): Map<String, String> {
-        open()
-        val names = compose.clickableNamesStartingWith(app.entries.map(::name).toSet())
-        return names.associateWith { NOT_BUILT }
-    }
-
     @Test
     fun home() {
         probe(mapOf("Ana ekran" to STAYS_SELECTED), ::launchHome)
@@ -62,12 +32,11 @@ class DeadButtonE2eTest : AppE2eTest() {
         }
 
         probe(
-            questionRows(open) +
-                mapOf(
-                    "Defter" to STAYS_SELECTED,
-                    "Matematik 3" to STAYS_SELECTED,
-                    "Sık liste" to STAYS_SELECTED,
-                ),
+            mapOf(
+                "Defter" to STAYS_SELECTED,
+                "Matematik 3" to STAYS_SELECTED,
+                "Sık liste" to STAYS_SELECTED,
+            ),
             open,
         )
     }
@@ -98,7 +67,7 @@ class DeadButtonE2eTest : AppE2eTest() {
             waitText("3 soru bulundu. Ders, konu, kitap, test ve hata nedeninde arar.")
         }
 
-        probe(questionRows(open), open)
+        probe(emptyMap(), open)
     }
 
     @Test
@@ -129,6 +98,6 @@ class DeadButtonE2eTest : AppE2eTest() {
         }
         val preview = "1 soruyu PDF yapıp gönder" to "Robolectric önizlemenin PDF sayfasını çizemez; OGR-04 testi doğrular"
 
-        probe(questionRows(open) + preview, open)
+        probe(mapOf(preview), open)
     }
 }

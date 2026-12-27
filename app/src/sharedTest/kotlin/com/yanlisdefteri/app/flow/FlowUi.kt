@@ -15,7 +15,12 @@ import androidx.compose.ui.test.performTextInput
 
 private const val WAIT_MILLIS = 60_000L
 
-internal fun FlowRobot.waitUntil(condition: () -> Boolean) = compose.waitUntil(WAIT_MILLIS, condition)
+// Robolectric'te compose.waitUntil ana kuyruğu işletmez; yalnız veriye bakan koşul arka plan işinin dönüşünü bekletir.
+internal fun FlowRobot.waitUntil(condition: () -> Boolean) =
+    compose.waitUntil(WAIT_MILLIS) {
+        compose.waitForIdle()
+        condition()
+    }
 
 internal fun FlowRobot.waitFor(matcher: SemanticsMatcher) =
     waitUntil { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
