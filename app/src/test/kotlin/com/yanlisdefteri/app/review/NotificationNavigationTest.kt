@@ -26,6 +26,7 @@ import com.yanlisdefteri.app.testing.InlineImages
 import com.yanlisdefteri.app.ui.exam.appExamGraph
 import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppNavHost
+import com.yanlisdefteri.app.ui.navigation.CameraRoute
 import com.yanlisdefteri.app.ui.navigation.CardReviewRoute
 import com.yanlisdefteri.app.ui.navigation.ExamRoute
 import com.yanlisdefteri.app.ui.navigation.GalleryRoute
@@ -79,6 +80,7 @@ class NotificationNavigationTest {
                         ) { controller.popBackStack() }
                         appExamGraph(controller, scenario.source)
                         composable<GalleryRoute> { Text("Seçim sürüyor") }
+                        composable<CameraRoute> { Text("Kamera açık") }
                     }
                     OpenReviewEffect(navController, requested) { requested = false }
                 }
@@ -181,5 +183,22 @@ class NotificationNavigationTest {
         assertEquals(1, destinations<GalleryRoute>())
         close()
         await("Seçim sürüyor")
+    }
+
+    @Test
+    fun unsavedPhotoSelectionCoveredByTheCameraIsKept() {
+        open()
+        await("Süreli deneme")
+        tapNotification()
+        compose.runOnIdle { navController.navigate(GalleryRoute) }
+        await("Seçim sürüyor")
+        compose.runOnIdle { navController.navigate(CameraRoute()) }
+        await("Kamera açık")
+
+        tapNotification()
+
+        assertEquals(1, destinations<GalleryRoute>())
+        close()
+        await("Kamera açık")
     }
 }

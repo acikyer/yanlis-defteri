@@ -5,15 +5,12 @@ import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavController
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import com.yanlisdefteri.app.review.reminder.EXTRA_OPEN_REVIEW
 import com.yanlisdefteri.app.review.reminder.ReviewDependencies
 import com.yanlisdefteri.app.review.reminder.ReviewReminderScheduler
 import com.yanlisdefteri.app.ui.navigation.CardReviewRoute
-import com.yanlisdefteri.app.ui.navigation.GalleryRoute
-import com.yanlisdefteri.app.ui.navigation.PdfPagesRoute
-import com.yanlisdefteri.app.ui.navigation.SharedPhotosRoute
+import com.yanlisdefteri.app.ui.navigation.holdsUnsavedPhotos
 import com.yanlisdefteri.app.ui.reportFailure
 import com.yanlisdefteri.core.review.ReviewSchedule
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +76,3 @@ fun OpenReviewEffect(
         onOpened()
     }
 }
-
-// Eklenmemiş paylaşım, galeri ve PDF seçimi ekran yığından çıkınca silinir.
-private fun NavController.holdsUnsavedPhotos(): Boolean =
-    currentDestination?.run { hasRoute<SharedPhotosRoute>() || hasRoute<GalleryRoute>() || hasRoute<PdfPagesRoute>() } == true
