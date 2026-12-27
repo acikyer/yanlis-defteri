@@ -21,6 +21,7 @@ import com.yanlisdefteri.app.widget.WidgetDestination
 import com.yanlisdefteri.app.widget.widgetPendingIntent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,7 +61,7 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
         pressDescription("PDF olarak paylaş")
 
         waitUntil { pdf.exists() }
-        waitUntil { ShareSheet.isInFront() }
+        assertTrue(ShareSheet.isShown())
         assertEquals("%PDF", header(pdf))
         ShareSheet.dismiss()
     }
@@ -83,14 +84,11 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
         app.seedNotebook(reviewedOn = app.today.minusDays(1))
         launchSettings()
         val open = mainActivities().single()
-        val launched = open.intent
 
         sendFromBackground(widgetPendingIntent(application, WidgetDestination.REVIEW))
 
         waitText("1 / 2")
         assertSame(open, mainActivities().single())
-        // ActivityScenario etkinliği açılış niyetiyle tanır; değişirse kapanışı göremeyip takılır.
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { open.intent = launched }
     }
 
     /** Soğuk açılışta Compose kökü yokken arama hata verir; önce etkinlik, sonra içerik beklenir. */

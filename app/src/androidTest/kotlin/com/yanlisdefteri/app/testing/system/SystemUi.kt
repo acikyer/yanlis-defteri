@@ -41,9 +41,6 @@ object ShareSheet {
 
     fun isShown(): Boolean = awaitInFront(true)
 
-    /** Beklemeden bakar; Compose saatini ilerleten bir bekleyişin içinde kullanılır. */
-    fun isInFront(): Boolean = chooserInFront.containsMatchIn(shell("dumpsys activity activities"))
-
     fun dismiss() {
         // pressBack'in dönüşü yalnız erişilebilirlik olayına bakar; yavaş telefonda pencere kapansa da false olabilir.
         device.pressBack()
@@ -52,7 +49,7 @@ object ShareSheet {
 
     private fun awaitInFront(expected: Boolean): Boolean {
         val deadline = SystemClock.uptimeMillis() + TIMEOUT
-        while (isInFront() != expected) {
+        while (chooserInFront.containsMatchIn(shell("dumpsys activity activities")) != expected) {
             if (SystemClock.uptimeMillis() >= deadline) return false
             SystemClock.sleep(POLL)
         }
