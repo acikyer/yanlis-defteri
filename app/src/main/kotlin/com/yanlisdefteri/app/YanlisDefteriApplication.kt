@@ -1,6 +1,10 @@
 package com.yanlisdefteri.app
 
 import android.app.Application
+import android.util.Log
+import androidx.work.Configuration
+import androidx.work.DelegatingWorkerFactory
+import com.yanlisdefteri.app.processing.work.ProcessingWorkerFactory
 import com.yanlisdefteri.app.review.DataReviewGateway
 import com.yanlisdefteri.app.review.DataReviewSettingsGateway
 import com.yanlisdefteri.app.review.ReviewGateway
@@ -11,15 +15,20 @@ import com.yanlisdefteri.app.ui.todayFlow
 import com.yanlisdefteri.app.widget.WidgetFollower
 import com.yanlisdefteri.app.widget.WidgetSummaryOwner
 import com.yanlisdefteri.app.widget.WidgetSummarySource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.time.Clock
 
+private const val TAG = "YanlisDefteri"
+
 class YanlisDefteriApplication :
     Application(),
+    Configuration.Provider,
     ReviewDependencies,
     WidgetSummaryOwner {
     val container: AppContainer by lazy { AppContainer(this) }
@@ -34,15 +43,37 @@ class YanlisDefteriApplication :
 
     override val widgetSummarySource: WidgetSummarySource get() = container.widgetSummarySource
 
+    private val workerFactory = DelegatingWorkerFactory()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val widgetFollower by lazy {
         WidgetFollower(this, scope) { container.widgetSummarySource.changes(todayFlow(clock)) }
     }
 
+    /** Açılışta yarım kalan işleri kuran görev. */
+    lateinit var startup: Job
+        private set
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
     override fun onCreate() {
         super.onCreate()
+        workerFactory.addFactory(ProcessingWorkerFactory(lazy { container.processing.workerDependencies }))
+        startup = scope.launch { resumeProcessing() }
         scope.launch { clearBackupLeftovers(this@YanlisDefteriApplication) }
         followWidgetChanges()
+    }
+
+    // Açılışta kurulamayan iş uygulamayı düşürmemeli; bir sonraki alımda yine kurulur.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun resumeProcessing() {
+        try {
+            container.processing.scheduler.resume()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Bekleyen işler başlatılamadı", e)
+        }
     }
 
     override fun followWidgetChanges() = widgetFollower.follow()
