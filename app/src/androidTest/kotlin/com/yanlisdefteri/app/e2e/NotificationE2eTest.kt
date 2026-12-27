@@ -45,6 +45,7 @@ import com.yanlisdefteri.app.testing.seed.ShiftedClock
 import com.yanlisdefteri.app.testing.system.NotificationShade
 import com.yanlisdefteri.app.testing.system.PermissionDialog
 import com.yanlisdefteri.app.testing.system.device
+import com.yanlisdefteri.app.testing.system.grantOnDevice
 import com.yanlisdefteri.app.widget.WidgetSize
 import com.yanlisdefteri.app.widget.WidgetState
 import com.yanlisdefteri.app.widget.widgetViews
@@ -141,6 +142,8 @@ class NotificationE2eTest {
     @Covers("AKIS-34")
     fun resultNotificationAndWidgetOpenTheRightScreenWithoutAnOpenActivity() =
         with(robot) {
+            // İzin verilmeden kameraya geçiş izin penceresi açar.
+            grantOnDevice(Manifest.permission.CAMERA)
             robot.setUp()
             enqueue(pages.question())
             awaitNotification(readyTitle())
@@ -175,6 +178,8 @@ class NotificationE2eTest {
                 scenario.use {
                     tap("1 fotoğrafı işle")
 
+                    // UiAutomator beklerken Compose saati ilerlemez, izin de istenmez.
+                    waitUntil { PermissionDialog.canBeDenied() }
                     PermissionDialog.deny()
 
                     waitFor(hasText("Bildirim kapalı, bitince buradan bakabilirsin.", substring = true))

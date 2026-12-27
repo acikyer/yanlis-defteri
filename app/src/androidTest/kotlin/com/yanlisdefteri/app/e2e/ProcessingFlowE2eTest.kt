@@ -2,8 +2,10 @@ package com.yanlisdefteri.app.e2e
 
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.intent.rule.IntentsRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -114,7 +116,12 @@ class ProcessingFlowE2eTest {
 
                 see("Defter")
                 see("3 soru")
-                expected.forEach { see(it.topic) }
+                // Üçüncü konu ekrana sığmayabilir; ders çiplerinden sonraki liste kaydırılır.
+                expected.forEach {
+                    val lists = compose.onAllNodes(hasScrollToNodeAction())
+                    lists[lists.fetchSemanticsNodes().lastIndex].performScrollToNode(hasText(it.topic))
+                    see(it.topic)
+                }
                 val saved = created()
                 assertEquals(List(3) { QuestionStatus.SAVED }, saved.map { it.status })
                 assertEquals(

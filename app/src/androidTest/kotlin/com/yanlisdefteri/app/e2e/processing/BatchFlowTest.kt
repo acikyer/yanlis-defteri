@@ -51,7 +51,6 @@ class BatchFlowTest {
     @get:Rule
     val harness = ProcessingHarness()
 
-    // Ekranlar (seçim, kontrol) henüz bağlanmadığı için AKIS-03 kodu yazılmaz.
     @Test
     fun threePhotosReachTheNotebookWithTheirSubjectAndTopic() =
         runBlocking<Unit> {
