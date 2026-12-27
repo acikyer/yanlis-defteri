@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.CameraXConfig
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.scan.DetectedCode
 import com.yanlisdefteri.app.scan.FramePoint
@@ -184,6 +185,18 @@ class ScanE2eTest : PaperE2eTest() {
     }
 
     @Test
+    @Covers("KRK-05")
+    fun foundQuestionOpensItsInformation() {
+        val entry = entry()
+        scanned(entry)
+
+        click(name(entry))
+
+        waitText("Soruyu sil")
+        compose.onNodeWithText(name(entry)).assertExists()
+    }
+
+    @Test
     @Covers("KRK-06")
     fun dismissClosesTheQuestionWithoutMarkingIt() {
         val entry = entry()
@@ -257,7 +270,7 @@ class ScanE2eTest : PaperE2eTest() {
         allow()
         val code = printedCode(entry())
 
-        val open = {
+        probe(emptyMap()) {
             launchHome()
             openScanner()
             show(code)
