@@ -25,6 +25,7 @@ internal class LevelArea(
 internal fun shapesOf(
     table: IntArray,
     letter: Double,
+    printed: (Int) -> Boolean,
 ): List<LevelArea> {
     val all =
         (1 until table.size / 5).mapNotNull { id ->
@@ -33,31 +34,38 @@ internal fun shapesOf(
             // the blurred step around a fill is not level, which would leave a small square under the size
             val rim = if (minOf(box.width, box.height) >= letter) 4 * (box.width + box.height + 4) else 0
             val wide = area + rim >= 4 * letter * letter
-            val solid = area >= SOLID * box.width * box.height
+            // rounded corners take a pixel or two, which is much of the smallest square
+            val solid = area >= SOLID * box.width * box.height - 1.5
             if ((wide || solid) && minOf(box.width, box.height) >= NARROWEST * letter) LevelArea(id, box, wide) else null
         }
-    val company = companyOf(all.map { it.box })
-    return all
-        .mapIndexed { i, area ->
-            val tiny = minOf(area.box.width, area.box.height) < TINY * letter
-            LevelArea(area.id, area.box, area.wide, company[i] >= if (tiny) 5 else 3)
-        }.filter { it.wide || it.ranked }
+    val ranked = groupsOf(all.map { it.box }).filter { group -> isRank(group.map { all[it] }, letter, printed) }.flatten().toSet()
+    return all.mapIndexed { i, area -> LevelArea(area.id, area.box, area.wide, i in ranked) }.filter { it.wide || it.ranked }
 }
 
-/** How many of the [boxes] stand in the same row or grid of alikes, as counted squares do and blurred words do not. */
-private fun companyOf(boxes: List<Rect>): IntArray {
-    val sizes = IntArray(boxes.size)
-    for (start in boxes.indices) {
-        if (sizes[start] > 0) continue
+private fun isRank(
+    group: List<LevelArea>,
+    letter: Double,
+    printed: (Int) -> Boolean,
+): Boolean {
+    if (group.size < 3 || group.size >= 5) return group.size >= 5
+    val tiny = group.any { minOf(it.box.width, it.box.height) < TINY * letter }
+    return !tiny || group.all { printed(it.id) }
+}
+
+/** The [boxes] by row or grid of alikes, in which counted squares stand and blurred words do not. */
+private fun groupsOf(boxes: List<Rect>): List<Set<Int>> {
+    val placed = HashSet<Int>()
+    return boxes.indices.mapNotNull { start ->
+        if (start in placed) return@mapNotNull null
         val group = linkedSetOf(start)
         val open = ArrayDeque(group)
         while (open.isNotEmpty()) {
             val box = boxes[open.removeFirst()]
             open += boxes.indices.filter { alikeAndNear(box, boxes[it]) && group.add(it) }
         }
-        group.forEach { sizes[it] = group.size }
+        placed += group
+        group
     }
-    return sizes
 }
 
 private fun alikeAndNear(
