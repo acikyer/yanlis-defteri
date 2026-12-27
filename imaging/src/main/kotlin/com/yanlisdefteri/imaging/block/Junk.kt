@@ -92,7 +92,11 @@ private fun horizontalRules(sheet: Sheet): List<List<Blob>> {
     return dashed
 }
 
-private fun solidRules(sheet: Sheet): List<Blob> = sheet.marks.filter { it.w > 12 * sheet.em && it.h < 0.8 * sheet.em }
+/** A thin line; its box grows with the tilt left after flattening, so thickness is taken from its ink. */
+internal fun isThinLine(
+    mark: Blob,
+    em: Double,
+): Boolean = mark.area < 0.35 * em * mark.w && mark.h < 0.8 * em + 0.05 * mark.w
 
 private fun overlaps(
     letter: Blob,
@@ -112,7 +116,8 @@ fun junkOf(sheet: Sheet): Junk {
     val (heads, below) = rules.partition { isHead(sheet, it) }
     val (level, drawn) = below.partition { isFurniture(sheet, it) }
     val dashed = upright.flatten() + (heads + level).flatten()
-    val (ruled, segments) = solidRules(sheet).partition { isFurniture(sheet, listOf(it)) }
+    val solidRules = sheet.marks.filter { it.w > 12 * sheet.em && isThinLine(it, sheet.em) }
+    val (ruled, segments) = solidRules.partition { isFurniture(sheet, listOf(it)) }
     val head = heads.maxOfOrNull { rule -> rule.maxOf { it.cy } } ?: 0.0
     return Junk(barriers, (dashed + solid.flatten() + ruled).toSet(), dashed, drawn + segments.map { listOf(it) }, head)
 }
