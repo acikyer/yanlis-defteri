@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.e2e.paper.PaperE2eTest
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.ForeignSources
 import com.yanlisdefteri.app.testing.IdleWorkerFactory
 import com.yanlisdefteri.app.testing.PermissionAnswers
@@ -46,7 +47,7 @@ private class BackCase(
     val confirm: String? = null,
 )
 
-// AKIS-32 için yalnız "İnternet yokken" eksik (bağlantıyı testten kesmek gerekir); bu yüzden Covers yok.
+// "İnternet yokken" ekranından geri, ağı kesmek gerektiği için FlowBackOfflineE2eTest'te (JVM).
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")
 class FlowBackE2eTest : PaperE2eTest() {
@@ -132,6 +133,7 @@ class FlowBackE2eTest : PaperE2eTest() {
         )
 
     @Test
+    @Covers("AKIS-32")
     fun systemBackReturnsToThePreviousScreen() {
         grantOnDevice(Manifest.permission.CAMERA)
 

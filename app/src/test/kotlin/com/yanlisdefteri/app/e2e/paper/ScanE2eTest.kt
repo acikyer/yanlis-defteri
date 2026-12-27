@@ -270,7 +270,7 @@ class ScanE2eTest : PaperE2eTest() {
         allow()
         val code = printedCode(entry())
 
-        probe(emptyMap()) {
+        val open = {
             launchHome()
             openScanner()
             show(code)
