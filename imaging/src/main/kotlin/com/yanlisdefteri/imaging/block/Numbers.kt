@@ -6,6 +6,13 @@ package com.yanlisdefteri.imaging.block
 import com.yanlisdefteri.imaging.text.Blob
 import kotlin.math.abs
 
+// a tight or shifted hint often starts a few letters into the question, past its number
+private const val HINT_SLACK = 3.0
+
+/** [mark], or where it would be moved right by the slack; one cut by the window edge is page furniture. */
+internal fun Sheet.reached(mark: Blob): List<Blob> =
+    if (mark.x <= 4) listOf(mark) else listOf(mark, mark.copy(x = mark.x + (HINT_SLACK * em).toInt()))
+
 /** Short runs hanging left of the column, where a question number is printed. */
 internal fun numbersOf(
     sheet: Sheet,
@@ -49,7 +56,7 @@ internal fun setNumbers(
 ): List<Blob> =
     lines.filter {
         val above = it.bottom <= box.top + 0.3 * sheet.em && box.top - it.bottom < 3 * sheet.em
-        above && sheet.deep(it, -sheet.em)
+        above && sheet.reached(it).any { mark -> sheet.deep(mark, -sheet.em) }
     }
 
 // a lone letter labelling a figure has no full stop after it; a question number does

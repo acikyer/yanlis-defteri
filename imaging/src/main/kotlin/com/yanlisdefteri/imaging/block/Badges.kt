@@ -27,7 +27,7 @@ private fun badgeSized(
     return mark.h >= 1.5 * em && (common || solid) && mark.h < 2.8 * mark.w && mark.w < 5 * mark.h
 }
 
-/** Large question numbers and badges: at or left of the column edge, level with the first line, in the hint. */
+/** Large question numbers and badges: at or left of the column edge, level with the first line, in or just left of the hint. */
 internal fun badgesOf(
     sheet: Sheet,
     junk: Junk,
@@ -37,7 +37,7 @@ internal fun badgesOf(
     val em = sheet.em
     val column = scope.column
     val wall = junk.barriers.filter { it < column.left }.maxOrNull() ?: -1.0
-    val printed = sheet.marks.filter { sheet.inside(it) && it !in junk.dashes && !scope.foreign(it) }
+    val printed = sheet.marks.filter { sheet.reached(it).any(sheet::inside) && it !in junk.dashes && !scope.foreign(it) }
     return printed.filter {
         val solid = filled(it, em)
         // a badge may already have pulled the column out to itself
