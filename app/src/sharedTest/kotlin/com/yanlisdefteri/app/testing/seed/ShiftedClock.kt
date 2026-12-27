@@ -24,6 +24,10 @@ class ShiftedClock : Clock() {
 
     override fun instant(): Instant = Instant.now().plus(shift)
 
+    fun restore() {
+        shift = base
+    }
+
     fun moveTo(day: LocalDate) {
         shift = Duration.between(Instant.now(), day.atTime(LocalTime.NOON).atZone(zone).toInstant())
     }
@@ -37,7 +41,7 @@ class ShiftedClock : Clock() {
         return try {
             block()
         } finally {
-            shift = base
+            restore()
         }
     }
 }

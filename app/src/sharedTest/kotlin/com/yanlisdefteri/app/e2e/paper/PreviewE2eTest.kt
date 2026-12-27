@@ -1,7 +1,11 @@
 package com.yanlisdefteri.app.e2e.paper
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
+import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.testing.seed.Seeded
 import org.junit.Assert.assertEquals
@@ -25,9 +29,12 @@ class PreviewE2eTest : PaperE2eTest() {
         click("A4 yap")
         waitText("3 soru seçili")
         waitUntil { rowNames().size == 3 }
-        val last = app.entries.single { name(it) == rowNames().last() }
-        tap("${name(last)}, boyutu değiştir")
-        val order = rowNames().map(::idOf)
+        val resized = app.entries.single { name(it) == rowNames().last() }
+        val normal = printed().widthOf(resized)
+        row("boyutu değiştir", resized).performScrollTo()
+        tap("${name(resized)}, boyutu değiştir")
+        waitText("Büyük")
+        val order = dragFirstRowToEnd().map(::idOf)
         openSettings()
         typeTitle("Hafta sonu tekrarı")
         saveSettings()
@@ -39,9 +46,25 @@ class PreviewE2eTest : PaperE2eTest() {
         assertEquals(order, pdf.questionIds)
         assertEquals(listOf("1.", "2.", "3."), pdf.numbers)
         assertEquals(3, pdf.images.size)
+        assertTrue("${pdf.widthOf(resized)} $normal", pdf.widthOf(resized) > normal)
         assertTrue("Hafta sonu tekrarı" in pdf.texts)
         assertTrue(printedDate in pdf.texts)
         assertTrue(pdf.images.all { it.bottom >= 0 && it.top <= 842 })
+    }
+
+    private fun PrintedPdf.widthOf(entry: SampleEntry) = images[questionIds.indexOf(ids(listOf(entry)).single())].width
+
+    private fun dragFirstRowToEnd(): List<String> {
+        val before = rowNames()
+        val moved = app.entries.single { name(it) == before.first() }
+        row("sürükle", moved).performScrollTo().performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(0f, height * 3f / 20)) }
+            up()
+        }
+        waitUntil { rowNames() != before }
+        assertEquals(before.drop(1) + before.first(), rowNames())
+        return rowNames()
     }
 
     @Test

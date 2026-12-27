@@ -64,6 +64,7 @@ class SeededApp : TestRule {
 
     /** Defteri boşaltıp verilen örnekleri yazar. */
     suspend fun reset(samples: List<SampleEntry>) {
+        clock.restore()
         val seeder = SampleSeeder(data, clock)
         seeder.clear()
         ids = seeder.seed(samples)

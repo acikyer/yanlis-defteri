@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.e2e.topics
 
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -19,6 +21,7 @@ import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -72,6 +75,23 @@ class TopicsE2eTest : AppE2eTest() {
     private fun press(text: String) {
         waitText(text)
         compose.onNodeWithText(text).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    /** Aynı test adı iki kitapta da vardır; [nextBook] başlığının üstündeki satıra basılır. */
+    private fun pressUnderFirstBook(
+        row: String,
+        nextBook: String,
+    ) {
+        waitText(nextBook)
+        val rows = compose.onAllNodesWithText(row)
+        val top = { node: SemanticsNode -> node.positionInRoot.y }
+        val nodes = rows.fetchSemanticsNodes()
+        assertEquals(2, nodes.size)
+        val first = nodes.indices.minBy { top(nodes[it]) }
+        assertTrue(top(nodes[first]) > top(compose.onNodeWithText(BOOK).fetchSemanticsNode()))
+        assertTrue(top(nodes[first]) < top(compose.onNodeWithText(nextBook).fetchSemanticsNode()))
+        rows[first].performScrollTo().performClick()
         compose.waitForIdle()
     }
 
@@ -191,10 +211,11 @@ class TopicsE2eTest : AppE2eTest() {
     @Test
     @Covers("KTP-03")
     fun testRowOpensThatBooksTest() {
-        load(manyTests())
+        val other = "Konu Testleri B"
+        load(manyTests() + sample(10, "Olasılık", book = other, test = 1))
         openBooks()
 
-        press("Test 1")
+        pressUnderFirstBook("Test 1", other)
 
         assertOpened(app.entries.filter { it.book == BOOK && it.test == 1 })
     }

@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.e2e.paper
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.camera.camera2.Camera2Config
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -202,14 +204,18 @@ class ScanE2eTest : PaperE2eTest() {
         shadowOf(context.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, true)
         launchHome()
         openScanner()
-        val activity = shadowOf(resumedActivity())
-        activity.clearNextStartedActivities()
+        val first = shadowOf(resumedActivity()).lastRequestedPermission
         denyPending()
         waitText("İzin ver")
 
         click("İzin ver")
 
-        assertEquals(listOf(Manifest.permission.CAMERA), activity.lastRequestedPermission.requestedPermissions.toList())
+        val last = shadowOf(resumedActivity()).lastRequestedPermission
+        assertNotSame(first, last)
+        assertEquals(listOf(Manifest.permission.CAMERA), last.requestedPermissions.toList())
+        allow()
+        answerPending(PackageManager.PERMISSION_GRANTED)
+        waitGone("İzin ver")
     }
 
     @Test
@@ -228,14 +234,20 @@ class ScanE2eTest : PaperE2eTest() {
         assertEquals("package:${context.packageName}", started.dataString)
     }
 
-    private fun denyPending() {
+    private fun denyPending() = answerPending(PackageManager.PERMISSION_DENIED)
+
+    private fun answerPending(result: Int) {
         val activity = resumedActivity()
         compose.runOnUiThread {
             val request = shadowOf(activity).lastRequestedPermission
+            // Çerçeve yanıtı iletirken bu bayrağı indirir; indirilmezse ikinci istek hiç sorulmaz.
+            val pending = Activity::class.java.getDeclaredField("mHasCurrentPermissionsRequest")
+            pending.isAccessible = true
+            pending.setBoolean(activity, false)
             activity.onRequestPermissionsResult(
                 request.requestCode,
                 request.requestedPermissions,
-                IntArray(request.requestedPermissions.size) { PackageManager.PERMISSION_DENIED },
+                IntArray(request.requestedPermissions.size) { result },
             )
         }
         compose.waitForIdle()

@@ -8,7 +8,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.YanlisDefteriApplication
 import com.yanlisdefteri.app.review.reminder.EXTRA_OPEN_REVIEW
+import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.widget.WidgetDestination
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -42,4 +47,27 @@ class AppLaunchE2eTest : AppE2eTest() {
         shown("Bugün tekrar yok")
         compose.onNodeWithText("Bugün tekrar yok").assertIsDisplayed()
     }
+
+    @Test
+    fun resetAfterMovingTheClockWritesTodaysNotebookWithItsReviewHistory() {
+        val today = app.today
+        val samples = app.samples(Seed.SMALL)
+        val history = reviewDays()
+        assertTrue(history.isNotEmpty())
+
+        app.moveTo(today.minusDays(LONG_AGO_DAYS))
+        runBlocking { app.reset(samples) }
+
+        assertEquals(today, app.today)
+        assertEquals(history, reviewDays())
+    }
+
+    private fun reviewDays() =
+        runBlocking {
+            app.data.reviews
+                .observeEvents()
+                .first()
+                .map { it.date }
+                .sorted()
+        }
 }

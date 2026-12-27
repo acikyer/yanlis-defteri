@@ -1,8 +1,12 @@
 package com.yanlisdefteri.app.e2e.review
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.samples.SampleEntry
@@ -66,16 +70,17 @@ class ExamMarkingE2eTest : ReviewE2eTest() {
     fun savingSaysWhatIsMissingAndThenWritesScheduleAndMap() {
         load(dueSamples(2, 0, 0))
         openMarking()
-        val (first, second, third) = examOrder()
-        tap("1. soru çözdüm")
+        val order = examOrder()
+        val (learning, failed) = order.partition { stored(it).streak > 0 }.let { it.first.single() to it.second.first() }
+        val marks = order.mapIndexed { index, entry -> "${index + 1}. soru ${if (entry == failed) "çözemedim" else "çözdüm"}" }
+        tap(marks[0])
         counter(1)
 
         click(SAVE)
         shown("2 soru işaretlenmedi.")
         assertEquals(ExamState.MARKING, activeExam()?.exam?.state)
 
-        tap("2. soru çözemedim")
-        tap("3. soru çözdüm")
+        marks.drop(1).forEach(::tap)
         counter(3)
         val before = allStored()
         click(SAVE)
@@ -83,10 +88,21 @@ class ExamMarkingE2eTest : ReviewE2eTest() {
         waitText("Kitaplar")
         waitUntil { activeExam() == null }
         bottomTab("Konular").assertIsSelected()
-        assertSaved(first, before.getValue(first.id).streak, solved = true)
-        assertSaved(second, before.getValue(second.id).streak, solved = false)
-        assertSaved(third, before.getValue(third.id).streak, solved = true)
-        waitText(name(second))
+        order.forEach { assertSaved(it, before.getValue(it.id).streak, solved = it != failed) }
+        // Serisi 2 olan konu öğrenildiye geçer; diğer ikisinde birer yanlış bekler.
+        order.forEach { assertTile(it, if (it == learning) "Bütün yanlışlar öğrenildi" else "1 yanlış bekliyor") }
+    }
+
+    private fun assertTile(
+        entry: SampleEntry,
+        state: String,
+    ) {
+        waitText(name(entry))
+        compose.onNodeWithText(name(entry)).performScrollTo()
+        waitUntil {
+            val config = compose.onNodeWithText(name(entry)).fetchSemanticsNode().config
+            config.getOrNull(SemanticsProperties.StateDescription) == state
+        }
     }
 
     private fun assertSaved(
