@@ -7,7 +7,6 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Looper
 import android.view.View
-import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.R
@@ -148,13 +147,15 @@ class WidgetFailureTest {
         ReviewWidgetProvider().onReceive(application, Intent(ReviewWidgetProvider.ACTION_REFRESH))
 
         val manager = shadowOf(AppWidgetManager.getInstance(application))
-        val expected = application.getString(R.string.widget_unavailable)
+        val message = application.getString(R.string.widget_unavailable)
+        val expected = "${application.getString(R.string.app_name)}. $message"
         val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
-        var shown = ""
+        var shown: String? = null
+        // Boyut bilinmeyince metinsiz dar görünüm çizilir; ilk yerleşimde de açıklama yoktur.
         while (shown != expected && System.currentTimeMillis() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
-            val view = manager.getViewFor(widgetId).findViewById<View>(R.id.widget_message) as TextView
-            shown = view.text.toString()
+            val area = manager.getViewFor(widgetId).findViewById<View>(R.id.widget_review_area)
+            shown = area.contentDescription?.toString()
             Thread.yield()
         }
         assertEquals(expected, shown)
