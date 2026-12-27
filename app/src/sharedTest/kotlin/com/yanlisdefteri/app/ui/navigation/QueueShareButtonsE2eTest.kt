@@ -100,7 +100,6 @@ class QueueShareButtonsE2eTest {
     @Covers("ISL-01")
     fun queueBackReturnsHomeWhileProcessingGoesOn() {
         graph.setQueue(queueItem("1", QueueStatus.PROCESSING), queueItem("2", QueueStatus.QUEUED))
-        val items = graph.queue.items.value
         graph.show()
         graph.go(QueueRoute)
 
@@ -108,9 +107,11 @@ class QueueShareButtonsE2eTest {
         compose.waitForIdle()
 
         assertEquals(listOf(HOME), graph.stack())
-        assertEquals(items, graph.queue.items.value)
+        graph.setQueue(queueItem("1", QueueStatus.READY), queueItem("2", QueueStatus.PROCESSING))
         graph.go(QueueRoute)
-        compose.onNodeWithText("Fotoğraflar işleniyor").assertExists()
+        compose.onNode(hasText("Fotoğraf 1") and hasText("Hazır")).assertExists()
+        compose.onNode(hasText("Fotoğraf 2") and hasText("İşleniyor")).assertExists()
+        compose.onNodeWithText("/ 2 bitti").assertExists()
     }
 
     @Test

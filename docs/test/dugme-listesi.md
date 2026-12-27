@@ -89,6 +89,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ISL-04 | Sonuçları gör | Hepsi bitince görünür, Sonuçlar açılır |
 | ISL-05 | Yeniden dene | İşlenemeyen fotoğraf yeniden sıraya girer |
 | ISL-06 | İnternet yok, {n} soru etiket bekliyor | İnternet yokken ekranı açılır |
+| ISL-07 | Sil | Sıraya eklenemeyen fotoğraf için onay sorulur |
+| ISL-08 | Sil | Onay penceresinde: eklenemeyen fotoğraf silinir |
+| ISL-09 | Vazgeç | Onay kapanır, fotoğraf durur |
 
 ## İnternet yokken
 

@@ -20,6 +20,7 @@ private const val HOME = "HomeRoute"
 private const val CAMERA = "CameraRoute"
 private const val GALLERY = "GalleryRoute"
 private const val QUEUE = "QueueRoute"
+private const val IO_WAIT_MS = 5_000L
 
 /** Galeri ve PDF seçimi geçişleri. */
 @RunWith(AndroidJUnit4::class)
@@ -40,7 +41,23 @@ class CaptureGraphGalleryTest {
     }
 
     @Test
-    @Covers("EKL-01", "EKL-03")
+    @Covers("EKL-01")
+    fun galleryBackReturnsToTheScreenItCameFrom() {
+        graph.show()
+        graph.go(QueueRoute)
+        compose.onNodeWithText("Sıraya fotoğraf ekle").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(HOME, QUEUE, GALLERY), graph.stack())
+
+        back().performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(HOME, QUEUE), graph.stack())
+        compose.onNodeWithText("Sıraya fotoğraf ekle").assertExists()
+    }
+
+    @Test
+    @Covers("EKL-03")
     fun galleryButtonsOpenTheirScreensOnce() {
         graph.show()
         graph.go(GalleryRoute)
@@ -93,7 +110,7 @@ class CaptureGraphGalleryTest {
 
         compose.onNodeWithContentDescription("Sayfa 1").performClick()
         compose.onNodeWithText("1 sayfadaki soruları ayır").performClick()
-        compose.waitUntil { graph.stack().last() == QUEUE }
+        compose.waitUntil(IO_WAIT_MS) { graph.stack().last() == QUEUE }
 
         assertEquals(listOf(HOME, QUEUE), graph.stack())
     }

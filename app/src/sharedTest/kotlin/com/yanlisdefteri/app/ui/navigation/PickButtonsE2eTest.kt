@@ -31,6 +31,7 @@ private const val HOME = "HomeRoute"
 private const val QUEUE = "QueueRoute"
 private const val GALLERY = "GalleryRoute"
 private const val PDF = "PdfPagesRoute"
+private const val IO_WAIT_MS = 5_000L
 
 /** Fotoğraf seçme ve PDF ekranı düğmeleri, gerçek gezinme grafiğinde. */
 @RunWith(AndroidJUnit4::class)
@@ -202,13 +203,13 @@ class PickButtonsE2eTest {
         openPdf()
         compose.onNodeWithText("0 sayfadaki soruları ayır").assertIsNotEnabled()
 
-        page(2).performClick()
+        page(3).performClick()
         page(1).performClick()
         compose.onNodeWithText("2 sayfadaki soruları ayır").performClick()
-        compose.waitUntil { graph.stack().last() == QUEUE }
+        compose.waitUntil(IO_WAIT_MS) { graph.stack().last() == QUEUE }
 
         assertEquals(listOf(HOME, QUEUE), graph.stack())
-        assertEquals(2, graph.intake.calls.single().images.size)
+        assertEquals(listOf("page-1.jpg", "page-3.jpg"), graph.intake.calls.single().images.map { it.lastPathSegment })
         assertEquals(PhotoSource.PDF, graph.intake.calls.single().source)
     }
 }

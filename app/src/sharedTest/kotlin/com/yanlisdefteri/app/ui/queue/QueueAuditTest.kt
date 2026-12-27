@@ -117,9 +117,8 @@ class QueueAuditTest {
         assertEquals(rows + "Geri" + ADD + "Sonuçları gör", pressed)
     }
 
-    // Listede şeridin "Sil" satırı ve onayı yok; bu yüzden bu durumlarda yalnız sessizlik denenir.
     @Test
-    fun noButtonWithUnsavedPhotosIsSilent() {
+    fun unsavedStripListsOnlyKnownButtonsAndNoneIsSilent() {
         unsaved = true
         val reset = stage()
         val open = {
@@ -128,13 +127,18 @@ class QueueAuditTest {
             compose.waitForIdle()
             intake.failure = null
         }
+        intake.failure = IOException("disk")
+        reset()
+        audit("ISL-01", "ISL-02", "ISL-05", "ISL-07")
 
         assertEquals(setOf("Geri", ADD, RETRY, "Sil"), probe(open))
     }
 
     @Test
-    fun noButtonInTheDeleteQuestionIsSilent() {
+    fun deleteQuestionListsOnlyKnownButtonsAndNoneIsSilent() {
         val reset = compose.setStage { log -> UnsavedDeleteDialog(2, { log("silindi") }, { log("vazgeçildi") }) }
+        // "Sil" etiketi ISL-07 ile ortak olduğundan denetleyici onu ilk satıra yazar.
+        audit("ISL-07", "ISL-09")
 
         assertEquals(setOf("Sil", "Vazgeç"), probe(reset))
     }

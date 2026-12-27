@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,6 +26,9 @@ private const val HOME = "HomeRoute"
 private const val QUEUE = "QueueRoute"
 private const val RESULTS = "ResultsRoute"
 private const val CAMERA = "CameraRoute"
+
+// Küçük görsel gerçek IO'da üretilir ve ekleme onu bekler; waitForIdle bu işi görmez.
+private const val IO_WAIT_MS = 5_000L
 
 /** Çekim ekranı düğmeleri, gerçek gezinme grafiğinde. */
 @RunWith(AndroidJUnit4::class)
@@ -45,6 +49,12 @@ class CaptureButtonsE2eTest {
         graph.go(CameraRoute())
     }
 
+    // IO'dan ana döngüye dönen devam ancak koşulda boşta beklenince çalışır.
+    private fun awaitAdds(count: Int) = compose.waitUntil(IO_WAIT_MS) { compose.runOnIdle { graph.intake.calls.size == count } }
+
+    private fun awaitFailure() =
+        compose.waitUntil(IO_WAIT_MS) { compose.onAllNodesWithText("Yeniden dene").fetchSemanticsNodes().isNotEmpty() }
+
     private fun press(text: String) {
         compose.onNodeWithText(text).performClick()
         compose.waitForIdle()
@@ -63,7 +73,7 @@ class CaptureButtonsE2eTest {
         graph.intake.failure = IOException("disk")
         openCamera()
         shutter().performClick()
-        compose.waitForIdle()
+        awaitFailure()
     }
 
     @Test
@@ -73,6 +83,7 @@ class CaptureButtonsE2eTest {
         shutter().performClick()
 
         close().performClick()
+        awaitAdds(1)
         compose.waitForIdle()
 
         assertEquals(listOf(HOME, RESULTS), graph.stack())
@@ -88,7 +99,7 @@ class CaptureButtonsE2eTest {
         compose.onNodeWithText("1 soru çekildi").assertExists()
         shutter().performClick()
         compose.onNodeWithText("2 soru çekildi").assertExists()
-        compose.waitForIdle()
+        awaitAdds(2)
 
         assertEquals(listOf(HOME, RESULTS, CAMERA), graph.stack())
         assertEquals(listOf("foto-1", "foto-2"), graph.intake.calls.map { it.bytes })
@@ -140,13 +151,17 @@ class CaptureButtonsE2eTest {
         failOneShot()
         graph.intake.failure = null
         press("Yeniden dene")
+        awaitAdds(2)
         assertEquals(listOf("foto-1", "foto-1"), graph.intake.calls.map { it.bytes })
 
         graph.intake.failure = IOException("disk")
         shutter().performClick()
+        awaitAdds(3)
+        awaitFailure()
         close().performClick()
         graph.intake.failure = null
         compose.onNode(hasText("Yeniden dene") and hasAnyAncestor(isDialog())).performClick()
+        awaitAdds(4)
         compose.waitForIdle()
 
         assertEquals(listOf("foto-1", "foto-1", "foto-2", "foto-2"), graph.intake.calls.map { it.bytes })
