@@ -23,32 +23,51 @@ submit_batch() {
   adb shell input tap "$x" "$y"
 }
 
-# Sıra ekranındaki biten fotoğraf sayısı.
-queue_done() {
-  python3 -I - "$out/ui.xml" "$1" <<'PY'
-import re, sys, xml.etree.ElementTree as tree
-previous = ""
-for node in tree.parse(sys.argv[1]).iter("node"):
-    for label in (node.get("text"), node.get("content-desc")):
-        if not label:
-            continue
-        found = re.search(r"(?:(\d+)\D*)?/ %s bitti" % sys.argv[2], label)
-        if found:
-            done = found.group(1) or previous
-            if done.isdigit():
-                print(done)
-                sys.exit(0)
-        previous = label
-sys.exit(1)
+# Yayın APK'sı debuggable değildir; veritabanı userdebug imajın 'su'suyla kopyalanır.
+pull_db() {
+  local names name dir=$out/db source=/data/data/$app/databases
+  rm -rf "$dir"
+  mkdir -p "$dir"
+  names=$(adb shell su 0 ls "$source") || fail "Veritabanı klasörü okunamadı"
+  names=$(tr -d '\r' <<< "$names")
+  for name in notebook.db notebook.db-wal notebook.db-shm; do
+    if grep -qx "$name" <<< "$names"; then
+      adb exec-out su 0 cat "$source/$name" > "$dir/$name" || fail "$name kopyalanamadı"
+    fi
+  done
+  [ -s "$dir/notebook.db" ] || fail "Veritabanı kopyalanamadı"
+}
+
+# Süreç ölü ya da dondurulmuşken: $1 fotoğraflık son parti eksiksiz alınmış ve henüz bitmemiş olmalı.
+require_unfinished() {
+  pull_db
+  python3 -I - "$out/db/notebook.db" "$1" $((total + $1)) <<'PY' || fail "Kesintinin bitmemiş işe denk geldiği kanıtlanamadı"
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+size, expected = int(sys.argv[2]), int(sys.argv[3])
+photos = db.execute("SELECT COUNT(*) FROM photos").fetchone()[0]
+states = [row[0] for row in db.execute(
+    "SELECT state FROM photos WHERE batchId = (SELECT batchId FROM photos ORDER BY position DESC LIMIT 1)")]
+unfinished = sum(state in ("QUEUED", "PROCESSING") for state in states)
+print(f"Kesinti anında: {photos}/{expected} fotoğraf, son partide {unfinished}/{len(states)} bitmemiş {states}")
+sys.exit(0 if photos == expected and len(states) == size and unfinished >= 1 else 1)
 PY
 }
 
-# $1 fotoğraflık partide en az $2 tanesi beklemiyorsa öldürmenin kanıt değeri yoktur.
-require_unfinished() {
-  wait_node 'Fotoğraflar işleniyor' > /dev/null || fail "İş kesilemeden bitti ya da sıra ekranı açılmadı"
-  done_before=$(queue_done "$1") || fail "Sıra ekranında '/ $1 bitti' okunamadı"
-  [ "$done_before" -le $(($1 - $2)) ] || fail "İş neredeyse bitti ($done_before/$1); kesinti kanıtlanamaz"
-  echo "Kesintiden önce biten: $done_before/$1"
+# Defterde eksik ya da çift kayıt olmamalı: her fotoğraftan tam bir kayıtlı soru.
+require_exact_records() {
+  adb shell am force-stop "$app"
+  pull_db
+  python3 -I - "$out/db/notebook.db" "$total" <<'PY' || fail "Veritabanında tam $total fotoğraf ve soru yok"
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+expected = int(sys.argv[2])
+photos = db.execute("SELECT COUNT(*), COALESCE(SUM(state = 'DONE'), 0) FROM photos").fetchone()
+questions = db.execute(
+    "SELECT COUNT(*), COUNT(DISTINCT photoId), COALESCE(SUM(status = 'SAVED'), 0) FROM questions").fetchone()
+print(f"Fotoğraf (toplam, biten): {photos}; soru (toplam, ayrı fotoğraf, kayıtlı): {questions}; beklenen {expected}")
+sys.exit(0 if photos == (expected,) * 2 and questions == (expected,) * 3 else 1)
+PY
 }
 
 # Zorla durdurmadan ana ekranı açar.
@@ -65,24 +84,31 @@ require_no_crash() {
 # Tam $1 taslak beklenir: eksikse süre dolar, fazlaysa yazı hiç eşleşmez.
 finish_batch() {
   wait_node "$1 soru hazır" '' 180 > /dev/null || fail "Tam $1 soru hazır olmadı (eksik, fazla ya da takılan iş)"
-  if find_node '[0-9]+ fotoğraf işleniyor' > /dev/null; then fail "$1 soru hazırken sıra hâlâ sürüyor"; fi
+  require_absent '[0-9]+ fotoğraf işleniyor' "$1 soru hazırken sıra hâlâ sürüyor"
   tap "$1 soru hazır"
   wait_node "$1 soruyu deftere kaydet" > /dev/null || fail "Sonuçlar'da tam $1 soru yok"
-  if find_node '.*(iki kez eklendi|zaten var|zaten eklenmiş).*' > /dev/null; then fail "Çift soru uyarısı var"; fi
+  require_absent '.*(iki kez eklendi|zaten var|zaten eklenmiş).*' "Çift soru uyarısı var"
   tap "$1 soruyu deftere kaydet"
   total=$((total + $1))
   wait_node "$total soru" > /dev/null || fail "Kayıttan sonra defterde $total soru yok"
   start_app
   tap 'Defter'
   wait_node "$total soru" > /dev/null || fail "Yeniden açılışta defterde $total soru yok"
+  require_exact_records
+}
+
+# İş kesilmeden önce sıraya alınmış olmalı.
+wait_queue() {
+  wait_node 'Fotoğraflar işleniyor' > /dev/null || fail "İş kesilemeden bitti ya da sıra ekranı açılmadı"
 }
 
 echo "AKIS-05: iş sürerken zorla durdurulur."
 adb logcat -c
 submit_batch 6
-require_unfinished 6 2
+wait_queue
 adb shell am force-stop "$app"
 if adb shell pidof "$app"; then fail "Uygulama durdurulamadı"; fi
+require_unfinished 6
 open_app
 finish_batch 6
 require_no_crash force-stop
@@ -90,13 +116,14 @@ require_no_crash force-stop
 echo "AKIS-05: iş sürerken süreç sistem gibi öldürülür."
 # 'am kill' ön plan hizmeti olan süreci öldürmez; bu yüzden süreç doğrudan SIGKILL alır.
 submit_batch 6
-require_unfinished 6 2
+wait_queue
 adb shell input keyevent KEYCODE_HOME
 pid=$(adb shell pidof "$app") || fail "Öldürülecek süreç yok"
 adb shell su 0 kill -9 "$pid" || fail "Süreç öldürülemedi"
 sleep 1
 now_pid=$(adb shell pidof "$app" || true)
 [ "$now_pid" != "$pid" ] || fail "Süreç $pid hâlâ yaşıyor"
+require_unfinished 6
 open_app
 finish_batch 6
 require_no_crash kill
@@ -111,7 +138,7 @@ seconds_to_reminder() {
 reminder_scheduled() {
   local expected
   expected=$(seconds_to_reminder)
-  adb shell dumpsys jobscheduler "$app" > "$out/jobs.txt"
+  adb shell dumpsys jobscheduler "$app" > "$out/jobs.txt" || fail "JobScheduler dökümü alınamadı"
   python3 -I - "$out/jobs.txt" "$app" "$expected" <<'PY'
 import re, sys
 text, app, expected = open(sys.argv[1], errors="replace").read(), sys.argv[2], int(sys.argv[3])
@@ -162,7 +189,14 @@ toggle_reminder
 wait_reminder 15 || fail "Bildirim açılınca işi kurulmadı"
 
 submit_batch 8
-require_unfinished 8 4
+wait_queue
+# Süreç dondurulur: okunan veritabanı ile yeniden başlatma arasında iş ilerleyemez.
+pid=$(adb shell pidof "$app") || fail "Dondurulacak süreç yok"
+adb shell su 0 kill -STOP "$pid" || fail "Süreç dondurulamadı"
+status=$(adb shell su 0 cat "/proc/$pid/status") || fail "Süreç durumu okunamadı"
+grep -qE '^State:[[:space:]]+T' <<< "$status" || fail "Süreç $pid dondurulmadı"
+require_no_crash before-reboot
+require_unfinished 8
 adb reboot
 adb wait-for-device
 booted=
@@ -174,11 +208,13 @@ for _ in $(seq 1 180); do
   sleep 2
 done
 [ -n "$booted" ] || fail "Telefon yeniden açılmadı"
+adb logcat -G 16M
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 unlocked=
 for _ in $(seq 1 60); do
-  if adb shell dumpsys user | grep -q RUNNING_UNLOCKED; then
+  users=$(adb shell dumpsys user) || users=
+  if grep -q RUNNING_UNLOCKED <<< "$users"; then
     unlocked=1
     break
   fi
@@ -205,6 +241,8 @@ require_no_crash reboot
 # Açılış ayarları yeniden başlatmada sıfırlanabilir.
 adb shell am force-stop com.google.android.apps.nexuslauncher || true
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
-adb logcat -G 16M
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 open_app
 finish_batch 8
+require_no_crash after-reboot

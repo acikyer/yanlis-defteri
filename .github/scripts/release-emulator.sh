@@ -18,11 +18,15 @@ fail() {
 # Yazısı ya da erişilebilirlik adı verilen düzenli ifadeye tümüyle uyan ilk öğe: "x y yazı".
 find_node() {
   adb shell rm -f /sdcard/ui.xml
-  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || return 1
-  adb exec-out cat /sdcard/ui.xml > "$out/ui.xml" || return 1
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || return 2
+  adb exec-out cat /sdcard/ui.xml > "$out/ui.xml" || return 2
   python3 -I - "$out/ui.xml" "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as tree
-for node in tree.parse(sys.argv[1]).iter("node"):
+try:
+    screen = tree.parse(sys.argv[1])
+except tree.ParseError:
+    sys.exit(2)
+for node in screen.iter("node"):
     for label in (node.get("text"), node.get("content-desc")):
         if label and re.fullmatch(sys.argv[2], label):
             left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
@@ -43,6 +47,21 @@ wait_node() {
     if [ "${2:-}" = scroll ]; then adb shell input swipe 540 1800 540 900 300; else sleep 1; fi
   done
   return 1
+}
+
+# "Yok" demek için ekran okunabilmiş olmalı: find_node 1 yok, 2 döküm alınamadı.
+require_absent() {
+  local status
+  for _ in $(seq 1 10); do
+    status=0
+    find_node "$1" > /dev/null || status=$?
+    case $status in
+      0) fail "$2" ;;
+      1) return 0 ;;
+    esac
+    sleep 1
+  done
+  fail "Ekran okunamadı: $1"
 }
 
 tap() {
