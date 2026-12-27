@@ -120,11 +120,14 @@ private fun isSoft(
             val deepest = tones.indices.minBy { tones[it] }
             maxOf(slopeOf(tones.take(deepest + 1).reversed()), slopeOf(tones.drop(deepest)))
         }
-    // against the paper of the same row, so a shadow lying over print does not look like a change of the print
-    val floor = across.map { it.min().toDouble() / maxOf(1, it.max()) }.sorted()
-    val uneven = floor[floor.size * 4 / 5] - floor[floor.size / 5] >= UNEVEN
+    val floor = across.map { it.min().toDouble() }
+    val depth = across.maxOf { it.max() } - floor.min()
+    // the tone alone also changes under a shadow, and its share of the lightest tone also changes on a tinted panel
+    val uneven = spread(floor) >= UNEVEN * depth && spread(across.map { it.min().toDouble() / maxOf(1, it.max()) }) >= UNEVEN
     return uneven && slopes.sorted()[slopes.size / 2] >= SOFT * em
 }
+
+private fun spread(values: List<Double>): Double = values.sorted().let { it[it.size * 4 / 5] - it[it.size / 5] }
 
 /** The shorter half of the way up from the dark: a rule with a tinted strip beside it is wide, but one half is a jump. */
 private fun slopeOf(tones: List<Int>): Int {

@@ -6,9 +6,12 @@ import org.junit.Before
 import org.junit.Test
 import org.opencv.core.Point
 import org.opencv.core.Rect
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
 import java.awt.Color
 import java.awt.GradientPaint
 import java.awt.Graphics2D
+import kotlin.math.abs
 
 private val QUESTION =
     listOf(
@@ -21,6 +24,7 @@ private val QUESTION =
 
 private fun boxOn(
     hint: Rect,
+    blur: Double = 0.0,
     draw: Graphics2D.() -> Unit,
 ): Rect {
     val page =
@@ -29,6 +33,7 @@ private fun boxOn(
             textFont(30)
             draw()
         }
+    if (blur > 0) Imgproc.GaussianBlur(page, page, Size(0.0, 0.0), blur)
     val right = (hint.x + hint.width).toDouble()
     val bottom = (hint.y + hint.height).toDouble()
     val left = hint.x.toDouble()
@@ -169,6 +174,24 @@ class OpenBookTest {
                 }
             assertTrue("$width $box", box.x <= 100 && box.x + box.width > 900 && box.y + box.height > 660)
         }
+    }
+
+    @Test
+    fun aRoundedBarOverATintedPanelIsNoFold() {
+        val box =
+            boxOn(Rect(90, 200, 1010, 520), blur = 1.0) {
+                lines(100, 330, QUESTION.take(3).map { it.take(24) })
+                color = Color(190, 190, 190)
+                fillRect(610, 550, 210, 150)
+                for (i in 0 until 30) {
+                    val tone = 100 + 8 * abs(i - 15)
+                    color = Color(tone, tone, tone)
+                    fillRect(700 + i, 220, 1, 480)
+                }
+                color = Color.BLACK
+                for (i in 0..4) drawString("${40 - 10 * i} derece", 850, 250 + 105 * i)
+            }
+        assertTrue("$box", box.x <= 100 && box.x + box.width > 950 && box.y + box.height > 660)
     }
 
     @Test
