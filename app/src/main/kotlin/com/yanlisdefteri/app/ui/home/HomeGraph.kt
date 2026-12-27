@@ -17,6 +17,7 @@ import com.yanlisdefteri.app.ui.navigation.QrScanRoute
 import com.yanlisdefteri.app.ui.navigation.QueueRoute
 import com.yanlisdefteri.app.ui.navigation.ResultsRoute
 import com.yanlisdefteri.app.ui.navigation.SettingsRoute
+import com.yanlisdefteri.app.ui.navigation.openBackupPicker
 import com.yanlisdefteri.app.ui.navigation.openScreen
 import com.yanlisdefteri.app.ui.navigation.openTab
 
@@ -40,6 +41,7 @@ private fun homeActions(
     onOpenGallery = { navController.openScreen(GalleryRoute) },
     onScanQr = { navController.openScreen(QrScanRoute) },
     onOpenSettings = { navController.openScreen(SettingsRoute) },
+    onRestoreBackup = { navController.openBackupPicker() },
     onOpenQueue = { navController.openScreen(QueueRoute) },
     onOpenResults = { navController.openScreen(ResultsRoute) },
     onMakeA4 = { navController.openTab(A4Route()) },

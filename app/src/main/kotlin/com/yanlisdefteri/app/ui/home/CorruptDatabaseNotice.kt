@@ -49,7 +49,7 @@ internal fun CorruptDatabaseNotice(
                 )
             }
             if (!restored) {
-                AppButton(stringResource(R.string.home_corrupt_restore), actions.onOpenSettings, Modifier.fillMaxWidth())
+                AppButton(stringResource(R.string.home_corrupt_restore), actions.onRestoreBackup, Modifier.fillMaxWidth())
             }
             AppButton(
                 stringResource(R.string.home_corrupt_delete_copy),

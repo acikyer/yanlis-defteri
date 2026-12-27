@@ -48,6 +48,7 @@ class HomeScreenTest {
             onOpenGallery = { events += "gallery" },
             onScanQr = { events += "qr" },
             onOpenSettings = { events += "settings" },
+            onRestoreBackup = { events += "restore" },
             onOpenQueue = { events += "queue" },
             onOpenResults = { events += "results" },
             onMakeA4 = { events += "a4" },
@@ -61,7 +62,7 @@ class HomeScreenTest {
     private fun show(state: HomeUiState) = compose.setContent { YanlisDefteriTheme { HomeScreen(state, actions) } }
 
     @Test
-    fun corruptNoticeOpensSettingsAndAsksBeforeDeleting() {
+    fun corruptNoticeAsksForRestoreAndBeforeDeleting() {
         show(HomeUiState.Ready(emptySummary.copy(corruptCopy = "db.corrupt-1")))
         compose.onNodeWithText("Defter dosyası bozulmuştu. Kopyası saklandı.").assertIsDisplayed()
 
@@ -73,12 +74,12 @@ class HomeScreenTest {
                 "Bozuk defterin kopyası ve o deftere ait fotoğraflar kalıcı olarak silinir. Yedeğin yoksa geri getirilemez.",
             ).assertIsDisplayed()
         compose.onNodeWithText("Vazgeç").performClick()
-        assertEquals(listOf("settings"), events)
+        assertEquals(listOf("restore"), events)
 
         compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
         compose.onNodeWithText("Sil").performClick()
 
-        assertEquals(listOf("settings", "dismiss:db.corrupt-1"), events)
+        assertEquals(listOf("restore", "dismiss:db.corrupt-1"), events)
         compose.onNodeWithText("Kopya silinsin mi?").assertDoesNotExist()
     }
 

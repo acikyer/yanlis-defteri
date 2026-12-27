@@ -26,6 +26,7 @@ import com.yanlisdefteri.app.settings.BackupGateway
 import com.yanlisdefteri.app.settings.ConnectionStore
 import com.yanlisdefteri.app.settings.ConnectionTester
 import com.yanlisdefteri.app.settings.ThemePreference
+import com.yanlisdefteri.app.ui.navigation.PICK_BACKUP_KEY
 import com.yanlisdefteri.app.ui.navigation.SettingsRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,12 +58,35 @@ class SettingsLinks(
     val onOpenLayout: () -> Unit,
 )
 
+internal class BackupPick(
+    val requested: Boolean,
+    val onStarted: () -> Unit,
+)
+
+// İstek seçici açılmadan silinir; ekran yeniden kurulunca ikinci seçici açılmaz.
+@Composable
+private fun PickBackupOnce(
+    pick: BackupPick,
+    open: () -> Unit,
+) {
+    LaunchedEffect(pick.requested) {
+        if (pick.requested) {
+            pick.onStarted()
+            open()
+        }
+    }
+}
+
 fun NavGraphBuilder.settingsScreen(
     dependencies: SettingsDependencies,
     links: SettingsLinks,
     subtitles: @Composable () -> SettingsSubtitles = { SettingsSubtitles() },
 ) {
-    composable<SettingsRoute> { SettingsDestination(dependencies, links, subtitles()) }
+    composable<SettingsRoute> { entry ->
+        val pick by entry.savedStateHandle.getStateFlow(PICK_BACKUP_KEY, false).collectAsStateWithLifecycle()
+        val request = BackupPick(pick) { entry.savedStateHandle[PICK_BACKUP_KEY] = false }
+        SettingsDestination(dependencies, links, subtitles(), request)
+    }
 }
 
 @Composable
@@ -70,6 +94,7 @@ internal fun SettingsDestination(
     dependencies: SettingsDependencies,
     links: SettingsLinks,
     subtitles: SettingsSubtitles = SettingsSubtitles(),
+    pick: BackupPick = BackupPick(false) {},
 ) {
     val connection =
         viewModel<ConnectionViewModel>(
@@ -101,7 +126,7 @@ internal fun SettingsDestination(
                     }
                 },
         )
-    SettingsContent(connection, appearance, backup, dependencies.clock, links, subtitles)
+    SettingsContent(connection, appearance, backup, dependencies.clock, links, subtitles, pick)
 }
 
 @Composable
@@ -112,6 +137,7 @@ private fun SettingsContent(
     clock: Clock,
     links: SettingsLinks,
     subtitles: SettingsSubtitles,
+    pick: BackupPick,
 ) {
     // Anında toplanmazsa metin alanında imleç geride kalır.
     val connectionState by connection.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
@@ -149,6 +175,8 @@ private fun SettingsContent(
                 true
             }
     }
+
+    PickBackupOnce(pick) { pickFile { open.launch(RestoreTypes) } }
 
     SettingsScreen(
         state =
