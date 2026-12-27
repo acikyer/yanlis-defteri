@@ -59,14 +59,25 @@ class DeadButtonProbe(
         throw AssertionError(fault)
     }
 
-    private fun candidates(): List<Target> {
-        val found = linkedMapOf<Int, Spot>()
-        ScreenWalker(rule).walkSpots { spots ->
-            spots.forEach { found.putIfAbsent(it.index, it) }
-            false
+    // Gezinti sırasında yeniden kurulan düğme yersiz görünebilir; ekran baştan açılıp yeniden gezilir.
+    private fun spots(): Collection<Spot> {
+        var lost = emptyList<String>()
+        repeat(ATTEMPTS) { attempt ->
+            if (attempt > 0) open()
+            val found = linkedMapOf<Int, Spot>()
+            lost =
+                ScreenWalker(rule).walkSpots { spots ->
+                    spots.forEach { found.putIfAbsent(it.index, it) }
+                    false
+                }
+            if (lost.isEmpty()) return found.values
         }
+        throw AssertionError("Yeri bulunamayan, basılamayan öğe: $lost")
+    }
+
+    private fun candidates(): List<Target> {
         val counts = mutableMapOf<String, Int>()
-        return found.values.mapNotNull { spot ->
+        return spots().mapNotNull { spot ->
             val ordinal = counts.merge(spot.place.name, 1, Int::plus) ?: 1
             val node = spot.node
             Target(spot, ordinal).takeIf { (node.isClickable || node.isAdjustable) && node.isEnabled }

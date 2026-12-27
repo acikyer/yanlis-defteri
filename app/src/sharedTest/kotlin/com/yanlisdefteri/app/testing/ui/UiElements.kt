@@ -28,19 +28,26 @@ internal val isScrollContainer =
     }
 
 internal val SemanticsNode.scrollParent: SemanticsNode?
-    get() = generateSequence(parent) { it.parent }.firstOrNull { it.config.contains(SemanticsActions.ScrollBy) }
+    get() = generateSequence(parent) { it.parent }.firstOrNull(isScrollContainer::matches)
 
 internal fun hasId(id: Int) = SemanticsMatcher("id=$id") { it.id == id }
 
 /** `performScrollTo` yalnız en yakın listeyi kaydırır; dıştan içe bütün kaydırılan atalar sırayla getirilir. */
 internal fun ComposeTestRule.scrollIntoView(id: Int) {
     val node = onAllNodes(hasId(id)).fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull() ?: return
-    val chain = generateSequence(node) { it.scrollParent }.filter { it.scrollParent != null }.map { it.id }.toList()
+    val chain = generateSequence(node) { it.scrollParent }.filter { it.scrollParent != null }.map { it.scrollTarget.id }.toList()
     chain.asReversed().forEach {
         onNode(hasId(it)).performScrollTo()
         waitForIdle()
     }
 }
+
+// performScrollTo metin alanını liste sayar; alanın içindeki öğe yerine alan getirilir.
+private val SemanticsNode.scrollTarget: SemanticsNode
+    get() = generateSequence(parent) { it.parent }.lastOrNull { it.isScrollingField } ?: this
+
+private val SemanticsNode.isScrollingField: Boolean
+    get() = config.contains(SemanticsActions.ScrollBy) && config.contains(SemanticsActions.SetText)
 
 internal val SemanticsNode.isAdjustable: Boolean
     get() = config.contains(SemanticsActions.SetProgress)
