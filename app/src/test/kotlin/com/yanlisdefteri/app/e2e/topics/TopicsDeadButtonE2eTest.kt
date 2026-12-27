@@ -1,4 +1,4 @@
-package com.yanlisdefteri.app.e2e.topics
+package com.yanlisdefteri.app.e2e.topics // kural-muaf(KT_EMPTY_TEST): assert AppE2eTest.probe içindedir
 
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable

@@ -1,4 +1,4 @@
-package com.yanlisdefteri.app.e2e.review
+package com.yanlisdefteri.app.e2e.review // kural-muaf(KT_EMPTY_TEST): assert AppE2eTest.probe içindedir
 
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.unit.dp

@@ -42,10 +42,7 @@ abstract class ReviewE2eTest : AppE2eTest() {
         intentScenario?.close()
     }
 
-    /**
-     * Bugün sırası gelen, serisi verilen sorular; listedeki ilki en gecikmiş olandır.
-     * `null` seri dün eklenmiş, hiç yanıtlanmamış sorudur.
-     */
+    /** İlk öğe en gecikmiş olandır; `null` seri dün eklenip hiç yanıtlanmamış sorudur. */
     protected fun dueSamples(vararg streaks: Int?): List<SampleEntry> {
         val base = app.samples(Seed.SMALL).first()
         return streaks.mapIndexed { index, streak ->
