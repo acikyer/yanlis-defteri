@@ -110,6 +110,20 @@ class QuestionRepositoryTest : DataTest() {
         }
 
     @Test
+    fun unrecognisedTopicOfAKnownSubjectAsksForACheckUntilEnteredByHand() =
+        runBlocking {
+            val unknown = setOf(TagField.TOPIC)
+            val known = notebook.addQuestions(tags = AiTags(Subject.MATH, uncertain = unknown)).single()
+            val unnamed = notebook.addQuestions(tags = AiTags(uncertain = unknown)).single()
+            assertEquals(unknown, row(known).uncertainFields)
+            assertEquals(emptySet<TagField>(), row(unnamed).uncertainFields)
+
+            questions.update(listOf(known), QuestionPatch(topicId = Change("t1")))
+
+            assertEquals(emptySet<TagField>(), row(known).uncertainFields)
+        }
+
+    @Test
     fun savingDraftsStartsReviewOnlyOnce() =
         runBlocking {
             val id = notebook.addQuestions(saved = false).single()

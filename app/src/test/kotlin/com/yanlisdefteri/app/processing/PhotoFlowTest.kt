@@ -90,7 +90,7 @@ class PhotoFlowTest {
         }
 
     @Test
-    fun uncertainNumberIsDroppedAndOnlyFilledFieldsAreMarkedUncertain() =
+    fun uncertainNumberIsDroppedAndOnlyFilledFieldsAndTheUnknownTopicAreMarkedUncertain() =
         runBlocking<Unit> {
             harness.add()
             val unsure = TagField.entries.associateWith { 90 } + mapOf(TagField.NUMBER to 10, TagField.KIND to 10)
@@ -100,7 +100,21 @@ class PhotoFlowTest {
 
             val saved = harness.questions().single()
             assertNull(saved.questionNo)
-            assertEquals(setOf(TagField.KIND), saved.uncertainFields)
+            assertEquals(setOf(TagField.KIND, TagField.TOPIC), saved.uncertainFields)
+        }
+
+    @Test
+    fun unknownTopicAsksForACheckWhenOnlyTheUserKnowsTheSubject() =
+        runBlocking<Unit> {
+            harness.add(subject = Subject.SCIENCE)
+            val unsure = TagField.entries.associateWith { 90 } + mapOf(TagField.SUBJECT to 0, TagField.TOPIC to 0)
+            vision.fallback = analysis(aiQuestion(subject = null, topicId = null, confidence = unsure))
+
+            harness.run()
+
+            val saved = harness.questions().single()
+            assertEquals(Subject.SCIENCE, saved.subject)
+            assertEquals(setOf(TagField.TOPIC), saved.uncertainFields)
         }
 
     @Test

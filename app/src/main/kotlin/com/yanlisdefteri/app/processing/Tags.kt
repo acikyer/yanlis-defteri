@@ -4,7 +4,7 @@ import com.yanlisdefteri.core.ai.AiQuestion
 import com.yanlisdefteri.core.model.TagField
 import com.yanlisdefteri.data.question.AiTags
 
-/** Emin olunmayan alan yalnız bir değeri varsa işaretlenir. */
+/** Emin olunmayan alan yalnız bir değeri varsa işaretlenir; boş konu, ders sonradan bilinebileceği için hep işaretli gider. */
 internal fun AiQuestion.toTags(): AiTags {
     val certainNumber = number?.takeIf { isCertain(TagField.NUMBER) }
     val values =
@@ -21,6 +21,6 @@ internal fun AiQuestion.toTags(): AiTags {
         kind = kind,
         difficulty = difficulty,
         questionNo = certainNumber,
-        uncertain = uncertainFields.filter { values[it] != null }.toSet(),
+        uncertain = uncertainFields.filter { values[it] != null || it == TagField.TOPIC }.toSet(),
     )
 }

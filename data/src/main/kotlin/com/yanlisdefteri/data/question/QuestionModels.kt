@@ -107,8 +107,17 @@ internal fun QuestionEntity.filledWith(tags: AiTags): QuestionEntity {
         kind = kind ?: tags.kind,
         difficulty = difficulty ?: tags.difficulty,
         questionNo = questionNo ?: tags.questionNo,
-        uncertainFields = uncertainFields + tags.uncertain.filter { it in filled },
+        uncertainFields = uncertainFields + checksFor(tags, filled),
     )
+}
+
+private fun QuestionEntity.checksFor(
+    tags: AiTags,
+    filled: Set<TagField>,
+): List<TagField> {
+    // Ders belli olup konu tanınmadıysa boş konu da kontrol ister.
+    val unknownTopic = (subject ?: tags.subject) != null && topicId == null && tags.topicId == null
+    return tags.uncertain.filter { it in filled || (it == TagField.TOPIC && unknownTopic) }
 }
 
 internal fun QuestionEntity.savedOn(
