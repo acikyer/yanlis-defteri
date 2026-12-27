@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
 import com.yanlisdefteri.app.testing.ui.reactionWindow
 import com.yanlisdefteri.app.testing.ui.setResettableContent
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,5 +43,14 @@ class WalkGapProbeTest {
         val message = failureOf { PinnedHeaderRows() }
 
         assertTrue(message, message.startsWith("1 sessiz düğme") && message.contains("'Say'"))
+    }
+
+    @Test
+    fun buttonsOfARowOpenedInTheMiddleAreNotReportedWithoutAPlace() {
+        val reset = compose.setResettableContent { RowStartingInTheMiddle() }
+
+        val pressed = DeadButtonProbe(compose, reset, waitMillis = reactionWindow()).probe()
+
+        assertEquals((1..20).map { "$it. satır" }.toSet(), pressed.toSet())
     }
 }

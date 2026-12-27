@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -97,6 +99,18 @@ fun DeadTrailingIcon() {
 @Composable
 fun ButtonInUnwalkableContainer() {
     Box(Modifier.semantics { scrollBy { _, _ -> true } }) { Button({}) { Text("Aç") } }
+}
+
+/** Ortasından açılan tembel sıra; başa sarılınca ilk görünen düğmeler yeni kimlikle kurulur. */
+@Composable
+fun RowStartingInTheMiddle() {
+    var pressed by remember { mutableIntStateOf(0) }
+    Column {
+        Text("Sayı $pressed")
+        LazyRow(Modifier.width(240.dp), rememberLazyListState(initialFirstVisibleItemIndex = 10)) {
+            items(20) { index -> Button({ pressed++ }) { Text("${index + 1}. satır") } }
+        }
+    }
 }
 
 /** Tıklanan, sırada ilk gelen sabit başlığın altında aynı adlı satırlar; yalnız 12. satır ölüdür. */
