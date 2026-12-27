@@ -1,5 +1,7 @@
 package com.yanlisdefteri.app.e2e
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.seed.SampleTags
@@ -47,10 +50,21 @@ abstract class AppE2eTest {
         scenario?.close()
     }
 
-    /** Açık etkinlik varsa kapatır; yeni etkinlik ana ekrandan başlar. */
-    protected fun launch() {
+    /** Açık etkinlik varsa kapatır; yeni etkinlik [intent] yoksa ana ekrandan başlar. */
+    protected fun launch(intent: Intent? = null) {
         scenario?.close()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario =
+            if (intent == null) {
+                ActivityScenario.launch(MainActivity::class.java)
+            } else {
+                val context = ApplicationProvider.getApplicationContext<Context>()
+                ActivityScenario.launch(Intent(intent).setClass(context, MainActivity::class.java))
+            }
+        compose.waitForIdle()
+    }
+
+    protected fun onActivity(block: (MainActivity) -> Unit) {
+        checkNotNull(scenario).onActivity(block)
         compose.waitForIdle()
     }
 
@@ -128,13 +142,15 @@ abstract class AppE2eTest {
         compose.waitForIdle()
     }
 
-    protected fun bottomTab(name: String) =
-        compose.onNode(
-            hasText(name) and isSelectable() and
-                hasAnyAncestor(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Ana menü")),
-        )
+    private fun tabMatcher(name: String) =
+        hasText(name) and isSelectable() and
+            hasAnyAncestor(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Ana menü"))
+
+    protected fun bottomTab(name: String) = compose.onNode(tabMatcher(name))
 
     protected fun tab(name: String) {
+        // İçerik tema okununca çizilir; alt menü gelmeden basılmaz.
+        waitUntil { compose.onAllNodes(tabMatcher(name)).fetchSemanticsNodes().isNotEmpty() }
         bottomTab(name).performClick()
         compose.waitForIdle()
         bottomTab(name).assertIsSelected()

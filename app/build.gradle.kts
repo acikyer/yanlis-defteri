@@ -181,6 +181,7 @@ dependencies {
     androidTestImplementation(libs.zxing.core)
     androidTestImplementation(libs.exifinterface)
     androidTestImplementation(project(":core"))
+    androidTestImplementation(libs.work.testing)
     androidTestUtil(libs.androidx.test.orchestrator)
     androidTestUtil(libs.androidx.test.services)
 }
