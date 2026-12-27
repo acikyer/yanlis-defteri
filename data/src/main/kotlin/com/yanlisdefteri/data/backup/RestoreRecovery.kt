@@ -2,12 +2,14 @@ package com.yanlisdefteri.data.backup
 
 import android.util.Log
 import com.yanlisdefteri.data.NotebookStore
+import com.yanlisdefteri.data.db.corruptCopyOf
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.settings.ArchivedSettings
 import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import java.io.File
 import java.io.IOException
 
 /** [token] satırlarla aynı işlemde veritabanına yazılır; eşitse değişim kalıcı olmuş demektir. */
@@ -34,7 +36,12 @@ internal class RestoreRecovery(
         if (!pending) return
         withContext(store.io) {
             val journal = readJournal() ?: return@withContext
-            if (applicationId() == journal.token) complete(journal) else abandon(journal)
+            // Kenara alınan veritabanı varsa "added" tek kopya olabilir; bozulma ancak applicationId() açınca anlaşılır.
+            when {
+                applicationId() == journal.token -> complete(journal)
+                databaseSetAside() -> setJournalAside()
+                else -> abandon(journal)
+            }
         }
     }
 
@@ -44,10 +51,16 @@ internal class RestoreRecovery(
             BackupNames.json.decodeFromString<RestoreJournal>(store.files.restoreJournal.readText())
         } catch (e: SerializationException) {
             Log.w("RestoreRecovery", "Geri yükleme günlüğü bozuk, kenara alındı", e)
-            val aside = store.files.corruptRestoreJournal
-            if (!store.files.restoreJournal.renameTo(aside)) throw IOException("Bozuk günlük taşınamadı.")
+            setJournalAside()
             null
         }
+
+    private fun databaseSetAside(): Boolean = corruptCopyOf(File(checkNotNull(store.db.openHelper.writableDatabase.path))) != null
+
+    private fun setJournalAside() {
+        val aside = store.files.corruptRestoreJournal
+        if (!store.files.restoreJournal.renameTo(aside)) throw IOException("Geri yükleme günlüğü taşınamadı.")
+    }
 
     suspend fun complete(journal: RestoreJournal) {
         settings.restore(ArchivedSettings(journal.settings.model, journal.settings.preferences))

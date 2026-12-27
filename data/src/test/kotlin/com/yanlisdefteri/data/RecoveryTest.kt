@@ -19,7 +19,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 /** Yazma izni kapatılınca sürecin ayar yazarken ölmesini taklit eder. */
-private class BreakableStore(
+internal class BreakableStore(
     private val real: DataStore<Preferences>,
 ) : DataStore<Preferences> {
     var broken = false
