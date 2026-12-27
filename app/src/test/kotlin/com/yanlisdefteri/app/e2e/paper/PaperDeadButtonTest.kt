@@ -1,18 +1,25 @@
 package com.yanlisdefteri.app.e2e.paper
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.data.settings.SheetPreferences
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 
+private const val STAYS_SELECTED = "Zaten seçili olan seçili kalır"
+// Alt menüdeki aynı adlı düğme GalleryRoute kayıtlı olmadığı için uygulamayı kapatır; DeadButtonE2eTest rota gelince düşer.
+private const val NOT_BUILT = "Hedef ekran uygulamada henüz yok; basınca uygulama kapanır"
 private const val SETTLE_STEPS = 10
 private const val SETTLE_STEP_MS = 50L
 
-/** Kâğıt ayarları ve önizlemede basınca hiçbir şey yapmayan düğme aranır. */
+/** A4, kâğıt ayarları ve önizlemede basınca hiçbir şey yapmayan düğme aranır. */
 @RunWith(AndroidJUnit4::class)
 class PaperDeadButtonTest : PaperE2eTest() {
     // Her basıştan önce sıra ve ayar ilk haline döner.
     private fun freshPaper() {
         resetData()
+        // Şablon ve karekod seçimi ayarlara yazılır; her basıştan önce varsayılana döner.
+        runBlocking { app.data.settings.updatePreferences { it.copy(sheet = SheetPreferences()) } }
         val draft = app.container.paper.draft
         draft.retain(emptySet())
         openPaper(app.entries.take(2))
@@ -25,6 +32,18 @@ class PaperDeadButtonTest : PaperE2eTest() {
             Thread.sleep(SETTLE_STEP_MS)
             compose.waitForIdle()
         }
+
+    @Test
+    fun paper() {
+        probe(
+            mapOf(
+                "İki sütun" to STAYS_SELECTED,
+                "A4" to "Açık sekmeye yeniden basmak bir şey değiştirmez",
+                "Soru ekle" to NOT_BUILT,
+            ),
+            ::freshPaper,
+        )
+    }
 
     @Test
     fun paperSettings() {
