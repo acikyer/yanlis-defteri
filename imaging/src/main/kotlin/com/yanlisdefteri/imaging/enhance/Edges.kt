@@ -5,7 +5,9 @@ package com.yanlisdefteri.imaging.enhance
 
 import com.yanlisdefteri.imaging.ops.Mats
 import com.yanlisdefteri.imaging.ops.bytes
+import com.yanlisdefteri.imaging.ops.matOfBytes
 import com.yanlisdefteri.imaging.ops.toGray
+import com.yanlisdefteri.imaging.ops.withMats
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
@@ -49,37 +51,52 @@ private fun square(
     size: Int,
 ): Mat = m.track(Mat.ones(size, size, CvType.CV_8U))
 
-/** Print changes tone in one sharp step, a cast shadow fades in over its penumbra. */
-internal fun sharpSteps(
-    bgr: Mat,
-    size: Size,
-    m: Mats,
-): ByteArray {
-    val tone = m.track(toGray(bgr))
-    Imgproc.medianBlur(tone, tone, 5)
-    Imgproc.GaussianBlur(tone, tone, Size(0.0, 0.0), 1.5)
-    // print inside a fill or a shadow is not its edge
-    Imgproc.morphologyEx(tone, tone, Imgproc.MORPH_CLOSE, square(m, 15))
-    val step = m.mat()
-    Imgproc.morphologyEx(tone, step, Imgproc.MORPH_GRADIENT, square(m, 3))
-    val window = square(m, maxOf(31, (3 * bgr.cols() / size.width).toInt()) or 1)
-    Imgproc.dilate(step, step, window)
-    val high = m.mat()
-    Imgproc.dilate(tone, high, window)
-    val low = m.mat()
-    Imgproc.erode(tone, low, window)
-    Core.subtract(high, low, high)
-    val limit = m.mat()
-    Core.multiply(high, Scalar(SHARP), limit)
-    val sharp = m.mat()
-    Core.compare(step, limit, sharp, Core.CMP_GT)
-    val visible = m.mat()
-    Imgproc.threshold(high, visible, VISIBLE, 255.0, Imgproc.THRESH_BINARY)
-    Core.bitwise_and(sharp, visible, sharp)
-    val out = m.mat()
-    Imgproc.resize(sharp, out, size, 0.0, 0.0, Imgproc.INTER_NEAREST)
-    return out.bytes()
+/** Every shadow test asks about the sharp steps of the same picture, so the full size answer is kept. */
+class SharpSteps(
+    val photo: Mat,
+) {
+    private val full = HashMap<Int, ByteArray>()
+
+    internal fun at(size: Size): ByteArray =
+        withMats { m ->
+            val window = maxOf(31, (3 * photo.cols() / size.width).toInt()) or 1
+            val steps = full.getOrPut(window) { sharpSteps(photo, window) }
+            val sharp = m.track(matOfBytes(photo.rows(), photo.cols(), 1, steps))
+            val out = m.mat()
+            Imgproc.resize(sharp, out, size, 0.0, 0.0, Imgproc.INTER_NEAREST)
+            out.bytes()
+        }
 }
+
+/** Print changes tone in one sharp step, a cast shadow fades in over its penumbra. */
+private fun sharpSteps(
+    bgr: Mat,
+    reach: Int,
+): ByteArray =
+    withMats { m ->
+        val tone = m.track(toGray(bgr))
+        Imgproc.medianBlur(tone, tone, 5)
+        Imgproc.GaussianBlur(tone, tone, Size(0.0, 0.0), 1.5)
+        // print inside a fill or a shadow is not its edge
+        Imgproc.morphologyEx(tone, tone, Imgproc.MORPH_CLOSE, square(m, 15))
+        val step = m.mat()
+        Imgproc.morphologyEx(tone, step, Imgproc.MORPH_GRADIENT, square(m, 3))
+        val window = square(m, reach)
+        Imgproc.dilate(step, step, window)
+        val high = m.mat()
+        Imgproc.dilate(tone, high, window)
+        val low = m.mat()
+        Imgproc.erode(tone, low, window)
+        Core.subtract(high, low, high)
+        val limit = m.mat()
+        Core.multiply(high, Scalar(SHARP), limit)
+        val sharp = m.mat()
+        Core.compare(step, limit, sharp, Core.CMP_GT)
+        val visible = m.mat()
+        Imgproc.threshold(high, visible, VISIBLE, 255.0, Imgproc.THRESH_BINARY)
+        Core.bitwise_and(sharp, visible, sharp)
+        sharp.bytes()
+    }
 
 private fun boundary(
     labels: IntArray,

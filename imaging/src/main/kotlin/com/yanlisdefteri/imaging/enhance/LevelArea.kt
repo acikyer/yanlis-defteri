@@ -7,6 +7,9 @@ import org.opencv.core.Rect
 import kotlin.math.abs
 
 private const val NARROWEST = 0.2
+
+// below this width, in letters, a few specks of faded print can look alike by chance
+private const val TINY = 0.45
 private const val SOLID = 0.7
 private const val RANK_GAP = 7
 private const val UNLIKE = 2
@@ -15,6 +18,7 @@ internal class LevelArea(
     val id: Int,
     val box: Rect,
     val wide: Boolean,
+    val ranked: Boolean = false,
 )
 
 /** The level areas that can be fills: the [LevelArea.wide] ones, and small solid ones that come in ranks. */
@@ -32,14 +36,28 @@ internal fun shapesOf(
             val solid = area >= SOLID * box.width * box.height
             if ((wide || solid) && minOf(box.width, box.height) >= NARROWEST * letter) LevelArea(id, box, wide) else null
         }
-    val ranked = inRank(all.map { it.box })
-    return all.filterIndexed { i, shape -> shape.wide || ranked[i] }
+    val company = companyOf(all.map { it.box })
+    return all
+        .mapIndexed { i, area ->
+            val tiny = minOf(area.box.width, area.box.height) < TINY * letter
+            LevelArea(area.id, area.box, area.wide, company[i] >= if (tiny) 5 else 3)
+        }.filter { it.wide || it.ranked }
 }
 
-/** Which of the [boxes] stand in a row or grid of their like, as counted squares do and blurred words do not. */
-private fun inRank(boxes: List<Rect>): BooleanArray {
-    val beside = boxes.map { box -> boxes.indices.filter { alikeAndNear(box, boxes[it]) } }
-    return BooleanArray(boxes.size) { i -> beside[i].size >= 2 || beside[i].any { beside[it].size >= 2 } }
+/** How many of the [boxes] stand in the same row or grid of alikes, as counted squares do and blurred words do not. */
+private fun companyOf(boxes: List<Rect>): IntArray {
+    val sizes = IntArray(boxes.size)
+    for (start in boxes.indices) {
+        if (sizes[start] > 0) continue
+        val group = linkedSetOf(start)
+        val open = ArrayDeque(group)
+        while (open.isNotEmpty()) {
+            val box = boxes[open.removeFirst()]
+            open += boxes.indices.filter { alikeAndNear(box, boxes[it]) && group.add(it) }
+        }
+        group.forEach { sizes[it] = group.size }
+    }
+    return sizes
 }
 
 private fun alikeAndNear(
