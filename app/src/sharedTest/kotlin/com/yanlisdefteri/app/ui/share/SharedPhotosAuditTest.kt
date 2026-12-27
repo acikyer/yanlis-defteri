@@ -3,6 +3,8 @@ package com.yanlisdefteri.app.ui.share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,6 +33,7 @@ import java.io.IOException
 private const val AUTO = "Kendisi bulsun"
 private const val IMPORT = "2 fotoğrafı işle"
 private const val TIMEOUT_MS = 5_000L
+private const val SAVE_FAILED = "Fotoğraflar kaydedilemedi. Telefonda yer açıp yeniden dene."
 private const val SELECTED = "Seçili derse yeniden dokunmak seçimi değiştirmez"
 
 /** Paylaşım ekranının durumları: listede olmayan, küçük ya da sessiz düğme kalmaz. */
@@ -103,11 +106,15 @@ open class SharedPhotosAuditTest {
     @Test
     fun failedImportListsOnlyKnownButtonsAndNoneIsSilent() {
         val reset = stage()
+        val settled = listOf(hasText(SAVE_FAILED), hasText(IMPORT) and isEnabled())
         val open = {
             intake.failure = IOException("disk dolu")
             reset()
             compose.onNodeWithText(IMPORT).performClick()
-            compose.waitForIdle()
+            // Hata ekrana yansımadan sürerse sonraki açılış başka bir ekranı ölçer.
+            compose.waitUntil("kayıt hatası görünür ve düğme yeniden etkinleşir", TIMEOUT_MS) {
+                settled.all { compose.onAllNodes(it).fetchSemanticsNodes().size == 1 }
+            }
             intake.failure = null
         }
         open()
