@@ -1,10 +1,12 @@
 package com.yanlisdefteri.app.ui.tagging
 
+import com.yanlisdefteri.app.testing.Covers
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -66,20 +68,51 @@ class BookEntryTest {
     }
 
     @Test
+    @Covers("KIT-04", "KIT-05")
     fun kit05TestFieldAllowsLettersAndNumberFieldDropsThem() {
         openPage("Test")
 
         field("Test").performScrollTo().performClick()
         assertEquals(InputType.TYPE_CLASS_TEXT, keyboardClass())
+        field("Test").performTextReplacement("12A")
         field("Soru no").performScrollTo().performClick()
         assertEquals(InputType.TYPE_CLASS_NUMBER, keyboardClass())
         field("Soru no").performTextReplacement("15b")
 
         field("Soru no").assertTextContains("15")
+        field("Test").assertTextContains("12A")
     }
 
-    private fun keyboardClass(): Int {
-        val view = (compose.onNodeWithText("Tamam").fetchSemanticsNode().root as ViewRootForTest).view
+    @Test
+    @Covers("KIT-07")
+    fun kit07BookNameFieldOpensTheKeyboardAndKeepsTheName() {
+        val host = openPage("Kitap")
+        host.scrollAndTap("Yeni kitap ekle")
+
+        field("Kitap adı").performClick()
+        assertEquals(InputType.TYPE_CLASS_TEXT, keyboardClass(beside = "Ekle"))
+        field("Kitap adı").performTextInput("Deneme seti")
+
+        field("Kitap adı").assertTextContains("Deneme seti")
+    }
+
+    @Test
+    @Covers("KIT-09")
+    fun kit09CancelClosesTheDialogWithoutAddingTheBook() {
+        val host = openPage("Kitap")
+        host.scrollAndTap("Yeni kitap ekle")
+        field("Kitap adı").performTextInput("Deneme seti")
+
+        host.tap("Vazgeç")
+
+        compose.onNodeWithText("Kitap adı").assertDoesNotExist()
+        compose.onNodeWithText("Deneme seti").assertDoesNotExist()
+        compose.onNodeWithText("Matematik soru bankası").assertIsSelected()
+    }
+
+    // Pencere açıkken alan ayrı köktedir; [beside] o kökteki bir düğmedir.
+    private fun keyboardClass(beside: String = "Tamam"): Int {
+        val view = (compose.onNodeWithText(beside).fetchSemanticsNode().root as ViewRootForTest).view
         return compose.runOnUiThread {
             val info = EditorInfo()
             view.onCreateInputConnection(info)

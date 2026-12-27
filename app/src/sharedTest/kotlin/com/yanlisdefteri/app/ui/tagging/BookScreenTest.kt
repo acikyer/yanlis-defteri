@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.tagging
 
+import com.yanlisdefteri.app.testing.Covers
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -38,6 +39,7 @@ class BookScreenTest {
     private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))
 
     @Test
+    @Covers("KIT-01")
     fun kit01BackDiscardsBookAndTest() {
         val host = openPage("Kitap")
         host.scrollAndTap("Yeni nesil deneme")
@@ -50,6 +52,7 @@ class BookScreenTest {
     }
 
     @Test
+    @Covers("KIT-02")
     fun kit02SecondTapOnSelectedBookClearsIt() {
         val host = openPage("Kitap")
         compose.onNodeWithText("Matematik soru bankası").assertIsSelected()
@@ -62,6 +65,7 @@ class BookScreenTest {
     }
 
     @Test
+    @Covers("KIT-03", "KIT-08")
     fun kit03NewBookIsAddedAndSelected() {
         val host = openPage("Kitap")
 
@@ -91,6 +95,7 @@ class BookScreenTest {
     }
 
     @Test
+    @Covers("KIT-06")
     fun kit04To06TypedValuesAppearOnInfoPage() {
         val host = openPage("Test")
 
@@ -115,6 +120,7 @@ class BookScreenTest {
     }
 
     @Test
+    @Covers("KIT-06")
     fun kit06BookAndTestMayStayEmpty() {
         val host = openPage("Kitap")
 
