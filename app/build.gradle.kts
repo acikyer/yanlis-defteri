@@ -135,6 +135,8 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation(project(":data"))
+    implementation(project(":imaging"))
+    implementation(libs.opencv.android)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

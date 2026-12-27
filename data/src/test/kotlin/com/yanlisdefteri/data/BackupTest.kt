@@ -143,6 +143,18 @@ class BackupTest : DataTest() {
         }
 
     @Test
+    fun aRequestKeyStillMatchesAfterARestore() =
+        runBlocking {
+            val ids = notebook.data.photoQueue.enqueue(listOf(notebook.newPhoto(), notebook.newPhoto()), "istek")
+            val target = open()
+
+            target.restore(notebook.backup())
+
+            assertEquals(ids, target.data.photoQueue.enqueue(listOf(target.newPhoto()), "istek"))
+            assertEquals(2, target.count("photos"))
+        }
+
+    @Test
     fun restoringOntoTheSameNotebookTwiceKeepsItIntact() =
         runBlocking {
             notebook.fill()

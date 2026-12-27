@@ -14,6 +14,7 @@ import com.yanlisdefteri.app.ui.settings.WriteQueue
 import com.yanlisdefteri.core.ai.AiError
 import com.yanlisdefteri.core.ai.AiResult
 import com.yanlisdefteri.data.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -142,6 +143,80 @@ class DataConnectionTest {
         val stored = runBlocking { checkNotNull(data.settings.aiSettings()) }
         assertEquals(changed.apiUrl, stored.baseUrl)
         assertEquals("", stored.apiKey)
+    }
+
+    @Test
+    fun everyRealChangeAnnouncesExactlyOnce() {
+        configure()
+        var announced = 0
+        val observed = DataConnectionStore(data.settings) { announced++ }
+        val changes =
+            listOf(
+                ConnectionSettings("https://yeni.ornek.test/v1", model = "ornek-model"),
+                ConnectionSettings("https://yeni.ornek.test/v1", model = "baska-model"),
+                ConnectionSettings("https://yeni.ornek.test/v1", "yeni-anahtar", "baska-model"),
+                ConnectionSettings("https://yeni.ornek.test/v1", "", "baska-model"),
+            )
+
+        changes.forEachIndexed { index, change ->
+            runBlocking { observed.save(change) }
+            assertEquals(index + 1, announced)
+        }
+    }
+
+    @Test
+    fun unchangedSaveAnnouncesNothing() {
+        configure()
+        var announced = 0
+        val observed = DataConnectionStore(data.settings) { announced++ }
+
+        runBlocking {
+            observed.save(ConnectionSettings(URL, model = "ornek-model"))
+            observed.save(ConnectionSettings(" $URL ", " $KEY ", " ornek-model "))
+        }
+
+        assertEquals(0, announced)
+        assertEquals(KEY, storedKey())
+    }
+
+    @Test
+    fun failedSaveAnnouncesNothing() {
+        configure()
+        var announced = 0
+        val failing =
+            object : SettingsRepository by data.settings {
+                override suspend fun setConnection(
+                    apiUrl: String,
+                    model: String,
+                ) = throw IOException("yazılamadı")
+            }
+        val observed = DataConnectionStore(failing) { announced++ }
+
+        assertThrows(IOException::class.java) {
+            runBlocking { observed.save(ConnectionSettings(URL, model = "baska-model")) }
+        }
+
+        assertEquals(0, announced)
+    }
+
+    @Test
+    fun failedSchedulingDoesNotFailTheSave() {
+        configure()
+        val observed = DataConnectionStore(data.settings) { error("zamanlayıcı") }
+
+        runBlocking { observed.save(ConnectionSettings(URL, model = "baska-model")) }
+
+        assertEquals("baska-model", runBlocking { data.settings.aiSettings() }?.model)
+    }
+
+    @Test
+    fun cancellationWhileSchedulingIsNotSwallowed() {
+        configure()
+        val observed = DataConnectionStore(data.settings) { throw CancellationException("iptal") }
+
+        assertThrows(CancellationException::class.java) {
+            runBlocking { observed.save(ConnectionSettings(URL, model = "baska-model")) }
+        }
     }
 
     @Test
