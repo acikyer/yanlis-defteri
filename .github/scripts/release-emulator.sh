@@ -18,11 +18,15 @@ fail() {
 # Yazısı ya da erişilebilirlik adı verilen düzenli ifadeye tümüyle uyan ilk öğe: "x y yazı".
 find_node() {
   adb shell rm -f /sdcard/ui.xml
-  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || return 1
-  adb exec-out cat /sdcard/ui.xml > "$out/ui.xml" || return 1
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || return 2
+  adb exec-out cat /sdcard/ui.xml > "$out/ui.xml" || return 2
   python3 -I - "$out/ui.xml" "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as tree
-for node in tree.parse(sys.argv[1]).iter("node"):
+try:
+    screen = tree.parse(sys.argv[1])
+except tree.ParseError:
+    sys.exit(2)
+for node in screen.iter("node"):
     for label in (node.get("text"), node.get("content-desc")):
         if label and re.fullmatch(sys.argv[2], label):
             left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
@@ -45,6 +49,21 @@ wait_node() {
   return 1
 }
 
+# "Yok" demek için ekran okunabilmiş olmalı: find_node 1 yok, 2 döküm alınamadı.
+require_absent() {
+  local status
+  for _ in $(seq 1 10); do
+    status=0
+    find_node "$1" > /dev/null || status=$?
+    case $status in
+      0) fail "$2" ;;
+      1) return 0 ;;
+    esac
+    sleep 1
+  done
+  fail "Ekran okunamadı: $1"
+}
+
 tap() {
   local found x y
   found=$(wait_node "$1" "${2:-}") || fail "Ekranda bulunamadı: $1"
@@ -59,20 +78,22 @@ goal_row() {
   cut -d' ' -f3- <<< "$found"
 }
 
-# Uydurma tek soruluk sayfa telefonun galerisine konur.
+# Uydurma soru sayfası telefonun galerisine konur.
 push_photo() {
-  local target=/sdcard/Pictures/akis31-soru.jpg
-  adb push "$(dirname "$0")/akis31-soru.jpg" "$target"
+  local source=${1:-$(dirname "$0")/akis31-soru.jpg}
+  local name
+  name=$(basename "$source")
+  adb push "$source" "/sdcard/Pictures/$name"
   # Tarama çağrısı düşse de dosya kendiliğinden dizine girebilir; sonuç aşağıda sorgulanır.
-  adb shell content call --uri content://media --method scan_file --arg /storage/emulated/0/Pictures/akis31-soru.jpg ||
+  adb shell content call --uri content://media --method scan_file --arg "/storage/emulated/0/Pictures/$name" ||
     echo "Tarama çağrısı başarısız"
   local rows
   for _ in $(seq 1 30); do
     rows=$(adb shell content query --uri content://media/external/images/media --projection _display_name)
-    if grep -q akis31-soru.jpg <<< "$rows"; then return 0; fi
+    if grep -qF "$name" <<< "$rows"; then return 0; fi
     sleep 1
   done
-  fail "Deneme fotoğrafı galeriye eklenmedi"
+  fail "Deneme fotoğrafı galeriye eklenmedi: $name"
 }
 
 # Yapay zekâ ayarlı değilken soru Sonuçlar'da taslak olur ve elle kaydedilir.
@@ -159,6 +180,9 @@ after=$(goal_row)
 [ "$after" = "$before" ] || fail "Ayar korunmadı: '$before' -> '$after'"
 adb logcat -d > "$out/logcat-upgrade.txt"
 if grep -qE "ANR in $app|Process: $app" "$out/logcat-upgrade.txt"; then fail "Güncelleme sırasında çökme ya da donma"; fi
+
+# shellcheck source=release-resume.sh
+. "$(dirname "$0")/release-resume.sh"
 
 echo "AKIS-33: yayın APK'sında 5000 rastgele dokunuş."
 adb logcat -c
