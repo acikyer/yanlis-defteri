@@ -46,10 +46,6 @@ class AppContainer(
 
     val data: DataContainer by lazy { DataContainer.create(appContext, clock) }
 
-    val imaging: ImagingEngine by lazy {
-        OpenCvImagingEngine { check(OpenCVLoader.initLocal()) { "OpenCV yüklenemedi" } }
-    }
-
     val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
 
     val imaging: ImagingEngine by lazy {
