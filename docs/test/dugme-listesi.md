@@ -89,6 +89,10 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ISL-04 | Sonuçları gör | Hepsi bitince görünür, Sonuçlar açılır |
 | ISL-05 | Yeniden dene | İşlenemeyen fotoğraf yeniden sıraya girer |
 | ISL-06 | İnternet yok, {n} soru etiket bekliyor | İnternet yokken ekranı açılır |
+| ISL-10 | Yeniden dene | Eklenemeyen fotoğraf şeridinde: eklenemeyen fotoğraflar yeniden sıraya eklenir |
+| ISL-11 | Sil | Eklenemeyen fotoğraf şeridinde: silme onayı sorulur |
+| ISL-12 | Sil | Onay penceresinde: eklenemeyen fotoğraflar telefondan silinir, şerit kalkar |
+| ISL-13 | Vazgeç | Onay kapanır, eklenemeyen fotoğraflar ve şerit durur |
 
 ## İnternet yokken
 
@@ -134,7 +138,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | Kod | Etiket | Beklenen sonuç |
 |---|---|---|
 | DUZ-01 | Geri | Sonuçlara ya da soruya döner |
-| DUZ-02 | Orijinale dön | Bütün düzeltmeler kalkar, orijinal görünür |
+| DUZ-02 | Orijinale dön | Gölge, netlik ve kalem ayarları kalkar; çerçeve ve 90° dönüş kalır |
 | DUZ-03 | Önce ve sonra | Çizgi sürüklenince önceki ve sonraki hal açılıp kapanır |
 | DUZ-04 | Kırp | Soruları ayır ekranı açılır |
 | DUZ-05 | Döndür | Görüntü döner ve ayarı görünür |
@@ -148,6 +152,8 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | DUZ-12 | Otomatik düzeltmeyi geri getir | Orijinal görünürken çıkar, otomatik düzeltme geri gelir |
 | DUZ-13 | Kaydetmeden çık | Onay penceresinde: değişiklikler atılır, geldiği ekrana döner |
 | DUZ-14 | Düzeltmeye devam et | Onay kapanır, değişiklikler durur |
+| DUZ-16 | Yeniden dene | Fotoğraf okunamayınca görünür, fotoğraf yeniden okunur |
+| DUZ-17 | Önizleme hazırlanamadı. Yeniden dene | Önizleme hatasında görünür, önizleme yeniden hazırlanır |
 
 ## Kırpma ve soruları ayırma
 
@@ -162,6 +168,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KIR-07 | 1 soruyu kes | Tek çerçevede görünür, tek soru oluşur |
 | KIR-08 | Sil ve kes | Kayıtlı soru silinecekse sorulur; onaylanınca eski soru yerine yeni kesimler gelir |
 | KIR-09 | Vazgeç | Onay kapanır, kayıtlı soru durur |
+| KIR-10 | Kaydetmeden çık | Onay penceresinde: çerçeve değişiklikleri atılır, ekrandan çıkılır |
+| KIR-11 | Düzeltmeye devam et | Onay kapanır, çerçeveler durur |
+| KIR-12 | Yeniden dene | Fotoğraf okunamayınca görünür, fotoğraf yeniden okunur |
 
 ## Aynı soru uyarısı
 
@@ -170,6 +179,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | AYN-01 | Geri | Sonuçlara döner, karar verilmemiş sayılır |
 | AYN-02 | Yenisini ekleme | Yeni soru sonuçlardan çıkar, defterdeki değişmez |
 | AYN-03 | Farklı soru, ikisi de kalsın | Uyarı kalkar, iki soru da kalır |
+| AYN-04 | Yeniden dene | Okuma hatasında görünür, iki soru yeniden okunur |
 
 ## Soru bilgisi
 
@@ -199,6 +209,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | SOR-22 | Kaydetmeden çık | Değişiklikler atılır, geldiği ekrana döner |
 | SOR-23 | Yeniden dene | Okuma hatasında bilgiler yeniden okunur; eklenemeyen çözüm yeniden eklenir |
 | SOR-24 | Görseli düzelt | Soru görseline dokununca düzeltme ekranı açılır |
+| SOR-25 | Bu soru defterde zaten var | İnternetsiz kaydedilen soru sonradan defterdekine benzerse görünür, Aynı soru ekranı açılır |
 
 ## Ders ve konu seçme
 
@@ -260,6 +271,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | SUZ-08 | Tarih seç | Tarih aralığı penceresi açılır, seçilen aralık uygulanır |
 | SUZ-09 | {hata nedeni} | Neden seçilir, birden çok neden birlikte seçilebilir |
 | SUZ-10 | {n} soruyu göster | Defter yalnız eşleşen sorularla açılır; sayı düğmedekiyle aynıdır |
+| SUZ-11 | Tekrar dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Alttan açılan seçim sayfası
 
@@ -274,6 +286,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | TAR-01 | Uygula | Seçilen aralık uygulanır, pencere kapanır |
 | TAR-02 | Vazgeç | Aralık değişmeden pencere kapanır |
+| TAR-03 | {gün} | Gün seçilir; ikinci gün aralığın sonu olur |
 
 ## Arama
 
@@ -282,6 +295,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ARA-01 | Geri | Deftere döner |
 | ARA-02 | Defterde ara | Yazdıkça ders, konu, kitap, test ve hata nedeninde arar; İ/ı ve büyük küçük harf fark etmez |
 | ARA-03 | {soru} | Soru bilgisi açılır |
+| ARA-04 | Tekrar dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Toplu etiketleme
 
@@ -294,6 +308,9 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | TOP-05 | {hata nedeni} | Neden seçilir |
 | TOP-06 | {n} soruya uygula | Yalnız dokunulan alanlar seçili sorulara yazılır, diğer alanlar aynı kalır |
 | TOP-07 | Konu | Ders seçilince görünür, o dersin konuları alttan açılır |
+| TOP-08 | Kitap adı yaz | Kitap sayfasında: yazılan ad kalır, Tamam ile satırda görünür |
+| TOP-09 | Test adı ya da numarası yaz | Test sayfasında: yazılan değer kalır, Tamam ile satırda görünür |
+| TOP-10 | Tekrar dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Öğretmene sor
 
@@ -304,6 +321,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | OGR-03 | Soruldu | Soru listeden çıkar, defterde kalır, sayı bir azalır |
 | OGR-04 | {n} soruyu PDF yapıp gönder | Önizleme bu sorularla açılır |
 | OGR-05 | Geri al | "Soruldu" denen soru listeye geri gelir |
+| OGR-06 | Tekrar dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## A4 hazırlama
 
@@ -382,6 +400,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | DEK-03 | Azalt | Soru sayısı ya da süre azalır, en alt değerde pasiftir |
 | DEK-04 | Artır | Soru sayısı defterdekini geçmez; süre artar |
 | DEK-05 | Denemeyi başlat | Deneme seçilen sayı ve süreyle başlar; derste soru yokken pasiftir |
+| DEK-06 | Yeniden dene | Okuma hatasında görünür, defterdeki soru sayısı yeniden okunur |
 
 ## Süreli deneme
 
@@ -394,6 +413,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | DEN-05 | Denemeyi bitir | Bitirme onayında: işaretleme açılır |
 | DEN-06 | Devam et | Onay kapanır, süre işlemeyi sürdürür |
 | DEN-07 | Kaydetmeden çık | Geri hareketinde sorulur; yarım deneme silinir, ana ekran açılır |
+| DEN-08 | Yeniden dene | Deneme açılamayınca görünür, yarım deneme yeniden açılır |
 
 ## Deneme sonrası işaretleme
 
@@ -413,6 +433,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KON-02 | Kitaplar | Kitaplar sekmesi açılır |
 | KON-03 | {ders} | O dersin konuları görünür |
 | KON-04 | {konu} | Defter yalnız o konunun sorularıyla açılır; kayıt yoksa "Kayıt yok" yazar ve dokunulmaz |
+| KON-05 | Tekrar dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Yanlış konular
 
@@ -420,6 +441,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | YAN-01 | Geri | Konu haritasına döner |
 | YAN-02 | {konu} | Defter o konunun sorularıyla açılır |
+| YAN-03 | Tekrar dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
 ## Kitaplar
 

@@ -1,10 +1,20 @@
 package com.yanlisdefteri.app.e2e
 
 import androidx.compose.runtime.Composable
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.ui.AuditResult
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
+import androidx.compose.material3.R as MaterialR
 import com.yanlisdefteri.app.ui.components.AppTextField
 import com.yanlisdefteri.app.ui.components.BottomNavBar
 import com.yanlisdefteri.app.ui.components.BottomNavItem
@@ -82,7 +92,7 @@ class ScreenAuditorTest {
     fun textFieldIsNamedByItsLabelAndSmallChipStillHasFullTarget() {
         compose.setContent {
             YanlisDefteriTheme {
-                androidx.compose.foundation.layout.Column {
+                Column {
                     AppTextField(value = "gizli-deger", onValueChange = {}, label = "Model")
                     Chip(text = "Deneme", selected = false, onClick = {})
                     Stepper(value = 3, onValueChange = {}, range = 1..5)
@@ -98,6 +108,27 @@ class ScreenAuditorTest {
         val result = ScreenAuditor(compose, listOf("Örnek"), emptyList(), catalog = rows).audit()
 
         assertEquals(emptyList<String>(), result.unseen.map { it.label })
+    }
+
+    @Test
+    fun systemControlIsMeasuredByItsTouchBoundsAndOwnControlIsNot() {
+        val handle =
+            InstrumentationRegistry
+                .getInstrumentation()
+                .targetContext
+                .getString(MaterialR.string.m3c_bottom_sheet_drag_handle_description)
+
+        val message =
+            failureOf {
+                Column {
+                    listOf(handle, "Say").forEach { name ->
+                        Box(Modifier.size(32.dp, 48.dp).semantics { contentDescription = name }.clickable {})
+                    }
+                }
+            }
+
+        assertEquals(message, 1, message.lines().count { it.startsWith("- ") })
+        assertTrue(message, message.contains("48dp altında: 'Say'"))
     }
 
     @Test
