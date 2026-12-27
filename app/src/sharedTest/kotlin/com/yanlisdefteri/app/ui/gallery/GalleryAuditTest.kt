@@ -30,7 +30,7 @@ private const val CAMERA = "Kamerayı aç"
 /** Fotoğraf seçme ekranının durumları: listede olmayan, küçük ya da sessiz düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions") // Her liste kodu ve ekran durumu ayrı test ister.
-class GalleryAuditTest {
+open class GalleryAuditTest {
     @get:Rule
     val compose = createComposeRule()
 

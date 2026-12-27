@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -131,14 +133,17 @@ private fun EmptyQueue(
     onAddPhotos: () -> Unit,
 ) {
     TopHeader(title = stringResource(R.string.queue_title_empty), onBack = onBack)
-    UnsavedStrip(unsavedCount, unsaved)
-    EmptyState(
-        icon = AppIcons.Picture,
-        title = stringResource(R.string.queue_empty_title),
-        message = stringResource(R.string.queue_empty_message),
-        modifier = Modifier.padding(top = 48.dp),
-    ) {
-        AppButton(stringResource(R.string.queue_add), onAddPhotos, icon = AppIcons.Plus)
+    // Kısa ekranda düğme ezilmesin diye başlığın altı kayar.
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        UnsavedStrip(unsavedCount, unsaved)
+        EmptyState(
+            icon = AppIcons.Picture,
+            title = stringResource(R.string.queue_empty_title),
+            message = stringResource(R.string.queue_empty_message),
+            modifier = Modifier.padding(top = 48.dp),
+        ) {
+            AppButton(stringResource(R.string.queue_add), onAddPhotos, icon = AppIcons.Plus)
+        }
     }
 }
 

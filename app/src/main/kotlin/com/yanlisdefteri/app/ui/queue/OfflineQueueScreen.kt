@@ -54,7 +54,7 @@ fun OfflineQueueContent(
     Column(modifier.fillMaxSize()) {
         HeroStatusStrip()
         PendingList(state, onBack, Modifier.weight(1f))
-        OfflineActions(state.firstQuestionId, onLabelManually, onOpenCamera)
+        OfflineActions(state.labelQuestionId, onLabelManually, onOpenCamera)
     }
 }
 

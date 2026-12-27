@@ -116,6 +116,42 @@ class TaggingViewModelTest {
         assertTrue(restored.dirty)
     }
 
+    private fun lessonFirst() = TaggingViewModel(gateway, "q5", handle, startPage = TagPage.LESSON)
+
+    @Test
+    fun startPageOpensOnceTheQuestionIsLoaded() {
+        gateway.info.value = SAMPLE_INFO
+        val model = lessonFirst()
+
+        assertEquals(LoadStatus.READY, model.state.value.status)
+        assertEquals(TagPage.LESSON, model.state.value.page)
+        assertEquals(SAMPLE_TAGS, model.state.value.tags)
+        assertFalse(model.state.value.dirty)
+    }
+
+    @Test
+    fun startPageIsNotForcedAgainAfterLeavingIt() {
+        listOf(TaggingEvent.ClosePage, TaggingEvent.ConfirmPage).forEach { leave ->
+            handle.remove<String>(DRAFT_KEY)
+            lessonFirst().send(TaggingEvent.OpenPage(TagPage.LESSON), leave)
+            val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) })
+
+            val model = TaggingViewModel(gateway, "q5", restored, startPage = TagPage.LESSON)
+
+            assertEquals(TagPage.INFO, model.state.value.page)
+        }
+    }
+
+    @Test
+    fun openStartPageAndItsChoicesSurviveRecreation() {
+        lessonFirst().send(TaggingEvent.SelectDifficulty(Difficulty.HARD))
+
+        val restored = lessonFirst().state.value
+
+        assertEquals(TagPage.LESSON, restored.page)
+        assertEquals(Difficulty.HARD, restored.tags.difficulty)
+    }
+
     @Test
     fun revertingAChangeIsNotDirty() {
         val model = viewModel()
