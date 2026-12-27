@@ -103,8 +103,7 @@ fun outsizedOf(
         val past = maxOf(text.left - it.x, it.x + it.w - text.right)
         val touches = it.x <= 2 || it.y <= 2 || it.x + it.w >= sheet.width - 2 || it.y + it.h >= sheet.height - 2
         val long = maxOf(it.w, it.h) > 8 * sheet.em
-        // a picture lying within the hint is the question's, however far from the text it sits
-        // a shadow runs off the window and lies only partly in the hint
+        // a shadow runs off the window; a picture lying within the hint is the question's, however far out
         val stray = touches && (!sheet.inside(it) || sheet.held(it) < 0.6)
         long && !sheet.holds(it) && (past > 4 * sheet.em || it.w > 1.4 * text.width || stray)
     }
