@@ -162,6 +162,7 @@ class NotificationE2eTest {
             see("Soru çek")
         }
 
+    // AKIS-28 yazılmaz: kamera izni bu testin dışındadır.
     @Test
     @Covers("TEK-07")
     fun deniedNotificationPermissionKeepsProcessingAndShowsWhereToAllowIt() =
