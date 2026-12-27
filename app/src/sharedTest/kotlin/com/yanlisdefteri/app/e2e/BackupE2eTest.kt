@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.espresso.intent.Intents
-import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
@@ -90,7 +89,7 @@ class BackupE2eTest : SettingsE2eBase() {
         pressText("Yedek al")
 
         waitText("Yedek alındı")
-        intended(allOf(hasAction(Intent.ACTION_CREATE_DOCUMENT), hasExtra(Intent.EXTRA_TITLE, backupName)))
+        awaitIntent(allOf(hasAction(Intent.ACTION_CREATE_DOCUMENT), hasExtra(Intent.EXTRA_TITLE, backupName)))
         val entries = unzip(file.readBytes())
         assertTrue(entries.keys.containsAll(listOf("header.json", "data.json", "settings.json", "manifest.json")))
         assertEquals(9, entries.keys.count { it.startsWith("files/") })
@@ -175,7 +174,7 @@ class BackupE2eTest : SettingsE2eBase() {
         pressText("Yedekten geri yükle")
         waitText(CONFIRM)
         compose.onNodeWithText("Şu anki defterin silinir, yerine yedektekiler gelir.").assertExists()
-        intended(hasAction(Intent.ACTION_OPEN_DOCUMENT))
+        awaitIntent(hasAction(Intent.ACTION_OPEN_DOCUMENT))
         assertTrue(ids().isEmpty())
         pressText("Geri yükle")
 

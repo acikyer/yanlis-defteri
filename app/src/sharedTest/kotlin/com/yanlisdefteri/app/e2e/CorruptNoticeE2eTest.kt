@@ -5,7 +5,6 @@ import android.app.Instrumentation
 import android.content.Intent
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.espresso.intent.Intents
-import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -61,8 +60,7 @@ class CorruptNoticeE2eTest : SettingsE2eBase() {
 
         scrollClick("Yedekten geri yükle")
 
-        waitUntil { pickRequests() == 1 }
-        intended(hasAction(Intent.ACTION_OPEN_DOCUMENT))
+        awaitIntent(hasAction(Intent.ACTION_OPEN_DOCUMENT))
         waitText("Yapay zekâ bağlantısı")
         onActivity { it.recreate() }
         waitText("Yapay zekâ bağlantısı")

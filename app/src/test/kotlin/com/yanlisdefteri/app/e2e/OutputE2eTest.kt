@@ -98,8 +98,7 @@ class OutputE2eTest : SettingsE2eBase() {
 
         pressDescription("PDF olarak paylaş")
 
-        waitUntil { Intents.getIntents().any { it.action == Intent.ACTION_CHOOSER } }
-        val chooser = Intents.getIntents().single { it.action == Intent.ACTION_CHOOSER }
+        val chooser = awaitIntent(hasAction(Intent.ACTION_CHOOSER))
         val send = checkNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
         assertEquals(Intent.ACTION_SEND, send.action)
         assertEquals("application/pdf", send.type)

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -218,7 +219,7 @@ class PaperOutputDeviceE2eTest : PaperE2eTest() {
             IntentStubs.share()
             // Sanal telefonda WhatsApp yoktur; düğme genel paylaşma penceresini açmalıdır.
             click("WhatsApp’la gönder")
-            val chooser = Intents.getIntents().single { it.action == Intent.ACTION_CHOOSER }
+            val chooser = awaitIntent(hasAction(Intent.ACTION_CHOOSER))
 
             @Suppress("DEPRECATION")
             val send = checkNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
