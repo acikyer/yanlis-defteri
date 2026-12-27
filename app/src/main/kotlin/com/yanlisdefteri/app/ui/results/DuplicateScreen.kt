@@ -34,8 +34,15 @@ fun DuplicateScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
+        // Eş okunmadan "defterde var" denmez.
+        val title =
+            when (state.pair?.existingIsDraft) {
+                null -> R.string.results_confirm_title
+                true -> R.string.results_duplicate_title_draft
+                false -> R.string.results_duplicate_title
+            }
         TopHeader(
-            title = stringResource(R.string.results_duplicate_title),
+            title = stringResource(title),
             subtitle = stringResource(R.string.results_duplicate_subtitle),
             onBack = actions.onBack,
         )
@@ -65,15 +72,20 @@ private fun ColumnScope.Comparison(
             imagePath = pair.newImagePath,
         )
         ComparisonCard(
-            title = stringResource(R.string.results_existing_photo),
+            title =
+                stringResource(
+                    if (pair.existingIsDraft) R.string.results_previous_photo else R.string.results_existing_photo,
+                ),
             info = pair.topicName?.let { stringResource(R.string.results_existing_info, existingDay, it) } ?: existingDay,
             imagePath = pair.existingImagePath,
         )
-        Text(
-            text = reviewText(resources, pair.reviewCount, pair.failedCount),
-            style = AppTheme.typography.bodyMedium,
-            color = AppTheme.colors.muted,
-        )
+        if (!pair.existingIsDraft) {
+            Text(
+                text = reviewText(resources, pair.reviewCount, pair.failedCount),
+                style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.muted,
+            )
+        }
     }
     BottomActionBar {
         state.actionError?.let { ErrorText(it) }

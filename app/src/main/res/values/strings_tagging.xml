@@ -77,4 +77,5 @@
     <string name="tagging_error_share_copy">Görsel paylaşıma hazırlanamadı. Telefonda boş yer olduğunu kontrol edip yeniden dene.</string>
     <string name="tagging_error_share_app">Görseli paylaşacak bir uygulama bulunamadı.</string>
     <string name="tagging_photo_failed">Fotoğraf açılamadı.</string>
+    <string name="tagging_duplicate">Bu soru defterde zaten var</string>
 </resources>

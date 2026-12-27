@@ -31,6 +31,7 @@ import com.yanlisdefteri.app.ui.components.ButtonKind
 import com.yanlisdefteri.app.ui.components.ConfirmDialog
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.icons.AppIcons
+import com.yanlisdefteri.app.ui.results.DuplicateBanner
 
 private const val LOCKED_ALPHA = 0.5f
 
@@ -51,6 +52,14 @@ internal fun ColumnScope.InfoPage(
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
     ) {
         Column(Modifier.alpha(if (editable) 1f else LOCKED_ALPHA)) {
+            if (state.info.duplicateInNotebook) {
+                DuplicateBanner(
+                    title = stringResource(R.string.tagging_duplicate),
+                    enabled = editable,
+                    onClick = exits.onDuplicate,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+            }
             QuestionSummary(state, exits.onEditImage, editable)
             TagRows(state, { onEvent(TaggingEvent.OpenPage(it)) }, editable)
             SectionTitle(stringResource(R.string.tagging_reason_title), InfoField.MISTAKE_REASON in state.review)

@@ -9,6 +9,8 @@
     <string name="results_no_topic">Konu yok</string>
     <string name="results_low_quality">Düşük kalite</string>
     <string name="results_duplicate_row">%1$d soru defterde zaten var</string>
+    <string name="results_duplicate_row_draft">%1$d soru iki kez eklendi</string>
+    <string name="results_duplicate_row_mixed">%1$d soru zaten eklenmiş</string>
     <string name="results_duplicate_hint">%1$s, %2$s</string>
     <string name="results_failed_title">%1$d fotoğraf olmadı</string>
     <string name="results_retake">Yeniden çek</string>
@@ -22,6 +24,8 @@
     <string name="results_save">%1$d soruyu deftere kaydet</string>
     <string name="results_confirm_title">Aynı soru var</string>
     <string name="results_confirm_message">%1$d soru defterde zaten var, yine de eklensin mi?</string>
+    <string name="results_confirm_message_draft">%1$d soru iki kez eklendi, yine de eklensin mi?</string>
+    <string name="results_confirm_message_mixed">%1$d soru zaten eklenmiş, yine de eklensin mi?</string>
     <string name="results_confirm_add">Yine de ekle</string>
     <string name="results_cancel">Vazgeç</string>
     <string name="results_empty_title">Sonuç yok</string>
@@ -37,6 +41,8 @@
     <string name="results_reason_processing_detail">İşlenirken bir hata oldu</string>
 
     <string name="results_duplicate_title">Bu soru defterde var</string>
+    <string name="results_duplicate_title_draft">Bu soru iki kez eklendi</string>
+    <string name="results_previous_photo">Önceki fotoğraf</string>
     <string name="results_duplicate_subtitle">İkisi aynı mı, bak</string>
     <string name="results_new_photo">Yeni fotoğraf</string>
     <string name="results_existing_photo">Defterdeki</string>

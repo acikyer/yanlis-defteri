@@ -31,6 +31,8 @@ data class DuplicateUiState(
     val deciding: Boolean = false,
     val locked: Boolean = false,
     val closed: Boolean = false,
+    /** Defterdeki soru silindi; altındaki Soru bilgisi de kapanmalı. */
+    val removed: Boolean = false,
     val today: LocalDate = LocalDate.now(),
 )
 
@@ -38,6 +40,8 @@ class DuplicateViewModel(
     private val gateway: ResultsGateway,
     private val saved: SavedStateHandle,
     firstQuestionId: String,
+    /** Soru bilgisinden açıldıysa karar yalnız bu soru içindir; sıradaki taslağa geçilmez. */
+    private val savedQuestion: Boolean = false,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
     private var currentId: String = saved[KEY_CURRENT] ?: firstQuestionId
@@ -56,7 +60,10 @@ class DuplicateViewModel(
         watch()
     }
 
-    fun discardNew(questionId: String) = decide(questionId) { gateway.discardDraft(it) }
+    fun discardNew(questionId: String) =
+        decide(questionId, removes = savedQuestion) {
+            if (savedQuestion) gateway.discardSavedDuplicate(it) else gateway.discardDraft(it)
+        }
 
     fun keepBoth(questionId: String) = decide(questionId) { gateway.keepBoth(it) }
 
@@ -64,8 +71,13 @@ class DuplicateViewModel(
         watching?.cancel()
         watching =
             viewModelScope.launch {
-                gateway
-                    .observeDuplicate(currentId)
+                val pairs =
+                    if (savedQuestion) {
+                        gateway.observeSavedDuplicate(currentId)
+                    } else {
+                        gateway.observeDuplicate(currentId)
+                    }
+                pairs
                     .catch { error -> mutableState.update { it.copy(loadError = ResultsError.of(error)) } }
                     .collect(::show)
             }
@@ -100,6 +112,7 @@ class DuplicateViewModel(
 
     private fun decide(
         questionId: String,
+        removes: Boolean = false,
         action: suspend (String) -> Unit,
     ) {
         val current = mutableState.value
@@ -110,7 +123,7 @@ class DuplicateViewModel(
         viewModelScope.launch {
             try {
                 action(id)
-                advance(id)
+                advance(id, removes)
             } catch (error: CancellationException) {
                 throw error
             } catch (
@@ -122,8 +135,15 @@ class DuplicateViewModel(
         }
     }
 
-    private suspend fun advance(decidedId: String) {
+    private suspend fun advance(
+        decidedId: String,
+        removed: Boolean = false,
+    ) {
         watching?.cancel()
+        if (savedQuestion) {
+            mutableState.update { it.copy(closed = true, removed = removed) }
+            return
+        }
         val decided = (saved.get<Array<String>>(KEY_DECIDED)?.toList().orEmpty() + decidedId).toTypedArray()
         saved[KEY_DECIDED] = decided
         val next = nextDuplicate(decided)
@@ -152,7 +172,10 @@ class DuplicateViewModel(
         fun factory(
             gateway: ResultsGateway,
             questionId: String,
+            savedQuestion: Boolean = false,
         ): ViewModelProvider.Factory =
-            viewModelFactory { initializer { DuplicateViewModel(gateway, createSavedStateHandle(), questionId) } }
+            viewModelFactory {
+                initializer { DuplicateViewModel(gateway, createSavedStateHandle(), questionId, savedQuestion) }
+            }
     }
 }

@@ -113,6 +113,7 @@ private fun ColumnScope.ResultsContent(
     if (confirming && duplicates.isNotEmpty()) {
         DuplicateSaveDialog(
             count = duplicates.size,
+            kind = twinKind(snapshot.drafts),
             onConfirm = {
                 confirming = false
                 saveAll()
@@ -140,7 +141,8 @@ private fun ColumnScope.ResultsList(
             questionGrid(snapshot.drafts, columns, !writing, actions.onEdit)
             if (duplicates.isNotEmpty()) {
                 item(key = "duplicate") {
-                    DuplicateRow(duplicates.size, state.duplicateHint, state.today, !writing) {
+                    val kind = twinKind(snapshot.drafts)
+                    DuplicateRow(duplicates.size, kind, state.duplicateHint, state.today, !writing) {
                         actions.onDuplicate(duplicates.first().id)
                     }
                 }
@@ -156,12 +158,13 @@ private fun ColumnScope.ResultsList(
 @Composable
 private fun DuplicateSaveDialog(
     count: Int,
+    kind: TwinKind,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ConfirmDialog(
         title = stringResource(R.string.results_confirm_title),
-        message = stringResource(R.string.results_confirm_message, count),
+        message = stringResource(kind.confirm, count),
         confirmText = stringResource(R.string.results_confirm_add),
         dismissText = stringResource(R.string.results_cancel),
         onConfirm = onConfirm,

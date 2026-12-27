@@ -5,7 +5,7 @@ package com.yanlisdefteri.app.flow.correction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
+import com.yanlisdefteri.app.e2e.correction.probeOnce
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
 import com.yanlisdefteri.app.ui.edit.FakeEditGateway
 import com.yanlisdefteri.app.ui.navigation.EditRoute
@@ -15,7 +15,11 @@ import org.junit.runner.RunWith
 
 private const val EDIT = "Düzeltme"
 private const val RESULTS = "Sonuçlar"
-private const val BEHIND = "Onay penceresinin arkasında kalır, dokunulamaz"
+
+private val TOOLS = listOf("Döndür", "Gölge", "Netlik", "Kalem izi")
+
+// Her durumda bulunan düğmeler; açılış durumunda (seçili "Gölge" dışında) bir kez basılır.
+private val SHARED = listOf("Geri", "Orijinale dön", "Önce ve sonra", "Kırp") + TOOLS + "Tamam"
 
 /** Düzeltme ekranının her durumunda listede olmayan, adsız, küçük ya da sessiz düğme kalmaz. */
 @Suppress("TooManyFunctions") // Her ekran durumu ayrı bir test.
@@ -32,14 +36,11 @@ class EditAuditTest {
         ScreenAuditor(compose, listOf(EDIT), expected, tools).audit()
     }
 
-    /** Seçili aracın düğmesine yeniden basmak bir şey değiştirmez. */
     private fun probe(
-        selected: String?,
         open: () -> Unit,
-    ) {
-        val allowed = selected?.let { mapOf(it to "Seçili aracın ayarı zaten açık") }.orEmpty()
-        DeadButtonProbe(compose, open, allowed).probe()
-    }
+        skipped: List<String>,
+        pressed: List<String>,
+    ) = compose.probeOnce(open, skipped, pressed)
 
     private fun state(steps: CorrectionHost.() -> Unit): () -> Unit {
         host.show(EditRoute("2"))
@@ -56,15 +57,20 @@ class EditAuditTest {
         val open = state {}
 
         audit(always + listOf("DUZ-03", "DUZ-09"))
-        probe("Gölge", open)
+        probe(
+            open,
+            listOf("Gölge"),
+            listOf("Geri", "Orijinale dön", "Önce ve sonra", "Kırp", "Döndür", "Netlik", "Kalem izi", "Gölge ayarı", "Tamam"),
+        )
     }
 
+    // Açılışta seçili olan "Gölge" burada basılır.
     @Test
     fun rotationSettingHasOnlyListedLiveButtons() {
         val open = state { scrollTap("Döndür") }
 
         audit(always + listOf("DUZ-09", "DUZ-11"))
-        probe(null, open)
+        probe(open, SHARED - "Gölge", listOf("Gölge", "90° döndür", "Döndür ayarı"))
     }
 
     @Test
@@ -72,7 +78,7 @@ class EditAuditTest {
         val open = state { scrollTap("Netlik") }
 
         audit(always + "DUZ-09")
-        probe("Netlik", open)
+        probe(open, SHARED, listOf("Netlik ayarı"))
     }
 
     @Test
@@ -80,7 +86,7 @@ class EditAuditTest {
         val open = state { scrollTap("Kalem izi") }
 
         audit(always + "DUZ-15")
-        probe("Kalem izi", open)
+        probe(open, SHARED, listOf("Renkli kalemi sil"))
     }
 
     @Test
@@ -88,7 +94,7 @@ class EditAuditTest {
         val open = state { tapDescription("Orijinale dön") }
 
         audit(listOf("DUZ-01", "DUZ-10", "DUZ-12"))
-        probe("Gölge", open)
+        probe(open, SHARED - "Orijinale dön" + "Gölge ayarı", listOf("Otomatik düzeltmeyi geri getir"))
     }
 
     @Test
@@ -102,17 +108,17 @@ class EditAuditTest {
 
         compose.onNodeWithText("Değişiklikler kaydedilmedi").assertExists()
         audit(listOf("DUZ-13", "DUZ-14"))
-        DeadButtonProbe(compose, open, listOf("Geri", "Döndür", "90° döndür").associateWith { BEHIND }).probe()
+        probe(open, SHARED + "90° döndür" + "Döndür ayarı", listOf("Kaydetmeden çık", "Düzeltmeye devam et"))
     }
 
     @Test
     fun missingQuestionKeepsOnlyListedButtons() {
         host.edit = { FakeEditGateway().also { it.source = null } }
-        val open = state {}
+        // Tek düğmesi olan "Geri" açılış durumunda basılır.
+        state {}
 
         compose.onNodeWithText("Soru bulunamadı").assertExists()
         audit(listOf("DUZ-01"))
-        probe(null, open)
     }
 
     @Test
@@ -122,7 +128,7 @@ class EditAuditTest {
 
         // Listede bu bölümün "Yeniden dene" satırı yoktur; Sonuçlar'daki aynı adlı satır kullanılır.
         ScreenAuditor(compose, listOf(EDIT, RESULTS), listOf("DUZ-01", "SON-10"), tools + ("konu" to setOf("-"))).audit()
-        probe(null, open)
+        probe(open, listOf("Geri"), listOf("Yeniden dene"))
     }
 
     @Test
@@ -131,6 +137,6 @@ class EditAuditTest {
         val open = state {}
 
         ScreenAuditor(compose, listOf(EDIT, RESULTS), listOf("DUZ-10", "SON-10"), tools + ("konu" to setOf("-"))).audit()
-        probe("Gölge", open)
+        probe(open, SHARED - "Önce ve sonra" + "Gölge ayarı", listOf("Yeniden dene"))
     }
 }

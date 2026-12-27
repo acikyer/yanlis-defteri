@@ -35,6 +35,7 @@ fun NavGraphBuilder.taggingGraph(
             onShare = onShare,
             onEditImage = { once { onEditImage(questionId) } },
             onTakeSolutionPhoto = { once(onTakeSolutionPhoto) },
+            onDuplicate = { once { navController.navigate(DuplicateRoute(questionId, savedQuestion = true)) } },
         )
     }
 }

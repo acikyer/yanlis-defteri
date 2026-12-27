@@ -24,6 +24,7 @@ import androidx.navigation.compose.rememberNavController
 import com.yanlisdefteri.app.testing.ui.setResettableContent
 import com.yanlisdefteri.app.ui.components.LocalImageContext
 import com.yanlisdefteri.app.ui.navigation.CAPTURED_PHOTO_PATH
+import com.yanlisdefteri.app.ui.navigation.DuplicateRoute
 import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.navigation.QuestionInfoRoute
 import com.yanlisdefteri.app.ui.navigation.taggingGraph
@@ -107,6 +108,7 @@ internal class InfoScreens(
                 NavHost(navController, startDestination = HomeRoute) {
                     composable<HomeRoute> { Text(HOME) }
                     composable<OutsideRoute> { Text("sistem ekranı") }
+                    composable<DuplicateRoute> { Text("aynı soru ekranı") }
                     taggingGraph(
                         navController = navController,
                         gateway = gateway,

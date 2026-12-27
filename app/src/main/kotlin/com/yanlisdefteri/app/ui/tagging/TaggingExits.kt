@@ -7,4 +7,5 @@ data class TaggingExits(
     val onShare: () -> Unit,
     val onTakePhoto: () -> Unit,
     val onPickPhoto: () -> Unit,
+    val onDuplicate: () -> Unit,
 )

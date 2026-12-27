@@ -11,6 +11,9 @@ internal fun ComposeContentTestRule.plainInfo() = InfoScreens(this)
 
 internal fun ComposeContentTestRule.solvedInfo() = InfoScreens(this, info = withSolution)
 
+internal fun ComposeContentTestRule.duplicateInfo() =
+    InfoScreens(this, info = { SAMPLE_INFO.copy(duplicateInNotebook = true) })
+
 internal fun ComposeContentTestRule.deleteDialog() = InfoScreens(this) { scrollAndTap("Soruyu sil") }
 
 internal fun ComposeContentTestRule.discardDialog() =

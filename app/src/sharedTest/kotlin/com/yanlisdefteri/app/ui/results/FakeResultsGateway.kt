@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 
+@Suppress("TooManyFunctions") // ResultsGateway sözleşmesinin sahtesi.
 class FakeResultsGateway(
     snapshot: ResultsSnapshot = ResultsSnapshot(),
 ) : ResultsGateway {
@@ -81,6 +82,13 @@ class FakeResultsGateway(
             duplicateFailure?.let { throw it }
             all[id]
         }
+
+    override fun observeSavedDuplicate(questionId: String): Flow<DuplicatePair?> = observeDuplicate(questionId)
+
+    override suspend fun discardSavedDuplicate(questionId: String) {
+        run("discardSaved $questionId")
+        pairs.update { it - questionId }
+    }
 
     private suspend fun run(call: String) {
         calls += call

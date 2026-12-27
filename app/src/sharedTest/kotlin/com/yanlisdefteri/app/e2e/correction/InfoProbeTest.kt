@@ -2,12 +2,9 @@ package com.yanlisdefteri.app.e2e.correction
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-
-private const val BEHIND = "Pencerenin arkasında kalır, dokunulamaz; pencere kapalıyken ayrıca taranır"
 
 private val INFO_ROWS =
     listOf(
@@ -30,6 +27,9 @@ private val INFO_ROWS =
         "Kaydet",
     )
 
+// Pencerenin arkasında kalan ya da düz bilgi ekranında basılanlar.
+private val BEHIND = INFO_ROWS + "Geri" + "Çözümü ekle"
+
 @RunWith(AndroidJUnit4::class)
 class InfoProbeTest {
     @get:Rule
@@ -37,32 +37,46 @@ class InfoProbeTest {
 
     private fun probe(
         screens: InfoScreens,
-        behind: List<String> = emptyList(),
-    ) {
-        DeadButtonProbe(compose, open = screens::open, allowed = behind.associateWith { BEHIND }).probe()
+        skipped: List<String>,
+        pressed: List<String>,
+    ) = compose.probeOnce(screens::open, skipped, pressed)
+
+    @Test
+    fun info() {
+        val rows = INFO_ROWS.dropLast(2)
+        probe(compose.plainInfo(), emptyList(), listOf("Geri") + rows + "Çözümü ekle" + INFO_ROWS.takeLast(2))
     }
 
     @Test
-    fun info() = probe(compose.plainInfo())
+    fun infoWithSolution() = probe(compose.solvedInfo(), INFO_ROWS + "Geri", listOf("Çözümü gör"))
 
     @Test
-    fun infoWithSolution() = probe(compose.solvedInfo())
+    fun infoWithDuplicate() = probe(compose.duplicateInfo(), BEHIND, listOf("Bu soru defterde zaten var"))
 
     @Test
-    fun deleteConfirmation() = probe(compose.deleteDialog(), INFO_ROWS + "Geri" + "Çözümü ekle")
-
-    // Kaydedilmemiş neden seçiliyken açılır; satırlar aynıdır.
-    @Test
-    fun discardConfirmation() = probe(compose.discardDialog(), INFO_ROWS + "Geri" + "Çözümü ekle")
+    fun deleteConfirmation() = probe(compose.deleteDialog(), BEHIND, listOf("Sil", "Vazgeç"))
 
     @Test
-    fun solutionSourceDialog() = probe(compose.sourceDialog(), INFO_ROWS + "Geri" + "Çözümü ekle")
+    fun discardConfirmation() = probe(compose.discardDialog(), BEHIND, listOf("Kaydetmeden çık", "Vazgeç"))
 
-    // Görüntüleyicinin "Geri" düğmesi taransın diye arkadaki aynı adlı düğme listede değildir.
     @Test
-    fun solutionViewer() = probe(compose.solutionViewer(), INFO_ROWS + "Çözümü gör")
+    fun solutionSourceDialog() =
+        probe(compose.sourceDialog(), BEHIND, listOf("Fotoğraf çek", "Galeriden seç", "Vazgeç"))
+
+    // Görüntüleyicinin "Geri" düğmesi taransın diye arkadaki aynı adlı düğme de basılır.
+    @Test
+    fun solutionViewer() =
+        probe(
+            compose.solutionViewer(),
+            INFO_ROWS + "Çözümü gör",
+            listOf("Geri", "Geri", "Çözümü değiştir", "Çözümü sil"),
+        )
 
     @Test
     fun removeSolutionConfirmation() =
-        probe(compose.removeSolutionDialog(), INFO_ROWS + "Çözümü gör" + "Geri" + "Çözümü sil")
+        probe(
+            compose.removeSolutionDialog(),
+            INFO_ROWS + "Çözümü gör" + "Geri" + "Çözümü değiştir" + "Çözümü sil",
+            listOf("Sil", "Vazgeç"),
+        )
 }

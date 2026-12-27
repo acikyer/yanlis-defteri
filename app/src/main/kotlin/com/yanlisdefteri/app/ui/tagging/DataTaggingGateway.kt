@@ -3,10 +3,12 @@ package com.yanlisdefteri.app.ui.tagging
 import android.content.ContentResolver
 import android.content.SharedPreferences
 import android.util.Log
+import com.yanlisdefteri.app.ui.results.openDuplicateId
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.book.BookRepository
 import com.yanlisdefteri.data.book.BookSave
+import com.yanlisdefteri.data.db.QuestionEntity
 import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.files.StoreFolder
@@ -14,11 +16,14 @@ import com.yanlisdefteri.data.question.QuestionRepository
 import com.yanlisdefteri.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -48,10 +53,15 @@ class DataTaggingGateway(
 
     override val topics: Flow<Map<Subject, List<TopicOption>>> = curriculum.map(::topicOptions).flowOn(io)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun observe(questionId: String): Flow<QuestionInfo?> =
-        combine(questions.observe(questionId), savedDrafts.changes) { question, _ ->
-            question?.toInfo(files, question.id in savedDrafts)
-        }.distinctUntilChanged()
+        questions
+            .observe(questionId)
+            .flatMapLatest { question ->
+                combine(savedDrafts.changes, questions.twinInNotebook(question)) { _, twin ->
+                    question?.toInfo(files, question.id in savedDrafts, twin)
+                }
+            }.distinctUntilChanged()
             .flowOn(io)
 
     override suspend fun addBook(
@@ -140,6 +150,11 @@ class DataTaggingGateway(
     /** Silinmiş kitaba bağlanmak veritabanında hata verir. */
     private suspend fun existingBook(bookId: String?): String? =
         bookId?.takeIf { id -> bookRepository.observe().first().any { it.id == id } }
+}
+
+private fun QuestionRepository.twinInNotebook(question: QuestionEntity?): Flow<Boolean> {
+    val twinId = question?.openDuplicateId(QuestionStatus.SAVED) ?: return flowOf(false)
+    return observe(twinId).map { it?.status == QuestionStatus.SAVED }
 }
 
 private fun topicOptions(curriculum: Curriculum): Map<Subject, List<TopicOption>> =

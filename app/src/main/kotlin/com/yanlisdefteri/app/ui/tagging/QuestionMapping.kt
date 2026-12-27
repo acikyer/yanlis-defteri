@@ -12,6 +12,7 @@ import java.time.LocalDate
 internal fun QuestionEntity.toInfo(
     files: FileStore,
     savedByUser: Boolean,
+    duplicateInNotebook: Boolean,
 ): QuestionInfo {
     val labelled = subject != null || topicId != null || kind != null || difficulty != null
     return QuestionInfo(
@@ -35,6 +36,7 @@ internal fun QuestionEntity.toInfo(
         solutionPath = solutionFile?.let { files.file(it).path },
         lowQuality = lowQuality,
         isNew = status == QuestionStatus.DRAFT && !savedByUser,
+        duplicateInNotebook = duplicateInNotebook,
     )
 }
 

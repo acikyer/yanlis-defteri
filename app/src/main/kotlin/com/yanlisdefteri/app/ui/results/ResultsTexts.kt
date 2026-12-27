@@ -47,6 +47,27 @@ fun addedText(
         }
     }
 
+/** Aynı soru uyarısının cümlesi, eşlerin defterde olup olmamasına göre değişir. */
+internal enum class TwinKind(
+    @param:StringRes val row: Int,
+    @param:StringRes val confirm: Int,
+) {
+    SAVED(R.string.results_duplicate_row, R.string.results_confirm_message),
+    DRAFT(R.string.results_duplicate_row_draft, R.string.results_confirm_message_draft),
+    MIXED(R.string.results_duplicate_row_mixed, R.string.results_confirm_message_mixed),
+}
+
+/** [drafts] bütün taslaklardır; eşi aralarında olan henüz deftere girmemiştir. */
+internal fun twinKind(drafts: List<DraftQuestion>): TwinKind {
+    val ids = drafts.mapTo(mutableSetOf()) { it.id }
+    val twinsAreDrafts = drafts.mapNotNull { it.duplicateOf }.map { it in ids }.toSet()
+    return when {
+        twinsAreDrafts.size > 1 -> TwinKind.MIXED
+        true in twinsAreDrafts -> TwinKind.DRAFT
+        else -> TwinKind.SAVED
+    }
+}
+
 fun reviewText(
     resources: Resources,
     reviewCount: Int,

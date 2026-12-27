@@ -121,15 +121,34 @@ private const val THUMB_RATIO = 80f / 92f
 @Composable
 internal fun DuplicateRow(
     count: Int,
+    kind: TwinKind,
     hint: DuplicateHint?,
     today: LocalDate,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val added = hint?.let { addedText(LocalResources.current, it.addedOn, today) }
+    DuplicateBanner(
+        title = stringResource(kind.row, count),
+        subtitle = added?.let { day -> hint.topicName?.let { stringResource(R.string.results_duplicate_hint, it, day) } ?: day },
+        enabled = enabled,
+        onClick = onClick,
+        modifier = Modifier.padding(top = 18.dp),
+    )
+}
+
+/** Aynı soru uyarısının sarı satırı; Soru bilgisi ekranı da bunu kullanır. */
+@Composable
+internal fun DuplicateBanner(
+    title: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+) {
     Row(
         modifier =
-            Modifier
-                .padding(top = 18.dp)
+            modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(AppTheme.colors.warningSurface)
@@ -140,18 +159,9 @@ internal fun DuplicateRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.results_duplicate_row, count),
-                style = AppTheme.typography.titleMedium,
-                color = AppTheme.colors.ink,
-            )
-            if (hint != null) {
-                val added = addedText(LocalResources.current, hint.addedOn, today)
-                Text(
-                    text = hint.topicName?.let { stringResource(R.string.results_duplicate_hint, it, added) } ?: added,
-                    style = AppTheme.typography.bodyMedium,
-                    color = AppTheme.colors.ink,
-                )
+            Text(title, style = AppTheme.typography.titleMedium, color = AppTheme.colors.ink)
+            if (subtitle != null) {
+                Text(subtitle, style = AppTheme.typography.bodyMedium, color = AppTheme.colors.ink)
             }
         }
         Icon(AppIcons.Next, contentDescription = null, modifier = Modifier.size(20.dp), tint = AppTheme.colors.ink)
