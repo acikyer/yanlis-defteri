@@ -34,6 +34,11 @@ private const val RESULTS_HINT = "Dokunup kontrol edebilirsin"
 private const val TOPIC = "Çarpanlar ve Katlar"
 private const val SIZE = 200
 
+private fun DeviceStateRule.goOffline() {
+    // Robolectric'te doğrulanmış ağ zaten yoktur.
+    if (!onRobolectric) airplaneMode(true)
+}
+
 /** Sıra ekranlarından sonuçlara ve elle etiketlemeye geçiş. */
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
@@ -128,29 +133,47 @@ class QueueResultsE2eTest : QueueE2eBase() {
         shown(RESULTS_HINT)
     }
 
-    // CEV-02 bağlanmadı: "Elle etiketle" ders ve konu seçmeyi değil soru bilgisini açıyor.
+    private fun labelManually(questionId: String) {
+        click("Elle etiketle")
+        shown("Ders ve konu")
+        click("Matematik")
+        scrollClick(TOPIC)
+        click("Tamam")
+        shown("Soru bilgisi")
+        compose.onNodeWithText("Kaydet").performClick()
+        shown("İnternet yok, soruların kaydedildi")
+        val stored = runBlocking { checkNotNull(app.data.questions.get(questionId)) }
+        assertEquals(Subject.MATH, stored.subject)
+        assertEquals(TOPIC, topicName(checkNotNull(stored.topicId)))
+    }
+
     @Test
+    @Covers("CEV-02")
     fun manualLabelIsWrittenToThePendingQuestion() {
-        // Robolectric'te doğrulanmış ağ zaten yoktur.
-        if (!onRobolectric) phone.airplaneMode(true)
+        phone.goOffline()
         val (pending, _) = seedPhotos(2)
         val question = finish(pending, TagState.PENDING)
         openQueue(total = 2)
         click("İnternet yok, 1 soru etiket bekliyor")
         shown("1 soru bekliyor")
 
-        click("Elle etiketle")
-        shown("Soru bilgisi")
-        click("Ders")
-        shown("Ders ve konu")
-        click("Matematik")
-        scrollClick(TOPIC)
-        click("Tamam")
-        compose.onNodeWithText("Kaydet").performClick()
+        labelManually(question)
+    }
 
-        shown("İnternet yok, soruların kaydedildi")
-        val stored = runBlocking { checkNotNull(app.data.questions.get(question)) }
-        assertEquals(Subject.MATH, stored.subject)
-        assertEquals(TOPIC, topicName(checkNotNull(stored.topicId)))
+    @Test
+    fun manualLabelMovesOnToTheNextUnlabelledQuestion() {
+        phone.goOffline()
+        val (first, second) = seedPhotos(3)
+        val questions = listOf(first, second).map { finish(it, TagState.PENDING) }
+        openQueue(total = 3)
+        click("İnternet yok, 2 soru etiket bekliyor")
+        // Liste yüklenene kadar düğme kapalıdır.
+        shown("2 soru bekliyor")
+
+        labelManually(questions[0])
+        assertEquals(null, runBlocking { app.data.questions.get(questions[1])?.subject })
+        shown("2 soru bekliyor")
+
+        labelManually(questions[1])
     }
 }

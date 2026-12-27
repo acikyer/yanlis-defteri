@@ -22,7 +22,8 @@ fun AppRoot(
     destinations: NavGraphBuilder.(NavHostController) -> Unit = {},
 ) {
     AppNavHost(homeSource, notebookSource, clock, navController = navController) {
-        captureGraph(it, capture, { it.openScreen(ResultsRoute) }, { id -> it.openScreen(QuestionInfoRoute(id)) })
+        val labelManually = { id: String -> it.openScreen(QuestionInfoRoute(id, openLesson = true)) }
+        captureGraph(it, capture, { it.openScreen(ResultsRoute) }, labelManually)
         destinations(it)
     }
     // Grafik kurulmadan gezinilemez; bu yüzden gezinme sunucusundan sonra gelirler.
