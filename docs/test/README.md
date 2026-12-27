@@ -111,4 +111,4 @@ Cihaz testleri Test Orchestrator ile koşar; uygulama verisi ve izinler her test
 
 Kapsam raporu `app/build/reports/catalog/coverage.md` dosyasındadır; CI özetine de yazılır. Sıkı kip teslim koşusunda kullanılır.
 
-Yayın APK'sı `Monkey` iş akışında sınanır: 5000 rastgele dokunuş (`AKIS-33`) ve eski sürümün üstüne kurulumda ayarların durması. Güncellemede defterin de durduğu sınanana kadar `AKIS-31` kapsanmış sayılmaz. Şimdilik GitHub'da elle başlatılır; bütün ekranlar gelince `main`'e her push'ta CI çağıracak. İş akışındaki `# Covers: KOD` satırı yalnız `ci.yml` o dosyayı çağırdığı sürece sayılır.
+Yayın APK'sı `Monkey` iş akışında sınanır: eski sürümün üstüne kurulumda defterdeki sorunun, görselinin ve ayarların durması (`AKIS-31`) ile 5000 rastgele dokunuş (`AKIS-33`). `main`'e her push'ta CI çağırır, GitHub'da elle de başlatılır. İş akışındaki `# Covers: KOD` satırı yalnız `ci.yml` o dosyayı çağırdığı sürece sayılır.

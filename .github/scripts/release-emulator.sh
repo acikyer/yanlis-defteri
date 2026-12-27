@@ -32,10 +32,10 @@ sys.exit(1)
 PY
 }
 
-# Bulunana kadar bekler; "scroll" verilirse her denemede sayfayı kaydırır.
+# Bulunana kadar bekler; "scroll" verilirse her denemede sayfayı kaydırır. Üçüncü değer deneme sayısıdır.
 wait_node() {
   local found
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 "${3:-30}"); do
     if found=$(find_node "$1"); then
       echo "$found"
       return 0
@@ -57,6 +57,41 @@ goal_row() {
   local found
   found=$(wait_node 'Günde [0-9]+ soru, bildirim .+' scroll) || fail "Tekrar hedefi satırı görünmedi"
   cut -d' ' -f3- <<< "$found"
+}
+
+# Uydurma tek soruluk sayfa telefonun galerisine konur.
+push_photo() {
+  local target=/sdcard/Pictures/akis31-soru.jpg
+  adb push "$(dirname "$0")/akis31-soru.jpg" "$target"
+  # Tarama çağrısı düşse de dosya kendiliğinden dizine girebilir; sonuç aşağıda sorgulanır.
+  adb shell content call --uri content://media --method scan_file --arg /storage/emulated/0/Pictures/akis31-soru.jpg ||
+    echo "Tarama çağrısı başarısız"
+  local rows
+  for _ in $(seq 1 30); do
+    rows=$(adb shell content query --uri content://media/external/images/media --projection _display_name)
+    if grep -q akis31-soru.jpg <<< "$rows"; then return 0; fi
+    sleep 1
+  done
+  fail "Deneme fotoğrafı galeriye eklenmedi"
+}
+
+# Yapay zekâ ayarlı değilken soru Sonuçlar'da taslak olur ve elle kaydedilir.
+add_question() {
+  push_photo
+  tap 'Soru ekle'
+  tap 'Fotoğraf 1'
+  tap '1 fotoğrafı işle'
+  wait_node 'Sonuçları gör' '' 120 > /dev/null || fail "Fotoğraf işlenmedi"
+  tap 'Sonuçları gör'
+  tap '1 soruyu deftere kaydet'
+  wait_node '1 soru' > /dev/null || fail "Soru deftere kaydedilmedi"
+}
+
+# "Soru görseli" adı yalnız görsel dosyadan çözülüp çizilince vardır.
+require_question() {
+  tap 'Defter'
+  wait_node '1 soru' > /dev/null || fail "Defterde 1 soru yok"
+  wait_node 'Soru görseli' > /dev/null || fail "Sorunun görseli gösterilmiyor"
 }
 
 start_app() {
@@ -87,11 +122,16 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb logcat -G 16M
 adb logcat -c
 
-echo "AKIS-31: sürüm 1 kurulur, günlük hedef ekrandan değiştirilir."
+echo "AKIS-31: sürüm 1 kurulur, bir soru eklenir ve günlük hedef ekrandan değiştirilir."
 adb install "$old_apk"
 require_version 1
 # İzin penceresi "Kaydet" akışını bölmesin.
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+adb shell pm grant "$app" android.permission.READ_MEDIA_IMAGES
+start_app
+add_question
+start_app
+require_question
 start_app
 tap 'Ayarlar'
 tap 'Tekrar hedefi' scroll
@@ -112,6 +152,8 @@ adb install -r "$new_apk"
 require_version 2
 start_app
 require_alive
+require_question
+start_app
 tap 'Ayarlar'
 after=$(goal_row)
 [ "$after" = "$before" ] || fail "Ayar korunmadı: '$before' -> '$after'"
