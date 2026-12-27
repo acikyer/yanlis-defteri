@@ -52,24 +52,24 @@ internal class RoomDuplicates(
 ) : Duplicates {
     override suspend fun findSimilar(
         contentHash: ByteArray,
-        excludeId: String,
+        questionId: String,
         threshold: Double,
         similarity: (ByteArray, ByteArray) -> Double,
     ): SimilarQuestion? {
-        val rows = store.db.questionLists().hashes(excludeId)
+        val rows = store.db.questionLists().duplicateCandidates(questionId)
         val best =
             withContext(Dispatchers.Default) {
                 rows
                     .map {
                         ensureActive()
-                        it.id to similarity(contentHash, it.contentHash)
+                        it to similarity(contentHash, it.contentHash)
                     }.filter { it.second >= threshold }
-                    .maxByOrNull { it.second }
+                    .maxWithOrNull(compareBy({ it.first.saved }, { it.second }))
             }
-        return best?.let { (id, score) ->
+        return best?.let { (row, score) ->
             store.db
                 .questions()
-                .get(id)
+                .get(row.id)
                 ?.let { SimilarQuestion(it, score) }
         }
     }

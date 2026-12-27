@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 internal data class HashRow(
     val id: String,
     val contentHash: ByteArray,
+    val saved: Boolean,
 )
 
 internal data class EntryRow(
@@ -47,8 +48,13 @@ internal interface QuestionListDao {
     @Query("SELECT id, testName FROM questions WHERE bookId IS :bookId AND testName IS NOT NULL ORDER BY rowid")
     suspend fun testNames(bookId: String?): List<TestNameRow>
 
-    @Query("SELECT id, contentHash FROM questions WHERE status = 'SAVED' AND id != :excludeId ORDER BY createdAt, rowid")
-    suspend fun hashes(excludeId: String): List<HashRow>
+    // Taslaklar birbirini karşılıklı işaretlemesin diye yalnız daha önce eklenmiş olanlar adaydır.
+    @Query(
+        "SELECT q.id, q.contentHash, q.status = 'SAVED' AS saved FROM questions q " +
+            "JOIN questions target ON target.id = :questionId AND q.photoId != target.photoId " +
+            "WHERE q.status = 'SAVED' OR q.rowid < target.rowid ORDER BY q.createdAt, q.rowid",
+    )
+    suspend fun duplicateCandidates(questionId: String): List<HashRow>
 
     @Query(
         "SELECT q.id, q.createdAt, q.subject, q.topicId, b.name AS book, q.testName, q.mistakeReason, q.streak " +

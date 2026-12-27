@@ -9,6 +9,7 @@ import com.yanlisdefteri.core.model.PageEdge
 import com.yanlisdefteri.core.model.RetakeReason
 import com.yanlisdefteri.data.db.DuplicateDecision
 import com.yanlisdefteri.data.db.PhotoState
+import com.yanlisdefteri.data.db.QuestionStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -78,6 +79,21 @@ class RetakeAndDuplicateTest {
             harness.data.questions.keepBoth(copy.id)
             assertEquals(DuplicateDecision.KEEP_BOTH, harness.questions().single { it.id == copy.id }.duplicateDecision)
             assertEquals(3, harness.questions().size)
+        }
+
+    @Test
+    fun twoCopiesInOneSelectionMarkOnlyTheLaterDraft() =
+        runBlocking<Unit> {
+            val (firstPhoto, secondPhoto) =
+                harness.process(harness.pages.sample(SamplePage.CLEAN), harness.pages.sample(SamplePage.DUPLICATE))
+
+            val questions = harness.questions()
+            val first = questions.single { it.photoId == firstPhoto }
+            val second = questions.single { it.photoId == secondPhoto }
+            assertEquals(QuestionStatus.DRAFT, first.status)
+            assertEquals(QuestionStatus.DRAFT, second.status)
+            assertNull(first.duplicateOfId)
+            assertEquals(first.id, second.duplicateOfId)
         }
 
     private suspend fun keepAnyway(photoId: String) {

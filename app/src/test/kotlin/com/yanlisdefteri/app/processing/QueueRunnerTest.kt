@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.processing
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.db.ProcessingStep
+import com.yanlisdefteri.data.db.QuestionStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,6 +48,21 @@ class QueueRunnerTest {
             assertEquals(expected, harness.queue.steps.take(expected.size))
             assertEquals(0, editor.openSessions)
             assertEquals(0, editor.openRenders)
+        }
+
+    @Test
+    fun ofTwoIdenticalPhotosInOneBatchOnlyTheLaterDraftIsMarked() =
+        runBlocking<Unit> {
+            editor.hash = { _, _ -> byteArrayOf(5) }
+            val ids = harness.add(2)
+
+            harness.run()
+
+            val (first, second) = harness.questions()
+            assertEquals(ids, listOf(first.photoId, second.photoId))
+            assertEquals(listOf(QuestionStatus.DRAFT, QuestionStatus.DRAFT), listOf(first.status, second.status))
+            assertNull(first.duplicateOfId)
+            assertEquals(first.id, second.duplicateOfId)
         }
 
     @Test
