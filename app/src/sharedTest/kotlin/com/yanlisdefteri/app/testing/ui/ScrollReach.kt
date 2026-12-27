@@ -6,10 +6,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 
-/**
- * Kaydırma alanından yalnız tek yönde büyük öğe: her parçası kaydırılarak görülmeli
- * ve bir konumda en az [minDp] x [minDp] dokunulabilmelidir.
- */
+// Büyük öğe tek seferde bütün görünemez; her parçası görülmeli ve [minDp] karesi dokunulabilmelidir.
 internal class ScrollReach(
     private val minDp: Float,
 ) {
