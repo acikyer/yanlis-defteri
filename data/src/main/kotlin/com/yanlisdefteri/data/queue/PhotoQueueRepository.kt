@@ -19,11 +19,29 @@ data class NewPhoto(
     val regions: List<NormRect>? = null,
     /** Yeniden çekilen fotoğrafın kimliği. */
     val replacesPhotoId: String? = null,
+    val regionTurns: Int? = null,
+)
+
+/** [added], kimliklerin bu çağrıda yazılan kayıtlara ait olduğunu söyler. */
+data class Enqueued(
+    val ids: List<String>,
+    val added: Boolean,
 )
 
 interface PhotoIntake {
-    /** İş sürüyorsa fotoğraflar süren partinin sonuna eklenir. Yeni kimlikleri döner. */
-    suspend fun enqueue(photos: List<NewPhoto>): List<String>
+    /** Süren partiye ekler; kayıtlı [requestKey] yazmadan o kayıtların kimliklerini döner, hepsi silindiyse yeniden ekler. */
+    suspend fun enqueueRequest(
+        photos: List<NewPhoto>,
+        requestKey: String?,
+    ): Enqueued
+
+    suspend fun enqueue(
+        photos: List<NewPhoto>,
+        requestKey: String? = null,
+    ): List<String> = enqueueRequest(photos, requestKey).ids
+
+    /** Verilen dosyalardan hiçbir kaydın göstermediklerini siler. */
+    suspend fun deleteUnreferenced(files: List<String>)
 
     /** Başarısız fotoğrafı deneme sayacını sıfırlayıp sıranın sonuna alır. */
     suspend fun retry(photoId: String): Boolean
@@ -35,6 +53,7 @@ interface PhotoIntake {
     suspend fun reprocess(
         photoId: String,
         regions: List<NormRect>?,
+        regionTurns: Int? = null,
     ): Boolean
 
     /** Sorusu olmayan ve işlenmeyen fotoğrafı siler. */
@@ -82,6 +101,9 @@ interface BatchStatus {
     suspend fun unnotified(): List<BatchProgress>
 
     suspend fun markNotified(batchId: String)
+
+    /** Fotoğraf yoksa null. */
+    suspend fun get(photoId: String): PhotoEntity?
 
     fun observePhotos(batchId: String): Flow<List<PhotoEntity>>
 

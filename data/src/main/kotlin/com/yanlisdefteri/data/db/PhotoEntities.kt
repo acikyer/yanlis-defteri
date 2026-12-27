@@ -23,7 +23,13 @@ data class BatchEntity(
 @Entity(
     tableName = "photos",
     foreignKeys = [ForeignKey(BatchEntity::class, ["id"], ["batchId"])],
-    indices = [Index("batchId"), Index("state", "position"), Index("originalFile"), Index("replacesPhotoId")],
+    indices = [
+        Index("batchId"),
+        Index("state", "position"),
+        Index("originalFile"),
+        Index("replacesPhotoId"),
+        Index("requestKey"),
+    ],
 )
 data class PhotoEntity(
     @PrimaryKey val id: String,
@@ -39,9 +45,12 @@ data class PhotoEntity(
     val retakeEdge: PageEdge? = null,
     /** null ise soru çerçeveleri otomatik bulunur. */
     val regions: List<NormRect>? = null,
+    /** Kullanıcının [regions] çizerken gördüğü çeyrek dönüş; null ise motor bulur. */
+    val regionTurns: Int? = null,
     val forceKeep: Boolean = false,
     val attempts: Int = 0,
     val replacesPhotoId: String? = null,
+    val requestKey: String? = null,
 ) {
     val retakeReason: RetakeReason?
         get() {

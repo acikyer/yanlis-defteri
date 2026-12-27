@@ -132,27 +132,35 @@ class SettingsDestinationTest {
     }
 
     @Test
+    fun pausingWhileTypingSavesNothing() {
+        show()
+
+        typeModel("duraklama")
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+
+        assertTrue(store.saves.isEmpty())
+    }
+
+    @Test
     fun goingToBackgroundSavesPendingChange() {
         show()
-        compose.mainClock.autoAdvance = false
         typeModel("arkaplan")
 
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
 
-        assertEquals("arkaplan", store.data.value.model)
+        assertEquals(listOf("arkaplan"), store.saves.map { it.model })
     }
 
     @Test
     fun leavingTheScreenSavesPendingChange() {
         show()
-        compose.mainClock.autoAdvance = false
         typeModel("cikis")
 
         compose.activityRule.scenario.onActivity { it.setContent {} }
-        compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
 
-        assertEquals("cikis", store.data.value.model)
+        assertEquals(listOf("cikis"), store.saves.map { it.model })
     }
 
     @Test

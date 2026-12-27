@@ -13,6 +13,7 @@ import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.question.AiTags
 import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.queue.NewPhoto
+import com.yanlisdefteri.data.queue.PhotoProcessing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -47,6 +48,70 @@ class PhotoQueueTest : DataTest() {
             assertEquals(first[1], queue.claimNext()?.id)
             assertEquals(later[0], queue.claimNext()?.id)
             assertNull(queue.claimNext())
+        }
+
+    @Test
+    fun aRepeatedRequestKeyWritesNothingAndReturnsTheFirstIds() =
+        runBlocking {
+            val ids = queue.enqueue(listOf(notebook.newPhoto(), notebook.newPhoto()), "istek")
+            repeat(PhotoProcessing.MAX_ATTEMPTS) {
+                queue.claimNext()
+                queue.fail(ids[0])
+            }
+            assertTrue(queue.retry(ids[0]))
+
+            assertEquals(ids, queue.enqueue(listOf(notebook.newPhoto()), "istek"))
+            assertEquals(ids, queue.enqueue(emptyList(), "istek"))
+            assertEquals(2, notebook.count("photos"))
+
+            assertTrue(queue.discard(ids[0]))
+            assertEquals(listOf(ids[1]), queue.enqueue(listOf(notebook.newPhoto()), "istek"))
+            assertTrue(queue.discard(ids[1]))
+            val again = queue.enqueue(listOf(notebook.newPhoto()), "istek")
+            assertFalse(again.single() in ids)
+        }
+
+    @Test
+    fun concurrentCallsWithOneRequestKeyAddASinglePhoto() =
+        runBlocking {
+            val photos = List(20) { notebook.newPhoto() }
+            val results = photos.map { async(Dispatchers.IO) { queue.enqueue(listOf(it), "istek") } }.awaitAll()
+
+            assertEquals(1, results.toSet().size)
+            assertEquals(1, notebook.count("photos"))
+        }
+
+    @Test
+    fun photosWithoutARequestKeyAreNeverMerged() =
+        runBlocking {
+            val photo = notebook.newPhoto()
+
+            assertFalse(queue.enqueue(listOf(photo)) == queue.enqueue(listOf(photo)))
+            assertEquals(2, notebook.count("photos"))
+            assertEquals(emptyList<String>(), queue.enqueue(emptyList(), "bos"))
+        }
+
+    @Test
+    fun onlyFilesWithoutARecordAreDeleted() =
+        runBlocking {
+            val stored = notebook.newPhoto()
+            queue.enqueue(listOf(stored))
+            val loose = notebook.file(StoreFolder.ORIGINALS)
+
+            queue.deleteUnreferenced(listOf(stored.originalFile, loose))
+
+            assertTrue(notebook.files.file(stored.originalFile).isFile)
+            assertFalse(notebook.files.file(loose).isFile)
+        }
+
+    @Test
+    fun getReturnsTheStoredPhotoOrNull() =
+        runBlocking {
+            val id = queue.enqueue(listOf(notebook.newPhoto())).single()
+
+            assertEquals(dao.get(id)?.originalFile, queue.get(id)?.originalFile)
+            assertEquals(id, queue.get(id)?.id)
+            assertNull(queue.get("yok"))
         }
 
     @Test
@@ -194,6 +259,20 @@ class PhotoQueueTest : DataTest() {
             val saved = notebook.addQuestions(saved = true).single()
             assertFalse(queue.reprocess(checkNotNull(notebook.data.questions.get(saved)).photoId, null))
             assertEquals(1, notebook.count("questions"))
+        }
+
+    @Test
+    fun theUserDirectionSurvivesEnqueueAndReprocess() =
+        runBlocking {
+            val regions = listOf(NormRect(0.0, 0.0, 1.0, 0.5))
+            val id = queue.enqueue(listOf(notebook.newPhoto().copy(regions = regions, regionTurns = 1))).single()
+            assertEquals(1, queue.get(id)?.regionTurns)
+
+            assertTrue(queue.reprocess(id, regions, 3))
+            assertEquals(3, queue.get(id)?.regionTurns)
+
+            assertTrue(queue.reprocess(id, null))
+            assertNull(queue.get(id)?.regionTurns)
         }
 
     @Test

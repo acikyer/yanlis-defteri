@@ -19,6 +19,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -42,13 +43,17 @@ private const val TAG = "CameraSession"
 private const val FOCUS_HOLD_SECONDS = 3L
 private const val MIDDLE = 0.5f
 
+internal fun interface PreviewTarget {
+    fun attach(previewView: PreviewView)
+}
+
 /** Önizleme, kod okuma ve flaş; yaşam döngüsüne bağlıdır. */
 internal class CameraSession(
     private val context: Context,
     private val owner: LifecycleOwner,
     private val onCodes: (List<DetectedCode>) -> Unit,
     private val onFailure: () -> Unit,
-) {
+) : PreviewTarget {
     /** Flaş yoksa null. */
     var torchOn by mutableStateOf<Boolean?>(null)
         private set
@@ -81,7 +86,7 @@ internal class CameraSession(
             override fun onDisplayRemoved(displayId: Int) = Unit
         }
 
-    fun attach(previewView: PreviewView) {
+    override fun attach(previewView: PreviewView) {
         view = previewView
         previewView.addOnLayoutChangeListener(layoutListener)
         context.getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, null)
@@ -233,6 +238,7 @@ internal fun DetectedCode.mirrored(): DetectedCode = copy(corners = corners.map 
 
 @Composable
 internal fun rememberCameraSession(
+    attempt: Int,
     onCodes: (List<DetectedCode>) -> Unit,
     onFailure: () -> Unit,
 ): CameraSession {
@@ -240,25 +246,28 @@ internal fun rememberCameraSession(
     val owner = LocalLifecycleOwner.current
     val codes by rememberUpdatedState(onCodes)
     val failure by rememberUpdatedState(onFailure)
-    val session = remember(context, owner) { CameraSession(context, owner, { codes(it) }, { failure() }) }
+    val session = remember(context, owner, attempt) { CameraSession(context, owner, { codes(it) }, { failure() }) }
     DisposableEffect(session) { onDispose { session.close() } }
     return session
 }
 
 @Composable
 internal fun CameraPreview(
-    session: CameraSession,
+    session: PreviewTarget,
     modifier: Modifier = Modifier,
 ) {
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            PreviewView(context).also {
-                // SurfaceView üstündeki Compose katmanlarıyla ve ekran geçişinde sorun çıkarır.
-                it.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                it.scaleType = PreviewView.ScaleType.FILL_CENTER
-                session.attach(it)
-            }
-        },
-    )
+    // factory yalnız bir kez çalışır; yeni oturum ancak yeni görünümle bağlanır.
+    key(session) {
+        AndroidView(
+            modifier = modifier,
+            factory = { context ->
+                PreviewView(context).also {
+                    // SurfaceView üstündeki Compose katmanlarıyla ve ekran geçişinde sorun çıkarır.
+                    it.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                    it.scaleType = PreviewView.ScaleType.FILL_CENTER
+                    session.attach(it)
+                }
+            },
+        )
+    }
 }

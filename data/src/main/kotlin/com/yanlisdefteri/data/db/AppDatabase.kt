@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 @Database(
     entities = [
@@ -20,6 +22,9 @@ import androidx.room.TypeConverters
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
+    // Kopya durumu dosyada tutulur; değiştiğinde izleyenler bununla uyandırılır.
+    internal val corruptCopyChanges = MutableStateFlow(0)
+
     internal abstract fun photos(): PhotoDao
 
     internal abstract fun batches(): BatchDao
@@ -46,10 +51,14 @@ abstract class AppDatabase : RoomDatabase() {
         fun open(
             context: Context,
             name: String = NAME,
-        ): AppDatabase =
-            Room
-                .databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
-                .openHelperFactory(CorruptionGuardFactory())
-                .build()
+        ): AppDatabase {
+            lateinit var database: AppDatabase
+            database =
+                Room
+                    .databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+                    .openHelperFactory(CorruptionGuardFactory { database.corruptCopyChanges.update { it + 1 } })
+                    .build()
+            return database
+        }
     }
 }

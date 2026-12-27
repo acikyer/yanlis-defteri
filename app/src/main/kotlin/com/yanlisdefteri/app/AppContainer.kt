@@ -2,6 +2,9 @@ package com.yanlisdefteri.app
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import com.yanlisdefteri.app.capture.DataPhotoQueue
+import com.yanlisdefteri.app.capture.ImportPhotoIntake
+import com.yanlisdefteri.app.processing.ProcessingContainer
 import com.yanlisdefteri.app.report.DataWeeklyReportSource
 import com.yanlisdefteri.app.report.PdfReportExporter
 import com.yanlisdefteri.app.review.syncReviewReminder
@@ -10,9 +13,12 @@ import com.yanlisdefteri.app.scan.scanDependencies
 import com.yanlisdefteri.app.settings.DataBackupGateway
 import com.yanlisdefteri.app.settings.DataConnectionStore
 import com.yanlisdefteri.app.settings.DataThemePreference
-import com.yanlisdefteri.app.settings.NoBackgroundProcessing
 import com.yanlisdefteri.app.settings.ThemePreference
 import com.yanlisdefteri.app.settings.VisionConnectionTester
+import com.yanlisdefteri.app.ui.navigation.CaptureDependencies
+import com.yanlisdefteri.app.ui.navigation.CorrectionDependencies
+import com.yanlisdefteri.app.ui.navigation.captureDependencies
+import com.yanlisdefteri.app.ui.navigation.correctionDependencies
 import com.yanlisdefteri.app.ui.paper.PaperDependencies
 import com.yanlisdefteri.app.ui.paper.paperDependencies
 import com.yanlisdefteri.app.ui.report.ReportDependencies
@@ -40,11 +46,29 @@ class AppContainer(
 
     val data: DataContainer by lazy { DataContainer.create(appContext, clock) }
 
+    val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
+
     val imaging: ImagingEngine by lazy {
         OpenCvImagingEngine { check(OpenCVLoader.initLocal()) { "OpenCV yüklenemedi" } }
     }
 
-    val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
+    val processing by lazy {
+        val debuggable = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        ProcessingContainer(appContext, data, { imaging }, curriculum, debuggable)
+    }
+
+    /** İlk erişim ana iş parçacığından olmalı: çekim bekleme alanı oradan çağrılır. */
+    val capture: CaptureDependencies by lazy {
+        captureDependencies(
+            context = appContext,
+            intake = ImportPhotoIntake({ processing.importService }),
+            queue = DataPhotoQueue(data) { processing.importService.retry(it) },
+            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            clock = clock,
+        )
+    }
+
+    val correction: CorrectionDependencies by lazy { correctionDependencies(this) }
 
     val themePreference: ThemePreference by lazy { DataThemePreference(data.settings) }
 
@@ -68,11 +92,11 @@ class AppContainer(
         val application = appContext as YanlisDefteriApplication
         val debuggable = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val backup =
-            DataBackupGateway(appContext, data.backup, data.settings, NoBackgroundProcessing, clock, afterRestore = {
+            DataBackupGateway(appContext, data.backup, data.settings, processing.gate, clock, afterRestore = {
                 syncReviewReminder(application, application)
             })
         SettingsDependencies(
-            connectionStore = DataConnectionStore(data.settings),
+            connectionStore = DataConnectionStore(data.settings) { processing.scheduler.startLabeling() },
             connectionTester = VisionConnectionTester(data.settings, debuggable),
             themePreference = themePreference,
             backupGateway = backup,

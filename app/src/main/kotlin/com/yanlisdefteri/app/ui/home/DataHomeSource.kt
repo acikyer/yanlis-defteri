@@ -24,6 +24,10 @@ class DataHomeSource(
     private val curriculum: Flow<Curriculum>,
     clock: Clock,
 ) : HomeSource {
+    override suspend fun dismissCorruptDatabase(seenCopy: String) {
+        data.dismissCorruptDatabase(seenCopy)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     override val summary: Flow<HomeSummary> = todayFlow(clock).flatMapLatest(::summaryOn)
 
@@ -43,7 +47,8 @@ class DataHomeSource(
                     .distinctUntilChanged()
                     .flowOn(Dispatchers.IO),
             ) { due, done, goal -> Triple(DailyGoal.remainingToday(due.size, goal, done), goal, done) }
-        return combine(notebook, pending, review) { (entries, topics), (drafts, processing), (due, goal, done) ->
+        val corrupt = data.corruptCopyState
+        return combine(notebook, pending, review, corrupt) { (entries, topics), (drafts, processing), (due, goal, done), copy ->
             HomeSummary(
                 savedCount = entries.size,
                 draftCount = drafts,
@@ -52,6 +57,8 @@ class DataHomeSource(
                 dailyGoal = goal,
                 doneToday = done,
                 repeatedMistake = repeated(entries, topics, today),
+                corruptCopy = copy?.name,
+                restoredAfterCorruption = copy?.restored == true,
             )
         }.distinctUntilChanged()
             .flowOn(Dispatchers.Default)

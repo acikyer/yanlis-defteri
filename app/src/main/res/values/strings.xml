@@ -6,11 +6,45 @@
     <string name="action_increase">Artır</string>
     <string name="bottom_nav_label">Ana menü</string>
     <string name="bottom_nav_add">Soru ekle</string>
+    <string name="channel_processing">Fotoğraf işleme</string>
+    <string name="channel_results">Sonuçlar</string>
+    <string name="processing_title">Fotoğraflar işleniyor</string>
+    <string name="result_retake_title">Fotoğrafları yeniden çekmen gerekiyor</string>
+    <string name="result_failed_title">Fotoğraflar işlenemedi</string>
+    <plurals name="processing_progress">
+        <item quantity="one">%1$d / %2$d bitti</item>
+        <item quantity="other">%1$d / %2$d bitti</item>
+    </plurals>
+    <plurals name="result_ready">
+        <item quantity="one">%d soru hazır</item>
+        <item quantity="other">%d soru hazır</item>
+    </plurals>
+    <plurals name="result_retake">
+        <item quantity="one">%d fotoğrafı yeniden çekmen gerekiyor.</item>
+        <item quantity="other">%d fotoğrafı yeniden çekmen gerekiyor.</item>
+    </plurals>
+    <plurals name="result_labels_later">
+        <item quantity="one">%d soru doğrudan deftere eklendi; ders ve konusu internet gelince dolar.</item>
+        <item quantity="other">%d soru doğrudan deftere eklendi; ders ve konuları internet gelince dolar.</item>
+    </plurals>
+    <plurals name="result_failed">
+        <item quantity="one">%d fotoğraf işlenemedi.</item>
+        <item quantity="other">%d fotoğraf işlenemedi.</item>
+    </plurals>
     <!-- Alt menü ve ana ekran -->
     <string name="nav_home">Ana ekran</string>
     <string name="nav_notebook">Defter</string>
     <string name="nav_topics">Konular</string>
     <string name="nav_a4">A4</string>
+    <string name="home_corrupt_message">Defter dosyası bozulmuştu. Kopyası saklandı.</string>
+    <string name="home_corrupt_restore">Yedekten geri yükle</string>
+    <string name="home_corrupt_delete_copy">Kopyayı sil</string>
+    <string name="home_corrupt_restored_message">Yedek geri yüklendi. Bozuk defterin kopyası hâlâ saklanıyor.</string>
+    <string name="home_corrupt_confirm_title">Kopya silinsin mi?</string>
+    <string name="home_corrupt_confirm_message">Bozuk defterin kopyası ve o deftere ait fotoğraflar kalıcı olarak silinir. Yedeğin yoksa geri getirilemez.</string>
+    <string name="home_corrupt_delete">Sil</string>
+    <string name="home_corrupt_cancel">Vazgeç</string>
+    <string name="home_corrupt_delete_failed">Kopya silinemedi. Yeniden dene.</string>
     <string name="home_scan_qr">Karekod oku</string>
     <string name="home_settings">Ayarlar</string>
     <string name="home_take_photo">Fotoğraf çek</string>

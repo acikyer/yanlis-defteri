@@ -4,6 +4,7 @@ import com.yanlisdefteri.core.model.NotebookEntry
 import com.yanlisdefteri.core.review.ReviewSchedule
 import com.yanlisdefteri.core.text.TestName
 import com.yanlisdefteri.data.NotebookStore
+import com.yanlisdefteri.data.db.DuplicateDecision
 import com.yanlisdefteri.data.db.EntryRow
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.db.QuestionEntity
@@ -32,13 +33,17 @@ internal class RoomQuestionRepository(
 
     override suspend fun get(questionId: String): QuestionEntity? = questions.get(questionId)
 
-    override suspend fun save(questionIds: List<String>) =
-        store.transaction {
-            for (id in questionIds) {
-                val row = questions.get(id)?.takeIf { it.status == QuestionStatus.DRAFT } ?: continue
-                questions.update(row.savedOn(store.now(), store.today()))
-            }
+    override suspend fun save(
+        questionIds: List<String>,
+        keepDuplicates: Boolean,
+    ) = store.transaction {
+        for (id in questionIds) {
+            val row = questions.get(id)?.takeIf { it.status == QuestionStatus.DRAFT } ?: continue
+            val saved = row.savedOn(store.now(), store.today())
+            val warned = keepDuplicates && saved.duplicateOfId != null
+            questions.update(if (warned) saved.copy(duplicateDecision = DuplicateDecision.KEEP_BOTH) else saved)
         }
+    }
 
     override suspend fun update(
         questionIds: List<String>,

@@ -17,6 +17,7 @@ import com.yanlisdefteri.app.ui.navigation.QrScanRoute
 import com.yanlisdefteri.app.ui.navigation.QueueRoute
 import com.yanlisdefteri.app.ui.navigation.ResultsRoute
 import com.yanlisdefteri.app.ui.navigation.SettingsRoute
+import com.yanlisdefteri.app.ui.navigation.openBackupPicker
 import com.yanlisdefteri.app.ui.navigation.openScreen
 import com.yanlisdefteri.app.ui.navigation.openTab
 
@@ -27,18 +28,20 @@ fun NavGraphBuilder.homeGraph(
     composable<HomeRoute> {
         val viewModel = viewModel { HomeViewModel(source) }
         val state by viewModel.state.collectAsStateWithLifecycle()
-        HomeScreen(state, homeActions(navController, viewModel::retry))
+        HomeScreen(state, homeActions(navController, viewModel::retry, viewModel::dismissCorruptDatabase))
     }
 }
 
 private fun homeActions(
     navController: NavHostController,
     onRetry: () -> Unit,
+    onDismissCorrupt: (String) -> Unit,
 ) = HomeActions(
     onTakePhoto = { navController.openScreen(CameraRoute()) },
     onOpenGallery = { navController.openScreen(GalleryRoute) },
     onScanQr = { navController.openScreen(QrScanRoute) },
     onOpenSettings = { navController.openScreen(SettingsRoute) },
+    onRestoreBackup = { navController.openBackupPicker() },
     onOpenQueue = { navController.openScreen(QueueRoute) },
     onOpenResults = { navController.openScreen(ResultsRoute) },
     onMakeA4 = { navController.openTab(A4Route()) },
@@ -46,4 +49,5 @@ private fun homeActions(
     onOpenTopic = { navController.openScreen(NotebookRoute(topicId = it)) },
     onStartExam = { navController.openScreen(ExamSetupRoute) },
     onRetry = onRetry,
+    onDismissCorrupt = onDismissCorrupt,
 )

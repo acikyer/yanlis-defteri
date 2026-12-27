@@ -2,11 +2,12 @@ package com.yanlisdefteri.app
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import com.yanlisdefteri.app.ui.navigation.NotebookRoute
 import com.yanlisdefteri.app.ui.navigation.PaperSettingsRoute
 import com.yanlisdefteri.app.ui.navigation.ReviewSettingsRoute
-import com.yanlisdefteri.app.ui.navigation.TopicsRoute
+import com.yanlisdefteri.app.ui.navigation.SettingsRoute
 import com.yanlisdefteri.app.ui.navigation.openScreen
-import com.yanlisdefteri.app.ui.navigation.openTab
+import com.yanlisdefteri.app.ui.navigation.popIfCurrent
 import com.yanlisdefteri.app.ui.report.ReportsRoute
 import com.yanlisdefteri.app.ui.report.reportGraph
 import com.yanlisdefteri.app.ui.settings.SettingsLinks
@@ -30,7 +31,7 @@ fun NavGraphBuilder.settingsDestinations(
         )
     val links =
         SettingsLinks(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.popBackStack<SettingsRoute>(inclusive = true) },
             onOpenLayout = { navController.openScreen(PaperSettingsRoute) },
             onOpenGoal = { navController.openScreen(ReviewSettingsRoute) },
             onOpenReports = { navController.openScreen(ReportsRoute) },
@@ -38,9 +39,8 @@ fun NavGraphBuilder.settingsDestinations(
     settingsScreen(container.settingsDependencies, links) { settingsSubtitles(summaries) }
     reportGraph(
         container.reportDependencies,
-        onBack = { navController.popBackStack() },
+        onBack = { navController.popIfCurrent(it) },
         onOpenReport = { navController.openScreen(it) },
-        // Konu haritasında tek konu seçen rota yok.
-        onTopicClick = { navController.openTab(TopicsRoute) },
+        onTopicClick = { navController.openScreen(NotebookRoute(topicId = it)) },
     )
 }

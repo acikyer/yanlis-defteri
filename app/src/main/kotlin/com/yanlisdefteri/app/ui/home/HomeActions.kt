@@ -5,6 +5,7 @@ data class HomeActions(
     val onOpenGallery: () -> Unit,
     val onScanQr: () -> Unit,
     val onOpenSettings: () -> Unit,
+    val onRestoreBackup: () -> Unit,
     val onOpenQueue: () -> Unit,
     val onOpenResults: () -> Unit,
     val onMakeA4: () -> Unit,
@@ -12,4 +13,5 @@ data class HomeActions(
     val onOpenTopic: (String) -> Unit,
     val onStartExam: () -> Unit,
     val onRetry: () -> Unit,
+    val onDismissCorrupt: (String) -> Unit,
 )

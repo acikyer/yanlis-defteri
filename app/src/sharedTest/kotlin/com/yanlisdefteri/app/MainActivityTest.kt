@@ -65,6 +65,13 @@ class MainActivityTest {
     }
 
     @Test
+    fun containerKeepsASingleCorrectionSetup() {
+        val container = (compose.activity.application as YanlisDefteriApplication).container
+
+        assertSame(container.correction, container.correction)
+    }
+
+    @Test
     fun applicationProvidesContainer() {
         val application = compose.activity.application as YanlisDefteriApplication
 

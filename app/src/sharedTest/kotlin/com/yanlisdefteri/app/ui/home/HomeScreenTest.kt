@@ -48,6 +48,7 @@ class HomeScreenTest {
             onOpenGallery = { events += "gallery" },
             onScanQr = { events += "qr" },
             onOpenSettings = { events += "settings" },
+            onRestoreBackup = { events += "restore" },
             onOpenQueue = { events += "queue" },
             onOpenResults = { events += "results" },
             onMakeA4 = { events += "a4" },
@@ -55,9 +56,65 @@ class HomeScreenTest {
             onOpenTopic = { events += "topic:$it" },
             onStartExam = { events += "exam" },
             onRetry = { events += "retry" },
+            onDismissCorrupt = { events += "dismiss:$it" },
         )
 
     private fun show(state: HomeUiState) = compose.setContent { YanlisDefteriTheme { HomeScreen(state, actions) } }
+
+    @Test
+    fun corruptNoticeAsksForRestoreAndBeforeDeleting() {
+        show(HomeUiState.Ready(emptySummary.copy(corruptCopy = "db.corrupt-1")))
+        compose.onNodeWithText("Defter dosyası bozulmuştu. Kopyası saklandı.").assertIsDisplayed()
+
+        compose.onNodeWithText("Yedekten geri yükle").performScrollTo().performClick()
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
+        compose.onNodeWithText("Kopya silinsin mi?").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "Bozuk defterin kopyası ve o deftere ait fotoğraflar kalıcı olarak silinir. Yedeğin yoksa geri getirilemez.",
+            ).assertIsDisplayed()
+        compose.onNodeWithText("Vazgeç").performClick()
+        assertEquals(listOf("restore"), events)
+
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
+        compose.onNodeWithText("Sil").performClick()
+
+        assertEquals(listOf("restore", "dismiss:db.corrupt-1"), events)
+        compose.onNodeWithText("Kopya silinsin mi?").assertDoesNotExist()
+    }
+
+    @Test
+    fun afterARestoreTheNoticeOnlyOffersToDeleteTheCopy() {
+        show(HomeUiState.Ready(emptySummary.copy(corruptCopy = "db.corrupt-1", restoredAfterCorruption = true)))
+
+        compose.onNodeWithText("Yedek geri yüklendi. Bozuk defterin kopyası hâlâ saklanıyor.").assertIsDisplayed()
+        compose.onNodeWithText("Yedekten geri yükle").assertDoesNotExist()
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
+        compose.onNodeWithText("Sil").performClick()
+
+        assertEquals(listOf("dismiss:db.corrupt-1"), events)
+    }
+
+    @Test
+    fun aNewerCopyClosesTheOpenConfirmation() {
+        var state by mutableStateOf(HomeUiState.Ready(emptySummary.copy(corruptCopy = "db.corrupt-1")))
+        compose.setContent { YanlisDefteriTheme { HomeScreen(state, actions) } }
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
+
+        state = HomeUiState.Ready(emptySummary.copy(corruptCopy = "db.corrupt-2"))
+
+        compose.onNodeWithText("Kopya silinsin mi?").assertDoesNotExist()
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
+        compose.onNodeWithText("Sil").performClick()
+        assertEquals(listOf("dismiss:db.corrupt-2"), events)
+    }
+
+    @Test
+    fun healthyNotebookShowsNoCorruptNotice() {
+        show(HomeUiState.Ready(fullSummary))
+
+        compose.onNodeWithText("Defter dosyası bozulmuştu. Kopyası saklandı.").assertDoesNotExist()
+    }
 
     @Test
     fun everyButtonReportsItsOwnEvent() {
