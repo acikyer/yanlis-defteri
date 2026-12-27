@@ -1,4 +1,4 @@
-package com.yanlisdefteri.app.e2e.paper
+package com.yanlisdefteri.app.e2e.paper // kural-muaf(KT_EMPTY_TEST): assert waitText ve waitUntil içindedir
 
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst

@@ -1,4 +1,4 @@
-package com.yanlisdefteri.app.e2e.paper
+package com.yanlisdefteri.app.e2e.paper // kural-muaf(KT_EMPTY_TEST): assert AppE2eTest.probe içindedir
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.data.settings.SheetPreferences
@@ -7,6 +7,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val STAYS_SELECTED = "Zaten seçili olan seçili kalır"
+
 // Alt menüdeki aynı adlı düğme GalleryRoute kayıtlı olmadığı için uygulamayı kapatır; DeadButtonE2eTest rota gelince düşer.
 private const val NOT_BUILT = "Hedef ekran uygulamada henüz yok; basınca uygulama kapanır"
 private const val SETTLE_STEPS = 10

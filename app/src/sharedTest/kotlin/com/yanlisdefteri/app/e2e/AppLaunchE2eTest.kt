@@ -1,6 +1,8 @@
 package com.yanlisdefteri.app.e2e
 
 import android.content.Intent
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.MainActivity
@@ -26,6 +28,7 @@ class AppLaunchE2eTest : AppE2eTest() {
         )
 
         waitText("Kâğıtta çöz, sonra kaydır ya da dokun")
+        compose.onNodeWithText("Kâğıtta çöz, sonra kaydır ya da dokun").assertIsDisplayed()
     }
 
     @Test
@@ -36,6 +39,7 @@ class AppLaunchE2eTest : AppE2eTest() {
         app.moveTo(app.today.minusDays(LONG_AGO_DAYS))
         launchHome()
 
-        waitText("Bugün tekrar yok")
+        shown("Bugün tekrar yok")
+        compose.onNodeWithText("Bugün tekrar yok").assertIsDisplayed()
     }
 }

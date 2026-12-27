@@ -39,7 +39,7 @@ internal class ScreenWalker(
         val lists = mutableSetOf<Int>()
         // İlk başa sarmada atılan öğeler yeni kimlikle yeniden kurulur; eski kimliğin yeri hiç bulunamaz.
         rewound = { list ->
-            if (lists.add(list)) seen.entries.removeAll { list in it.value.lists && rule.container(it.key)?.layoutInfo?.isPlaced != true }
+            if (lists.add(list)) seen.entries.removeAll { list in it.value.lists && !rule.isShown(it.key) }
         }
         walk { nodes ->
             val spots = places.spot(nodes)
@@ -162,7 +162,10 @@ private class Seen(
     val lists: Set<Int>,
 )
 
-private fun SemanticsNode.scrollingAncestors(): Set<Int> = generateSequence(scrollParent) { it.scrollParent }.map { it.id }.toSet()
+private fun SemanticsNode.scrollingAncestors(): Set<Int> {
+    val ancestors = generateSequence(scrollParent) { it.scrollParent }
+    return ancestors.map { it.id }.toSet()
+}
 
 private fun ComposeTestRule.nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
     onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false)
@@ -170,6 +173,8 @@ private fun ComposeTestRule.nodes(matcher: SemanticsMatcher): List<SemanticsNode
 private fun ComposeTestRule.interactive(): List<SemanticsNode> = nodes(isInteractive).filter { it.layoutInfo.isPlaced }
 
 private fun ComposeTestRule.container(id: Int): SemanticsNode? = nodes(hasId(id)).firstOrNull()
+
+private fun ComposeTestRule.isShown(id: Int): Boolean = container(id)?.layoutInfo?.isPlaced == true
 
 private fun ComposeTestRule.contents(id: Int): List<Pair<Int, Offset>> {
     val pending = ArrayDeque(container(id)?.children.orEmpty())

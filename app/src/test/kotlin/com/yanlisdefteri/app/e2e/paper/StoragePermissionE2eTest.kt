@@ -39,7 +39,9 @@ class StoragePermissionE2eTest : PaperE2eTest() {
             val request = shadowOf(activity).lastRequestedPermission
             assertEquals(listOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), request.requestedPermissions.toList())
             // Çerçeve yanıtı iletirken bu bayrağı indirir; indirilmezse ikinci istek hiç sorulmaz.
-            Activity::class.java.getDeclaredField("mHasCurrentPermissionsRequest").apply { isAccessible = true }.setBoolean(activity, false)
+            val pending = Activity::class.java.getDeclaredField("mHasCurrentPermissionsRequest")
+            pending.isAccessible = true
+            pending.setBoolean(activity, false)
             activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(result))
         }
         compose.waitForIdle()
