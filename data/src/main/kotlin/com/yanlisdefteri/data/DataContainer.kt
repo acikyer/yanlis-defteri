@@ -95,6 +95,13 @@ class DataContainer internal constructor(
         store.fileLock.withLock {
             withContext(store.io) { deleteCorruptCopies(databaseFile()) }
             store.corruptCopyChanges.update { it + 1 }
+            try {
+                // Kullanıcı silmeyi onayladı; boş defter eski fotoğrafları tutmaz.
+                removeOrphansLocked(keepWhenEmpty = false)
+            } catch (e: IOException) {
+                // Kopya silindi; kalan dosyaları sonraki temizlik yeniden dener.
+                Log.w("DataContainer", "Eski dosyalar temizlenemedi", e)
+            }
         }
 
     // Bozulma ancak veritabanı açılınca anlaşılır.
@@ -105,18 +112,18 @@ class DataContainer internal constructor(
         // Uzun yedek işlem işini bekletmesin; sonraki sıra bitişi yeniden dener.
         if (!store.fileLock.tryLock()) return 0
         return try {
-            removeOrphansLocked()
+            removeOrphansLocked(keepWhenEmpty = true)
         } finally {
             store.fileLock.unlock()
         }
     }
 
-    private suspend fun removeOrphansLocked(): Int {
+    private suspend fun removeOrphansLocked(keepWhenEmpty: Boolean): Int {
         recovery.recover()
         withContext(store.io) { files.clearStaging() }
         val rows = store.db.archive().referencedFiles()
         // Boş ya da bozulmuş bir defterde "yetim" görünen dosyalar tek kopya olabilir.
-        if (rows.isEmpty() || corruptDatabaseCopy() != null) return 0
+        if ((keepWhenEmpty && rows.isEmpty()) || corruptDatabaseCopy() != null) return 0
         val referenced =
             rows +
                 settingsStore.settings

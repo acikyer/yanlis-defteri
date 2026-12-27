@@ -5,7 +5,6 @@ import com.yanlisdefteri.data.db.AppDatabase
 import com.yanlisdefteri.data.files.FileStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -22,8 +21,7 @@ internal class NotebookStore(
     // Yedek alınırken dosyalar silinmesin diye silme ve yedek aynı kilidi kullanır.
     val fileLock = Mutex()
 
-    // Kopya durumu dosyada tutulur; değiştiğinde izleyenler bununla uyandırılır.
-    val corruptCopyChanges = MutableStateFlow(0)
+    val corruptCopyChanges = db.corruptCopyChanges
 
     fun now(): Long = clock.millis()
 

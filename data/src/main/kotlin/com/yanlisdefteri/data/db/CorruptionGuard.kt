@@ -13,13 +13,15 @@ private const val RESTORED = "-restored"
 enum class CorruptCopyState { NONE, KEPT, RESTORED }
 
 /** Varsayılan davranış bozuk dosyayı siler; burada kenara alınır. */
-internal class CorruptionGuardFactory : SupportSQLiteOpenHelper.Factory {
+internal class CorruptionGuardFactory(
+    private val onSetAside: () -> Unit,
+) : SupportSQLiteOpenHelper.Factory {
     override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper {
         val guarded =
             SupportSQLiteOpenHelper.Configuration
                 .builder(configuration.context)
                 .name(configuration.name)
-                .callback(GuardedCallback(configuration.callback))
+                .callback(GuardedCallback(configuration.callback, onSetAside))
                 .noBackupDirectory(configuration.useNoBackupDirectory)
                 .allowDataLossOnRecovery(configuration.allowDataLossOnRecovery)
                 .build()
@@ -29,6 +31,7 @@ internal class CorruptionGuardFactory : SupportSQLiteOpenHelper.Factory {
 
 private class GuardedCallback(
     private val delegate: SupportSQLiteOpenHelper.Callback,
+    private val onSetAside: () -> Unit,
 ) : SupportSQLiteOpenHelper.Callback(delegate.version) {
     override fun onConfigure(db: SupportSQLiteDatabase) = delegate.onConfigure(db)
 
@@ -54,6 +57,7 @@ private class GuardedCallback(
         // Kapatma günlük dosyalarını silebildiği için taşıma önce yapılır.
         listOf("", "-wal", "-shm", "-journal").forEach { File(path + it).renameTo(File(aside + it)) }
         if (db.isOpen) db.close()
+        onSetAside()
     }
 }
 

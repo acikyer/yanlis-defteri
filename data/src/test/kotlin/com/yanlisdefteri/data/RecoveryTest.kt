@@ -6,8 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import com.yanlisdefteri.data.backup.BackupException
 import com.yanlisdefteri.data.db.AppDatabase
 import com.yanlisdefteri.data.db.CorruptCopyState
+import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.files.StoreFolder
+import com.yanlisdefteri.data.queue.NewPhoto
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -363,15 +366,64 @@ class RecoveryTest : DataTest() {
             assertTrue(copy.exists())
             val sidecars = listOf("-wal", "-shm", "-journal").map { File(copy.path + it).apply { writeText("x") } }
 
-            broken.photoQueue.enqueue(listOf(notebook.newPhoto()))
+            val queued = notebook.oldFile()
+            broken.photoQueue.enqueue(listOf(NewPhoto(queued, PhotoSource.CAMERA)))
             broken.dismissCorruptDatabase()
 
             assertNull(broken.corruptDatabaseCopy())
             assertFalse(copy.exists())
             assertTrue(sidecars.none { it.exists() })
-            assertEquals(1, broken.removeOrphanFiles())
             assertFalse(notebook.exists(photo))
+            assertTrue(notebook.exists(queued))
             database.close()
+        }
+
+    @Test
+    fun confirmingOnAnEmptyNotebookDeletesOldPhotosButNotNewOnes() =
+        runBlocking {
+            File("${notebook.database.openHelper.writableDatabase.path}.corrupt-1").writeText("x")
+            val old = notebook.oldFile()
+            val fresh = notebook.file(StoreFolder.ORIGINALS)
+            notebook.files.file(fresh).setLastModified(notebook.clock.millis())
+
+            assertEquals(0, notebook.data.removeOrphanFiles())
+            assertTrue(notebook.exists(old))
+
+            notebook.data.dismissCorruptDatabase()
+
+            assertFalse(notebook.exists(old))
+            assertTrue(notebook.exists(fresh))
+        }
+
+    @Test
+    fun anOpenSubscriptionSeesACorruptionFromEveryState() =
+        runBlocking {
+            val path = checkNotNull(notebook.database.openHelper.writableDatabase.path)
+            val states = Channel<CorruptCopyState>(Channel.UNLIMITED)
+            val subscription = launch { notebook.data.corruptCopyState.collect(states::send) }
+
+            suspend fun next() = withTimeout(10_000) { states.receive() }
+
+            fun corrupt() {
+                notebook.database.openHelper.close()
+                listOf("-wal", "-shm", "-journal").forEach { File(path + it).delete() }
+                File(path).writeBytes(ByteArray(8192) { (it % 7 + 1).toByte() })
+                notebook.database.openHelper.writableDatabase
+            }
+            assertEquals(CorruptCopyState.NONE, next())
+
+            corrupt()
+            assertEquals(CorruptCopyState.KEPT, next())
+            // Aynı milisaniyede ikinci kopya aynı adı almasın.
+            Thread.sleep(5)
+            corrupt()
+            assertEquals(CorruptCopyState.KEPT, next())
+            notebook.restore(notebook.backup())
+            assertEquals(CorruptCopyState.RESTORED, next())
+            Thread.sleep(5)
+            corrupt()
+            assertEquals(CorruptCopyState.KEPT, next())
+            subscription.cancel()
         }
 
     @Test
