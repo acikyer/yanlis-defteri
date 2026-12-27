@@ -88,6 +88,7 @@ Kipler: `OK`, `FENCED`, `MALFORMED`, `UNAUTHORIZED`, `RATE_LIMITED`, `SERVER_ERR
 - `SampleImages.write(SamplePage.BLURRED, file)`: uydurma sorulardan 3000×4000 JPEG (tek soru, üç soru, eğik, gölgeli, bulanık, sağı kesik, el kapatmış, birebir kopya, EXIF ile yan).
 - `SampleFiles(context)`: görsel ve 3 sayfalık PDF'i MediaStore'a yazar, paylaşım niyeti kurar (Android 10+).
 - `SampleNotebook()`: sabit saatle 48 soruluk defter; veritabanını bununla doldur.
+- `SeededApp`: bu defteri (`@Seeded(Seed.EMPTY/SMALL/FULL)`) etkinlik açılmadan uygulamanın gerçek veri katmanına yazar; `e2e/AppE2eTest` gerçek `MainActivity` ile kullanır.
 - `PdfInspector`: sayfa sayısı, punto boyutu (A4 595×842), sayfa görseli ve karekodlar.
 
 ## Sistem yardımcıları (telefon)
