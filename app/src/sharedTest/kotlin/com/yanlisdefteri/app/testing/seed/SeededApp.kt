@@ -50,12 +50,9 @@ class SeededApp : TestRule {
 
     val today: LocalDate get() = LocalDate.now(clock)
 
-<<<<<<< HEAD
     /** Uygulamanın saatini [day] öğlesine alır; etkinlik yeniden açılmalıdır, [reset] bugüne döndürür. */
     fun moveTo(day: LocalDate) = clock.moveTo(day)
 
-=======
->>>>>>> origin/main
     fun samples(seed: Seed): List<SampleEntry> {
         val all = SampleNotebook(clock).entries
         return when (seed) {

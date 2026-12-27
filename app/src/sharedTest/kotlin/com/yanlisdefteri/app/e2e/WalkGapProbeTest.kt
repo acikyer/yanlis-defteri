@@ -6,10 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
 import com.yanlisdefteri.app.testing.ui.reactionWindow
 import com.yanlisdefteri.app.testing.ui.setResettableContent
-<<<<<<< HEAD
 import org.junit.Assert.assertEquals
-=======
->>>>>>> origin/main
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -47,7 +44,6 @@ class WalkGapProbeTest {
 
         assertTrue(message, message.startsWith("1 sessiz düğme") && message.contains("'Say'"))
     }
-<<<<<<< HEAD
 
     @Test
     fun buttonsOfARowOpenedInTheMiddleAreNotReportedWithoutAPlace() {
@@ -57,6 +53,4 @@ class WalkGapProbeTest {
 
         assertEquals((1..20).map { "$it. satır" }.toSet(), pressed.toSet())
     }
-=======
->>>>>>> origin/main
 }
