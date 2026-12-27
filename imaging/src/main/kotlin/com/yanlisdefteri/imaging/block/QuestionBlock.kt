@@ -74,18 +74,6 @@ private fun looseMarks(
     }
 }
 
-/** A drawn line lies mostly in the hint, within the block and under some of the question's text. */
-private fun partOfQuestion(
-    sheet: Sheet,
-    box: Box,
-    line: List<Blob>,
-    written: List<Blob>,
-): Boolean {
-    val level = line.map { it.cy }.average()
-    val within = line.count { sheet.inside(it) } * 2 >= line.size && level < box.bottom + 2 * sheet.em
-    return within && written.count { it.cy < level - sheet.em } >= 5
-}
-
 /** The rectangle of the question the hint points at; null when nothing printed is found there. */
 private fun blockOn(sheet: Sheet): Found? {
     val junk = junkOf(sheet)
@@ -98,11 +86,9 @@ private fun blockOn(sheet: Sheet): Found? {
     val hanging = numbers.filter { it.cy > box.top - 3 * em && it.cy < box.bottom }
     hanging.forEach { box.add(it) }
     strokes(sheet, junk, scope, box).forEach { box.add(it) }
-    // a line across the question counts whole, also where it runs past the text
-    val written = own.filter { it in sheet.letters }
-    junk.drawn
-        .filter { line -> partOfQuestion(sheet, box, line, written) }
-        .forEach { line -> line.forEach { box.add(it) } }
+    val badges = badgesOf(sheet, junk, scope, box)
+    badges.forEach { box.add(it) }
+    val answer = linesOfTheQuestion(sheet, junk, scope, box, own.filter { it in sheet.letters })
     val wall = junk.barriers.filter { it < scope.column.left }.maxOrNull() ?: -1.0
     // pen circles around the number belong to it
     val circles = sheet.marks.filter { it.w < 5 * em && it.h < 5 * em && it.cx > wall && hanging.any(it::around) }
@@ -111,7 +97,7 @@ private fun blockOn(sheet: Sheet): Found? {
     // printed colour rules that pen strokes drag into the box are erased
     val erase = junk.dashed.filter { box.gapTo(it) == 0 }
     val lined = junk.drawn.flatten() + strokes(sheet, junk, scope, box)
-    val kept = own + hanging + circles + joined + lined.filter { box.holds(it) }
+    val kept = own + hanging + badges + circles + answer + joined + lined.filter { box.holds(it) }
     return Found(padded(sheet, box), erase.map(::rectOf), kept.map(::rectOf))
 }
 

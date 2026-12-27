@@ -27,7 +27,9 @@ import com.yanlisdefteri.app.ui.navigation.TopicsSources
 import com.yanlisdefteri.app.ui.navigation.outputGraph
 import com.yanlisdefteri.app.ui.navigation.topicsDestinations
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
-import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.app.ui.theme.ThemedApp
+import com.yanlisdefteri.app.widget.OpenCameraEffect
+import com.yanlisdefteri.app.widget.asksForCamera
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -35,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private val container get() = app.container
     private var resultsRequested by mutableStateOf(false)
     private var reviewRequested by mutableStateOf(false)
+    private var cameraRequested by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +51,7 @@ class MainActivity : ComponentActivity() {
         // Ekran döndüğünde aynı istek ikinci kez işlenmesin.
         if (savedInstanceState == null) handle(intent)
         setContent {
-            YanlisDefteriTheme {
+            ThemedApp(container.themePreference) {
                 val navController = rememberNavController()
                 AppRoot(
                     homeSource = homeSource,
@@ -64,9 +67,11 @@ class MainActivity : ComponentActivity() {
                     }
                     appExamGraph(controller, examSource)
                     topicsDestinations(controller, topicsSources)
+                    settingsDestinations(controller, app)
                     outputGraph(controller, container.paper, container.scannedQuestions) { printPaper(this@MainActivity, it) }
                 }
                 OpenReviewEffect(navController, reviewRequested) { reviewRequested = false }
+                OpenCameraEffect(navController, cameraRequested) { cameraRequested = false }
             }
         }
     }
@@ -88,6 +93,7 @@ class MainActivity : ComponentActivity() {
     private fun openRequested(intent: Intent) {
         if (opensResults(intent)) resultsRequested = true
         if (intent.asksForReview()) reviewRequested = true
+        if (intent.asksForCamera()) cameraRequested = true
     }
 
     // Son uygulamalardan dönüşte eski bildirim isteği yeniden teslim edilir.

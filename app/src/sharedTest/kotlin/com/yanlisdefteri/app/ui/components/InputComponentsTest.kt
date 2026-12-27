@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -81,6 +84,19 @@ class InputComponentsTest {
 
         compose.onNode(hasSetTextAction()).assertTextContains("Matematik yanlışları").assertTextContains("Başlık")
         assertEquals("Matematik yanlışları", text)
+    }
+
+    @Test
+    fun textFieldShowsAndAnnouncesErrorOnlyWhenGiven() {
+        var error by mutableStateOf<String?>("Adres geçersiz")
+        compose.setContent { YanlisDefteriTheme { AppTextField("x", {}, "Adres", errorText = error) } }
+
+        compose.onNode(hasSetTextAction()).assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Adres geçersiz"))
+        compose.onNode(hasSetTextAction()).assertTextContains("Adres geçersiz")
+
+        error = null
+        compose.onNode(hasSetTextAction()).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        compose.onNodeWithText("Adres geçersiz").assertDoesNotExist()
     }
 
     @Test

@@ -10,6 +10,13 @@ import com.yanlisdefteri.app.review.DataReviewSettingsGateway
 import com.yanlisdefteri.app.review.ReviewGateway
 import com.yanlisdefteri.app.review.ReviewSettingsGateway
 import com.yanlisdefteri.app.review.reminder.ReviewDependencies
+import com.yanlisdefteri.app.settings.clearBackupLeftovers
+import com.yanlisdefteri.app.ui.todayFlow
+import com.yanlisdefteri.app.widget.WidgetSummaryOwner
+import com.yanlisdefteri.app.widget.WidgetSummarySource
+import com.yanlisdefteri.app.widget.hasReviewWidgets
+import com.yanlisdefteri.app.widget.refreshWidgetsOnChange
+import com.yanlisdefteri.app.widget.retryWithBackoff
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +30,8 @@ private const val TAG = "YanlisDefteri"
 class YanlisDefteriApplication :
     Application(),
     Configuration.Provider,
-    ReviewDependencies {
+    ReviewDependencies,
+    WidgetSummaryOwner {
     val container: AppContainer by lazy { AppContainer(this) }
 
     override val clock: Clock get() = container.clock
@@ -34,8 +42,11 @@ class YanlisDefteriApplication :
 
     override val reviewSettingsGateway: ReviewSettingsGateway by lazy { DataReviewSettingsGateway(container.data.settings) }
 
+    override val widgetSummarySource: WidgetSummarySource get() = container.widgetSummarySource
+
     private val workerFactory = DelegatingWorkerFactory()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var widgetRefresh: Job? = null
 
     /** Açılışta yarım kalan işleri kuran görev. */
     lateinit var startup: Job
@@ -48,6 +59,8 @@ class YanlisDefteriApplication :
         super.onCreate()
         workerFactory.addFactory(ProcessingWorkerFactory(lazy { container.processing.workerDependencies }))
         startup = scope.launch { resumeProcessing() }
+        scope.launch { clearBackupLeftovers(this@YanlisDefteriApplication) }
+        followWidgetChanges()
     }
 
     // Açılışta kurulamayan iş uygulamayı düşürmemeli; bir sonraki alımda yine kurulur.
@@ -60,5 +73,15 @@ class YanlisDefteriApplication :
         } catch (e: Exception) {
             Log.w(TAG, "Bekleyen işler başlatılamadı", e)
         }
+    }
+
+    // Widget yokken veritabanı yalnız izlemek için açılmaz.
+    override fun followWidgetChanges() {
+        if (widgetRefresh != null || !hasReviewWidgets(this)) return
+        widgetRefresh =
+            scope.launch {
+                val changes = container.widgetSummarySource.changes(todayFlow(clock)).retryWithBackoff()
+                refreshWidgetsOnChange(this@YanlisDefteriApplication, changes)
+            }
     }
 }

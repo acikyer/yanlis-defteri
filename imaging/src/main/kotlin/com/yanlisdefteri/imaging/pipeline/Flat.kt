@@ -44,9 +44,18 @@ class Flat(
 
 class TextStats(
     val height: Double,
+    // the x-height, steady enough to report; the pipeline's thresholds are tuned to [height]
+    val printed: Double,
     val lineCount: Int,
     val slopes: DoubleArray,
 )
+
+/** Capitals and ascenders can outnumber the x-height in serif print, which would flip a plain median. */
+private fun xHeight(heights: DoubleArray): Double {
+    if (heights.isEmpty()) return DEFAULT_HEIGHT
+    val low = quantile(heights, 0.3)
+    return heights.filter { it >= 0.85 * low && it <= 1.15 * low }.average()
+}
 
 /** Median glyph height and the straight-line angle (degrees) of every long text line. */
 fun textStats(image: Mat): TextStats {
@@ -56,7 +65,8 @@ fun textStats(image: Mat): TextStats {
     val lines = LineLinker(glyphs).link()
     if (lines.isEmpty()) {
         val heights = glyphs.map { it.h.toDouble() }.toDoubleArray()
-        return TextStats(if (heights.isEmpty()) DEFAULT_HEIGHT else median(heights), 0, DoubleArray(0))
+        val typical = if (heights.isEmpty()) DEFAULT_HEIGHT else median(heights)
+        return TextStats(typical, xHeight(heights), 0, DoubleArray(0))
     }
     val height = medianHeight(glyphs, lines)
     val slopes =
@@ -64,7 +74,8 @@ fun textStats(image: Mat): TextStats {
             .mapNotNull { line ->
                 baseline(glyphs, line)?.takeIf { it.span > 8 * height }?.let { polyfit(it.x, it.y, 1) }
             }.map { Math.toDegrees(atan(it[1])) }
-    return TextStats(height, lines.size, slopes.toDoubleArray())
+    val inLines = lines.flatMap { line -> line.map { glyphs[it].h.toDouble() } }.toDoubleArray()
+    return TextStats(height, xHeight(inLines), lines.size, slopes.toDoubleArray())
 }
 
 fun tiltOf(stats: TextStats): Double = quantile(DoubleArray(stats.slopes.size) { abs(stats.slopes[it]) }, 0.95)

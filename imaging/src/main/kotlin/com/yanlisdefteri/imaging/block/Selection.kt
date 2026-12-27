@@ -10,6 +10,7 @@ internal const val BLOCK_GAP = 4.5
 private const val FIGURE_WEIGHT = 12
 private const val ROW_GAP = 2.0
 private const val STRAY_ROWS = 1
+private const val BADGE_SIZE = 4.5
 
 private class Band(
     val items: MutableList<Blob>,
@@ -75,6 +76,26 @@ internal fun numbersOf(
     return sheet.letters.filter {
         it !in junk.dashes && it.x > wall && it.x >= column.left - 4 * em && it.x + it.w <= column.left - 0.2 * em &&
             it.h > 0.6 * em && it.h < 1.8 * em && it.h < 2.8 * it.w
+    }
+}
+
+/** Large question numbers and badges: at or left of the column edge, level with the first line, in the hint. */
+internal fun badgesOf(
+    sheet: Sheet,
+    junk: Junk,
+    scope: Scope,
+    box: Box,
+): List<Blob> {
+    val em = sheet.em
+    val column = scope.column
+    val wall = junk.barriers.filter { it < column.left }.maxOrNull() ?: -1.0
+    return sheet.marks.filter {
+        val sized = it.h >= 1.8 * em && it.h < BADGE_SIZE * em && it.w < BADGE_SIZE * em && it.h < 2.8 * it.w && it.w < 2 * it.h
+        // a badge may already have pulled the column out to itself
+        val near = it.x + it.w >= column.left - 2.5 * em && it.x <= column.left + 0.5 * em
+        val beside = near && it.x > wall
+        val level = it.y < box.top + 1.5 * em && it.y + it.h > box.top
+        sized && beside && level && sheet.inside(it) && it !in junk.dashes && !scope.foreign(it)
     }
 }
 
