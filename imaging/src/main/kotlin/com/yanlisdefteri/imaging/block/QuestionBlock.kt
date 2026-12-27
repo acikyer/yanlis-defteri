@@ -68,11 +68,31 @@ private fun looseMarks(
     val em = sheet.em
     val column = scope.column
     val walls = junk.walls(column)
-    return sheet.marks.filter { mark ->
-        val small = mark.w < 12 * em && mark.h < 2 * em && mark.area > 8
-        val near = mark.cx >= column.left - 0.5 * em && mark.cx <= column.right + em
-        small && near && mark.cx in walls && !scope.foreign(mark) && !junk.besideRule(mark, em)
+    val (near, past) =
+        sheet.marks
+            .filter { mark ->
+                val small = mark.w < 12 * em && mark.h < 2 * em && mark.area > 8
+                small && mark.cx >= column.left - 0.5 * em && mark.cx in walls && !scope.foreign(mark) && !junk.besideRule(mark, em)
+            }.partition { it.cx <= column.right + em }
+    return near + tails(near, past, em)
+}
+
+/** Letter strokes that carry a word on past the column, such as a last thin "III". */
+private fun tails(
+    near: List<Blob>,
+    past: List<Blob>,
+    em: Double,
+): List<Blob> {
+    val word = near.filter { it.h > 0.6 * em }.toMutableList()
+    val found = ArrayList<Blob>()
+    for (mark in past.filter { it.h > 0.6 * em }.sortedBy { it.x }) {
+        val joins = word.any { it.y < mark.y + mark.h && mark.y < it.y + it.h && (mark.x - it.x - it.w).toDouble() in -em..0.4 * em }
+        if (joins) {
+            word.add(mark)
+            found.add(mark)
+        }
     }
+    return found
 }
 
 /** The rectangle of the question the hint points at; null when nothing printed is found there. */
