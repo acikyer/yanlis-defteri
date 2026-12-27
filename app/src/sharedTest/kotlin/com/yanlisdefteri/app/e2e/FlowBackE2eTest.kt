@@ -217,7 +217,7 @@ class FlowBackE2eTest : PaperE2eTest() {
                             sourceDpi = existing.sourceDpi,
                             hasColor = false,
                             lowQuality = false,
-                            contentHash = existing.contentHash,
+                            contentHash = ByteArray(32),
                         ),
                     )
                 }
