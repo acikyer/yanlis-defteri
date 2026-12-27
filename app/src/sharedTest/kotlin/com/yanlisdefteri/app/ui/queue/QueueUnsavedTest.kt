@@ -59,6 +59,7 @@ class QueueUnsavedTest {
     }
 
     @Test
+    @Covers("ISL-10")
     fun emptyQueueShowsTheStripAndRetryAddsThem() {
         val outbox = failing()
         show(outbox)
@@ -86,7 +87,7 @@ class QueueUnsavedTest {
     }
 
     @Test
-    @Covers("ISL-07")
+    @Covers("ISL-11")
     fun deletingAsksFirstAndKeepsThePhotos() {
         val files = askToDelete()
 
@@ -97,7 +98,7 @@ class QueueUnsavedTest {
     }
 
     @Test
-    @Covers("ISL-08")
+    @Covers("ISL-12")
     fun confirmingDeletesTheUnsavedPhotosOnly() {
         val files = askToDelete()
 
@@ -111,7 +112,7 @@ class QueueUnsavedTest {
     }
 
     @Test
-    @Covers("ISL-09")
+    @Covers("ISL-13")
     fun cancellingClosesTheQuestionAndKeepsThePhotos() {
         val files = askToDelete()
         val adds = intake.calls.size

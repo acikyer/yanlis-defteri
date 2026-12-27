@@ -9,9 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
-import com.yanlisdefteri.app.testing.ui.setResettableContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -41,17 +39,6 @@ class ScreenWalkTest {
 
     @Test
     fun listOnALaterPagerPageIsWalked() = assertOnlyHiddenIsReported { ListOnLaterPage("Gizli") }
-
-    @Test
-    fun deadButtonInsideANestedRowIsFound() {
-        val reset = compose.setResettableContent { NestedRowBelowFold("Sonuncu") }
-
-        val probe = DeadButtonProbe(compose, reset, waitMillis = 100)
-
-        val message = assertThrows(AssertionError::class.java) { probe.probe() }.message.orEmpty()
-
-        assertTrue(message, message.startsWith("1 sessiz düğme") && message.contains("'Sonuncu'"))
-    }
 
     @Test
     fun cardsTallerThanAStepAreNotReportedOffScreen() = audit { TallCards() }

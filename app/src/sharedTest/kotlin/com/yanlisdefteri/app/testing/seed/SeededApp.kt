@@ -31,9 +31,6 @@ annotation class Seeded(
 
 private val smallIndices = listOf(0, 1, 2, 6, 9, 12)
 
-/** Aynı süreçte ikinci testin eski verinin üstüne yazmasını yakalar. */
-private var seeded: YanlisDefteriApplication? = null
-
 /** Etkinlik açılmadan önce uygulamanın gerçek veri katmanını doldurur; sıra numarası etkinlik kuralından küçük olmalıdır. */
 class SeededApp : TestRule {
     private val clock = ShiftedClock()
@@ -94,15 +91,5 @@ class SeededApp : TestRule {
     }
 
     // Üretim kodu değişmeden geçmiş tarihli kayıt yazmak için kap, kaydırılabilir saatle kurulur.
-    private fun install(application: YanlisDefteriApplication): AppContainer {
-        check(seeded !== application) { "Uygulama daha önce dolduruldu; her test ayrı süreçte (Test Orchestrator) koşmalı" }
-        seeded = application
-        // Uygulama kabı açılışta kendisi de kurar; o iş sürerken kap değiştirilirse iki kap yarışır.
-        runBlocking { application.startup.join() }
-        val field = YanlisDefteriApplication::class.java.getDeclaredField("container\$delegate")
-        field.isAccessible = true
-        val container = AppContainer(application, clock)
-        field.set(application, lazyOf(container))
-        return container
-    }
+    private fun install(application: YanlisDefteriApplication) = application.replaceContainer { AppContainer(application, clock) }
 }

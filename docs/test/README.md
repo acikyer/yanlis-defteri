@@ -68,6 +68,10 @@ DeadButtonProbe(compose, open = reset, allowed = mapOf("Ana ekran" to "Açık se
 - Etkin olmayan düğmeye basılmaz; pasif olma koşulu ayrı testte doğrulanır.
 - Telefonda dış uygulama açan düğmeler için `IntentsRule` ve `IntentStubs.blockExternal()` kurulur.
 
+Ekranların tamamını yoklayan `e2e/DeadButtonE2eTest` yalnız JVM'de koşar (`app/src/test`): her basışta ekran yeniden açılıp izlendiği için emülatörde çok uzun sürer. Telefonda tek küçük yoklama (`DeadButtonSmokeE2eTest`) kalır. Henüz olmayan ekran için verilen muafiyet, rotası gezinmeye kaydedilince testi düşürür.
+
+Uzun listeli yoklayıcı testleri (`ProbeLongListTest`) de yalnız JVM'dedir: cihaza özgü bir şey doğrulamaz, onlarca basışla telefonda dakikalar sürer. Kısa bekleme süreli testler süreyi `reactionWindow()` ile alır (Robolectric 100 ms, telefon 1,5 sn).
+
 ## Sahte yapay zekâ
 
 ```kotlin

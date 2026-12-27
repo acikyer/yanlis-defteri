@@ -7,10 +7,16 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Gerçek saattir; yalnız geçmiş tarihli kayıt yazılırken kaydırılır. */
+private const val LAST_SAFE_HOUR = 23
+
+/** Gerçek saat gibi ilerler; geçmiş tarihli kayıt yazılırken güne kaydırılır. */
 class ShiftedClock : Clock() {
+    // Gece yarısına yakın başlayan test gün değiştirmesin diye saat baştan bir saat geride tutulur.
+    private val base: Duration =
+        if (LocalTime.now().hour >= LAST_SAFE_HOUR) Duration.ofHours(-1) else Duration.ZERO
+
     @Volatile
-    private var shift: Duration = Duration.ZERO
+    private var shift: Duration = base
 
     override fun getZone(): ZoneId = ZoneId.systemDefault()
 
@@ -27,7 +33,7 @@ class ShiftedClock : Clock() {
         return try {
             block()
         } finally {
-            shift = Duration.ZERO
+            shift = base
         }
     }
 }

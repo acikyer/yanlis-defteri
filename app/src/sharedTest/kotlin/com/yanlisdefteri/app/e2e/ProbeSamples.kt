@@ -75,7 +75,7 @@ fun LongList(lastLabel: String) {
     Column {
         Text("Seçilen $pressed")
         LazyColumn {
-            items(40) { index ->
+            items(28) { index ->
                 Button(onClick = { pressed = "$index" }) { Text("${index + 1}. satır") }
             }
             item { Button(onClick = {}) { Text(lastLabel) } }

@@ -103,8 +103,8 @@ class FlowE2eTest : AppE2eTest() {
         waitGone("1 soru seçili")
         systemBack()
         shown("Süreli deneme")
-        assertTrue(!isFinishing())
+        assertTrue(!hasLeftApp())
         systemBack()
-        waitUntil { isFinishing() }
+        waitUntil { hasLeftApp() }
     }
 }

@@ -129,7 +129,7 @@ class QueueAuditTest {
         }
         intake.failure = IOException("disk")
         reset()
-        audit("ISL-01", "ISL-02", "ISL-05", "ISL-07")
+        audit("ISL-01", "ISL-02", "ISL-05", "ISL-11")
 
         assertEquals(setOf("Geri", ADD, RETRY, "Sil"), probe(open))
     }
@@ -137,8 +137,8 @@ class QueueAuditTest {
     @Test
     fun deleteQuestionListsOnlyKnownButtonsAndNoneIsSilent() {
         val reset = compose.setStage { log -> UnsavedDeleteDialog(2, { log("silindi") }, { log("vazgeçildi") }) }
-        // "Sil" etiketi ISL-07 ile ortak olduğundan denetleyici onu ilk satıra yazar.
-        audit("ISL-07", "ISL-09")
+        // "Sil" etiketi ISL-11 ile ortak olduğundan denetleyici onu ilk satıra yazar.
+        audit("ISL-11", "ISL-13")
 
         assertEquals(setOf("Sil", "Vazgeç"), probe(reset))
     }
