@@ -4,6 +4,7 @@
 package com.yanlisdefteri.imaging.block
 
 import com.yanlisdefteri.imaging.text.Blob
+import kotlin.math.abs
 
 // badges run from small dots to wide pills and tall squares, set well apart from the text
 private const val BADGE_SIZE = 4.5
@@ -43,7 +44,7 @@ internal fun ownLineNumbers(
     // a lone digit is often too small to count as a letter, so every mark is looked at
     return sheet.marks.filter {
         val flush = it.cx > left - 2 * em && it.cx < left + 1.5 * em && it.cx in walls
-        flush && numberSized(it, em) && !scope.foreign(it) && standsAlone(sheet, it)
+        flush && numberSized(it, em) && !scope.foreign(it) && dotted(sheet, it) && standsAlone(sheet, it)
     }
 }
 
@@ -58,6 +59,17 @@ internal fun setNumbers(
         above && sheet.deep(it, -sheet.em)
     }
 
+// a lone letter labelling a figure has no full stop after it; a question number does
+private fun dotted(
+    sheet: Sheet,
+    mark: Blob,
+): Boolean =
+    sheet.marks.any {
+        val small = it.w < 0.4 * sheet.em && it.h < 0.4 * sheet.em
+        val gap = it.x - mark.x - mark.w
+        small && gap >= 0 && gap < 0.6 * sheet.em && abs(it.bottom - mark.bottom) < 0.3 * sheet.em
+    }
+
 /** Nothing far to the right shares the row of [mark], and it is no choice letter with its bracket. */
 private fun standsAlone(
     sheet: Sheet,
@@ -69,7 +81,7 @@ private fun standsAlone(
         row.any {
             val gap = maxOf(it.x - (mark.x + mark.w), mark.x - (it.x + it.w))
             it.h > 0.6 * sheet.em && it !== mark && gap < 0.5 * sheet.em &&
-                (it.h > 1.15 * mark.h || mark.h > 1.15 * it.h && mark.w < 0.45 * mark.h)
+                (it.h > 1.15 * mark.h || (mark.h > 1.15 * it.h && mark.w < 0.45 * mark.h))
         }
     return !bracketed &&
         sheet.letters.none {
@@ -103,14 +115,15 @@ internal fun badgesOf(
     val em = sheet.em
     val column = scope.column
     val wall = junk.barriers.filter { it < column.left }.maxOrNull() ?: -1.0
-    return sheet.marks.filter {
+    val printed = sheet.marks.filter { sheet.inside(it) && it !in junk.dashes && !scope.foreign(it) }
+    return printed.filter {
         val solid = filled(it, em)
         // a badge may already have pulled the column out to itself
         val reach = if (solid) BADGE_REACH else 2.5
         val near = it.x + it.w >= column.left - reach * em && it.x <= column.left + 0.5 * em
-        val beside = near && (badgeSized(it, em, solid) && it.x > wall || ringed(it, em) && it.cx > wall)
-        val level = it.y < box.top + 1.5 * em && it.y + it.h > box.top
-        beside && level && sheet.inside(it) && it !in junk.dashes && !scope.foreign(it)
+        val badge = badgeSized(it, em, solid) && it.x > wall
+        val ring = ringed(it, em) && it.cx > wall
+        near && (badge || ring) && box.topRow(it, em)
     }
 }
 
@@ -122,3 +135,8 @@ private fun ringed(
     val sized = ring.h >= 1.8 * em && ring.h < RING_SIZE * em && ring.w < RING_SIZE * em && ring.w < 2 * ring.h
     return sized && ring.h < 2 * ring.w && ring.area < 0.3 * ring.w * ring.h
 }
+
+private fun Box.topRow(
+    mark: Blob,
+    em: Double,
+): Boolean = mark.y < top + 1.5 * em && mark.y + mark.h > top

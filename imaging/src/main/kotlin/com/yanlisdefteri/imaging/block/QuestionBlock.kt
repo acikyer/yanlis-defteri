@@ -72,7 +72,8 @@ private fun looseMarks(
         sheet.marks
             .filter { mark ->
                 val small = mark.w < 12 * em && mark.h < 2 * em && mark.area > 8
-                small && mark.cx >= column.left - 0.5 * em && mark.cx in walls && !scope.foreign(mark) && !junk.besideRule(mark, em)
+                val free = !scope.foreign(mark) && !junk.besideRule(mark, em)
+                small && free && mark.cx >= column.left - 0.5 * em && mark.cx in walls
             }.partition { it.cx <= column.right + em }
     return near + tails(near, past, em)
 }
@@ -86,7 +87,11 @@ private fun tails(
     val word = near.filter { it.h > 0.6 * em }.toMutableList()
     val found = ArrayList<Blob>()
     for (mark in past.filter { it.h > 0.6 * em }.sortedBy { it.x }) {
-        val joins = word.any { it.y < mark.y + mark.h && mark.y < it.y + it.h && (mark.x - it.x - it.w).toDouble() in -em..0.4 * em }
+        val joins =
+            word.any {
+                val level = it.y < mark.y + mark.h && mark.y < it.y + it.h
+                level && (mark.x - it.x - it.w).toDouble() in -em..0.4 * em
+            }
         if (joins) {
             word.add(mark)
             found.add(mark)
