@@ -23,7 +23,8 @@ internal fun FlowRobot.waitUntil(condition: () -> Boolean) =
     }
 
 internal fun FlowRobot.waitFor(matcher: SemanticsMatcher) =
-    waitUntil { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+    // Bildirim ya da widget ile soğuk açılışta ilk kök henüz kurulmamış olabilir.
+    waitUntil { compose.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
 
 internal fun FlowRobot.see(text: String) = waitFor(hasText(text))
 

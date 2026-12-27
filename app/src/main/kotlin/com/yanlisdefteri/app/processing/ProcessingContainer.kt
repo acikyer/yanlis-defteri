@@ -29,6 +29,9 @@ class ProcessingContainer(
     private val allowInsecureLocalhost: Boolean,
 ) {
     private val locks = WorkerLocks()
+    private val labelProblems: LabelProblemStore = PreferencesLabelProblemStore(context)
+
+    val labelProblem: Flow<LabelProblem?> get() = labelProblems.latest
 
     val editor: PhotoEditor by lazy { ImagingPhotoEditor(imaging(), data.files, Dispatchers.Default) }
 
@@ -48,9 +51,16 @@ class ProcessingContainer(
 
     val imageWriter: QuestionImageWriter by lazy { QuestionImageWriter(imaging(), data.files) }
 
+    /** Eski ayardan kalan sorun yeni bağlantıya yazılmaz. */
+    suspend fun onConnectionChanged() {
+        labelProblems.clear()
+        scheduler.startLabeling()
+    }
+
     val workerDependencies: WorkerDependencies by lazy {
         val engine = imaging()
-        val steps = ProcessingSteps(data.photoQueue, data.questions, data.files, editor, vision, engine::similarity)
+        val steps =
+            ProcessingSteps(data.photoQueue, data.questions, data.files, editor, vision, labelProblems, engine::similarity)
         WorkerDependencies(
             batches = data.photoQueue,
             questions = data.questions,
@@ -60,6 +70,7 @@ class ProcessingContainer(
                     data.questions,
                     vision,
                     PreferencesLabelCursor(context),
+                    labelProblems,
                     QuestionJpegReader(data.files)::read,
                 ),
             notifications = notifications,

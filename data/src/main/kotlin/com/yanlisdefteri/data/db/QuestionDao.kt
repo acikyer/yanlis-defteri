@@ -2,6 +2,7 @@ package com.yanlisdefteri.data.db
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -10,6 +11,12 @@ import kotlinx.coroutines.flow.Flow
 internal interface QuestionDao {
     @Insert
     suspend fun insert(questions: List<QuestionEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putFeatures(features: List<QuestionFeaturesEntity>)
+
+    @Query("SELECT * FROM question_features WHERE questionId IN (:questionIds)")
+    suspend fun featuresOf(questionIds: List<String>): List<QuestionFeaturesEntity>
 
     @Update
     suspend fun update(question: QuestionEntity)

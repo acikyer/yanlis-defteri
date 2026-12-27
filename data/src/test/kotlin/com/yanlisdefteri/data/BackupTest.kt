@@ -8,6 +8,7 @@ import com.yanlisdefteri.core.model.TagField
 import com.yanlisdefteri.core.sheet.SheetLayout
 import com.yanlisdefteri.data.backup.BackupProgress
 import com.yanlisdefteri.data.book.BookSave
+import com.yanlisdefteri.data.db.QuestionFeaturesEntity
 import com.yanlisdefteri.data.db.ReviewSource
 import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.question.AiTags
@@ -28,6 +29,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -52,6 +54,7 @@ suspend fun TestNotebook.fingerprint(): List<String> {
                 ),
             )
         } +
+        archive.questionFeatures().map { Json.encodeToString(it) } +
         archive.reviews().map { it.toString() } +
         archive.exams().map { it.toString() } +
         archive.examItems().map { it.toString() } +
@@ -144,6 +147,26 @@ class BackupTest : DataTest() {
             )
             assertEquals("model-a", settings.model)
             assertFalse(target.filesRoot.resolve("staging").exists())
+        }
+
+    @Test
+    fun aRestoredNotebookFindsTheSameQuestionAndFeaturesAreStoredAsBase64() =
+        runBlocking {
+            val saved = notebook.addQuestions().single()
+            val features = ByteArray(9001) { (it % 251).toByte() }
+            notebook.database.questions().putFeatures(listOf(QuestionFeaturesEntity(saved, features)))
+            val bytes = notebook.backup()
+            val encoded = Base64.getEncoder().encodeToString(features)
+            assertEquals(12_004, encoded.length)
+            assertTrue(entries(bytes).getValue("data.json").contains("\"features\":\"$encoded\""))
+
+            val target = open()
+            target.restore(bytes)
+            val fresh = target.addQuestions(saved = false).single()
+            val same = { a: ByteArray, b: ByteArray -> if (a.contentEquals(b)) 1.0 else 0.0 }
+            val twin = target.data.questions.findSimilar(features, fresh, 0.9, same)
+
+            assertEquals(saved, twin?.question?.id)
         }
 
     @Test

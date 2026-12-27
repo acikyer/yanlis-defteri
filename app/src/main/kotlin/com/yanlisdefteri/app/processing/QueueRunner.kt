@@ -18,12 +18,15 @@ class QueueRunner(
 
     suspend fun run() {
         queue.recoverInterrupted()
+        // Koşular arasında silinen ya da elle etiketlenen soruların nedeni yeni soruya kalmasın.
+        steps.problems.forgetUnlessWaiting(steps.questions)
         val processor = PhotoProcessor(steps, VisionCircuit())
         while (true) {
             currentCoroutineContext().ensureActive()
-            val photo = claim() ?: return
+            val photo = claim() ?: break
             handle(processor, photo)
         }
+        steps.problems.forgetUnlessWaiting(steps.questions)
     }
 
     // withContext çıkışta iptal fırlatabilir; PROCESSING yapılan kayıt sahipsiz kalmasın.

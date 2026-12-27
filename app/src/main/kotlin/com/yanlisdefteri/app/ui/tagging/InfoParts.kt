@@ -30,9 +30,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.app.ui.components.LocalImage
 import com.yanlisdefteri.app.ui.components.bottomLine
 import com.yanlisdefteri.app.ui.icons.AppIcons
+import com.yanlisdefteri.app.ui.queue.reasonRes
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 @Composable
@@ -69,11 +71,17 @@ private fun SummaryLine(text: String) {
 @Composable
 private fun explanation(state: TaggingUiState): String =
     when {
-        state.info.labelPending -> stringResource(R.string.tagging_explain_pending)
+        state.info.labelPending -> pendingExplanation(state.info.labelProblem)
         !state.info.taggedByAi -> stringResource(R.string.tagging_explain_manual)
         state.review.isEmpty() -> stringResource(R.string.tagging_explain_ai)
         else -> stringResource(R.string.tagging_explain_ai_review)
     }
+
+@Composable
+private fun pendingExplanation(problem: LabelProblem?): String {
+    val reason = problem.reasonRes() ?: return stringResource(R.string.tagging_explain_pending)
+    return stringResource(R.string.tagging_explain_problem, stringResource(reason))
+}
 
 @Composable
 private fun reviewText(state: TaggingUiState): String? {

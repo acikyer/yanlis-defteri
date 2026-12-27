@@ -11,7 +11,7 @@ Yanlış Defteri, 8. sınıf (LGS) yanlış sorularının fotoğrafını düzelt
 | `data` | Android kitaplığı | Room, ayarlar, dosya deposu, yedek | `core` |
 | `app` | Android uygulaması | Compose ekranları, kamera, iş sırası, PDF, bildirim, widget | hepsi |
 
-- `imaging` masaüstü JVM'inde `org.openpnp:opencv` ile test edilir, telefonda `org.opencv:opencv` 4.x çalışır. Yalnız iki sürümde de bulunan `org.opencv.core/imgproc/photo/calib3d` API'si kullanılır.
+- `imaging` masaüstü JVM'inde `org.openpnp:opencv` ile test edilir, telefonda `org.opencv:opencv` 4.x çalışır. Yalnız iki sürümde de bulunan `org.opencv.core/imgproc/photo/calib3d/features2d` API'si kullanılır.
 - Bağımlılıklar elle kurulan `AppContainer` ile verilir; DI kitaplığı yoktur.
 - Durum: Room `Flow` -> `ViewModel` `StateFlow` -> Compose. Compose fonksiyonları veri alıp olay döner.
 - Paket kökü `com.yanlisdefteri`; uygulama kimliği `com.yanlisdefteri.app`.
@@ -22,7 +22,7 @@ Yanlış Defteri, 8. sınıf (LGS) yanlış sorularının fotoğrafını düzelt
 2. `ProcessingWorker` (WorkManager, tekil iş, ön plan bildirimi) sıradaki fotoğrafı alır. İş yarıda kesilirse `PROCESSING` kalan kayıt yeniden sıraya döner; üç denemede işlenemeyen fotoğraf `FAILED` olur.
 3. Fotoğraf ölçülür, yönü bulunur. Yapay zekâ bağlıysa küçültülmüş kopya gönderilir; soru kutuları, etiketler ve düzeltme komutları döner.
 4. `CommandValidator` komutları sınırlar. Araç, komutları tam çözünürlükteki fotoğrafa uygular. Sonuç için en çok bir kontrol turu yapılır.
-5. Her soru için `questions` kaydı oluşur (`DRAFT`). Bağlantı yoksa standart düzeltme uygulanır, kayıt doğrudan deftere geçer ve etiket `PENDING` kalır; bağlantı gelince `LabelWorker` doldurur. Yanıt geldiği hâlde soruyla eşleşme yoksa kayıt `DRAFT` kalır ve etiketi `LabelWorker` doldurur. Kayıttan sonra defterdeki benzer soru işaretlenir.
+5. Her soru için `questions` kaydı oluşur (`DRAFT`). Bağlantı yoksa standart düzeltme uygulanır, kayıt doğrudan deftere geçer ve etiket `PENDING` kalır; bağlantı gelince `LabelWorker` doldurur. Yanıt geldiği hâlde soruyla eşleşme yoksa kayıt `DRAFT` kalır ve etiketi `LabelWorker` doldurur. Kayıttan sonra defterdeki benzer soru işaretlenir. Bunun için her sorunun görsel özeti `question_features` tablosunda ayrı durur (soru silinince silinir, yedeğe Base64 metin olarak girer).
 6. Kullanıcı sonuçları görür, düzeltir, deftere kaydeder (`SAVED`).
 
 ## Durumlar

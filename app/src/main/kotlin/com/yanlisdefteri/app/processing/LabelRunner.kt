@@ -77,6 +77,7 @@ class LabelRunner(
     private val questions: QuestionRepository,
     private val vision: VisionAssistant,
     private val cursor: LabelCursor,
+    private val problems: LabelProblemStore,
     private val image: suspend (QuestionEntity) -> ByteArray?,
 ) {
     private val logger = Logger.getLogger(LabelRunner::class.java.name)
@@ -100,6 +101,7 @@ class LabelRunner(
             // Koşu sırasında görseli ya da etiketi değişen soruya dokunulmaz.
             pending(asked.id)?.takeIf { it.imageFile == asked.imageFile }?.let { giveUp(it) }
         }
+        problems.forgetUnlessWaiting(questions)
         return streak.result(stop)
     }
 
@@ -150,8 +152,13 @@ class LabelRunner(
     }
 
     private suspend fun ask(jpeg: ByteArray): VisionOutcome<PhotoAnalysis> {
-        val outcome = vision.analyze(jpeg)
-        return if (outcome == VisionOutcome.Unreadable) vision.analyze(jpeg) else outcome
+        val generation = problems.generation
+        val first = vision.analyze(jpeg)
+        val outcome = if (first == VisionOutcome.Unreadable) vision.analyze(jpeg) else first
+        // Soru içermeyen yanıt da etiket getirmez; ekran bunu başarı saymamalı.
+        val empty = outcome is VisionOutcome.Success && outcome.value.questions.isEmpty()
+        problems.record(if (empty) VisionOutcome.Unreadable else outcome, generation)
+        return outcome
     }
 
     private suspend fun apply(
@@ -166,7 +173,7 @@ class LabelRunner(
                     postpone(question, streak)
                 } else {
                     streak.success()
-                    questions.applyAiTags(question.id, found.toTags())
+                    questions.applyAiTags(question.id, found.toTags(question.recipe.unsureFrame))
                     Step.NEXT
                 }
             }

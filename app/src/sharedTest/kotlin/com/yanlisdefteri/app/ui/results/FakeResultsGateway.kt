@@ -107,7 +107,8 @@ fun draft(
     lowQuality: Boolean = false,
     labelPending: Boolean = false,
     duplicateOf: String? = null,
-) = DraftQuestion(id, id, path, topic, lowQuality, labelPending, duplicateOf)
+    needsCheck: Boolean = false,
+) = DraftQuestion(id, id, path, topic, lowQuality, labelPending, duplicateOf, needsCheck)
 
 fun failed(
     photoId: String,

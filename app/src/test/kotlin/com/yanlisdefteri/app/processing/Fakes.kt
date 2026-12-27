@@ -53,11 +53,12 @@ fun aiQuestion(
     topicId: String? = "mat.uslu-ifadeler",
     number: Int? = 4,
     confidence: Map<TagField, Int> = TagField.entries.associateWith { 90 },
+    complete: Boolean = true,
 ) = AiQuestion(
     main = main,
     number = number,
     box = box,
-    complete = true,
+    complete = complete,
     missing = null,
     visibleOptions = emptyList(),
     subject = subject,
@@ -233,9 +234,13 @@ class Harness {
     val queue = HookedQueue(data.photoQueue)
     val editor = FakeEditor(data.files)
     val vision = FakeVision()
+    val problems: LabelProblemStore = PreferencesLabelProblemStore(application)
     var similarity: (ByteArray, ByteArray) -> Double = { a, b -> if (a.contentEquals(b)) 1.0 else 0.0 }
 
-    fun steps() = ProcessingSteps(queue, data.questions, data.files, editor, vision) { a, b -> similarity(a, b) }
+    fun steps() =
+        ProcessingSteps(queue, data.questions, data.files, editor, vision, problems) { a, b ->
+            similarity(a, b)
+        }
 
     suspend fun run() = QueueRunner(steps()).run()
 

@@ -6,11 +6,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -66,6 +68,19 @@ class ResultsScreenTest {
         compose.onNodeWithContentDescription("Soru 1, Üçgenler").assertHeightIsAtLeast(48.dp).performClick()
 
         assertEquals(listOf("edit 7"), events)
+    }
+
+    @Test
+    fun uncertainSubjectIsShownAndAnnouncedWithLowQuality() {
+        show(loaded(listOf(draft("1", needsCheck = true), draft("2", lowQuality = true, needsCheck = true), draft("3"))))
+
+        compose.onAllNodesWithText("Kontrol et", useUnmergedTree = true).assertCountEquals(2)
+        val state = { text: String -> SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text) }
+        compose.onNodeWithContentDescription("Soru 1, Üçgenler").assert(state("Kontrol et"))
+        compose.onNodeWithContentDescription("Soru 2, Üçgenler").assert(state("Kontrol et, Düşük kalite"))
+        compose
+            .onNodeWithContentDescription("Soru 3, Üçgenler")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
 
     @Test

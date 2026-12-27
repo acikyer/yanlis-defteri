@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.results
 
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.core.model.RetakeReason
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -12,6 +13,7 @@ data class DraftQuestion(
     val lowQuality: Boolean,
     val labelPending: Boolean,
     val duplicateOf: String?,
+    val needsCheck: Boolean,
 )
 
 /** [retakeReason] yoksa fotoğraf işlenirken hata almıştır. */
@@ -28,6 +30,7 @@ data class ResultsSnapshot(
     val drafts: List<DraftQuestion> = emptyList(),
     val failed: List<FailedPhoto> = emptyList(),
     val processingCount: Int = 0,
+    val labelProblem: LabelProblem? = null,
 )
 
 /** [topicName], [reviewCount] ve [failedCount] defterdeki soruya aittir. */

@@ -55,7 +55,7 @@ private class RecordingForeground(
 
 private const val SETTLE_MILLIS = 300L
 
-private const val LABELS_LATER = "1 soru doğrudan deftere eklendi; ders ve konusu internet gelince dolar."
+private const val LABELS_LATER = "1 soru doğrudan deftere eklendi; ders ve konusu sonra dolar."
 
 @RunWith(AndroidJUnit4::class)
 class WorkersTest {

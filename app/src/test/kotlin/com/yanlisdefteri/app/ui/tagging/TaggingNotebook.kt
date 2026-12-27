@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.ui.tagging
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.data.DataContainer
@@ -46,6 +47,7 @@ class TaggingNotebook {
         settings: SettingsRepository = data.settings,
         io: CoroutineDispatcher = Dispatchers.IO,
         questions: QuestionRepository = data.questions,
+        labelProblem: LabelProblem? = null,
     ) = DataTaggingGateway(
         questions,
         data.books,
@@ -54,6 +56,7 @@ class TaggingNotebook {
         context.contentResolver,
         flowOf(curriculum),
         context.getSharedPreferences("saved_drafts", Context.MODE_PRIVATE),
+        flowOf(labelProblem),
         io,
     )
 
