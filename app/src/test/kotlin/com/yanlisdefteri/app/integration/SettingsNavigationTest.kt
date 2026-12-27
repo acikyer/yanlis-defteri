@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.integration
 
+import android.Manifest
 import android.content.Intent
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -29,6 +30,7 @@ import org.robolectric.Shadows.shadowOf
 
 private const val WAIT_MS = 10_000L
 private const val HOME = "İlk yanlışını ekle"
+private const val SHUTTER = "Fotoğraf çek"
 
 /** Gerçek etkinlik ve gezinme grafiğinde ayarlar, karne ve widget yolları. */
 @RunWith(AndroidJUnit4::class)
@@ -54,7 +56,12 @@ class SettingsNavigationTest {
     ) = ActivityScenario.launch<MainActivity>(intent).use(steps)
 
     private fun ActivityScenario<MainActivity>.tap(destination: WidgetDestination) {
-        onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, widget(destination)) }
+        onActivity {
+            val launched = it.intent
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, widget(destination))
+            // ActivityScenario etkinliği başlatıldığı niyetle tanır; değişirse kapanışını göremez.
+            it.intent = launched
+        }
         compose.waitForIdle()
     }
 
@@ -163,21 +170,36 @@ class SettingsNavigationTest {
         }
 
     @Test
-    fun coldCameraTapWithoutACameraScreenOpensHome() =
-        launch(widget(WidgetDestination.CAMERA)) {
+    fun coldCameraTapOpensTheCameraOnceEvenAfterRecreation() {
+        grantCamera()
+        launch(widget(WidgetDestination.CAMERA)) { scenario ->
+            await(hasContentDescription(SHUTTER))
+            scenario.back()
             waitFor(HOME)
+
+            scenario.recreate()
+
+            waitFor(HOME)
+            compose.onNodeWithContentDescription(SHUTTER).assertDoesNotExist()
         }
+    }
 
     @Test
-    fun warmCameraTapWithoutACameraScreenReturnsHome() =
+    fun warmCameraTapsOpenOneCameraOverTheCurrentScreen() {
+        grantCamera()
         launch { scenario ->
             openSettings()
 
             scenario.tap(WidgetDestination.CAMERA)
+            scenario.tap(WidgetDestination.CAMERA)
 
-            waitFor(HOME)
-            compose.onNodeWithText("Yapay zekâ bağlantısı").assertDoesNotExist()
+            await(hasContentDescription(SHUTTER))
+            scenario.back()
+            waitFor("Yapay zekâ bağlantısı")
         }
+    }
+
+    private fun grantCamera() = shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
 
     @Test
     fun themeComesBackWithARestoredBackup() {
