@@ -53,7 +53,8 @@ private fun strokes(
     val em = sheet.em
     val walls = junk.walls(scope.column)
     return sheet.marks.filter {
-        val long = maxOf(it.w, it.h) > 3 * em && sheet.holds(it) && it !in junk.dashes && !scope.foreign(it)
+        val own = it !in junk.dashes && it !in scope.outsized && !scope.foreign(it)
+        val long = maxOf(it.w, it.h) > 3 * em && sheet.holds(it) && own
         val level = it.y < box.bottom + em && it.y + it.h > box.top - em
         long && level && (scope.column.holds(it.cx) || sheet.wellInside(it)) && it.cx in walls
     }

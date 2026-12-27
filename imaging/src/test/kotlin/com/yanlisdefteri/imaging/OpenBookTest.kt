@@ -1,0 +1,109 @@
+package com.yanlisdefteri.imaging
+
+import com.yanlisdefteri.imaging.block.questionBlock
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.opencv.core.Point
+import org.opencv.core.Rect
+import java.awt.Color
+import java.awt.GradientPaint
+import java.awt.Graphics2D
+
+private val QUESTION =
+    listOf(
+        "Bir sayının üç katının beş eksiği on altıdır. Aynı",
+        "sayının iki katı ile dört fazlası toplanıyor. Elde",
+        "edilen toplam bir başka sayının yarısına eşittir.",
+        "Buna göre bu iki sayının toplamı kaçtır? Bulunuz.",
+        "A) 12          B) 18          C) 24          D) 30",
+    )
+
+private fun boxOn(
+    hint: Rect,
+    draw: Graphics2D.() -> Unit,
+): Rect {
+    val page =
+        canvas {
+            color = Color.BLACK
+            textFont(30)
+            draw()
+        }
+    val right = (hint.x + hint.width).toDouble()
+    val bottom = (hint.y + hint.height).toDouble()
+    val left = hint.x.toDouble()
+    val top = hint.y.toDouble()
+    val found = questionBlock(page, listOf(Point(left, top), Point(right, top), Point(right, bottom), Point(left, bottom)))
+    page.release()
+    return checkNotNull(found).box
+}
+
+private fun Graphics2D.lines(
+    x: Int,
+    y: Int,
+    texts: List<String>,
+) = texts.forEachIndexed { i, text -> drawString(text, x, y + 50 * i) }
+
+/** A dark upright valley, soft on both sides, such as the one between two pages. */
+private fun Graphics2D.fold(x: Int) {
+    val dark = Color(50, 50, 50)
+    paint = GradientPaint(x - 50f, 0f, Color.WHITE, x.toFloat(), 0f, dark)
+    fillRect(x - 50, 0, 50, 900)
+    paint = GradientPaint(x.toFloat(), 0f, dark, x + 50f, 0f, Color.WHITE)
+    fillRect(x, 0, 50, 900)
+    color = Color.BLACK
+}
+
+class OpenBookTest {
+    @Before
+    fun load() {
+        checkNotNull(Engines.engine)
+    }
+
+    @Test
+    fun theFoldKeepsTheOtherPageOut() {
+        val box =
+            boxOn(Rect(60, 250, 1120, 330)) {
+                fold(260)
+                lines(70, 285, listOf("uzunluğu", "altıgen", "elde", "ediliyor", "bulunuz"))
+                lines(360, 300, QUESTION)
+            }
+        assertTrue("$box", box.x in 262..360 && box.x + box.width > 1050 && box.y + box.height > 498)
+    }
+
+    @Test
+    fun theEdgeOfTheDeskIsNoPictureOfTheQuestion() {
+        val box =
+            boxOn(Rect(40, 250, 1120, 510)) {
+                lines(170, 100, listOf("Yukarıdaki sayılardan asal olanların toplamı", "kaç tanedir, bulup yazınız?"))
+                fillPolygon(intArrayOf(8, 30, 40, 700, 700, 8), intArrayOf(300, 300, 850, 870, 899, 899), 6)
+                lines(170, 350, QUESTION)
+            }
+        assertTrue("$box", box.y > 290 && box.y + box.height in 548..600)
+    }
+
+    @Test
+    fun aPictureAtTheSideDoesNotBringInTheQuestionAbove() {
+        val box =
+            boxOn(Rect(100, 270, 1080, 420)) {
+                lines(170, 90, listOf("Yukarıdaki sayılardan asal olanların toplamı", "kaç tanedir, bulup yazınız?"))
+                fillRect(1120, 110, 55, 270)
+                lines(170, 440, QUESTION)
+                fillOval(300, 290, 110, 110)
+                fillOval(700, 290, 110, 110)
+            }
+        assertTrue("$box", box.y in 200..292 && box.y + box.height > 638)
+    }
+
+    @Test
+    fun aTallDarkPictureBesideTheTextStays() {
+        for ((width, height) in listOf(300 to 260, 120 to 260, 24 to 300)) {
+            val box =
+                boxOn(Rect(100, 250, 1080, 330)) {
+                    lines(130, 300, QUESTION.map { it.take(34) })
+                    fillRect(800, 270, width, height)
+                }
+            assertTrue("$width $box", box.x <= 130 && box.x + box.width >= 800 + width && box.y + box.height >= 270 + height)
+        }
+    }
+}

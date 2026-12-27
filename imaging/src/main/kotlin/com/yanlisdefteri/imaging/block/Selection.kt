@@ -6,13 +6,9 @@ package com.yanlisdefteri.imaging.block
 import com.yanlisdefteri.imaging.text.Blob
 
 private const val FIGURE_WEIGHT = 12
-private const val ROW_GAP = 2.0
-private const val STRAY_ROWS = 1
-private const val HELD = 0.7
 private const val HELD_ROWS = 3
 private const val LABEL_GAP = 1.5
 private const val FEWEST_LETTERS = 8
-private const val SIDE = 0.08
 private const val CHOICE_SPACE = 2.5
 
 /** A lone small mark set apart above or below the question is a fleck of the page, not text. */
@@ -41,64 +37,11 @@ internal fun withoutStrays(
     return rows.flatten()
 }
 
-/** Rows of a block that the hint misses, above and below it, and how many it holds. */
-private class Reach(
-    val above: Int,
-    val below: Int,
-    val held: Int,
-) {
-    // more rows than a rough box would miss lie above or below the hint
-    val overrun: Boolean get() = maxOf(above, below) > STRAY_ROWS
-
-    // counted by rows, as the letters on the missed row depend on its wording and typeface
-    val cutShort: Boolean get() = !overrun && held > 0 && held >= above + below
-}
-
-private fun reachOf(
-    sheet: Sheet,
-    block: List<Blob>,
-): Reach {
-    val middle = sheet.hintBox.y + sheet.hintBox.h / 2.0
-    val (held, rest) = rowsOf(block).partition { row -> row.count { sheet.inside(it) } * 2 >= row.size }
-    // a row the hint edge runs through was boxed by the user, so it is not one the box missed
-    val missed = rest.filter { row -> row.none { sheet.inside(it) } }
-    val above = missed.count { it.first().cy < middle }
-    return Reach(above, missed.size - above, held.size)
-}
-
 /** Three or more short runs set wide apart, the way answer choices are printed on one row. */
 private fun spread(
     row: List<Blob>,
     em: Double,
 ): Boolean = row.sortedBy { it.x }.zipWithNext().count { (a, b) -> b.x - (a.x + a.w) > CHOICE_SPACE * em } >= 2
-
-/** Whether a mark stands at the very side of the hint, where logos and edge strips run past several questions. */
-private fun atSide(
-    sheet: Sheet,
-    mark: Blob,
-): Boolean {
-    val middle = mark.x + mark.w / 2.0 - sheet.hintBox.x
-    return middle < SIDE * sheet.hintBox.w || middle > (1 - SIDE) * sheet.hintBox.w
-}
-
-/** Cuts a block that runs well past the hint; what the hint does not hold and what stands at its side must not bridge the cut. */
-private fun separated(
-    sheet: Sheet,
-    block: List<Blob>,
-    figures: Set<Blob>,
-): List<List<Blob>> {
-    val (loose, solid) = block.partition { (it in figures && sheet.held(it) <= HELD) || atSide(sheet, it) }
-    if (solid.isEmpty() || !reachOf(sheet, solid).overrun) return listOf(block)
-    val pieces = blocksOf(solid, ROW_GAP * sheet.em, emptyList()).map { it.toMutableList() }
-
-    fun away(
-        piece: List<Blob>,
-        mark: Blob,
-    ) = maxOf(piece.minOf { it.y } - mark.cy, mark.cy - piece.maxOf { it.y + it.h }, 0.0)
-    // it stays with whatever it lies beside, so nothing is lost here
-    loose.forEach { mark -> pieces.minBy { away(it, mark) }.add(mark) }
-    return pieces
-}
 
 private fun runsUp(
     sheet: Sheet,

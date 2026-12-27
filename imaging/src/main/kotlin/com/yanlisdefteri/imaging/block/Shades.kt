@@ -1,0 +1,96 @@
+// Sayılar görüntü işleme eşikleridir; kullanıldıkları hesabın yanında okunur.
+@file:Suppress("MagicNumber")
+
+package com.yanlisdefteri.imaging.block
+
+import com.yanlisdefteri.imaging.ops.resized
+import com.yanlisdefteri.imaging.ops.withMats
+import com.yanlisdefteri.imaging.text.Blob
+import org.opencv.core.Core
+import org.opencv.core.CvType
+import org.opencv.core.Mat
+import org.opencv.core.Scalar
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
+import kotlin.math.abs
+
+private const val CUT_ROWS = 3
+private const val UNDER = 0.7
+private const val SEARCH_EM = 4.0
+private const val VALLEY = 6.0
+private const val DEPTH = 0.3
+private const val FOLD_LENGTH = 14
+
+/** The edge of a shadow or of the lit part of the page: it leaves the hint and cuts through the text or lies under it. */
+internal fun isShade(
+    sheet: Sheet,
+    mark: Blob,
+): Boolean {
+    val hint = sheet.hintBox
+    val past = maxOf(hint.x - mark.x, hint.y - mark.y, mark.x + mark.w - hint.x - hint.w, mark.y + mark.h - hint.y - hint.h)
+    if (minOf(mark.w, mark.h) < 8 * sheet.em || past < 2 * sheet.em) return false
+    val asked = sheet.letters.filter { sheet.inside(it) }
+    return liesUnder(sheet, mark, asked) || cutsThrough(mark, asked, sheet.em)
+}
+
+private fun liesUnder(
+    sheet: Sheet,
+    mark: Blob,
+    asked: List<Blob>,
+): Boolean {
+    val cut = mark.x <= 2 || mark.y <= 2 || mark.x + mark.w >= sheet.width - 2 || mark.y + mark.h >= sheet.height - 2
+    return cut && asked.count { covers(mark, it) } > UNDER * asked.size
+}
+
+private fun cutsThrough(
+    mark: Blob,
+    asked: List<Blob>,
+    em: Double,
+): Boolean {
+    val level = asked.filter { it.cy > mark.y && it.cy < mark.y + mark.h }
+    return listOf(mark.x, mark.x + mark.w).any { edge ->
+        val (before, after) = level.filter { abs(it.cx - edge) < 3 * em }.partition { it.cx < edge }
+        val cut = before.filter { letter -> after.any { abs(it.cy - letter.cy) < 0.5 * em } }
+        grouped(cut, 0.5 * em) { it.cy }.size >= CUT_ROWS
+    }
+}
+
+/** A fold runs along the whole question, unlike a tall narrow picture beside a few of its lines. */
+internal fun partsPages(
+    sheet: Sheet,
+    fold: Blob,
+): Boolean {
+    val (left, right) = sheet.letters.filter { sheet.inside(it) }.partition { it.cx < fold.cx }
+    val rows = (if (left.size > right.size) left else right).map { it.cy }.sorted()
+    if (rows.isEmpty()) return false
+    return fold.y <= rows[rows.size / 20] - sheet.em && fold.y + fold.h >= rows[rows.lastIndex - rows.size / 20] + sheet.em
+}
+
+/** Dark upright valleys, lighter on both sides: the fold between two pages of an open book, or something printed like it. */
+internal fun foldsOf(
+    gray: Mat,
+    em: Double,
+): List<Blob> =
+    withMats { m ->
+        val scale = minOf(1.0, SEARCH_EM / em)
+        // at this size letters and rules are too thin to be as dark as the fold
+        val small = m.track(resized(gray, scale))
+        val unit = em * scale
+        val floor = m.mat()
+        // an even kernel would shift the edge of a dark picture into a valley of its own
+        val across = 2.0 * (VALLEY * unit / 2).toInt() + 1
+        Imgproc.morphologyEx(small, floor, Imgproc.MORPH_CLOSE, m.track(Mat.ones(Size(across, 1.0), CvType.CV_8U)))
+        val drop = m.mat()
+        Core.addWeighted(floor, 1 - DEPTH, small, -1.0, 0.0, drop)
+        val valley = m.mat()
+        Core.compare(drop, Scalar(0.0), valley, Core.CMP_GT)
+        val upright = m.track(Mat.ones(Size(1.0, 3 * unit), CvType.CV_8U))
+        Imgproc.morphologyEx(valley, valley, Imgproc.MORPH_OPEN, upright)
+        val stats = m.mat()
+        val count = Imgproc.connectedComponentsWithStats(valley, m.mat(), stats, m.mat())
+        val boxes = (1 until count).map { part -> IntArray(4) { stats.get(part, it)[0].toInt() } }
+        boxes
+            .filter { (_, _, width, height) -> height >= FOLD_LENGTH * unit && height > 5 * width }
+            .map { box -> box.map { (it / scale).toInt() } }
+            .map { (x, y, width, height) -> Blob(x, y, width, height, width * height) }
+    }
