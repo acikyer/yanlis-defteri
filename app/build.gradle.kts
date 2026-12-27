@@ -16,6 +16,36 @@ val extraAbis =
         .orEmpty()
 val phoneAbis = listOf("arm64-v8a", "armeabi-v7a")
 
+// Cihaz testleri düğme listesini docs'tan okur; depoda ikinci kopya tutulmaz.
+abstract class CopyCatalogTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val catalog: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val source = catalog.get().asFile
+        source.copyTo(outputDirectory.get().file(source.name).asFile, overwrite = true)
+    }
+}
+
+val copyCatalog =
+    tasks.register<CopyCatalogTask>("copyCatalog") {
+        catalog.set(rootProject.layout.projectDirectory.file("docs/test/dugme-listesi.md"))
+    }
+
+androidComponents {
+    onVariants { variant ->
+        variant.androidTest
+            ?.sources
+            ?.assets
+            ?.addGeneratedSourceDirectory(copyCatalog, CopyCatalogTask::outputDirectory)
+    }
+}
+
 android {
     namespace = "com.yanlisdefteri.app"
     compileSdk {
@@ -33,6 +63,9 @@ android {
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
         versionName = providers.gradleProperty("versionName").orNull ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // İzinler ve uygulama verisi her testte sıfırlanır; çıktılar silinmesin diye test deposuna yazılır.
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
+        testInstrumentationRunnerArguments["useTestStorageService"] = "true"
     }
 
     signingConfigs {
@@ -73,6 +106,7 @@ android {
 
     testOptions {
         animationsDisabled = true
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
         unitTests {
             isIncludeAndroidResources = true
             all {
@@ -80,6 +114,14 @@ android {
                 it.environment("LC_ALL", "C.UTF-8")
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                it.systemProperty("catalogStrict", providers.gradleProperty("catalogStrict").getOrElse("false"))
+                // Kapsam testi bu dosyaları okur; değişince test yeniden koşmalı, rapor önbellekten de gelmeli.
+                it.inputs.dir(rootProject.file("docs/test")).withPathSensitivity(PathSensitivity.RELATIVE)
+                // Covers kaynakta kaldığı için kod değişikliği sınıf dosyasını değiştirmez.
+                listOf("src/androidTest", "src/sharedTest", "src/test").forEach { sources ->
+                    it.inputs.dir(file(sources)).withPathSensitivity(PathSensitivity.RELATIVE)
+                }
+                it.outputs.dir(layout.buildDirectory.dir("reports/catalog"))
             }
         }
     }
@@ -119,12 +161,26 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.compose.ui.test.junit4)
-    testImplementation(libs.work.testing)
+    testImplementation(libs.androidx.test.runner)
+    testImplementation(libs.uiautomator)
+    testImplementation(libs.espresso.intents)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.zxing.core)
+    testImplementation(libs.exifinterface)
+    testImplementation(project(":core"))
+    testImplementation(libs.work.testing)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.uiautomator)
+    androidTestImplementation(libs.espresso.intents)
+    androidTestImplementation(libs.okhttp.mockwebserver)
+    androidTestImplementation(libs.zxing.core)
+    androidTestImplementation(libs.exifinterface)
+    androidTestImplementation(project(":core"))
+    androidTestUtil(libs.androidx.test.orchestrator)
+    androidTestUtil(libs.androidx.test.services)
     androidTestImplementation(libs.coroutines.test)
 }
