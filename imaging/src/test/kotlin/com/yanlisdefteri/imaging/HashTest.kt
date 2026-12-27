@@ -31,7 +31,6 @@ class HashTest {
         b: ByteArray,
     ) {
         val score = engine.similarity(a, b)
-        println("same $name $score")
         assertTrue("$name $score", score >= SAME_FROM)
     }
 
@@ -43,7 +42,6 @@ class HashTest {
         val firsts = listOf(hashOf(first), hashOf(first, AGAIN))
         val seconds = listOf(hashOf(second), hashOf(second, AGAIN))
         val score = firsts.maxOf { a -> seconds.maxOf { b -> maxOf(engine.similarity(a, b), engine.similarity(b, a)) } }
-        println("different $name $score")
         assertTrue("$name $score", score < SAME_FROM)
     }
 
