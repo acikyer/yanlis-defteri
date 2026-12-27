@@ -143,6 +143,23 @@ class FillPrintTest {
     }
 
     @Test
+    fun aShortRowOfSmallSquaresStays() {
+        for ((side, tone) in listOf(24 to 205, 22 to 215, 20 to 222)) {
+            val row = { y: Int, count: Int -> (0 until count).map { Rect(203 + it * (side + 8), y, side, side) } }
+            val squares = row(301, 3) + row(451, 4)
+            val input =
+                page {
+                    color = gray(tone)
+                    squares.forEach { fillRect(it.x, it.y, it.width, it.height) }
+                }
+            val out = enhance(input, EditRecipe(), TEXT_HEIGHT).image
+            val seen = squares.map { out.patchMean(it.x + side / 4, it.y + side / 4, side / 2).toInt() }
+            assertTrue("side=$side tone=$tone seen=$seen", seen.all { it in tone - 25..tone + 15 })
+            listOf(input, out).forEach { it.release() }
+        }
+    }
+
+    @Test
     fun cellsOfARuledGridAndACheckerKeepTheirTone() {
         val cells = (0 until 35).map { Rect(200 + it % 7 * 54, 300 + it / 7 * 54, 54, 54) }
         val checks = (0 until 54).map { Rect(700 + it % 6 * 32, 300 + it / 6 * 32, 32, 32) }

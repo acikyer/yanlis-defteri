@@ -36,6 +36,8 @@ internal fun clearDesk(
     val limit = DESK * percentile(gray.bytes(), 0.8)
     val dark = m.mat()
     Imgproc.threshold(gray, dark, limit, 255.0, Imgproc.THRESH_BINARY_INV)
+    // nothing that reaches no corner is a table, and most pictures have light corners
+    if (!darkCorner(dark, textHeight)) return@withMats
     val solid = m.mat()
     val stroke = maxOf(3.0, STROKE * textHeight)
     // pale flecks in the grain are closed first; then letters, rules and axes are too thin to survive the opening
@@ -65,6 +67,20 @@ internal fun clearDesk(
     image.setTo(Scalar(255.0, 255.0, 255.0), mask)
 }
 
+private fun cornerReach(textHeight: Double): Int = maxOf(1, (CORNER * textHeight).toInt())
+
+private fun darkCorner(
+    dark: Mat,
+    textHeight: Double,
+): Boolean =
+    withMats { m ->
+        val width = minOf(cornerReach(textHeight), dark.cols())
+        val height = minOf(cornerReach(textHeight), dark.rows())
+        listOf(0, dark.cols() - width).any { x ->
+            listOf(0, dark.rows() - height).any { y -> Core.countNonZero(m.track(dark.submat(Rect(x, y, width, height)))) > 0 }
+        }
+    }
+
 /** Every solid part that reaches a corner and runs along a side, with one of its corner pixels. */
 private fun corneredOf(
     solid: Components,
@@ -73,7 +89,7 @@ private fun corneredOf(
 ): Map<Int, Int> {
     val cols = size.width.toInt()
     val rows = size.height.toInt()
-    val reach = maxOf(1, (CORNER * textHeight).toInt())
+    val reach = cornerReach(textHeight)
     val found = mutableMapOf<Int, Int>()
     for (at in solid.labels.indices) {
         val part = solid.labels[at]

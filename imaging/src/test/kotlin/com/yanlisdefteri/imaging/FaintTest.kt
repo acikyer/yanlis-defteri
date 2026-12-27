@@ -12,6 +12,8 @@ import org.junit.Test
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Font
@@ -199,6 +201,25 @@ class FaintTest {
         assertEquals(0, Core.countNonZero(bits))
         assertTrue(Core.countNonZero(label) > 100)
         listOf(bits, label, strokes, page).forEach { it.release() }
+    }
+
+    @Test
+    fun paleLabelsAndADashedCircleStayInASoftPhoto() {
+        checkNotNull(Engines.engine)
+        val page =
+            canvas(1200, 700) {
+                paragraph(SENTENCES.take(3), 110, 80)
+                color = Color(195, 195, 195)
+                font = Font(Font.SANS_SERIF, Font.PLAIN, 34)
+                listOf("A", "5", "12", "cm").forEachIndexed { i, text -> drawString(text, 150 + i * 120, 400) }
+                stroke = BasicStroke(3f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, floatArrayOf(14f, 8f), 0f)
+                drawOval(800, 330, 160, 160)
+            }
+        Imgproc.GaussianBlur(page, page, Size(0.0, 0.0), 0.8)
+        val out = enhance(page, EditRecipe(), TEXT).image
+        val labels = (0..3).map { marked(out, 145 + it * 120, 370, 60, 36) }
+        val circle = marked(out, 790, 320, 180, 180)
+        assertTrue("labels=$labels circle=$circle", labels.all { it > 80 } && circle > 500)
     }
 
     @Test
