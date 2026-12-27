@@ -111,4 +111,6 @@ Cihaz testleri Test Orchestrator ile koşar; uygulama verisi ve izinler her test
 
 Kapsam raporu `app/build/reports/catalog/coverage.md` dosyasındadır; CI özetine de yazılır. Sıkı kip teslim koşusunda kullanılır.
 
-Yayın APK'sı `Monkey` iş akışında sınanır: eski sürümün üstüne kurulumda defterdeki sorunun, görselinin ve ayarların durması (`AKIS-31`) ile 5000 rastgele dokunuş (`AKIS-33`). `main`'e her push'ta CI çağırır, GitHub'da elle de başlatılır. Eski sürüm son `v*` etiketinden, etiket yoksa aynı commit'ten derlenir. İş akışındaki `# Covers: KOD` satırı yalnız `ci.yml` o dosyayı çağırdığı sürece sayılır.
+Yayın APK'sı `Monkey` iş akışında sınanır: eski sürümün üstüne kurulumda defterdeki sorunun, görselinin ve ayarların durması (`AKIS-31`), iş sürerken zorla durdurma ve süreç öldürme (`AKIS-05`), yeniden başlatma (`AKIS-30`) ile 5000 rastgele dokunuş (`AKIS-33`). `main`'e her push'ta CI çağırır, GitHub'da elle de başlatılır. Eski sürüm son `v*` etiketinden, etiket yoksa aynı commit'ten derlenir. İş akışındaki `# Covers: KOD` satırı yalnız `ci.yml` o dosyayı çağırdığı sürece sayılır.
+
+`AKIS-05` ve `AKIS-30` adımları `.github/scripts/release-resume.sh` içindedir; soru sayfalarını `synthetic-questions.py` uydurur. İş kesilmeden bittiyse adım düşer. Yeniden başlatmada uygulama açılmadan iki şey aranır: günlük bildirimin `JobScheduler` işi (gecikmesi bir sonraki 18.00'e denk gelen) ve sonuç bildirimi.
