@@ -83,6 +83,7 @@ class AppContainer(
             backupGateway = backup,
             saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             clock = clock,
+            localHttpAllowed = debuggable,
         )
     }
 

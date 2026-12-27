@@ -1,5 +1,6 @@
 package com.yanlisdefteri.imaging
 
+import com.yanlisdefteri.imaging.enhance.despeckle
 import com.yanlisdefteri.imaging.ops.toGray
 import com.yanlisdefteri.imaging.pipeline.tidyEdges
 import org.junit.Assert.assertEquals
@@ -39,6 +40,32 @@ private fun Mat.darkPixels(rect: Rect): Int {
 }
 
 class CleanupTest {
+    @Test fun dashedLineAwayFromTextSurvivesDespecklingAndDustDoesNot() {
+        val page = white()
+        for (i in 0 until 12) page.block(60 + i * 30, 300 - i * 8, 16, 4)
+        val dust = listOf(600 to 60, 660 to 130, 790 to 90, 850 to 330)
+        for ((x, y) in dust) page.block(x, y, 4, 4)
+        val pictures = Mat.zeros(page.size(), CvType.CV_8UC1)
+        despeckle(page, pictures, TEXT)
+        assertEquals(12 * 16 * 4, page.darkPixels(Rect(55, 200, 370, 110)))
+        for ((x, y) in dust) assertEquals(0, page.darkPixels(Rect(x, y, 4, 4)))
+        pictures.release()
+        page.release()
+    }
+
+    @Test fun aShortRowOfSpecksStaysOnlyBesidePrint() {
+        val page = white()
+        for (i in 0 until 4) page.block(600 + i * 22, 80, 4, 4)
+        page.block(60, 276, 60, 28)
+        for (i in 0 until 4) page.block(130 + i * 14, 300, 4, 4)
+        val pictures = Mat.zeros(page.size(), CvType.CV_8UC1)
+        despeckle(page, pictures, TEXT)
+        assertEquals(0, page.darkPixels(Rect(590, 70, 100, 30)))
+        assertEquals(4 * 4 * 4, page.darkPixels(Rect(125, 296, 60, 12)))
+        pictures.release()
+        page.release()
+    }
+
     @Test fun dustStrungAlongASideIsRemovedAndLettersStay() {
         val page = white()
         for (i in 0 until 20) page.block(40, 100 + i * 14, 4, 4)

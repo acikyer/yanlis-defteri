@@ -36,6 +36,7 @@ internal fun tidyEdges(
     val groups = componentsOf(joined, m)
     val marks = markedGroups(parts, groups, image.cols(), textHeight)
     val aligned = image.size() == source.size()
+    if (aligned) clearDesk(image, source, textHeight)
     val doomed =
         BooleanArray(groups.boxes.size) {
             it > 0 &&
@@ -153,12 +154,12 @@ private fun isSpeck(
     return near && !mark.lettered && (strip || mark.weight < 0.2 * textHeight * textHeight)
 }
 
-private class Components(
+internal class Components(
     val labels: IntArray,
     val boxes: List<Rect>,
 )
 
-private fun componentsOf(
+internal fun componentsOf(
     mask: Mat,
     m: Mats,
 ): Components {

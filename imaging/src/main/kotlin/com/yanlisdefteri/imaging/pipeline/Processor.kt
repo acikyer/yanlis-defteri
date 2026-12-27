@@ -13,6 +13,7 @@ import com.yanlisdefteri.imaging.enhance.enhance
 import com.yanlisdefteri.imaging.enhance.hasTint
 import com.yanlisdefteri.imaging.ops.Mats
 import com.yanlisdefteri.imaging.ops.bytes
+import com.yanlisdefteri.imaging.ops.owned
 import com.yanlisdefteri.imaging.ops.percentile
 import com.yanlisdefteri.imaging.ops.releaseOnFailure
 import com.yanlisdefteri.imaging.ops.resized
@@ -156,17 +157,18 @@ class Processor(
         warnings: EnumSet<ProcessWarning>,
         m: Mats,
     ): ProcessedImage {
-        val crop = source.crop
+        // the block search needs the same letter sizes as on a photo; a whole page is only copied
+        val from = if (source.hinted) working(source, view, m) else source
         val flat =
-            if (source.hinted) {
-                levelBlock(source.bgr, crop, cornersOf(crop))
+            if (from.hinted) {
+                levelBlock(from.bgr, from.crop, cornersOf(from.crop))
             } else {
-                val scale = minOf(1.0, fitScale(crop.area()))
+                val scale = minOf(1.0, fitScale(source.crop.area()))
                 Flat(if (scale < 1) resized(view, scale) else view.clone(), null, scale, false)
             }
         m.track(flat.image)
         val tinted = hasTint(flat.image)
-        return finish(colorize(flat.image.clone(), recipe.color, tinted), recipe, Rendered(flat, source.scale, true), warnings)
+        return finish(colorize(flat.image.clone(), recipe.color, tinted), recipe, Rendered(flat, from.scale, true), warnings)
     }
 
     private fun clean(
@@ -236,34 +238,24 @@ class Processor(
         recipe: EditRecipe,
         rendered: Rendered,
         warnings: EnumSet<ProcessWarning>,
-    ): ProcessedImage {
-        var image = enhanced.image
-        var stats = image.releaseOnFailure { textStats(image) }
-        if (!recipe.cropExact) image = trimToInk(image, stats.height, rendered.digital)
-        return image.releaseOnFailure {
+    ): ProcessedImage =
+        enhanced.image.owned { held ->
+            var stats = textStats(held.mat)
+            if (!recipe.cropExact) held.mat = trimToInk(held.mat, stats.height, rendered.digital)
             val extra = recipe.fineRotation.takeIf { it.isFinite() } ?: 0.0
             val turning = abs(extra) > 0.01
-            if (turning) {
-                val turned = rotated(image, -extra)
-                image.release()
-                image = turned
-            }
+            if (turning) held.swap(rotated(held.mat, -extra))
             // padding and turning can push a crop that fitted over the output limit again
-            val shrink = minOf(1.0, fitScale(image.total().toDouble()))
-            if (shrink < 1) {
-                val small = resized(image, shrink)
-                image.release()
-                image = small
-            }
+            val shrink = minOf(1.0, fitScale(held.mat.total().toDouble()))
+            if (shrink < 1) held.swap(resized(held.mat, shrink))
             // trimming white borders alone does not change what the lines measure
-            if (turning || shrink < 1) stats = textStats(image)
-            val gray = toGray(image)
+            if (turning || shrink < 1) stats = textStats(held.mat)
+            val gray = toGray(held.mat)
             val level = percentile(gray.bytes(), 0.5)
             gray.release()
-            val dpi = dpiOf(stats.height / (rendered.flat.sourceScale * rendered.scale * shrink))
+            val dpi = dpiOf(stats.printed / (rendered.flat.sourceScale * rendered.scale * shrink))
             if (dpi < LOW_DPI) warnings.add(ProcessWarning.LOW_RESOLUTION)
             val tilt = tiltOf(stats)
-            ProcessedImage(image, stats.height, dpi, enhanced.hasColor, rendered.flat.flattened, tilt, level, warnings)
+            ProcessedImage(held.mat, stats.printed, dpi, enhanced.hasColor, rendered.flat.flattened, tilt, level, warnings)
         }
-    }
 }

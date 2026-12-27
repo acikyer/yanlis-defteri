@@ -64,8 +64,8 @@ private fun inkyMask(
     return colored to dark
 }
 
-/** Paper-normalized copy of a small BGR image; paper is taken from the less saturated bright pixels. */
-private fun roughlyFlat(
+/** Paper is taken from the less saturated bright pixels. */
+private fun evenlyLit(
     small: Mat,
     m: Mats,
 ): ByteArray {
@@ -109,14 +109,32 @@ private fun roughlyFlat(
     }
 }
 
-/** Picture outlines from the raw crop; [scale] is output text size relative to the reference. */
+/** Paper-normalized copy of a small BGR image. */
+private fun roughlyFlat(
+    photo: Mat,
+    small: Mat,
+    shadowAware: Boolean,
+    m: Mats,
+): ByteArray {
+    val shadowed =
+        shadowAware && shadowOn(Sheet(photo, closedPaper(small, m).bytes(), small.rows(), small.cols()), null, m) != null
+    if (!shadowed) return evenlyLit(small, m)
+    val paper = m.track(paperBackground(small, null, 1.0, photo)).bytes()
+    val pixels = small.bytes()
+    return ByteArray(pixels.size) {
+        ((pixels[it].toInt() and 0xff) * NORM / maxOf(paper[it].toInt() and 0xff, 15)).coerceAtMost(255).toByte()
+    }
+}
+
+/** Picture outlines; block finding reads the crop as it looks, only cleaning must not tone a shadow edge as a picture. */
 fun figureHulls(
     bgr: Mat,
     scale: Double,
+    shadowAware: Boolean = false,
 ): Mat =
     withMats { m ->
         val small = m.track(resized(bgr, 0.1 / scale.coerceIn(0.3, 3.0)))
-        val (colored, dark) = inkyMask(roughlyFlat(small, m), small.size(), 0.2f, (NORM * 0.76).toInt(), m)
+        val (colored, dark) = inkyMask(roughlyFlat(bgr, small, shadowAware, m), small.size(), 0.2f, (NORM * 0.76).toInt(), m)
         Imgproc.morphologyEx(dark, dark, Imgproc.MORPH_OPEN, kernel(m, 9))
         val union = m.mat()
         Core.bitwise_or(colored, dark, union)

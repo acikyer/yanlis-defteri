@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.yanlisdefteri.app.SystemZoneClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,13 +30,26 @@ class ReviewWidgetProvider : AppWidgetProvider() {
         val clock = owner?.clock ?: SystemZoneClock()
         owner?.followWidgetChanges()
         scheduleNextDayRefresh(context, ZonedDateTime.now(clock))
-        val source = owner?.widgetSummarySource
+        val source = widgetSource(owner)
+        val request = nextWidgetRequest()
         val pending = goAsync()
         val handler = CoroutineExceptionHandler { _, error -> Log.e("ReviewWidget", "Widget güncellenemedi", error) }
         CoroutineScope(Dispatchers.Default + handler)
-            .launch { updateReviewWidgets(application, source, LocalDate.now(clock)) }
+            .launch { updateReviewWidgets(application, source, LocalDate.now(clock), request) }
             .invokeOnCompletion { pending?.finish() }
     }
+
+    // Kaynak kurulamazsa widget "okunamadı" gösterir, uygulama düşmez.
+    @Suppress("TooGenericExceptionCaught")
+    private fun widgetSource(owner: WidgetSummaryOwner?): WidgetSummarySource? =
+        try {
+            owner?.widgetSummarySource
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w("ReviewWidget", "Widget kaynağı kurulamadı", error)
+            null
+        }
 
     override fun onDisabled(context: Context) {
         cancelNextDayRefresh(context)

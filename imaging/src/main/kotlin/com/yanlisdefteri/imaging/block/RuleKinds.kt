@@ -59,5 +59,12 @@ internal fun isHead(
 ): Boolean {
     val level = rule.maxOf { it.cy }
     val top = rule.size >= 5 && level < sheet.hintBox.y + 0.15 * sheet.hintBox.h
-    return top && (sheet.letters + sheet.figures).none { it.cy < level - 2 * sheet.em && sheet.inside(it) }
+    // a question number stands at the left of the question; marks further right belong to the frame itself
+    val left = minOf(rule.minOf { it.x }.toDouble(), sheet.hintBox.x + 0.25 * sheet.hintBox.w)
+    // print just above and left of the rule is a question number over a graph grid, not a page header
+    return top &&
+        (sheet.letters + sheet.figures).none {
+            val number = it.cx < left && it.cy < level - 0.5 * sheet.em
+            (number || it.cy < level - 2 * sheet.em) && sheet.inside(it)
+        }
 }
