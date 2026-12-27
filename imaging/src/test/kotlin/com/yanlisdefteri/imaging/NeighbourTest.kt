@@ -111,6 +111,29 @@ class NeighbourTest {
     }
 
     @Test
+    fun twoHeldLinesOfTheQuestionBelowDoNotJoin() {
+        val below =
+            listOf(
+                "Bir torbada beş kırmızı ve üç mavi top",
+                "vardır. Rastgele çekilen bir topun mavi",
+                "olma olasılığı hangisidir, bulup",
+            )
+        for (number in listOf("2.", "")) {
+            val box =
+                boxOn(Rect(100, 90, 1100, 280), 0.0) {
+                    question(
+                        "1.",
+                        130 to "Bir sayının üç katının beş eksiği on",
+                        176 to "altıdır. Aynı sayının iki katı ile",
+                        222 to "dört fazlası kaçtır?",
+                    )
+                    question(number, *(0..6).map { 312 + it * 46 to below[it % 3] }.toTypedArray())
+                }
+            assertTrue("$number $box", box.y + box.height < 260)
+        }
+    }
+
+    @Test
     fun textUnderAFigureStaysThoughMoreRowsFollowIt() {
         val box =
             boxOn(Rect(120, 180, 1100, 480), 0.0) {

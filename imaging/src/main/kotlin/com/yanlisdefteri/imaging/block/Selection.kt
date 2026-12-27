@@ -5,42 +5,14 @@ package com.yanlisdefteri.imaging.block
 
 import com.yanlisdefteri.imaging.text.Blob
 
-/** Gap, in text heights, above which two rows belong to different blocks. */
-internal const val BLOCK_GAP = 4.5
 private const val FIGURE_WEIGHT = 12
 private const val ROW_GAP = 2.0
 private const val STRAY_ROWS = 1
 private const val HELD = 0.7
 private const val HELD_ROWS = 3
+private const val FEWEST_LETTERS = 8
 private const val SIDE = 0.08
 private const val CHOICE_SPACE = 2.5
-
-private class Band(
-    val items: MutableList<Blob>,
-    var bottom: Int,
-)
-
-/** Items grouped into blocks; a hanging question number always starts a new one. */
-internal fun blocksOf(
-    items: List<Blob>,
-    gap: Double,
-    numbers: List<Blob>,
-): List<List<Blob>> {
-    val blocks = ArrayList<Band>()
-    for (item in items.sortedBy { it.y }) {
-        val last = blocks.lastOrNull()
-        val numbered = last != null && item.y >= last.bottom && numbers.any { it.y < item.y + item.h && item.y < it.y + it.h }
-        if (last == null || item.y - last.bottom > gap || numbered) {
-            blocks.add(Band(mutableListOf(item), item.y + item.h))
-        } else {
-            last.items.add(item)
-            last.bottom = maxOf(last.bottom, item.y + item.h)
-        }
-    }
-    return blocks.map { it.items }
-}
-
-internal fun rowsOf(items: List<Blob>): List<List<Blob>> = blocksOf(items, 0.0, emptyList())
 
 /** A lone small mark set apart above or below the question is a fleck of the page, not text. */
 internal fun withoutStrays(
@@ -127,13 +99,18 @@ private fun separated(
     return pieces
 }
 
+private fun runsUp(
+    sheet: Sheet,
+    block: List<Blob>,
+): Boolean = reachOf(sheet, block).let { it.above > it.below }
+
 /** The rows the hint holds of a block that runs well past it; a row or two at its top may be the end of the neighbour above. */
 private fun heldRows(
     sheet: Sheet,
     block: List<Blob>,
 ): List<Blob> {
     val reach = reachOf(sheet, block)
-    if (!reach.overrun || reach.held < if (reach.above > reach.below) HELD_ROWS else 2) return emptyList()
+    if (!reach.overrun || reach.held < if (runsUp(sheet, block)) HELD_ROWS else 2) return emptyList()
     return rowsOf(block).filter { row -> row.any { sheet.inside(it) } }.flatten()
 }
 
@@ -179,5 +156,9 @@ internal fun chosen(
             .filter { block -> block.any { it in figures } }
             .flatMap { block -> block.filter { sheet.deep(it, sheet.em) } }
     val main = kept.ifEmpty { listOfNotNull(blocks.maxByOrNull { block -> block.count { sheet.inside(it) } }) }.flatten()
-    return (main + pointed + dropped.flatMap { heldRows(sheet, it) }).distinct()
+    // a figure alone is no question, so the text the hint holds under it comes along
+    val bare =
+        rowsOf(main).filter { row -> row.none { it in figures } }.flatten().count { it.h >= 0.5 * sheet.em } < FEWEST_LETTERS
+    val text = dropped.filter { runsUp(sheet, it) || (bare && !startsQuestion(it, starts)) }.flatMap { heldRows(sheet, it) }
+    return (main + pointed + text).distinct()
 }
