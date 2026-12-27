@@ -97,7 +97,7 @@ class DeviceStateRuleTest {
 
         assertRestores(listOf(FONT)) {
             it.fontScale()
-            it.fontScale(1.0f)
+            it.fontScale(1.5f)
         }
 
         // Gecikmeli geri yazma eski değeri sonradan ezebilir.
