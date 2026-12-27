@@ -24,10 +24,7 @@ private fun across(sides: Int): Boolean =
     sides and (LEFT_SIDE or RIGHT_SIDE) == LEFT_SIDE or RIGHT_SIDE ||
         sides and (TOP_SIDE or BOTTOM_SIDE) == TOP_SIDE or BOTTOM_SIDE
 
-/**
- * Marks in [out] the pixels of label [id], and its whole bounding box unless that is most of the picture:
- * the light parts of a printed picture are not paper either.
- */
+/** The light parts of a printed picture are not paper either, so its whole box is spared. */
 internal fun spare(
     labels: IntArray,
     id: Int,
@@ -55,10 +52,7 @@ private fun square(
     size: Int,
 ): Mat = m.track(Mat.ones(size, size, CvType.CV_8U))
 
-/**
- * One byte per cell of a [size] grid, set where the tone nearby changes in one sharp step.
- * Print does that; a cast shadow fades in over its penumbra.
- */
+/** Print changes tone in one sharp step, a cast shadow fades in over its penumbra. */
 internal fun sharpSteps(
     bgr: Mat,
     size: Size,
@@ -116,10 +110,7 @@ private fun sidesAt(
     return out
 }
 
-/**
- * Per label, whether it is printed: most of its boundary inside the picture is a sharp step.
- * What runs from one side of the picture to the opposite one is left to the shadow handling.
- */
+/** An area running from side to side is left to the shadow handling. */
 internal fun printedAreas(
     labels: IntArray,
     count: Int,

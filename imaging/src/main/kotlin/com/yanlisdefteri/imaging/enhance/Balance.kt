@@ -28,10 +28,7 @@ private fun saturationOf(
     return (max - min) * 255 / maxOf(max, 1)
 }
 
-/**
- * The bright pixels of the least coloured broad group. Light and tinted paper colour everything alike,
- * so anything clearly more coloured than that group is print, however bright.
- */
+/** Light and paper tint everything alike, so what is clearly more coloured is print, however bright. */
 private fun paperPixels(pixels: ByteArray): IntArray {
     val level = ByteArray(pixels.size / 3) { brightest(pixels, it).toByte() }
     // low enough to reach the paper on the shaded side of the page

@@ -103,10 +103,7 @@ private fun barePaper(
         if (lit && !excluded && neutral(closed, it)) -1 else 0
     }
 
-/**
- * Null when no shadow falls on the page.
- * [printed] collects the dim areas at the border that turn out to be print.
- */
+/** Null when no shadow falls on the page; [printed] collects the dim border areas that are print. */
 internal fun shadowOn(
     sheet: Sheet,
     exclude: ByteArray?,
