@@ -40,7 +40,6 @@ import org.junit.runner.RunWith
 import java.io.File
 
 private const val QUEUE_SAVED = "Kaydedildi, etiket bekliyor"
-private const val INFO_PENDING = "Etiket internet bekliyor. İstersen elle de doldurabilirsin."
 private const val LATE_REPLY_MILLIS = 5_000L
 
 private data class Expected(
@@ -125,17 +124,29 @@ class ProcessingFlowE2eTest {
             }
         }
 
-    // AKIS-09 yazılmaz: ekran "neden"i (anahtar reddi, sunucu hatası, bozuk yanıt) söylemiyor, yalnız beklediğini söylüyor.
     @Test
-    fun rejectedKeyKeepsThePhotoAndLabelsItLater() = failureKeepsThePhotoAndLabelsLater(AiMode.UNAUTHORIZED)
+    @Covers("AKIS-09")
+    fun rejectedKeyKeepsThePhotoAndLabelsItLater() =
+        failureKeepsThePhotoAndLabelsLater(
+            AiMode.UNAUTHORIZED,
+            "Yapay zekâ anahtarı kabul edilmedi, Ayarlar'dan kontrol et",
+        )
 
     @Test
-    fun serverErrorKeepsThePhotoAndLabelsItLater() = failureKeepsThePhotoAndLabelsLater(AiMode.SERVER_ERROR)
+    @Covers("AKIS-09")
+    fun serverErrorKeepsThePhotoAndLabelsItLater() =
+        failureKeepsThePhotoAndLabelsLater(AiMode.SERVER_ERROR, "Yapay zekâ sunucusu yanıt vermiyor, yeniden denenecek")
 
     @Test
-    fun brokenJsonKeepsThePhotoAndLabelsItLater() = failureKeepsThePhotoAndLabelsLater(AiMode.MALFORMED)
+    @Covers("AKIS-09")
+    fun brokenJsonKeepsThePhotoAndLabelsItLater() =
+        failureKeepsThePhotoAndLabelsLater(
+            AiMode.MALFORMED,
+            "Yapay zekâ yanıtı okunamadı, Ayarlar'dan modeli kontrol et",
+        )
 
     @Test
+    @Covers("AKIS-09")
     fun lateReplyShowsTheRunningStepAndThenTheResult() =
         with(robot) {
             val late = AiReply(AiMode.DELAYED, delayMillis = LATE_REPLY_MILLIS)
@@ -187,40 +198,43 @@ class ProcessingFlowE2eTest {
         tap("1 fotoğrafı işle")
     }
 
-    private fun failureKeepsThePhotoAndLabelsLater(mode: AiMode) =
-        with(robot) {
-            val failure = AiReply(mode)
-            FakeAiServer(fallback = failure, checkFallback = failure).use { server ->
-                connect(server)
+    private fun failureKeepsThePhotoAndLabelsLater(
+        mode: AiMode,
+        reason: String,
+    ) = with(robot) {
+        val failure = AiReply(mode)
+        FakeAiServer(fallback = failure, checkFallback = failure).use { server ->
+            connect(server)
 
-                submit(pages.question())
+            submit(pages.question())
 
-                see(QUEUE_SAVED)
-                tapDescription("Geri")
-                tap("Defter")
-                tap(hasText("Konusuz soru") and hasClickAction())
-                see("Soru bilgisi")
-                see(INFO_PENDING)
-                val waiting = created().single()
-                assertEquals(TagState.PENDING, waiting.tagState)
-                assertTrue(data.files.file(waiting.imageFile).length() > 0)
-                val photo = runBlocking { data.photoQueue.observeCurrent().first() }
-                val original =
-                    runBlocking {
-                        data.photoQueue
-                            .observePhotos(checkNotNull(photo).batchId)
-                            .first()
-                            .single()
-                            .originalFile
-                    }
-                assertTrue(data.files.file(original).length() > 0)
+            see(QUEUE_SAVED)
+            see(reason)
+            tapDescription("Geri")
+            tap("Defter")
+            tap(hasText("Konusuz soru") and hasClickAction())
+            see("Soru bilgisi")
+            see("$reason. İstersen elle de doldurabilirsin.")
+            val waiting = created().single()
+            assertEquals(TagState.PENDING, waiting.tagState)
+            assertTrue(data.files.file(waiting.imageFile).length() > 0)
+            val photo = runBlocking { data.photoQueue.observeCurrent().first() }
+            val original =
+                runBlocking {
+                    data.photoQueue
+                        .observePhotos(checkNotNull(photo).batchId)
+                        .first()
+                        .single()
+                        .originalFile
+                }
+            assertTrue(data.files.file(original).length() > 0)
 
-                server.fallback = AiReply()
-                runLabeling()
+            server.fallback = AiReply()
+            runLabeling()
 
-                waitUntil { question(waiting.id).tagState == TagState.DONE }
-                see("Üçgenler")
-                assertTrue(data.files.file(original).length() > 0)
-            }
+            waitUntil { question(waiting.id).tagState == TagState.DONE }
+            see("Üçgenler")
+            assertTrue(data.files.file(original).length() > 0)
         }
+    }
 }

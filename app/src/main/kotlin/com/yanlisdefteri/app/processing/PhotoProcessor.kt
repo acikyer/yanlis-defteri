@@ -34,12 +34,14 @@ private sealed interface Advice {
 }
 
 /** İşlem hattının dışarıya bağlı parçaları. */
+@Suppress("LongParameterList") // Hattın tek kurulum noktası; testler her parçayı ayrı verir.
 class ProcessingSteps(
     val queue: PhotoQueueRepository,
     val questions: QuestionRepository,
     val files: FileStore,
     val editor: PhotoEditor,
     val vision: VisionAssistant,
+    val problems: LabelProblemStore,
     val similarity: (ByteArray, ByteArray) -> Double,
 )
 

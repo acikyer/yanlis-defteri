@@ -13,6 +13,7 @@ import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.capture.QueueItem
 import com.yanlisdefteri.app.capture.QueueStatus
 import com.yanlisdefteri.app.capture.QueueStep
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.app.share.ShareIntentParser
 import com.yanlisdefteri.app.share.SharedContent
 import com.yanlisdefteri.app.share.SharedInbox
@@ -37,6 +38,7 @@ class FakeQueue(
 
     /** Doluysa önceki partilerden kalanları da içeren etiket sırası yerine geçer. */
     var waiting: List<QueueItem>? = null
+    override val labelProblem = MutableStateFlow<LabelProblem?>(null)
     override val labelPending: Flow<List<QueueItem>>
         get() = waiting?.let(::flowOf) ?: super.labelPending
     val retried = mutableListOf<String>()

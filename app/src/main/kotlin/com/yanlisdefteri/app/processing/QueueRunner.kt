@@ -18,7 +18,7 @@ class QueueRunner(
 
     suspend fun run() {
         queue.recoverInterrupted()
-        val processor = PhotoProcessor(steps, VisionCircuit())
+        val processor = PhotoProcessor(steps, VisionCircuit(steps.problems))
         while (true) {
             currentCoroutineContext().ensureActive()
             val photo = claim() ?: return

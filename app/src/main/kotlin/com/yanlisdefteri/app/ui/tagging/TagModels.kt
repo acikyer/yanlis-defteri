@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.tagging
 
 import android.net.Uri
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.core.model.Difficulty
 import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.QuestionKind
@@ -37,6 +38,8 @@ data class QuestionInfo(
     val needsReview: Set<InfoField> = emptySet(),
     val taggedByAi: Boolean = false,
     val labelPending: Boolean = false,
+    /** Yalnız [labelPending] iken dolar. */
+    val labelProblem: LabelProblem? = null,
     val reviewStatus: ReviewStatus? = null,
     val askTeacher: Boolean = false,
     /** Fotoğraf her değiştiğinde yol da değişmeli; küçük görsel yola göre yenilenir. */

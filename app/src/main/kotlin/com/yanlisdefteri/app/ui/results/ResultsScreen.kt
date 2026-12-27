@@ -27,6 +27,7 @@ import com.yanlisdefteri.app.ui.components.BottomActionBar
 import com.yanlisdefteri.app.ui.components.ConfirmDialog
 import com.yanlisdefteri.app.ui.components.EmptyState
 import com.yanlisdefteri.app.ui.icons.AppIcons
+import com.yanlisdefteri.app.ui.queue.reasonRes
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 @Composable
@@ -139,6 +140,10 @@ private fun ColumnScope.ResultsList(
         val columns = gridColumns(width, fontScale)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             questionGrid(snapshot.drafts, columns, !writing, actions.onEdit)
+            val reason = snapshot.labelProblem.reasonRes()
+            if (reason != null && snapshot.drafts.any { it.labelPending }) {
+                item(key = "label-problem") { Note(stringResource(reason)) }
+            }
             if (duplicates.isNotEmpty()) {
                 item(key = "duplicate") {
                     val kind = twinKind(snapshot.drafts)
@@ -149,7 +154,9 @@ private fun ColumnScope.ResultsList(
             }
             failedSection(snapshot.failed, busyPhotoIds, actions, onDelete)
             if (snapshot.processingCount > 0) {
-                item(key = "processing") { ProcessingNote(snapshot.processingCount) }
+                item(key = "processing") {
+                    Note(stringResource(R.string.results_processing, snapshot.processingCount))
+                }
             }
         }
     }
@@ -189,9 +196,9 @@ private fun DeletePhotoDialog(
 }
 
 @Composable
-private fun ProcessingNote(count: Int) {
+private fun Note(text: String) {
     Text(
-        text = stringResource(R.string.results_processing, count),
+        text = text,
         style = AppTheme.typography.bodyMedium,
         color = AppTheme.colors.muted,
         modifier = Modifier.padding(top = 16.dp),

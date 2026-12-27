@@ -31,7 +31,7 @@ class LabelRunnerTest {
     private val runner = newRunner()
 
     private fun newRunner() =
-        LabelRunner(harness.data.questions, vision, cursor) {
+        LabelRunner(harness.data.questions, vision, cursor, harness.problems) {
             asked += it.id
             image(it)
         }

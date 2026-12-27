@@ -43,6 +43,10 @@
     <string name="queue_offline_count">%1$d soru bekliyor</string>
     <string name="queue_offline_empty_title">Bekleyen soru yok</string>
     <string name="queue_offline_empty_message">Bütün soruların etiketi tamam.</string>
+    <string name="queue_problem_message">Soruların kaydedildi. İstersen elle de etiketleyebilirsin.</string>
+    <string name="label_problem_rejected">Yapay zekâ anahtarı kabul edilmedi, Ayarlar\'dan kontrol et</string>
+    <string name="label_problem_server">Yapay zekâ sunucusu yanıt vermiyor, yeniden denenecek</string>
+    <string name="label_problem_unreadable">Yapay zekâ yanıtı okunamadı, Ayarlar\'dan modeli kontrol et</string>
     <string name="queue_today">Bugün</string>
     <string name="queue_yesterday">Dün</string>
     <string name="queue_label_manually">Elle etiketle</string>

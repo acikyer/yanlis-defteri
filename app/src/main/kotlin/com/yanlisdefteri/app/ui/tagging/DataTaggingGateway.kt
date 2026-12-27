@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.tagging
 import android.content.ContentResolver
 import android.content.SharedPreferences
 import android.util.Log
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.app.ui.results.openDuplicateId
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.core.model.Subject
@@ -40,6 +41,7 @@ class DataTaggingGateway(
     private val resolver: ContentResolver,
     curriculum: Flow<Curriculum>,
     savedDraftPreferences: SharedPreferences,
+    private val labelProblem: Flow<LabelProblem?>,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : TaggingGateway {
     private val savedDrafts = SavedDrafts(savedDraftPreferences, io)
@@ -58,8 +60,10 @@ class DataTaggingGateway(
         questions
             .observe(questionId)
             .flatMapLatest { question ->
-                combine(savedDrafts.changes, questions.twinInNotebook(question)) { _, twin ->
-                    question?.toInfo(files, question.id in savedDrafts, twin)
+                combine(savedDrafts.changes, questions.twinInNotebook(question), labelProblem) { _, twin, problem ->
+                    question
+                        ?.toInfo(files, question.id in savedDrafts, twin)
+                        ?.let { it.copy(labelProblem = problem.takeIf { _ -> it.labelPending }) }
                 }
             }.distinctUntilChanged()
             .flowOn(io)

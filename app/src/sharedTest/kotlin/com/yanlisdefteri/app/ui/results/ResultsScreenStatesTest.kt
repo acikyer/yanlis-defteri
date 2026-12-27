@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.ui.components.LocalImageContext
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
@@ -28,6 +29,25 @@ class ResultsScreenStatesTest {
 
     private val events = mutableListOf<String>()
     private val actions = recordingActions(events)
+
+    @Test
+    fun waitingLabelNamesItsReason() {
+        val pending = listOf(draft("1", topic = null, labelPending = true))
+        var problem by mutableStateOf(LabelProblem.OFFLINE)
+        compose.setContent {
+            YanlisDefteriTheme {
+                val state = loaded(pending)
+                ResultsScreen(state.copy(snapshot = state.snapshot.copy(labelProblem = problem)), actions)
+            }
+        }
+        val server = "Yapay zekâ sunucusu yanıt vermiyor, yeniden denenecek"
+        compose.onNodeWithText(server).assertDoesNotExist()
+
+        problem = LabelProblem.SERVER
+
+        compose.onNodeWithText(server).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Soru 1, Etiket bekliyor").assertExists()
+    }
 
     @Test
     fun saveErrorIsShownWithDraftsStillListed() {

@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.results
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.model.RetakeReason
@@ -64,6 +65,7 @@ class DataResultsGatewayTest {
     private fun gateway(
         photoQueue: PhotoQueueRepository = queue,
         resubmit: PhotoResubmit = this.resubmit,
+        labelProblem: LabelProblem? = null,
     ) = DataResultsGateway(
         data.questions,
         photoQueue,
@@ -72,6 +74,7 @@ class DataResultsGatewayTest {
         flowOf(CurriculumParser.bundled()),
         resubmit,
         clock,
+        flowOf(labelProblem),
     )
 
     private fun file(folder: StoreFolder) = data.files.write(folder, "jpg") { it.write(1) }
@@ -114,6 +117,14 @@ class DataResultsGatewayTest {
     }
 
     private suspend fun snapshot() = gateway.observe().first()
+
+    @Test
+    fun snapshotCarriesTheReasonLabelsAreWaiting() =
+        runBlocking {
+            val snapshot = gateway(labelProblem = LabelProblem.SERVER).observe().first()
+
+            assertEquals(LabelProblem.SERVER, snapshot.labelProblem)
+        }
 
     @Test
     fun draftsAreSavedOnceEvenWhenSaveIsRepeated() =

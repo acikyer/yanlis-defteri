@@ -12,6 +12,7 @@ import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.question.QuestionImage
 import com.yanlisdefteri.data.queue.NewPhoto
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,7 +26,7 @@ import java.time.Instant
 class DataPhotoQueueTest {
     private val stored = StoredNotebook()
     private val data = stored.data
-    private val queue = DataPhotoQueue(data) { data.photoQueue.retry(it) }
+    private val queue = DataPhotoQueue(data, flowOf(null)) { data.photoQueue.retry(it) }
 
     private fun items(condition: (List<QueueItem>) -> Boolean) = queue.items.await(condition)
 

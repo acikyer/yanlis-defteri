@@ -233,9 +233,13 @@ class Harness {
     val queue = HookedQueue(data.photoQueue)
     val editor = FakeEditor(data.files)
     val vision = FakeVision()
+    val problems: LabelProblemStore = PreferencesLabelProblemStore(application)
     var similarity: (ByteArray, ByteArray) -> Double = { a, b -> if (a.contentEquals(b)) 1.0 else 0.0 }
 
-    fun steps() = ProcessingSteps(queue, data.questions, data.files, editor, vision) { a, b -> similarity(a, b) }
+    fun steps() =
+        ProcessingSteps(queue, data.questions, data.files, editor, vision, problems) { a, b ->
+            similarity(a, b)
+        }
 
     suspend fun run() = QueueRunner(steps()).run()
 

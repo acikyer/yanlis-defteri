@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 private const val LATE_REPLY_MILLIS = 92_000L
 private const val NEW_KEY = "yeni-anahtar"
 
-/** Hatalı yanıtlarda fotoğraf kalır ve etiket sonradan gelir; nedenin ekranda yazılması ayrıca sınanacak. */
+/** Hatalı yanıtlarda fotoğraf kalır ve etiket sonradan gelir; nedenin ekranda yazılmasını ProcessingFlowE2eTest sınar. */
 @RunWith(AndroidJUnit4::class)
 class ServerFailureTest {
     @get:Rule

@@ -77,6 +77,7 @@ class LabelRunner(
     private val questions: QuestionRepository,
     private val vision: VisionAssistant,
     private val cursor: LabelCursor,
+    private val problems: LabelProblemStore,
     private val image: suspend (QuestionEntity) -> ByteArray?,
 ) {
     private val logger = Logger.getLogger(LabelRunner::class.java.name)
@@ -150,8 +151,12 @@ class LabelRunner(
     }
 
     private suspend fun ask(jpeg: ByteArray): VisionOutcome<PhotoAnalysis> {
-        val outcome = vision.analyze(jpeg)
-        return if (outcome == VisionOutcome.Unreadable) vision.analyze(jpeg) else outcome
+        val first = vision.analyze(jpeg)
+        val outcome = if (first == VisionOutcome.Unreadable) vision.analyze(jpeg) else first
+        // Soru içermeyen yanıt da etiket getirmez; ekran bunu başarı saymamalı.
+        val empty = outcome is VisionOutcome.Success && outcome.value.questions.isEmpty()
+        problems.record(if (empty) VisionOutcome.Unreadable else outcome)
+        return outcome
     }
 
     private suspend fun apply(

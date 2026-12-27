@@ -1,0 +1,101 @@
+package com.yanlisdefteri.app.processing
+
+import android.content.Context
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.settings.ConnectionSettings
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private val failures =
+    mapOf(
+        VisionOutcome.Offline to LabelProblem.OFFLINE,
+        VisionOutcome.Rejected to LabelProblem.REJECTED,
+        VisionOutcome.Temporary to LabelProblem.SERVER,
+        VisionOutcome.Unreadable to LabelProblem.UNREADABLE,
+        VisionOutcome.Refused to LabelProblem.UNREADABLE,
+    )
+
+@RunWith(AndroidJUnit4::class)
+class LabelProblemTest {
+    private val harness = Harness()
+    private val vision = harness.vision
+    private val labeller =
+        LabelRunner(harness.data.questions, vision, MemoryLabelCursor(), harness.problems) { byteArrayOf(1) }
+
+    private suspend fun latest() = harness.problems.latest.first()
+
+    @Test
+    fun photoAnalysisKeepsTheReasonAndASuccessfulAnswerClearsIt() =
+        runBlocking<Unit> {
+            failures.forEach { (outcome, problem) ->
+                vision.fallback = outcome
+                harness.add()
+                harness.run()
+                assertEquals(problem, latest())
+            }
+
+            vision.fallback = analysis()
+            harness.add()
+            harness.run()
+
+            assertNull(latest())
+        }
+
+    @Test
+    fun labellingKeepsTheReasonAndASuccessfulAnswerClearsIt() =
+        runBlocking<Unit> {
+            vision.fallback = VisionOutcome.Offline
+            harness.add()
+            harness.run()
+
+            failures.forEach { (outcome, problem) ->
+                vision.fallback = outcome
+                labeller.run()
+                assertEquals(problem, latest())
+            }
+            vision.fallback = analysis()
+            labeller.run()
+
+            assertNull(latest())
+        }
+
+    @Test
+    fun anAnswerWithoutAQuestionIsNotASuccess() =
+        runBlocking<Unit> {
+            vision.fallback = VisionOutcome.Offline
+            harness.add()
+            harness.run()
+            vision.fallback = analysis(questions = emptyArray())
+
+            labeller.run()
+
+            assertEquals(LabelProblem.UNREADABLE, latest())
+        }
+
+    @Test
+    fun theReasonSurvivesTheProcess() =
+        runBlocking<Unit> {
+            harness.problems.record(VisionOutcome.Rejected)
+            val context: Context = harness.application
+
+            assertEquals(LabelProblem.REJECTED, PreferencesLabelProblemStore(context).latest.first())
+        }
+
+    @Test
+    fun savingANewConnectionForgetsTheReason() =
+        runBlocking<Unit> {
+            PreferencesLabelProblemStore(harness.application).record(VisionOutcome.Rejected)
+            val container = harness.application.container
+            assertEquals(LabelProblem.REJECTED, container.processing.labelProblem.first())
+
+            container.settingsDependencies.connectionStore
+                // Anahtar yazmak Robolectric'te bulunmayan Keystore ister.
+                .save(ConnectionSettings("https://ornek.invalid", model = "model"))
+
+            assertNull(container.processing.labelProblem.first())
+        }
+}

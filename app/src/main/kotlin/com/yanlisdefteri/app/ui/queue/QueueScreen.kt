@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.queue
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -157,8 +158,9 @@ private fun QueueList(
         if (state.unsavedCount > 0) {
             item(key = "unsaved") { UnsavedStrip(state.unsavedCount, unsaved) }
         }
-        if (!state.online && state.labelPendingCount > 0) {
-            item(key = "offline") { OfflineStrip(state.labelPendingCount, onOpenOffline) }
+        val reason = state.labelProblem.reasonRes()
+        if (state.labelPendingCount > 0 && (!state.online || reason != null)) {
+            item(key = "offline") { PendingStrip(state.labelPendingCount, reason.takeIf { state.online }, onOpenOffline) }
         }
         if (state.retryFailed) {
             item(key = "error") {
@@ -182,10 +184,13 @@ private fun QueueList(
 }
 
 @Composable
-private fun OfflineStrip(
+private fun PendingStrip(
     count: Int,
+    @StringRes reason: Int?,
     onClick: () -> Unit,
 ) {
+    val icon = if (reason == null) AppIcons.Offline else AppIcons.Tag
+    val text = if (reason == null) stringResource(R.string.queue_offline_strip, count) else stringResource(reason)
     Row(
         modifier =
             Modifier
@@ -197,8 +202,8 @@ private fun OfflineStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(AppIcons.Offline, contentDescription = null, Modifier.size(24.dp), tint = AppTheme.colors.ink)
-        Text(stringResource(R.string.queue_offline_strip, count), Modifier.weight(1f), color = AppTheme.colors.ink)
+        Icon(icon, contentDescription = null, Modifier.size(24.dp), tint = AppTheme.colors.ink)
+        Text(text, Modifier.weight(1f), color = AppTheme.colors.ink)
         Icon(AppIcons.Next, contentDescription = null, Modifier.size(20.dp), tint = AppTheme.colors.ink)
     }
 }

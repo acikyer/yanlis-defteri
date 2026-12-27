@@ -36,6 +36,7 @@ internal fun correctionDependencies(
             curriculum = container.curriculum,
             resubmit = resubmit(processing),
             clock = container.clock,
+            labelProblem = processing.labelProblem,
         )
     val tagging =
         DataTaggingGateway(
@@ -46,6 +47,7 @@ internal fun correctionDependencies(
             resolver = container.appContext.contentResolver,
             curriculum = container.curriculum,
             savedDraftPreferences = container.preferences("saved_drafts"),
+            labelProblem = processing.labelProblem,
         )
     return CorrectionDependencies(edit, tagging, results, QuestionImageSharer(container.appContext), edit::close)
 }
