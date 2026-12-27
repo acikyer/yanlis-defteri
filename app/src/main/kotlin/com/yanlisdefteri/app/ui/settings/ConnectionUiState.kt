@@ -30,12 +30,14 @@ data class ConnectionUiState(
     val check: ConnectionCheck = ConnectionCheck.Idle,
     val storageError: StorageError? = null,
     val hasSavedKey: Boolean = false,
+    /** Yalnız hata ayıklama sürümünde: telefonun kendisindeki sunucuya düz HTTP. */
+    val localHttpAllowed: Boolean = false,
 ) {
     val keyMasked: Boolean get() = apiKey == null && hasSavedKey
 
     val keyText: String get() = apiKey ?: if (hasSavedKey) KEY_MASK else ""
 
-    val urlInvalid: Boolean get() = apiUrl.isNotBlank() && !isHttpsAddress(apiUrl.trim())
+    val urlInvalid: Boolean get() = apiUrl.isNotBlank() && !isAllowedAddress(apiUrl.trim(), localHttpAllowed)
 
     val canTest: Boolean
         get() = loaded && apiUrl.isNotBlank() && !urlInvalid && check != ConnectionCheck.Running
@@ -43,10 +45,25 @@ data class ConnectionUiState(
     override fun toString(): String = "ConnectionUiState(loaded=$loaded, check=$check, storageError=$storageError)"
 }
 
-internal fun isHttpsAddress(address: String): Boolean =
+private val localHosts = setOf("localhost", "127.0.0.1")
+
+private fun isAllowedAddress(
+    address: String,
+    localHttpAllowed: Boolean,
+): Boolean = isHttpsAddress(address) || (localHttpAllowed && isLocalHttpAddress(address))
+
+internal fun isHttpsAddress(address: String): Boolean = hasSchemeAndHost(address, "https") { !it.isNullOrEmpty() }
+
+private fun isLocalHttpAddress(address: String): Boolean = hasSchemeAndHost(address, "http") { it in localHosts }
+
+private fun hasSchemeAndHost(
+    address: String,
+    scheme: String,
+    hostAllowed: (String?) -> Boolean,
+): Boolean =
     try {
         val uri = URI(address)
-        uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrEmpty()
+        uri.scheme.equals(scheme, ignoreCase = true) && hostAllowed(uri.host)
     } catch (expected: URISyntaxException) {
         false
     }

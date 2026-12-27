@@ -26,8 +26,10 @@ class ConnectionViewModel(
     private val store: ConnectionStore,
     private val tester: ConnectionTester,
     private val writes: WriteQueue,
+    private val localHttpAllowed: Boolean = false,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(ConnectionUiState())
+    private val initial = ConnectionUiState(localHttpAllowed = localHttpAllowed)
+    private val mutableState = MutableStateFlow(initial)
     val state: StateFlow<ConnectionUiState> = mutableState.asStateFlow()
 
     private var savedUrl = ""
@@ -59,14 +61,14 @@ class ConnectionViewModel(
         keyDirty = false
         writeFailed = false
         generation++
-        mutableState.value = ConnectionUiState()
+        mutableState.value = initial
         loadJob =
             viewModelScope.launch {
                 try {
                     val settings = store.settings.first()
                     savedUrl = settings.apiUrl
                     mutableState.value =
-                        ConnectionUiState(
+                        initial.copy(
                             apiUrl = settings.apiUrl,
                             model = settings.model,
                             loaded = true,
@@ -75,7 +77,7 @@ class ConnectionViewModel(
                 } catch (error: IOException) {
                     Log.w(TAG, "Bağlantı ayarları okunamadı", error)
                     // Yüklenmiş sayılmaz: boş alanlar kayıtlı değerlerin üstüne yazılmasın.
-                    mutableState.value = ConnectionUiState(storageError = StorageError.LOAD)
+                    mutableState.value = initial.copy(storageError = StorageError.LOAD)
                 }
             }
     }
