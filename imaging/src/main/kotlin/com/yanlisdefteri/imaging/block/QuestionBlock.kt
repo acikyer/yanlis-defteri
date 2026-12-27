@@ -88,7 +88,7 @@ private fun blockOn(sheet: Sheet): Found? {
     strokes(sheet, junk, scope, box).forEach { box.add(it) }
     val badges = badgesOf(sheet, junk, scope, box)
     badges.forEach { box.add(it) }
-    val answer = linesOfTheQuestion(sheet, junk, scope, box, own.filter { it in sheet.letters })
+    val answer = linesOfTheQuestion(sheet, junk, scope, box, own)
     val wall = junk.barriers.filter { it < scope.column.left }.maxOrNull() ?: -1.0
     // pen circles around the number belong to it
     val circles = sheet.marks.filter { it.w < 5 * em && it.h < 5 * em && it.cx > wall && hanging.any(it::around) }

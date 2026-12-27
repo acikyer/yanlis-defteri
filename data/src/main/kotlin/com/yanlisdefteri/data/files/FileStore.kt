@@ -142,7 +142,8 @@ class FileStore(
 }
 
 private fun ensureDirectory(directory: File) {
-    if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Klasör oluşturulamadı.")
+    // Önce mkdirs: klasörü aynı anda başkası açarsa false döner, sonra bakmak bunu hata saymaz.
+    if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Klasör oluşturulamadı.")
 }
 
 private fun move(

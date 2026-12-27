@@ -10,7 +10,14 @@ internal const val BLOCK_GAP = 4.5
 private const val FIGURE_WEIGHT = 12
 private const val ROW_GAP = 2.0
 private const val STRAY_ROWS = 1
+
+private const val CHOICE_SPACE = 2.5
+
+// badges run from small dots to wide pills and tall squares, set well apart from the text
 private const val BADGE_SIZE = 4.5
+private const val BADGE_WIDTH = 10
+private const val BADGE_HEIGHT = 8
+private const val BADGE_REACH = 8.0
 
 private class Band(
     val items: MutableList<Blob>,
@@ -79,6 +86,21 @@ internal fun numbersOf(
     }
 }
 
+private fun filled(
+    mark: Blob,
+    em: Double,
+): Boolean = mark.area * 2 > mark.w * mark.h && mark.h < BADGE_HEIGHT * em && mark.w < BADGE_WIDTH * em
+
+// past the common badge size and place only a filled shape is one; sparse ones are shadows and neighbours' letters
+private fun badgeSized(
+    mark: Blob,
+    em: Double,
+    solid: Boolean,
+): Boolean {
+    val common = maxOf(mark.w, mark.h) < BADGE_SIZE * em
+    return mark.h >= 1.5 * em && (common || solid) && mark.h < 2.8 * mark.w && mark.w < 5 * mark.h
+}
+
 /** Large question numbers and badges: at or left of the column edge, level with the first line, in the hint. */
 internal fun badgesOf(
     sheet: Sheet,
@@ -90,19 +112,15 @@ internal fun badgesOf(
     val column = scope.column
     val wall = junk.barriers.filter { it < column.left }.maxOrNull() ?: -1.0
     return sheet.marks.filter {
-        val sized = it.h >= 1.8 * em && it.h < BADGE_SIZE * em && it.w < BADGE_SIZE * em && it.h < 2.8 * it.w && it.w < 2 * it.h
+        val solid = filled(it, em)
         // a badge may already have pulled the column out to itself
-        val near = it.x + it.w >= column.left - 2.5 * em && it.x <= column.left + 0.5 * em
+        val reach = if (solid) BADGE_REACH else 2.5
+        val near = it.x + it.w >= column.left - reach * em && it.x <= column.left + 0.5 * em
         val beside = near && it.x > wall
         val level = it.y < box.top + 1.5 * em && it.y + it.h > box.top
-        sized && beside && level && sheet.inside(it) && it !in junk.dashes && !scope.foreign(it)
+        badgeSized(it, em, solid) && beside && level && sheet.inside(it) && it !in junk.dashes && !scope.foreign(it)
     }
 }
-
-private fun weight(
-    item: Blob,
-    figures: Set<Blob>,
-): Int = if (item in figures) FIGURE_WEIGHT else 1
 
 /** Rows of a block that the hint misses, above and below it, and how many it holds. */
 private class Reach(
@@ -129,21 +147,34 @@ private fun reachOf(
     return Reach(above, missed.size - above, held.size)
 }
 
+/** Three or more short runs set wide apart, the way answer choices are printed on one row. */
+private fun spread(
+    row: List<Blob>,
+    em: Double,
+): Boolean = row.sortedBy { it.x }.zipWithNext().count { (a, b) -> b.x - (a.x + a.w) > CHOICE_SPACE * em } >= 2
+
 /** Keeps the blocks that lie mostly inside the hint. */
 internal fun chosen(
     sheet: Sheet,
     blocks: List<List<Blob>>,
     figures: Set<Blob>,
 ): List<Blob> {
-    fun mostlyInside(block: List<Blob>): Boolean {
-        val inside = block.filter { sheet.inside(it) }.sumOf { weight(it, figures) }
-        return inside * 2 >= block.sumOf { weight(it, figures) } || reachOf(sheet, block).cutShort
-    }
     // a rough box misses a row at each end; more than that outside it belongs to a close neighbour
-    val kept =
-        blocks
-            .flatMap { block ->
-                if (reachOf(sheet, block).overrun) blocksOf(block, ROW_GAP * sheet.em, emptyList()) else listOf(block)
-            }.filter(::mostlyInside)
+    val parts =
+        blocks.flatMap { block ->
+            if (reachOf(sheet, block).overrun) blocksOf(block, ROW_GAP * sheet.em, emptyList()) else listOf(block)
+        }
+
+    fun weigh(block: List<Blob>) = block.sumOf { if (it in figures) FIGURE_WEIGHT else 1 }
+
+    // choices end a question, so a block closed by them with more text below is the neighbour above
+    fun closed(block: List<Blob>) =
+        spread(rowsOf(block).last(), sheet.em) && parts.any { other -> other.minOf { it.y } > block.maxOf { it.y + it.h } }
+
+    fun mostlyInside(block: List<Blob>): Boolean {
+        val inside = weigh(block.filter { sheet.inside(it) })
+        return inside * 2 >= weigh(block) || (reachOf(sheet, block).cutShort && !closed(block))
+    }
+    val kept = parts.filter(::mostlyInside)
     return kept.ifEmpty { listOfNotNull(blocks.maxByOrNull { block -> block.count { sheet.inside(it) } }) }.flatten()
 }

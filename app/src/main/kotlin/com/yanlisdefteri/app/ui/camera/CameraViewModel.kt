@@ -145,7 +145,7 @@ class CameraViewModel(
     }
 
     private fun singleShotFile(): File? {
-        val usable = singleShotDir.isDirectory || singleShotDir.mkdirs()
+        val usable = singleShotDir.mkdirs() || singleShotDir.isDirectory
         return File(singleShotDir, "capture-${UUID.randomUUID()}.jpg").takeIf { usable }
     }
 

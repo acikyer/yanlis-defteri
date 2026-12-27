@@ -21,4 +21,7 @@ dependencies {
 }
 
 // the phone's heap limit, so that large photo tests fail here before they fail there
-tasks.withType<Test>().configureEach { maxHeapSize = "256m" }
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "256m"
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+}
