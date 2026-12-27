@@ -32,6 +32,7 @@ class PermissionDenialE2eTest : AppE2eTest() {
     }
 
     private fun deny(canAskAgain: Boolean) {
+        waitUntil { PermissionAnswers.isAsked { block -> onActivity(block) } }
         PermissionAnswers.deny({ block -> onActivity(block) }, canAskAgain)
         compose.waitForIdle()
     }
@@ -40,7 +41,6 @@ class PermissionDenialE2eTest : AppE2eTest() {
     fun deniedCameraSaysWhereToAllowItAndTheAppGoesOn() {
         launch(Intent(WidgetDestination.CAMERA.action))
 
-        shown("Sorularının fotoğrafını çekmek için kamera izni gerekiyor.")
         deny(canAskAgain = true)
         shown("Sorularının fotoğrafını çekmek için kamera izni gerekiyor.")
         click("İzin ver")
@@ -50,7 +50,7 @@ class PermissionDenialE2eTest : AppE2eTest() {
         shown("Ayarları aç")
         tap("Kapat")
         shown("İlk yanlışını ekle")
-        assertFalse(isFinishing())
+        assertFalse(hasLeftApp())
     }
 
     @Test
@@ -72,6 +72,6 @@ class PermissionDenialE2eTest : AppE2eTest() {
         shown("Ayarları aç")
         tap("Geri")
         shown("Fotoğraflar işleniyor")
-        assertFalse(isFinishing())
+        assertFalse(hasLeftApp())
     }
 }

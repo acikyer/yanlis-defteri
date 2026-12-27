@@ -17,6 +17,10 @@ object PermissionAnswers {
         )
     }
 
+    /** Telefonda [deny] pencereyi kendisi bekler. */
+    @Suppress("UNUSED_PARAMETER") // İmza Robolectric karşılığıyla aynıdır.
+    fun isAsked(onActivity: ((Activity) -> Unit) -> Unit): Boolean = true
+
     /** Yeniden sorulup sorulmayacağına telefonda sistem karar verir; ikinci ret kalıcıdır. */
     @Suppress("UNUSED_PARAMETER") // İmza Robolectric karşılığıyla aynıdır.
     fun deny(

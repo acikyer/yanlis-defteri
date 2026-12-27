@@ -16,6 +16,12 @@ object PermissionAnswers {
         shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    fun isAsked(onActivity: ((Activity) -> Unit) -> Unit): Boolean {
+        var asked = false
+        onActivity { asked = shadowOf(it).lastRequestedPermission != null }
+        return asked
+    }
+
     /** [canAskAgain] yanlışsa sistem bir daha sormaz. */
     fun deny(
         onActivity: ((Activity) -> Unit) -> Unit,
