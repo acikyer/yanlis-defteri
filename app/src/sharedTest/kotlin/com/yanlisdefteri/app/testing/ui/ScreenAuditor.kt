@@ -1,0 +1,121 @@
+package com.yanlisdefteri.app.testing.ui
+
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import com.yanlisdefteri.app.testing.catalog.CatalogFiles
+import com.yanlisdefteri.app.testing.catalog.CatalogRow
+import com.yanlisdefteri.app.testing.catalog.LabelMatcher
+import kotlin.math.roundToInt
+
+/** [matched] ekranda bulunan, [unseen] bu durumda görünmeyen liste satırlarıdır. */
+data class AuditResult(
+    val matched: List<CatalogRow>,
+    val unseen: List<CatalogRow>,
+)
+
+/** [expected] görülmesi şart kodlardır (boş ekran geçmesin); [fragmentCodes] tek yazı parçasıyla eşleşebilenlerdir. */
+class ScreenAuditor(
+    private val rule: ComposeTestRule,
+    private val sections: List<String>,
+    private val expected: List<String>,
+    private val values: Map<String, Set<String>> = emptyMap(),
+    private val fragmentCodes: Set<String> = emptySet(),
+    private val catalog: List<CatalogRow> = CatalogFiles.buttons(),
+) {
+    private class Seen(
+        val name: String,
+        val labels: List<String>,
+        val position: String,
+    ) {
+        var width = 0f
+        var height = 0f
+        var shown = false
+
+        fun observe(node: SemanticsNode) {
+            val (nodeWidth, nodeHeight) = node.targetSizeDp()
+            width = maxOf(width, nodeWidth)
+            height = maxOf(height, nodeHeight)
+            shown = shown || node.isShown()
+        }
+    }
+
+    fun audit(): AuditResult {
+        val rows = sectionRows()
+        val matcher = LabelMatcher(rows, values)
+        val problems = mutableListOf<String>()
+        val matched = mutableListOf<CatalogRow>()
+        collect().forEach { element ->
+            val row = matcher.bestOf(element.labels, fragmentCodes)
+            if (row != null) matched += row
+            problems += problemsOf(element, row)
+        }
+        val unseen = matcher.unseen(matched)
+        problems += unseen.filter { it.code in expected }.map { "- Beklenen görülmedi: ${it.code} '${it.label}'" }
+        if (problems.isNotEmpty()) {
+            val title = "Ekran denetimi ${sections.joinToString(" + ")}: ${problems.size} sorun"
+            throw AssertionError(title + "\n" + problems.joinToString("\n"))
+        }
+        return AuditResult(matched.distinct(), unseen)
+    }
+
+    private fun sectionRows(): List<CatalogRow> {
+        val missing = sections.filter { name -> catalog.none { it.section == name } }
+        require(sections.isNotEmpty() && missing.isEmpty()) { "Listede olmayan bölüm: $missing" }
+        val rows = catalog.filter { it.section in sections }
+        val codes = rows.mapTo(mutableSetOf()) { it.code }
+        val unknown = (expected + fragmentCodes).filter { it !in codes }
+        require(unknown.isEmpty()) { "Bu bölümlerde olmayan kod: $unknown" }
+        return rows
+    }
+
+    private fun collect(): Collection<Seen> {
+        val seen = linkedMapOf<Pair<Int, List<String>>, Seen>()
+        val brought = mutableSetOf<Int>()
+
+        fun observe(node: SemanticsNode): Seen {
+            val labels = node.labels()
+            return seen
+                .getOrPut(node.id to labels) {
+                    val bounds = node.boundsInRoot
+                    Seen(node.displayName, labels, "x=${bounds.left.roundToInt()} y=${bounds.top.roundToInt()}")
+                }.also { it.observe(node) }
+        }
+        ScreenWalker(rule).walk { nodes ->
+            // Adımlar arasına denk gelen öğe, ekran dışı sayılmadan önce görünür yere kaydırılır.
+            val hidden = nodes.filter { !observe(it).shown && it.scrollParent != null && it.size.width > 0 && it.size.height > 0 }
+            hidden.map { it.id }.filter(brought::add).forEach { bringIntoView(it)?.let(::observe) }
+            false
+        }
+        return seen.values
+    }
+
+    private fun bringIntoView(id: Int): SemanticsNode? {
+        val present = rule.onAllNodes(hasId(id))
+        if (present.fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()) return null
+        rule.scrollIntoView(id)
+        return present.fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
+    }
+
+    private fun problemsOf(
+        element: Seen,
+        row: CatalogRow?,
+    ): List<String> =
+        buildList {
+            val name = "'${element.name}' (${element.position})"
+            if (element.labels.isEmpty()) {
+                add("- Etiketsiz öğe: $name")
+            } else if (row == null) {
+                add("- Listede yok: $name")
+            }
+            if (!element.shown) {
+                add("- Ekran dışında ya da boyutu sıfır: $name")
+            } else if (minOf(element.width, element.height) < MIN_TARGET_DP - TOLERANCE_DP) {
+                add("- Dokunma alanı 48dp altında: $name ${element.width.roundToInt()}x${element.height.roundToInt()}dp")
+            }
+        }
+
+    private companion object {
+        const val MIN_TARGET_DP = 48f
+        const val TOLERANCE_DP = 0.5f
+    }
+}

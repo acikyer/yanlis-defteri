@@ -52,6 +52,8 @@ jobs:
           set -o pipefail
           yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"
+      - name: Test kapsamı sıkı denetimi
+        run: ./gradlew --no-daemon --no-build-cache :app:testDebugUnitTest --tests '*CatalogTest*' -PcatalogStrict=true
       - name: İmza anahtarını geçici dosyaya yaz
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
