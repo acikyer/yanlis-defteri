@@ -53,11 +53,12 @@ fun aiQuestion(
     topicId: String? = "mat.uslu-ifadeler",
     number: Int? = 4,
     confidence: Map<TagField, Int> = TagField.entries.associateWith { 90 },
+    complete: Boolean = true,
 ) = AiQuestion(
     main = main,
     number = number,
     box = box,
-    complete = true,
+    complete = complete,
     missing = null,
     visibleOptions = emptyList(),
     subject = subject,

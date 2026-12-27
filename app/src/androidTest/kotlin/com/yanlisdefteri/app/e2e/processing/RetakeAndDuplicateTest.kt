@@ -46,7 +46,8 @@ class RetakeAndDuplicateTest {
     @Test
     fun cutPhotoNamesTheEdgeAndForceKeepMarksLowQuality() =
         runBlocking<Unit> {
-            val answer = FakeAiAnswer.build(retakeReason = "kenar_kesik", cutEdge = "sag")
+            val question = FakeAiAnswer.Question(complete = false, missing = "sağ taraf")
+            val answer = FakeAiAnswer.build(listOf(question), retakeReason = "kenar_kesik", cutEdge = "sag")
             FakeAiServer(fallback = AiReply(answer = answer)).use { server ->
                 harness.connect(server)
 

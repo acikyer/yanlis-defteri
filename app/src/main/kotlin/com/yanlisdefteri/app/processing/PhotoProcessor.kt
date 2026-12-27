@@ -72,7 +72,7 @@ internal class PhotoProcessor(
     ) {
         val advice = advise(photo, session)
         val analysis = (advice as? Advice.Analyzed)?.analysis
-        val reason = analysis?.retake
+        val reason = analysis?.blockingRetake
         if (reason != null && !photo.mustKeep) {
             retake(photo, reason)
             return

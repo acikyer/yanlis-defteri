@@ -83,7 +83,8 @@ class RetakeReasonFlowTest {
     @Test
     @Covers("AKIS-07", "SON-05")
     fun blurredAndCutPhotosSayWhyAndKeptOnesAreMarkedUpToTheSheet() {
-        val cut = FakeAiAnswer.build(retakeReason = "kenar_kesik", cutEdge = "sag")
+        val question = FakeAiAnswer.Question(complete = false, missing = "sağ taraf")
+        val cut = FakeAiAnswer.build(listOf(question), retakeReason = "kenar_kesik", cutEdge = "sag")
         FakeAiServer().use { server ->
             server.enqueue(AiReply(answer = cut))
             flow.connect(server.baseUrl, FakeAiServer.MODEL)

@@ -112,7 +112,14 @@ data class PhotoAnalysis(
     val questions: List<AiQuestion>,
     val commands: EditCommands,
     val retake: RetakeReason?,
-)
+) {
+    // ana sorular tamken el ya da kesik kenar yalnız komşu soruyu ilgilendirir
+    val blockingRetake: RetakeReason?
+        get() = retake.takeUnless { mainQuestionsComplete && (it == RetakeReason.HandCovering || it is RetakeReason.EdgeCut) }
+
+    private val mainQuestionsComplete: Boolean
+        get() = questions.filter { it.main }.let { main -> main.isNotEmpty() && main.all { it.complete } }
+}
 
 /** [ok] true ise [commands] boştur; değilse [EditCommands.refine] ile uygulanır. */
 data class CorrectionCheck(

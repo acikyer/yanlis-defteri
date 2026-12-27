@@ -42,7 +42,7 @@ class PhotoFlowTest {
     fun assistantRetakeIsHonoured() =
         runBlocking<Unit> {
             val id = harness.add().single()
-            vision.fallback = analysis(retake = RetakeReason.HandCovering)
+            vision.fallback = analysis(aiQuestion(complete = false), retake = RetakeReason.HandCovering)
 
             harness.run()
 
