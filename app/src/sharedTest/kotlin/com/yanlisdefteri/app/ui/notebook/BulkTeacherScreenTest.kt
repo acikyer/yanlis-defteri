@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.notebook
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -29,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val WAIT_MILLIS = 5_000L
+private const val STILL_NANOS = 300_000_000L
 
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")
@@ -54,6 +56,20 @@ class BulkTeacherScreenTest {
         count: Int,
     ) = compose.waitUntil(condition, WAIT_MILLIS) { compose.onAllNodes(matcher).fetchSemanticsNodes().size == count }
 
+    // Klavye açılırken sayfa kayar; o sırada basılan yer düğmeyi kaçırabilir.
+    private fun awaitStill(text: String) {
+        var place: Offset? = null
+        var since = 0L
+        compose.waitUntil("'$text' yerinde durur", WAIT_MILLIS) {
+            val now = compose.onNodeWithText(text).fetchSemanticsNode().positionOnScreen
+            if (now != place) {
+                place = now
+                since = System.nanoTime()
+            }
+            System.nanoTime() - since >= STILL_NANOS
+        }
+    }
+
     // Alt sayfa kapanmadan arkadaki satıra basılırsa yazılan ad sessizce düşer; her adım görülerek ilerlenir.
     private fun typeName(
         row: String,
@@ -63,6 +79,7 @@ class BulkTeacherScreenTest {
         scrollClick(row)
         compose.onNode(hasSetTextAction()).performTextReplacement(typed)
         await("$row alanında yazılan metin görünür", hasSetTextAction() and hasText(typed), 1)
+        awaitStill("Tamam")
         click("Tamam")
         await("Tamam sonrası $row sayfası kapanır", hasSetTextAction(), 0)
         await("$row satırı '$saved' değerini gösterir", hasText(row) and hasText(saved), 1)

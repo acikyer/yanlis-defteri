@@ -130,9 +130,14 @@ class DeadButtonProbe(
     ): Opened? {
         var opened: Opened? = null
         var left = ATTEMPTS
-        while (left-- > 0 && opened?.node?.boundsInRoot?.isEmpty != false) {
+        while (left-- > 0 && opened?.visible != true) {
             if (left < ATTEMPTS - 1) pressLog += "'${target.name}' kaybolduğu için ekran yeniden açıldı"
-            opened = openAt(target)?.let { Opened(it, state.snapshot()) }
+            opened =
+                openAt(target)?.let {
+                    val screen = state.snapshot()
+                    // Sınır ana iş parçacığında bir kez okunur; yerleşim sürerken okunan sınır boş görünebilir.
+                    Opened(it, screen, visible = rule.runOnIdle { !it.boundsInRoot.isEmpty })
+                }
         }
         return opened
     }

@@ -3,10 +3,11 @@ package com.yanlisdefteri.app.testing.ui
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.ComposeTestRule
 
-/** Baştan açılmış ekranda basılacak düğme ve ekranın o anki parmak izi. */
+/** Baştan açılmış ekranda basılacak düğme ve ekranın o anki parmak izi; [visible] açılıştaki karardır, sonradan değişmez. */
 internal class Opened(
     val node: SemanticsNode,
     val screen: Map<String, String>,
+    val visible: Boolean,
 )
 
 /** Tek noktaya tek basışın sonucu; [silent] ise [points] içindeki sonraki nokta denenebilir. */
@@ -37,7 +38,7 @@ internal class PressTrial(
         wholeWindow: Boolean,
     ): Trial {
         val opened = reopen()
-        val visible = opened?.takeUnless { it.node.boundsInRoot.isEmpty }
+        val visible = opened?.takeIf { it.visible }
         val restless = visible?.let { watcher.restlessKeys() }
         return when {
             opened == null -> Trial("ekran yeniden açılınca bulunamadı")
@@ -69,7 +70,7 @@ internal class PressTrial(
     // Ekran yeniden açılıp en az aynı süre dokunmadan izlenir; arka plan değişikliği tepki sayılmasın.
     private fun compareUntouched(pressed: Pressed): Trial {
         val control = reopen()
-        check(control != null && !control.node.boundsInRoot.isEmpty) { "'$name' denetim için yeniden bulunamadı" }
+        check(control != null && control.visible) { "'$name' denetim için yeniden bulunamadı" }
         return when {
             !opensAlike(pressed.screen, control.screen, pressed.restless) ->
                 Trial("ekran durağan değil: yeniden açılan ekran basmadan önceki ekrandan farklı")
