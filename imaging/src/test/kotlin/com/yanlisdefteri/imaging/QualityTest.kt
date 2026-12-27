@@ -81,6 +81,38 @@ class QualityTest {
     }
 
     @Test
+    fun printErasedByASharpReflectionIsGlare() {
+        val spots =
+            listOf(
+                Point(0.0, 700.0) to Size(800.0, 400.0),
+                Point(900.0, 0.0) to Size(900.0, 500.0),
+                Point(900.0, 700.0) to Size(600.0, 150.0),
+                Point(1800.0, 700.0) to Size(900.0, 400.0),
+                Point(0.0, 700.0) to Size(600.0, 150.0),
+            )
+        for ((centre, size) in spots) {
+            val photo = shoot(textPage())
+            val light = Mat.zeros(photo.size(), photo.type())
+            Imgproc.ellipse(light, centre, size, 20.0, 0.0, 360.0, Scalar(255.0, 255.0, 255.0), -1)
+            Imgproc.GaussianBlur(light, light, Size(0.0, 0.0), 3.0)
+            Core.add(photo, light, photo)
+            val quality = measure(photo)
+            assertTrue("$centre $quality", QualityIssue.GLARE in quality.issues)
+        }
+    }
+
+    @Test
+    fun aFinerPhotoIsJudgedLikeACoarseOne() {
+        val photo = shoot(textPage())
+        val fine = Mat()
+        Imgproc.resize(photo, fine, Size(), 2.2, 2.2, Imgproc.INTER_CUBIC)
+        Imgproc.GaussianBlur(fine, fine, Size(0.0, 0.0), 6.6)
+        val quality = measure(fine)
+        assertEquals(quality.toString(), QualityVerdict.SOFT, quality.verdict)
+        photo.release()
+    }
+
+    @Test
     fun readablePageWithColouredLinesIsNotGlare() {
         for (ink in listOf(java.awt.Color(255, 140, 40), java.awt.Color(150, 150, 150))) {
             val photo =

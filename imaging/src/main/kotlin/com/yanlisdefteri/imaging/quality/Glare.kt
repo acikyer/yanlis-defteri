@@ -18,6 +18,7 @@ import org.opencv.core.MatOfPoint2f
 import org.opencv.core.Point
 import org.opencv.core.Rect
 import org.opencv.core.Scalar
+import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 
 private const val SIDE = 1500.0
@@ -45,13 +46,13 @@ internal class Glare(
     val share: Double,
 )
 
-private class Letter(
+internal class Letter(
     val centre: Point,
     val height: Int,
     val darkness: Double,
 )
 
-private class Spot(
+internal class Spot(
     val box: Rect,
     val share: Double,
     val outline: MatOfPoint,
@@ -100,10 +101,12 @@ private fun spotsOf(
     val table = IntArray(count * 5)
     stats.get(0, 0, table)
     return (1 until count).filter { table[it * 5 + 4] >= SMALLEST * hot.total() }.map { i ->
-        val mask = m.mat()
-        Core.compare(labels, Scalar(i.toDouble()), mask, Core.CMP_EQ)
         val contours = ArrayList<MatOfPoint>()
-        Imgproc.findContours(mask, contours, m.mat(), Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+        withMats { own ->
+            val mask = own.mat()
+            Core.compare(labels, Scalar(i.toDouble()), mask, Core.CMP_EQ)
+            Imgproc.findContours(mask, contours, own.mat(), Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+        }
         contours.forEach { m.track(it) }
         val outline = contours.maxBy { Imgproc.contourArea(it) }
         val indices = m.track(MatOfInt())
@@ -146,6 +149,13 @@ private fun washesPrint(
     return faint >= FAINT_COUNT && faint >= FAINT_SHARE * inside.size
 }
 
+internal fun tightSize(
+    spot: Spot,
+    m: Mats,
+): Size = Imgproc.minAreaRect(m.track(MatOfPoint2f().apply { fromList(spot.outline.toList()) })).size
+
+internal fun Size.lengthwise(): Double = maxOf(width, height) / maxOf(1.0, minOf(width, height))
+
 /** A compact round spot brighter than the paper around it, even when no print is left to judge. */
 private fun isReflection(
     spot: Spot,
@@ -155,9 +165,8 @@ private fun isReflection(
 ): Boolean {
     val box = spot.box
     val inFrame = box.x > 2 && box.y > 2 && box.x + box.width < gray.cols() - 2 && box.y + box.height < gray.rows() - 2
-    val outline = m.track(MatOfPoint2f().apply { fromList(spot.outline.toList()) })
-    val tight = Imgproc.minAreaRect(outline).size
-    val long = maxOf(tight.width, tight.height) / maxOf(1.0, minOf(tight.width, tight.height))
+    val tight = tightSize(spot, m)
+    val long = tight.lengthwise()
     val solid = Imgproc.contourArea(spot.outline) / maxOf(1.0, Imgproc.contourArea(spot.hull))
     val fill = spot.share * gray.total() / maxOf(1.0, tight.area())
     val round = long <= LONGEST && solid >= SOLID && fill in ROUND_FILL
@@ -187,7 +196,10 @@ internal fun glareOf(
         if (spots.isEmpty()) return@withMats Glare(null, 0.0)
         val letters = lettersOf(gray, m)
         val usual = median(DoubleArray(letters.size) { letters[it].darkness })
-        val harmful = spots.filter { washesPrint(it, letters, usual) || isReflection(it, gray, hot, m) }
+        val harmful =
+            spots.filter {
+                washesPrint(it, letters, usual) || isReflection(it, gray, hot, m) || erasesPrint(it, letters, gray, hot, m)
+            }
         val largest = harmful.maxByOrNull { it.share } ?: return@withMats Glare(null, 0.0)
         val box = largest.box
         val w = gray.cols().toDouble()

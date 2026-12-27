@@ -22,6 +22,7 @@ import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.Rect
 import org.opencv.imgproc.Imgproc
+import kotlin.math.sqrt
 
 private const val MIN_SIDE = 400
 private const val MIN_GLYPHS = 15
@@ -29,7 +30,7 @@ private const val BLUR_RETAKE = 0.12
 private const val BLUR_SOFT = 0.24
 
 // blurred words merge and pass for large print, so shrinking to letter size may forgive only this much
-private const val SHRINK_CREDIT = 0.75
+private const val SHRINK_CREDIT = 0.95
 private const val DARK_RETAKE = 70
 private const val DARK_SOFT = 120
 private const val DPI_RETAKE = 130
@@ -97,10 +98,12 @@ private fun blurScore(gray: Mat): Double? {
 private fun blurOf(
     gray: Mat,
     unshrunk: Mat?,
+    scale: Double,
 ): Double? {
     val score = blurScore(gray)
+    // a finer photo is softer per pixel, though no less readable
     val whole = unshrunk?.let { blurScore(it) }
-    return if (score == null || whole == null) score else minOf(score, whole / SHRINK_CREDIT)
+    return if (score == null || whole == null) score else minOf(score, whole / (SHRINK_CREDIT * sqrt(scale)))
 }
 
 private fun verdictOf(
@@ -127,7 +130,7 @@ fun measureQuality(bgr: Mat): PhotoQuality {
     try {
         paper = percentile(gray.bytes(), 0.9)
         glyphs = glyphsOf(gray)
-        blur = blurOf(gray, full.takeIf { scale < 1 })
+        blur = blurOf(gray, full.takeIf { scale < 1 }, scale)
         glare = glareOf(gray, percentile(gray.bytes(), 0.5))
     } finally {
         gray.release()
