@@ -20,6 +20,8 @@ data class QueueItem(
     val step: QueueStep? = null,
     /** Önceki bir partiden kalan sorunlu fotoğraf; ilerleme sayımına girmez. */
     val earlier: Boolean = false,
+    /** Ders ve konu ikisi de dolu; yalnız [PhotoQueue.labelPending] doldurur. */
+    val lessonChosen: Boolean = false,
 )
 
 /** Son partinin fotoğrafları eklenme sırasıyla, ardından önceki partilerden kalan sorunlular. */

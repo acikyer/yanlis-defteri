@@ -7,6 +7,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.yanlisdefteri.app.share.SharedQuestion
+import com.yanlisdefteri.app.ui.tagging.TagPage
 import com.yanlisdefteri.app.ui.tagging.TaggingGateway
 import com.yanlisdefteri.app.ui.tagging.TaggingRoute
 import com.yanlisdefteri.app.ui.tagging.TaggingViewModel
@@ -20,14 +21,16 @@ fun NavGraphBuilder.taggingGraph(
     onEditImage: (questionId: String) -> Unit,
 ) {
     composable<QuestionInfoRoute> { entry ->
-        val questionId = entry.toRoute<QuestionInfoRoute>().questionId
+        val route = entry.toRoute<QuestionInfoRoute>()
+        val questionId = route.questionId
+        val startPage = if (route.openLesson) TagPage.LESSON else TagPage.INFO
 
         // Çift dokunuşta ikinci olay, ekran artık önde değilken gelir ve yok sayılır.
         fun once(action: () -> Unit) {
             if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) action()
         }
         TaggingRoute(
-            viewModel = viewModel(factory = TaggingViewModel.factory(gateway, questionId)),
+            viewModel = viewModel(factory = TaggingViewModel.factory(gateway, questionId, startPage)),
             capturedPhotoPath = entry.savedStateHandle.getStateFlow<String?>(CAPTURED_PHOTO_PATH, null),
             onCapturedPhotoRead = { entry.savedStateHandle[CAPTURED_PHOTO_PATH] = null },
             // Hedefe göre kapatmak, çift dokunuşta alttaki ekranın da kapanmasını önler.
