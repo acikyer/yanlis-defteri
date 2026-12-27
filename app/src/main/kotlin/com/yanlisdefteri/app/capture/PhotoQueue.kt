@@ -1,6 +1,8 @@
 package com.yanlisdefteri.app.capture
 
+import com.yanlisdefteri.app.processing.LabelProblem
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.io.File
 import java.time.Instant
@@ -29,6 +31,10 @@ interface PhotoQueue {
     /** Etiket bekleyenler; gerçek sıra soru başına bir öğe verir, önceki partilerden kalanları da ekler. */
     val labelPending: Flow<List<QueueItem>>
         get() = items.map { list -> list.filter { it.status == QueueStatus.LABEL_PENDING } }
+
+    /** Etiketlerin neden beklediği; sorun yoksa null. */
+    val labelProblem: Flow<LabelProblem?>
+        get() = flowOf(null)
 
     suspend fun retry(photoId: String)
 }

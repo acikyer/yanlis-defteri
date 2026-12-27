@@ -91,12 +91,20 @@ data class AiQuestion(
     /** Alan başına 0..100. */
     val confidence: Map<TagField, Int>,
 ) {
-    fun isCertain(field: TagField): Boolean = (confidence[field] ?: 0) >= CERTAIN_FROM
+    fun isCertain(field: TagField): Boolean = isCertain(field, confidence[field])
 
     val uncertainFields: Set<TagField> get() = TagField.entries.filterNot(::isCertain).toSet()
 
     companion object {
         const val CERTAIN_FROM = 70
+
+        // yarı silik numara 75 güvenle yanlış okundu; doğru okunanlar 90 ve üstüydü
+        const val NUMBER_CERTAIN_FROM = 90
+
+        fun isCertain(
+            field: TagField,
+            confidence: Int?,
+        ): Boolean = (confidence ?: 0) >= if (field == TagField.NUMBER) NUMBER_CERTAIN_FROM else CERTAIN_FROM
     }
 }
 
@@ -104,7 +112,14 @@ data class PhotoAnalysis(
     val questions: List<AiQuestion>,
     val commands: EditCommands,
     val retake: RetakeReason?,
-)
+) {
+    // ana sorular tamken el ya da kesik kenar yalnız komşu soruyu ilgilendirir
+    val blockingRetake: RetakeReason?
+        get() = retake.takeUnless { mainQuestionsComplete && (it == RetakeReason.HandCovering || it is RetakeReason.EdgeCut) }
+
+    private val mainQuestionsComplete: Boolean
+        get() = questions.filter { it.main }.let { main -> main.isNotEmpty() && main.all { it.complete } }
+}
 
 /** [ok] true ise [commands] boştur; değilse [EditCommands.refine] ile uygulanır. */
 data class CorrectionCheck(

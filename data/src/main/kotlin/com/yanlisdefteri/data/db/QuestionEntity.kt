@@ -48,7 +48,6 @@ data class QuestionEntity(
     val sourceDpi: Int,
     val hasColor: Boolean,
     val lowQuality: Boolean = false,
-    val contentHash: ByteArray,
     val duplicateOfId: String? = null,
     val duplicateDecision: DuplicateDecision? = null,
     val tagState: TagState,
@@ -76,12 +75,4 @@ data class QuestionEntity(
         get() = ReviewState(streak, nextDueDay?.let(LocalDate::ofEpochDay), lastSolvedDay?.let(LocalDate::ofEpochDay))
 
     val files: List<String> get() = listOfNotNull(imageFile, thumbFile, solutionFile)
-
-    // Dizi alanı içeriğiyle karşılaştırılır; yoksa Flow aynı satırı her seferinde yeni sayar.
-    override fun equals(other: Any?): Boolean =
-        other is QuestionEntity &&
-            contentHash.contentEquals(other.contentHash) &&
-            copy(contentHash = other.contentHash).toString() == other.toString()
-
-    override fun hashCode(): Int = id.hashCode()
 }

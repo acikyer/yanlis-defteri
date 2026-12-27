@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import java.util.logging.Level
 import java.util.logging.Logger
 
-private const val DUPLICATE_THRESHOLD = 0.9
+private const val DUPLICATE_THRESHOLD = 0.1
 
 private sealed interface Advice {
     data class Analyzed(
@@ -34,12 +34,14 @@ private sealed interface Advice {
 }
 
 /** İşlem hattının dışarıya bağlı parçaları. */
+@Suppress("LongParameterList") // Hattın tek kurulum noktası; testler her parçayı ayrı verir.
 class ProcessingSteps(
     val queue: PhotoQueueRepository,
     val questions: QuestionRepository,
     val files: FileStore,
     val editor: PhotoEditor,
     val vision: VisionAssistant,
+    val problems: LabelProblemStore,
     val similarity: (ByteArray, ByteArray) -> Double,
 )
 
@@ -70,7 +72,7 @@ internal class PhotoProcessor(
     ) {
         val advice = advise(photo, session)
         val analysis = (advice as? Advice.Analyzed)?.analysis
-        val reason = analysis?.retake
+        val reason = analysis?.blockingRetake
         if (reason != null && !photo.mustKeep) {
             retake(photo, reason)
             return
@@ -90,7 +92,9 @@ internal class PhotoProcessor(
     ): Advice {
         if (circuit.isOpen) return Advice.LabelLater
         queue.updateStep(photo.id, ProcessingStep.ANALYZING)
+        val generation = steps.problems.generation
         val outcome = steps.vision.analyze(session.analysisJpeg())
+        steps.problems.record(outcome, generation)
         circuit.record(outcome)
         return when (outcome) {
             is VisionOutcome.Success -> Advice.Analyzed(outcome.value)
@@ -138,7 +142,7 @@ internal class PhotoProcessor(
                 advice == Advice.LabelsOff -> TagState.OFF
                 else -> TagState.PENDING
             }
-        val tags = planned.question?.toTags() ?: AiTags()
+        val tags = planned.question?.toTags(planned.check) ?: AiTags()
         // Yanıt gelmiş ama eşleşmemiş soru PENDING olsa da Sonuçlar'da onay bekler.
         return NewQuestion(image, tags, tagState, saved = advice == Advice.LabelLater)
     }

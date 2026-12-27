@@ -38,7 +38,8 @@ class WorkTestEnvironment(
                 batches = queue,
                 questions = harness.data.questions,
                 queueRunner = QueueRunner(harness.steps()),
-                labelRunner = LabelRunner(harness.data.questions, vision, MemoryLabelCursor()) { labelImage() },
+                labelRunner =
+                    LabelRunner(harness.data.questions, vision, MemoryLabelCursor(), harness.problems) { labelImage() },
                 notifications = ProcessingNotifications(application),
                 scheduler = ProcessingScheduler({ workManager }, queue, harness.data.questions),
                 removeOrphanFiles = { removeOrphanFiles() },

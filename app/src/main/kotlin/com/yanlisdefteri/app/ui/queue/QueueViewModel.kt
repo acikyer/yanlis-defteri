@@ -7,6 +7,7 @@ import com.yanlisdefteri.app.capture.CaptureOutbox
 import com.yanlisdefteri.app.capture.PhotoQueue
 import com.yanlisdefteri.app.capture.QueueItem
 import com.yanlisdefteri.app.capture.QueueStatus
+import com.yanlisdefteri.app.processing.LabelProblem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,7 @@ data class QueueUiState(
     val unsavedCount: Int = 0,
     /** Önceki partilerden kalanlar dahil etiket bekleyen soru sayısı. */
     val labelPendingCount: Int = 0,
+    val labelProblem: LabelProblem? = null,
 ) {
     private val batch: List<QueueItem> get() = items.filterNot { it.earlier }
     val batchSize: Int get() = batch.size
@@ -64,12 +66,13 @@ class QueueViewModel(
     val state: StateFlow<QueueUiState> =
         combine(
             queue.items,
-            queue.labelPending,
+            combine(queue.labelPending, queue.labelProblem, ::Pair),
             connectivity.online.onStart { emit(true) },
             local,
             outbox.state,
-        ) { items, pending, online, current, unsaved ->
-            toState(items, online, current).copy(unsavedCount = unsaved.failed.size, labelPendingCount = pending.size)
+        ) { items, (pending, problem), online, current, unsaved ->
+            toState(items, online, current)
+                .copy(unsavedCount = unsaved.failed.size, labelPendingCount = pending.size, labelProblem = problem)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), QueueUiState())
 
     fun onRetry(photoId: String) {

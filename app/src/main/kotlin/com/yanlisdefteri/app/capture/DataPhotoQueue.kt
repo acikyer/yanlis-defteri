@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.capture
 
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.PhotoState
@@ -22,6 +23,7 @@ import java.time.Instant
 /** İşlem sırasını veritabanından okur; [requeue] başarısız fotoğrafı yeniden sıraya alır. */
 class DataPhotoQueue(
     private val data: DataContainer,
+    override val labelProblem: Flow<LabelProblem?>,
     private val requeue: suspend (String) -> Boolean,
 ) : PhotoQueue {
     @OptIn(ExperimentalCoroutinesApi::class)

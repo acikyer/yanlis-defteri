@@ -24,8 +24,8 @@
         <item quantity="other">%d fotoğrafı yeniden çekmen gerekiyor.</item>
     </plurals>
     <plurals name="result_labels_later">
-        <item quantity="one">%d soru doğrudan deftere eklendi; ders ve konusu internet gelince dolar.</item>
-        <item quantity="other">%d soru doğrudan deftere eklendi; ders ve konuları internet gelince dolar.</item>
+        <item quantity="one">%d soru doğrudan deftere eklendi; ders ve konusu sonra dolar.</item>
+        <item quantity="other">%d soru doğrudan deftere eklendi; ders ve konuları sonra dolar.</item>
     </plurals>
     <plurals name="result_failed">
         <item quantity="one">%d fotoğraf işlenemedi.</item>

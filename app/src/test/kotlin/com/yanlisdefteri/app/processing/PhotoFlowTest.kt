@@ -42,7 +42,7 @@ class PhotoFlowTest {
     fun assistantRetakeIsHonoured() =
         runBlocking<Unit> {
             val id = harness.add().single()
-            vision.fallback = analysis(retake = RetakeReason.HandCovering)
+            vision.fallback = analysis(aiQuestion(complete = false), retake = RetakeReason.HandCovering)
 
             harness.run()
 
@@ -90,7 +90,7 @@ class PhotoFlowTest {
         }
 
     @Test
-    fun uncertainNumberIsDroppedAndOnlyFilledFieldsAreMarkedUncertain() =
+    fun uncertainNumberIsDroppedAndOnlyFilledFieldsAndTheUnknownTopicAreMarkedUncertain() =
         runBlocking<Unit> {
             harness.add()
             val unsure = TagField.entries.associateWith { 90 } + mapOf(TagField.NUMBER to 10, TagField.KIND to 10)
@@ -100,7 +100,21 @@ class PhotoFlowTest {
 
             val saved = harness.questions().single()
             assertNull(saved.questionNo)
-            assertEquals(setOf(TagField.KIND), saved.uncertainFields)
+            assertEquals(setOf(TagField.KIND, TagField.TOPIC), saved.uncertainFields)
+        }
+
+    @Test
+    fun unknownTopicAsksForACheckWhenOnlyTheUserKnowsTheSubject() =
+        runBlocking<Unit> {
+            harness.add(subject = Subject.SCIENCE)
+            val unsure = TagField.entries.associateWith { 90 } + mapOf(TagField.SUBJECT to 0, TagField.TOPIC to 0)
+            vision.fallback = analysis(aiQuestion(subject = null, topicId = null, confidence = unsure))
+
+            harness.run()
+
+            val saved = harness.questions().single()
+            assertEquals(Subject.SCIENCE, saved.subject)
+            assertEquals(setOf(TagField.TOPIC), saved.uncertainFields)
         }
 
     @Test
@@ -131,6 +145,32 @@ class PhotoFlowTest {
             assertEquals(1, saved.recipe.quarterTurns)
             assertEquals(editor.frames.single(), saved.recipe.crop)
             assertEquals(TagState.DONE, saved.tagState)
+        }
+
+    @Test
+    fun labelsOnAnEngineFrameCoveringMostOfThePhotoAllAskForACheck() =
+        runBlocking<Unit> {
+            harness.add()
+            editor.frames = listOf(box(0.0, 0.0, 1.0, 0.8))
+            vision.fallback = analysis(aiQuestion(box = null))
+
+            harness.run()
+
+            val saved = harness.questions().single()
+            assertEquals(TagState.DONE, saved.tagState)
+            assertEquals(TagField.entries.toSet(), saved.uncertainFields)
+        }
+
+    @Test
+    fun labelsOnASmallerEngineFrameStayCertain() =
+        runBlocking<Unit> {
+            harness.add()
+            editor.frames = listOf(box(0.0, 0.0, 1.0, 0.79))
+            vision.fallback = analysis(aiQuestion(box = null))
+
+            harness.run()
+
+            assertEquals(emptySet<TagField>(), harness.questions().single().uncertainFields)
         }
 
     @Test
@@ -337,7 +377,7 @@ class PhotoFlowTest {
         runBlocking<Unit> {
             vision.fallback = VisionOutcome.Offline
             editor.hash = { _, _ -> byteArrayOf(5) }
-            harness.similarity = { _, _ -> 0.9 }
+            harness.similarity = { _, _ -> 0.1 }
             harness.add(2)
 
             harness.run()
@@ -351,7 +391,7 @@ class PhotoFlowTest {
     fun lessSimilarQuestionIsNotMarkedAndSearchErrorKeepsThePhotoDone() =
         runBlocking<Unit> {
             vision.fallback = VisionOutcome.Offline
-            harness.similarity = { _, _ -> 0.89 }
+            harness.similarity = { _, _ -> 0.09 }
             harness.add(2)
             harness.run()
             assertTrue(harness.questions().all { it.duplicateOfId == null })

@@ -2,8 +2,8 @@ package com.yanlisdefteri.imaging
 
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.edit.NormRect
-import com.yanlisdefteri.imaging.hash.hashSimilarity
-import com.yanlisdefteri.imaging.hash.perceptualHash
+import com.yanlisdefteri.imaging.hash.featureHash
+import com.yanlisdefteri.imaging.hash.featureSimilarity
 import com.yanlisdefteri.imaging.layout.blocksOf
 import com.yanlisdefteri.imaging.layout.contentOf
 import com.yanlisdefteri.imaging.layout.quarterTurnsOf
@@ -80,10 +80,10 @@ class OpenCvImagingEngine(
         recipe: EditRecipe,
     ): ProcessedImage = processor.process(photo, recipe)
 
-    override fun contentHash(image: Mat): ByteArray = perceptualHash(image)
+    override fun contentHash(image: Mat): ByteArray = featureHash(image)
 
     override fun similarity(
         a: ByteArray,
         b: ByteArray,
-    ): Double = hashSimilarity(a, b)
+    ): Double = featureSimilarity(a, b)
 }

@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.ui.results
 
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.core.model.RetakeReason
+import com.yanlisdefteri.core.model.TagField
 import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.db.QuestionEntity
@@ -34,6 +35,7 @@ internal fun QuestionEntity.toDraft(
     lowQuality = lowQuality,
     labelPending = tagState == TagState.PENDING,
     duplicateOf = openDuplicateId(),
+    needsCheck = tagState != TagState.PENDING && TagField.SUBJECT in uncertainFields,
 )
 
 internal fun PhotoEntity.toFailed(files: FileStore) =

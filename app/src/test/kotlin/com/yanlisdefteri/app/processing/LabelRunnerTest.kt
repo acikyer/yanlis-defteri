@@ -2,7 +2,9 @@ package com.yanlisdefteri.app.processing
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.core.ai.PhotoAnalysis
+import com.yanlisdefteri.core.edit.NormRect
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.model.TagField
 import com.yanlisdefteri.data.db.QuestionEntity
 import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.db.TagState
@@ -31,7 +33,7 @@ class LabelRunnerTest {
     private val runner = newRunner()
 
     private fun newRunner() =
-        LabelRunner(harness.data.questions, vision, cursor) {
+        LabelRunner(harness.data.questions, vision, cursor, harness.problems) {
             asked += it.id
             image(it)
         }
@@ -56,7 +58,7 @@ class LabelRunnerTest {
                 sourceDpi = 200,
                 hasColor = false,
                 lowQuality = false,
-                contentHash = question.contentHash,
+                contentHash = byteArrayOf(1),
             )
         check(harness.data.questions.replaceImage(id, image))
     }
@@ -162,6 +164,43 @@ class LabelRunnerTest {
             runner.run()
 
             assertEquals(Subject.ENGLISH, harness.questions().single().subject)
+        }
+
+    private suspend fun uncertainAfterLabellingLater(
+        frame: NormRect,
+        regions: List<NormRect>? = null,
+    ): Set<TagField> {
+        harness.editor.frames = listOf(frame)
+        vision.fallback = VisionOutcome.Offline
+        harness.add(regions = regions)
+        harness.run()
+        vision.fallback = analysis()
+
+        runner.run()
+
+        val labelled = harness.questions().single()
+        assertEquals(TagState.DONE, labelled.tagState)
+        return labelled.uncertainFields
+    }
+
+    @Test
+    fun labelsAddedLaterToALargeEngineFrameAllAskForACheck() =
+        runBlocking<Unit> {
+            assertEquals(TagField.entries.toSet(), uncertainAfterLabellingLater(box(0.0, 0.0, 1.0, 0.8)))
+        }
+
+    @Test
+    fun labelsAddedLaterToASmallerEngineFrameStayCertain() =
+        runBlocking<Unit> {
+            assertEquals(emptySet<TagField>(), uncertainAfterLabellingLater(box(0.0, 0.0, 1.0, 0.79)))
+        }
+
+    @Test
+    fun labelsAddedLaterToALargeUserFrameStayCertain() =
+        runBlocking<Unit> {
+            val whole = box(0.0, 0.0, 1.0, 1.0)
+
+            assertEquals(emptySet<TagField>(), uncertainAfterLabellingLater(whole, regions = listOf(whole)))
         }
 
     @Test

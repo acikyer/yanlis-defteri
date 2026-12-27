@@ -127,6 +127,13 @@ class TestNotebook(
         return data.photoQueue.complete(photo.id, List(count) { newQuestion(tags, saved) })
     }
 
+    suspend fun features(questionId: String): ByteArray =
+        database
+            .questions()
+            .featuresOf(listOf(questionId))
+            .single()
+            .features
+
     fun sql(statement: String) = database.openHelper.writableDatabase.execSQL(statement)
 
     fun count(table: String): Int =

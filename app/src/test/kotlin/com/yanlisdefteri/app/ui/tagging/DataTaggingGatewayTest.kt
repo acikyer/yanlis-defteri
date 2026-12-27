@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.tagging
 
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.core.model.Difficulty
 import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
@@ -46,6 +47,17 @@ class DataTaggingGatewayTest {
     ) = checkNotNull(source.observe(id).first())
 
     private suspend fun book(name: String): String = gateway.addBook(name, Subject.MATH)
+
+    @Test
+    fun onlyAQuestionWaitingForItsLabelCarriesTheReason() =
+        runBlocking {
+            val waiting = notebook.addQuestion(tagState = TagState.PENDING)
+            val labelled = notebook.addQuestion()
+            val gateway = notebook.newGateway(labelProblem = LabelProblem.REJECTED)
+
+            assertEquals(LabelProblem.REJECTED, gateway.observe(waiting).first()?.labelProblem)
+            assertNull(gateway.observe(labelled).first()?.labelProblem)
+        }
 
     @Test
     fun draftIsMappedWithUncertainNumberAndAiExplanation() =

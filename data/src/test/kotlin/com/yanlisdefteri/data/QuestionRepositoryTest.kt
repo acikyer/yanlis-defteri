@@ -23,6 +23,7 @@ import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.question.QuestionPatch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -110,6 +111,20 @@ class QuestionRepositoryTest : DataTest() {
         }
 
     @Test
+    fun unrecognisedTopicOfAKnownSubjectAsksForACheckUntilEnteredByHand() =
+        runBlocking {
+            val unknown = setOf(TagField.TOPIC)
+            val known = notebook.addQuestions(tags = AiTags(Subject.MATH, uncertain = unknown)).single()
+            val unnamed = notebook.addQuestions(tags = AiTags(uncertain = unknown)).single()
+            assertEquals(unknown, row(known).uncertainFields)
+            assertEquals(emptySet<TagField>(), row(unnamed).uncertainFields)
+
+            questions.update(listOf(known), QuestionPatch(topicId = Change("t1")))
+
+            assertEquals(emptySet<TagField>(), row(known).uncertainFields)
+        }
+
+    @Test
     fun savingDraftsStartsReviewOnlyOnce() =
         runBlocking {
             val id = notebook.addQuestions(saved = false).single()
@@ -153,6 +168,7 @@ class QuestionRepositoryTest : DataTest() {
             val image = notebook.image(hash = 9)
             assertTrue(questions.replaceImage(id, image))
             assertEquals(image.imageFile, row(id).imageFile)
+            assertArrayEquals(image.contentHash, notebook.features(id))
             assertFalse(notebook.exists(old.imageFile) || notebook.exists(old.thumbFile))
 
             val first = notebook.file(StoreFolder.SOLUTIONS)
@@ -167,13 +183,24 @@ class QuestionRepositoryTest : DataTest() {
         }
 
     @Test
+    fun deletingAQuestionDeletesItsFeatures() =
+        runBlocking {
+            val ids = notebook.addQuestions(2)
+
+            questions.delete(listOf(ids[0]))
+
+            assertEquals(1, notebook.count("question_features"))
+            assertArrayEquals(byteArrayOf(1, 2, 3), notebook.features(ids[1]))
+        }
+
+    @Test
     fun similarQuestionsAreFoundAboveTheThresholdOnly() =
         runBlocking {
             val old = notebook.addQuestions().single()
             val fresh = notebook.addQuestions(saved = false).single()
             val same = { a: ByteArray, b: ByteArray -> if (a.contentEquals(b)) 1.0 else 0.2 }
 
-            assertEquals(old, questions.findSimilar(row(fresh).contentHash, fresh, 0.9, same)?.question?.id)
+            assertEquals(old, questions.findSimilar(notebook.features(fresh), fresh, 0.9, same)?.question?.id)
             assertNull(questions.findSimilar(byteArrayOf(7), fresh, 0.9, same))
 
             val before = row(fresh)
