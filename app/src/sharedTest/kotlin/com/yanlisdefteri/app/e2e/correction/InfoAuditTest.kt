@@ -14,7 +14,7 @@ private val INFO_CODES =
 
 @Suppress("TooManyFunctions") // Her test bir ekran durumudur.
 @RunWith(AndroidJUnit4::class)
-class InfoAuditTest {
+open class InfoAuditTest {
     @get:Rule
     val compose = createComposeRule()
 

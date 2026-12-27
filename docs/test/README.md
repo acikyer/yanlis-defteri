@@ -72,6 +72,31 @@ Ekranların tamamını yoklayan `e2e/DeadButtonE2eTest` yalnız JVM'de koşar (`
 
 Uzun listeli yoklayıcı testleri (`ProbeLongListTest`) de yalnız JVM'dedir: cihaza özgü bir şey doğrulamaz, onlarca basışla telefonda dakikalar sürer. Kısa bekleme süreli testler süreyi `reactionWindow()` ile alır (Robolectric 100 ms, telefon 1,5 sn).
 
+## Ekran halleri (AKIS-29)
+
+Denetim sınıfları `app/src/test/.../e2e/display` altında yatay (`Landscape*`), %200 yazı (`LargeText*`) ve koyu tema (`Dark*`) ile yeniden koşar.
+
+| Bölümler (`dugme-listesi.md`) | Üç halde denetleyen taban sınıf | Girdi koruma testi |
+|---|---|---|
+| Ortak alt menü, Ana ekran (bozuk defter uyarısı dahil) | `HomeAudit`, `CorruptNoticeE2e` | girdi yok |
+| Çekim, Fotoğraf seçme, PDF, Paylaşım | `CameraAudit`, `GalleryAudit`, `PdfAudit`, `SharedPhotosAudit` | `CaptureSurvival` (çekim sayacı ve gönderilemeyen çekim uyarısı dahil) |
+| İşleniyor, İnternet yokken | `QueueAudit`, `OfflineQueueAudit` | girdi yok |
+| Sonuçlar, Aynı soru | `ResultsAudit` | girdi yok |
+| Düzeltme, Kırpma | `EditAudit`, `CropAudit` | `CorrectionSurvival` (dönüş, araç sürgüleri, kalem seçimi, çerçeveler) |
+| Soru bilgisi, Ders ve konu, Kitap ve test | `InfoAudit` | `InputSurvival` (test ve soru no dahil) |
+| Defter, Süzme, Arama, Toplu etiket, Öğretmene sor, seçim sayfası, tarih penceresi | `ScreenAuditE2e`, `OverlayAuditE2e`, `OverlayAudit` | `InputSurvival` (toplu etiketteki kitap ve test adı dahil) |
+| A4, Kâğıt ayarları, Önizleme | `PaperAuditE2e` | `InputSurvival` |
+| Kart modu ve arkası, deneme kurma, deneme, işaretleme (onaylar dahil) | `ReviewAuditE2e` | `InputSurvival` |
+| Konu haritası, Yanlış konular, Kitaplar | `TopicsAuditE2e` | girdi yok |
+| Ayarlar, karneler, yedek pencereleri | `SettingsScreensE2e`, `BackupDialogAudit` | `InputSurvival` (adres, model, yazılan anahtar) |
+| Tekrar hedefi | `ReviewGoalE2e` (saat penceresinde yalnız düğmelerin görünmesi) | `InputSurvival` (açık saat penceresinde seçilen saat dahil) |
+| Karekod okuma | `ScanE2eTest.audit*`, `ScanLandscapeTest` | girdi yok |
+| Bildirim, Widget | uygulanmaz: görünümü ve döndürmeyi sistem ya da başlatıcı çizer | girdi yok |
+
+Depolama izni düğmeleri (`ONI-08`, `ONI-09`) Android 9 kipinde `StoragePermissionDisplayTest` ile üç halde denetlenir.
+
+Yazılan API anahtarı ekran yeniden kurulunca ViewModel'de durur. Kayıtlı anahtar ise bilerek alana geri yüklenmez.
+
 ## Sahte yapay zekâ
 
 ```kotlin

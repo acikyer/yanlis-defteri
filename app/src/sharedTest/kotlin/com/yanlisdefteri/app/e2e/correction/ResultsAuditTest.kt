@@ -2,11 +2,13 @@
 
 package com.yanlisdefteri.app.flow.correction
 
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.e2e.correction.Skip
@@ -59,7 +61,7 @@ private val BEHIND_DELETE = ROWS + FIRST_FAILED + "3 soruyu deftere kaydet" + "G
 /** Sonuçlar ve aynı soru ekranlarında listede olmayan, adsız, küçük ya da sessiz düğme kalmaz. */
 @Suppress("TooManyFunctions") // Her test bir ekran durumudur.
 @RunWith(AndroidJUnit4::class)
-class ResultsAuditTest {
+open class ResultsAuditTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -206,7 +208,9 @@ class ResultsAuditTest {
         host.show(ResultsRoute)
         ScreenAuditor(compose, listOf(RESULTS), listOf("SON-01", code), topics, fragmentCodes = setOf(code)).audit()
 
-        compose.onNodeWithText(row).performScrollTo().performClick()
+        // Denetim tembel listeyi gezdiği için satırın eski konumu geçersizdir.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(row))
+        compose.onNodeWithText(row).performClick()
 
         compose.onNodeWithText("Yeni fotoğraf").assertExists()
     }

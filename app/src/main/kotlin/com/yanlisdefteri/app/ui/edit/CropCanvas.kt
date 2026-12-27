@@ -32,6 +32,7 @@ private const val BACKDROP_ARGB = 0xFF77705F
 private val PhotoBackdrop = Color(BACKDROP_ARGB)
 private val CanvasPadding = 24.dp
 private val HandleReach = 24.dp
+private val MinTarget = 48.dp
 
 /** Fotoğrafın tuval içindeki piksel yeri. */
 internal data class PhotoArea(
@@ -55,6 +56,8 @@ internal fun CropCanvas(
 ) {
     BoxWithConstraints(modifier.background(PhotoBackdrop)) {
         val density = LocalDensity.current
+        val canvasWidth = constraints.maxWidth.toFloat()
+        val canvasHeight = constraints.maxHeight.toFloat()
         val area = fit(state, constraints.maxWidth, constraints.maxHeight, with(density) { CanvasPadding.toPx() })
         val latest by rememberUpdatedState(state)
         // Alan değişince (ör. hata satırı kalkınca) süren jest iptal olmasın diye anahtar değil.
@@ -80,6 +83,8 @@ internal fun CropCanvas(
                 state.draft.frames.forEachIndexed { index, frame ->
                     key(frame.key) {
                         val box = area.pixels(frame.box)
+                        val target =
+                            box.reachable(MinTarget.toPx(), canvasWidth, canvasHeight)
                         FrameView(
                             frame = frame,
                             number = index + 1,
@@ -87,7 +92,11 @@ internal fun CropCanvas(
                             onEvent = onEvent,
                             modifier =
                                 Modifier
-                                    .offset(box.left.toDp(), box.top.toDp())
+                                    .offset(target.left.toDp(), target.top.toDp())
+                                    .size(target.width.toDp(), target.height.toDp()),
+                            drawn =
+                                Modifier
+                                    .offset((box.left - target.left).toDp(), (box.top - target.top).toDp())
                                     .size(box.width.toDp(), box.height.toDp()),
                         )
                     }
@@ -109,29 +118,6 @@ private fun fit(
     return PhotoArea(Offset((width - size.width) / 2, (height - size.height) / 2), size)
 }
 
-private data class Grab(
-    val key: Int,
-    val corner: Corner?,
-)
-
-/** Önce seçili çerçevenin köşeleri, sonra dokunulan çerçeve. */
-private fun grabAt(
-    point: Offset,
-    draft: CropDraft,
-    area: PhotoArea,
-    reach: Float,
-): Grab? {
-    val selected = draft.frames.firstOrNull { it.key == draft.selected }
-    val corner = selected?.let { cornerAt(point.x, point.y, area.pixels(it.box), reach) }
-    if (selected != null && corner != null) return Grab(selected.key, corner)
-    val hits =
-        draft.frames.filter {
-            val box = area.pixels(it.box)
-            point.x in box.left..box.right && point.y in box.top..box.bottom
-        }
-    return pickFrame(hits, selected) { it.box }?.let { Grab(it.key, null) }
-}
-
 private suspend fun PointerInputScope.frameGestures(
     area: () -> PhotoArea,
     state: () -> CropUiState.Ready,
@@ -139,7 +125,10 @@ private suspend fun PointerInputScope.frameGestures(
 ) {
     awaitEachGesture {
         val down = awaitFirstDown()
-        val grab = grabAt(down.position, state().draft, area(), HandleReach.toPx()) ?: return@awaitEachGesture
+        val limits = TouchLimits(HandleReach.toPx(), MinTarget.toPx(), size.width.toFloat(), size.height.toFloat())
+        val draft = state().draft
+        val frames = draft.frames.map { it.key to area().pixels(it.box) }
+        val grab = grabAt(down.position, frames, draft.selected, limits) ?: return@awaitEachGesture
         down.consume()
         onEvent(CropEvent.Edit { it.select(grab.key) })
         val first = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture

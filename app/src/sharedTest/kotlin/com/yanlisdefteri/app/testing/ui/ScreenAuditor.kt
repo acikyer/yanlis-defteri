@@ -27,6 +27,8 @@ data class AuditResult(
     val unseen: List<CatalogRow>,
 )
 
+private const val MIN_TARGET_DP = 48f
+
 // [unwalked] yıllar süren takvim gibi listedir; kaydırılmadan yalnız görünen haliyle denetlenir.
 class ScreenAuditor(
     private val rule: ComposeTestRule,
@@ -45,7 +47,7 @@ class ScreenAuditor(
     private class Findings {
         val matched = mutableListOf<CatalogRow>()
         val lasting = linkedMapOf<String, List<String>>()
-        var offScreen = emptyList<String>()
+        var offScreen = emptyList<Seen>()
     }
 
     private class Seen(
@@ -56,6 +58,8 @@ class ScreenAuditor(
         var width = 0f
         var height = 0f
         var shown = false
+        val isOversized get() = reach.isOversized
+        private val reach = ScrollReach(MIN_TARGET_DP)
 
         fun observe(
             node: SemanticsNode,
@@ -65,7 +69,8 @@ class ScreenAuditor(
             val (nodeWidth, nodeHeight) = if (system) node.touchSizeDp() else node.targetSizeDp()
             width = maxOf(width, nodeWidth)
             height = maxOf(height, nodeHeight)
-            shown = shown || node.isShown()
+            reach.observe(node)
+            shown = shown || node.isShown() || reach.isComplete
         }
     }
 
@@ -78,7 +83,8 @@ class ScreenAuditor(
         do {
             inspect(collect(fromStart = passes > 0), matcher, findings)
         } while (findings.offScreen.isNotEmpty() && ++passes < MAX_PASSES)
-        val problems = (findings.lasting.values.flatten() + findings.offScreen).toMutableList()
+        val offScreen = unreached(findings.offScreen).map { "- Ekran dışında ya da boyutu sıfır: '${it.name}' (${it.position})" }
+        val problems = (findings.lasting.values.flatten() + offScreen).toMutableList()
         val matched = findings.matched
         val unseen = matcher.unseen(matched)
         problems += unseen.filter { it.code in expected }.map { "- Beklenen görülmedi: ${it.code} '${it.label}'" }
@@ -104,8 +110,19 @@ class ScreenAuditor(
         found.groupBy({ it.second }, { it.first }).forEach { (key, messages) ->
             if (messages.size > findings.lasting[key].orEmpty().size) findings.lasting[key] = messages
         }
-        findings.offScreen =
-            elements.filterNot { it.shown }.map { "- Ekran dışında ya da boyutu sıfır: '${it.name}' (${it.position})" }
+        findings.offScreen = elements.filterNot { it.shown }
+    }
+
+    // Öğeyi görünür yere getirmek listeyi atlatır; büyük öğenin parçaları atlamasız bir gezintiyle toplanır.
+    private fun unreached(offScreen: List<Seen>): List<Seen> {
+        val (large, small) = offScreen.partition { it.isOversized }
+        if (large.isEmpty()) return offScreen
+        val swept = collect(fromStart = true, bring = false)
+        val seen = swept.map { it.labels }.toSet()
+        val names = large.map { it.labels }.toSet()
+        // Adaşlar ada göre değil gezintideki kendi kimliğiyle yargılanır; görünen biri diğerini örtmez.
+        val missed = swept.filter { !it.shown && it.isOversized && it.labels in names }
+        return small + large.filterNot { it.labels in seen } + missed
     }
 
     private fun sectionRows(): List<CatalogRow> {
@@ -118,7 +135,10 @@ class ScreenAuditor(
         return rows
     }
 
-    private fun collect(fromStart: Boolean): Collection<Seen> {
+    private fun collect(
+        fromStart: Boolean,
+        bring: Boolean = true,
+    ): Collection<Seen> {
         val seen = linkedMapOf<Pair<Int, List<String>>, Seen>()
         // Görsel sonradan yüklenince öğenin adı değişir; yeni adıyla bir kez daha görünür yere getirilir.
         val brought = mutableSetOf<Pair<Int, List<String>>>()
@@ -134,7 +154,7 @@ class ScreenAuditor(
         ScreenWalker(rule, unwalked, fromStart).walk { nodes ->
             // Adımlar arasına denk gelen öğe, ekran dışı sayılmadan önce görünür yere kaydırılır.
             val hidden = nodes.filter { !observe(it).shown && it.scrollParent != null && it.size.width > 0 && it.size.height > 0 }
-            hidden.filter { brought.add(it.id to it.labels()) }.forEach { bringIntoView(it.id)?.let(::observe) }
+            hidden.filter { bring && brought.add(it.id to it.labels()) }.forEach { bringIntoView(it.id)?.let(::observe) }
             false
         }
         return seen.filterNot { (key, element) -> !element.shown && seen.hasShownAs(key) }.values
@@ -174,7 +194,6 @@ class ScreenAuditor(
         }
 
     private companion object {
-        const val MIN_TARGET_DP = 48f
         const val TOLERANCE_DP = 0.5f
         const val MAX_PASSES = 3
     }

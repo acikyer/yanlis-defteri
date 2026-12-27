@@ -20,8 +20,8 @@ import java.io.File
 /** Depolama izni yalnız Android 8-9'da istenir; API 34 emülatörde bu düğmeler görünmez. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [28])
-class StoragePermissionE2eTest : PaperE2eTest() {
-    private fun askToSave(canAskAgain: Boolean): File {
+open class StoragePermissionE2eTest : PaperE2eTest() {
+    protected fun askToSave(canAskAgain: Boolean): File {
         ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
         shadowOf(context.packageManager)
             .setShouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE, canAskAgain)

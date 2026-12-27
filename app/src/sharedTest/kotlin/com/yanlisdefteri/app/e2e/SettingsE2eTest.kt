@@ -219,7 +219,7 @@ class SettingsE2eTest : SettingsE2eBase() {
         field("API anahtarı").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
     }
 
-    /** AKIS-29'un yalnız koyu tema kısmıdır; döndürme ve büyük yazı burada denenmez. */
+    /** Temayı ayar ekranındaki düğmeden değiştirir; ekran halleri `display` testlerindedir. */
     @Test
     fun switchingToDarkKeepsTheTypedConnectionAndTheButtonsUsable() {
         runBlocking { app.container.themePreference.setMode(ThemeMode.LIGHT) }
