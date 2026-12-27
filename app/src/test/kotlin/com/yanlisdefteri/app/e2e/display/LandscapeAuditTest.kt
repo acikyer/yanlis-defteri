@@ -1,10 +1,13 @@
 package com.yanlisdefteri.app.e2e.display
 
 import com.yanlisdefteri.app.e2e.HomeAuditTest
+import com.yanlisdefteri.app.e2e.OverlayAuditE2eTest
 import com.yanlisdefteri.app.e2e.OverlayAuditTest
 import com.yanlisdefteri.app.e2e.ReviewGoalE2eTest
+import com.yanlisdefteri.app.e2e.ScreenAuditE2eTest
 import com.yanlisdefteri.app.e2e.SettingsScreensE2eTest
 import com.yanlisdefteri.app.e2e.correction.InfoAuditTest
+import com.yanlisdefteri.app.e2e.paper.PaperAuditE2eTest
 import com.yanlisdefteri.app.e2e.review.ReviewAuditE2eTest
 import com.yanlisdefteri.app.e2e.topics.TopicsAuditE2eTest
 import com.yanlisdefteri.app.flow.ShadowOpenCvLoader
@@ -14,8 +17,10 @@ import com.yanlisdefteri.app.flow.correction.ResultsAuditTest
 import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.testing.seed.Seeded
 import com.yanlisdefteri.app.ui.camera.CameraAuditTest
+import com.yanlisdefteri.app.ui.gallery.GalleryAuditTest
 import com.yanlisdefteri.app.ui.pdf.PdfAuditTest
 import com.yanlisdefteri.app.ui.queue.OfflineQueueAuditTest
+import com.yanlisdefteri.app.ui.queue.QueueAuditBase
 import com.yanlisdefteri.app.ui.share.SharedPhotosAuditTest
 import org.robolectric.annotation.Config
 
@@ -68,3 +73,18 @@ class LandscapeSettingsScreensE2eTest : SettingsScreensE2eTest()
 
 @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
 class LandscapeReviewGoalE2eTest : ReviewGoalE2eTest()
+
+@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+class LandscapeQueueAuditTest : QueueAuditBase() // unsavedStrip açık hata: düğme 224x20 dp.
+
+@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+class LandscapeGalleryAuditTest : GalleryAuditTest()
+
+@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+class LandscapeScreenAuditE2eTest : ScreenAuditE2eTest()
+
+@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+class LandscapeOverlayAuditE2eTest : OverlayAuditE2eTest()
+
+@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+class LandscapePaperAuditE2eTest : PaperAuditE2eTest()

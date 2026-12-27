@@ -4,6 +4,7 @@ import com.yanlisdefteri.app.e2e.HomeAuditTest
 import com.yanlisdefteri.app.e2e.OverlayAuditE2eTest
 import com.yanlisdefteri.app.e2e.OverlayAuditTest
 import com.yanlisdefteri.app.e2e.ReviewGoalE2eTest
+import com.yanlisdefteri.app.e2e.ScreenAuditE2eTest
 import com.yanlisdefteri.app.e2e.SettingsScreensE2eTest
 import com.yanlisdefteri.app.e2e.correction.InfoAuditTest
 import com.yanlisdefteri.app.e2e.paper.PaperAuditE2eTest
@@ -12,6 +13,7 @@ import com.yanlisdefteri.app.e2e.topics.TopicsAuditE2eTest
 import com.yanlisdefteri.app.flow.ShadowOpenCvLoader
 import com.yanlisdefteri.app.flow.ShadowOpenCvUtils
 import com.yanlisdefteri.app.flow.correction.EditAuditTest
+import com.yanlisdefteri.app.flow.correction.ResultsAuditTest
 import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.testing.seed.Seeded
 import com.yanlisdefteri.app.ui.camera.CameraAuditTest
@@ -77,3 +79,14 @@ class LargeTextSettingsScreensE2eTest : SettingsScreensE2eTest()
 
 @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2.0f)
 class LargeTextReviewGoalE2eTest : ReviewGoalE2eTest()
+
+@Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2.0f)
+class LargeTextScreenAuditE2eTest : ScreenAuditE2eTest()
+
+@Config(
+    qualifiers = "w360dp-h640dp-xhdpi",
+    fontScale = 2.0f,
+    instrumentedPackages = ["org.opencv.android"],
+    shadows = [ShadowOpenCvLoader::class, ShadowOpenCvUtils::class],
+)
+class LargeTextResultsAuditTest : ResultsAuditTest()

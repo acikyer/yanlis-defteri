@@ -2,11 +2,13 @@
 
 package com.yanlisdefteri.app.flow.correction
 
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.e2e.correction.Skip
@@ -206,7 +208,9 @@ open class ResultsAuditTest {
         host.show(ResultsRoute)
         ScreenAuditor(compose, listOf(RESULTS), listOf("SON-01", code), topics, fragmentCodes = setOf(code)).audit()
 
-        compose.onNodeWithText(row).performScrollTo().performClick()
+        // Denetim tembel listeyi gezdiği için satırın eski konumu geçersizdir.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(row))
+        compose.onNodeWithText(row).performClick()
 
         compose.onNodeWithText("Yeni fotoğraf").assertExists()
     }
