@@ -110,7 +110,10 @@ private fun markFills(
             // a shadow comes in from outside the picture, so what reaches the border must be sharp to be print
             val outside = box.x == 0 || box.y == 0 || box.x + box.width == tone.cols() || box.y + box.height == tone.rows()
             val around = grown(box, RING, tone.size())
-            if ((!outside || printed[shape.id]) && markFill(labels, shape.id, page, Area(around, shape.wide), kept)) {
+            // a word of the other side showing through is as large as a small fill, but has no sharp edge
+            val trusted = !outside && (shape.ranked || minOf(box.width, box.height) >= 2 * textHeight * SHRINK)
+            val sure = shape.ranked || printed[shape.id]
+            if ((trusted || printed[shape.id]) && markFill(labels, shape.id, page, Area(around, shape.wide, sure), kept)) {
                 boxes.add(grown(scaled(around, tone.size(), bgr.size()), 0, bgr.size()))
             }
         }
@@ -121,10 +124,11 @@ private fun markFills(
         boxes
     }
 
-/** Where a component lies, and whether it is [wide] enough to be judged against what is next to it. */
+/** Where a component lies, whether it is [wide] enough to be judged against what is next to it, and [sure] to be print. */
 private class Area(
     val around: Rect,
     val wide: Boolean,
+    val sure: Boolean,
 )
 
 /** Numbers component [id] in [kept] if it is a fill; only around it is looked at. */
@@ -139,7 +143,7 @@ private fun markFill(
         val region = m.mat()
         Core.compare(m.track(labels.submat(area.around)), Scalar(id.toDouble()), region, Core.CMP_EQ)
         val cut = { whole: Mat -> m.track(whole.submat(area.around)) }
-        val fill = isFill(region, Flatness(cut(page.tone), cut(page.level), cut(page.peak)), area.wide, m)
+        val fill = isFill(region, Flatness(cut(page.tone), cut(page.level), cut(page.peak)), area.wide, area.sure, m)
         if (fill) {
             val next = Core.minMaxLoc(kept).maxVal + 1
             cut(kept).setTo(Scalar(next), region)
