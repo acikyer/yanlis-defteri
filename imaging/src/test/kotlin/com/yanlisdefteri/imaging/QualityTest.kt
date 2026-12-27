@@ -102,6 +102,23 @@ class QualityTest {
     }
 
     @Test
+    fun anEmptyWhiteBoxOnATintedPageIsNotGlare() {
+        for ((width, height) in listOf(1000 to 400, 700 to 200, 400 to 200)) {
+            val photo =
+                canvas(1800, 1400, java.awt.Color(205, 205, 205)) {
+                    color = java.awt.Color.BLACK
+                    paragraph(SENTENCES.take(4), 110)
+                    paragraph(SENTENCES.take(4), 900)
+                    color = java.awt.Color.WHITE
+                    rotate(Math.toRadians(2.0), 900.0, 600.0)
+                    fillRoundRect(300, 420, width, height, 30, 30)
+                }
+            val quality = measure(photo)
+            assertTrue("$width $quality", QualityIssue.GLARE !in quality.issues)
+        }
+    }
+
+    @Test
     fun aFinerPhotoIsJudgedLikeACoarseOne() {
         val photo = shoot(textPage())
         val fine = Mat()

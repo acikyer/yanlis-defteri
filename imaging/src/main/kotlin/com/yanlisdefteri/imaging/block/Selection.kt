@@ -159,6 +159,6 @@ internal fun chosen(
     // a figure alone is no question, so the text the hint holds under it comes along
     val bare =
         rowsOf(main).filter { row -> row.none { it in figures } }.flatten().count { it.h >= 0.5 * sheet.em } < FEWEST_LETTERS
-    val text = dropped.filter { runsUp(sheet, it) || (bare && !startsQuestion(it, starts)) }.flatMap { heldRows(sheet, it) }
+    val text = dropped.filter { bare || runsUp(sheet, it) }.flatMap { heldRows(sheet, it) }
     return (main + pointed + text).distinct()
 }

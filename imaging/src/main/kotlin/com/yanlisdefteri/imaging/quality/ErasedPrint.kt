@@ -18,8 +18,9 @@ private val PAPER_BESIDE = 120..225
 private const val FEWEST_ERASED = 8
 private const val LEFT_SHARE = 0.3
 
-// the lit margin along the binding is a long strip with no print to lose
+// the lit margin along the binding is a long strip, and an empty answer box a full rectangle: no print to lose there
 private const val STRIP = 5.0
+private const val FULL = 0.88
 
 /** The area most of the print lies in, leaving out the margins. */
 private fun printedArea(
@@ -47,7 +48,7 @@ internal fun erasesPrint(
     m: Mats,
 ): Boolean {
     val print = printedArea(letters, Rect(0, 0, gray.cols(), gray.rows()))
-    val covered = overlap(print, spot.box)?.takeIf { tightSize(spot, m).lengthwise() <= STRIP } ?: return false
+    val covered = overlap(print, spot.box)?.takeIf { isRounded(spot, m) } ?: return false
     val lit = Core.countNonZero(m.track(hot.submat(covered)))
     val bare = print.area() - Core.countNonZero(m.track(hot.submat(print)))
     val (inside, outside) = letters.partition { Imgproc.pointPolygonTest(spot.hull, it.centre, false) >= 0 }
@@ -64,6 +65,14 @@ private fun overlap(
     val right = minOf(a.x + a.width, b.x + b.width)
     val bottom = minOf(a.y + a.height, b.y + b.height)
     return if (right > left && bottom > top) Rect(left, top, right - left, bottom - top) else null
+}
+
+private fun isRounded(
+    spot: Spot,
+    m: Mats,
+): Boolean {
+    val tight = tightSize(spot, m)
+    return tight.lengthwise() <= STRIP && Imgproc.contourArea(spot.outline) <= FULL * tight.area()
 }
 
 private fun isSharp(

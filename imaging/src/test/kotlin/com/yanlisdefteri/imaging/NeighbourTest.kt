@@ -135,14 +135,17 @@ class NeighbourTest {
 
     @Test
     fun textUnderAFigureStaysThoughMoreRowsFollowIt() {
-        val box =
-            boxOn(Rect(120, 180, 1100, 480), 0.0) {
-                fillPolygon(intArrayOf(300, 700, 500), intArrayOf(500, 500, 200), 3)
-                lines(590 to "Şekildeki üçgenin alanı kaç birimkaredir?", 636 to "A) 12      B) 18      C) 24      D) 30")
-                lines(690 to "Bir torbada beş kırmızı ve üç mavi top", 736 to "vardır. Rastgele çekilen bir topun mavi")
-                lines(782 to "olma olasılığı aşağıdakilerden hangisidir,", 828 to "bulup yazınız.")
-            }
-        assertTrue("$box", box.y < 210 && box.y + box.height > 630)
+        for (number in listOf("", "1.")) {
+            val box =
+                boxOn(Rect(120, 180, 1100, 480), 0.0) {
+                    fillPolygon(intArrayOf(300, 700, 500), intArrayOf(500, 500, 200), 3)
+                    drawString(number, NUMBER_LEFT, 590)
+                    lines(590 to "Şekildeki üçgenin alanı kaç birimkaredir?", 636 to "A) 12      B) 18      C) 24      D) 30")
+                    lines(690 to "Bir torbada beş kırmızı ve üç mavi top", 736 to "vardır. Rastgele çekilen bir topun mavi")
+                    lines(782 to "olma olasılığı aşağıdakilerden hangisidir,", 828 to "bulup yazınız.")
+                }
+            assertTrue("$number $box", box.y < 210 && box.y + box.height > 630)
+        }
     }
 
     @Test
