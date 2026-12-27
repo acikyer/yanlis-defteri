@@ -22,7 +22,7 @@ Yanlış Defteri, 8. sınıf (LGS) yanlış sorularının fotoğrafını düzelt
 2. `ProcessingWorker` (WorkManager, tekil iş, ön plan bildirimi) sıradaki fotoğrafı alır. İş yarıda kesilirse `PROCESSING` kalan kayıt yeniden sıraya döner; üç denemede işlenemeyen fotoğraf `FAILED` olur.
 3. Fotoğraf ölçülür, yönü bulunur. Yapay zekâ bağlıysa küçültülmüş kopya gönderilir; soru kutuları, etiketler ve düzeltme komutları döner.
 4. `CommandValidator` komutları sınırlar. Araç, komutları tam çözünürlükteki fotoğrafa uygular. Sonuç için en çok bir kontrol turu yapılır.
-5. Her soru için `questions` kaydı oluşur (`DRAFT`). Bağlantı yoksa standart düzeltme uygulanır, kayıt doğrudan deftere geçer ve etiket `PENDING` kalır; bağlantı gelince `LabelWorker` doldurur. Kayıttan sonra defterdeki benzer soru işaretlenir.
+5. Her soru için `questions` kaydı oluşur (`DRAFT`). Bağlantı yoksa standart düzeltme uygulanır, kayıt doğrudan deftere geçer ve etiket `PENDING` kalır; bağlantı gelince `LabelWorker` doldurur. Yanıt geldiği hâlde soruyla eşleşme yoksa kayıt `DRAFT` kalır ve etiketi `LabelWorker` doldurur. Kayıttan sonra defterdeki benzer soru işaretlenir.
 6. Kullanıcı sonuçları görür, düzeltir, deftere kaydeder (`SAVED`).
 
 ## Durumlar

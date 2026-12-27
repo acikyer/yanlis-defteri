@@ -143,6 +143,7 @@ class PhotoFlowTest {
             harness.run()
 
             assertEquals(listOf(TagState.PENDING, TagState.PENDING), harness.questions().map { it.tagState })
+            assertEquals(listOf(QuestionStatus.DRAFT, QuestionStatus.DRAFT), harness.questions().map { it.status })
         }
 
     @Test

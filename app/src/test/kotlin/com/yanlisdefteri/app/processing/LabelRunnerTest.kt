@@ -7,7 +7,9 @@ import com.yanlisdefteri.data.db.QuestionEntity
 import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.db.TagState
 import com.yanlisdefteri.data.files.StoreFolder
+import com.yanlisdefteri.data.question.Change
 import com.yanlisdefteri.data.question.QuestionImage
+import com.yanlisdefteri.data.question.QuestionPatch
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -107,6 +110,49 @@ class LabelRunnerTest {
             assertEquals(setOf(Subject.MATH), all.map { it.subject }.toSet())
         }
 
+    /** Yapay zekâ yanıt verdi ama kullanıcı çerçevesiyle eşleşen soru yok. */
+    private suspend fun unmatchedDraft(): String {
+        vision.fallback = analysis(aiQuestion(box = box(0.0, 0.4, 1.0, 1.0)))
+        harness.add(regions = listOf(box(0.0, 0.0, 1.0, 0.5)))
+        harness.run()
+        vision.fallback = analysis()
+        val question = harness.questions().single()
+        assertEquals(QuestionStatus.DRAFT, question.status)
+        assertEquals(TagState.PENDING, question.tagState)
+        return question.id
+    }
+
+    @Test
+    fun unmatchedDraftIsLabelledWithoutEnteringTheNotebook() =
+        runBlocking<Unit> {
+            unmatchedDraft()
+
+            runner.run()
+
+            val labelled = harness.questions().single()
+            assertEquals(TagState.DONE, labelled.tagState)
+            assertEquals(Subject.MATH, labelled.subject)
+            assertEquals(QuestionStatus.DRAFT, labelled.status)
+        }
+
+    @Test
+    fun labelsEnteredByHandOnAPendingDraftSurviveSavingAndLabelling() =
+        runBlocking<Unit> {
+            val id = unmatchedDraft()
+            val patch = QuestionPatch(subject = Change(Subject.ENGLISH), questionNo = Change(12))
+            check(harness.data.questions.update(listOf(id), patch))
+            harness.data.questions.save(listOf(id))
+
+            runner.run()
+
+            val labelled = harness.questions().single()
+            assertEquals(Subject.ENGLISH, labelled.subject)
+            assertEquals(12, labelled.questionNo)
+            assertNull(labelled.topicId)
+            assertEquals(QuestionStatus.SAVED, labelled.status)
+            assertEquals(TagState.DONE, labelled.tagState)
+        }
+
     @Test
     fun withoutAMainQuestionTheFirstOneLabels() =
         runBlocking<Unit> {
@@ -141,22 +187,23 @@ class LabelRunnerTest {
         }
 
     @Test
-    fun secondUnreadableAnswerNoQuestionOrMissingFileMarksFailed() =
+    fun unreadableAnswerNoQuestionOrMissingFileMarksFailedOnceAnotherIsLabelled() =
         runBlocking<Unit> {
             val ids = pending(4)
-            val (unreadable, empty, missing) = ids
+            val (unreadable, labelled, empty) = ids
+            val missing = ids.last()
             image = { if (it.id == missing) null else byteArrayOf(1) }
             vision.analyses.addAll(
-                listOf(VisionOutcome.Unreadable, VisionOutcome.Unreadable, analysis(*emptyArray()), VisionOutcome.Unreadable),
+                listOf(VisionOutcome.Unreadable, VisionOutcome.Unreadable, analysis(), analysis(*emptyArray())),
             )
 
             assertEquals(LabelRunResult.COMPLETED, runner.run())
 
             val states = harness.questions().associate { it.id to it.tagState }
             assertEquals(TagState.FAILED, states[unreadable])
+            assertEquals(TagState.DONE, states[labelled])
             assertEquals(TagState.FAILED, states[empty])
             assertEquals(TagState.FAILED, states[missing])
-            assertEquals(TagState.DONE, states[ids.last()])
         }
 
     @Test

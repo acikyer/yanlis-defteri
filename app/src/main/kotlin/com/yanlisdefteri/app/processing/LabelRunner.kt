@@ -15,7 +15,7 @@ enum class LabelRunResult { COMPLETED, RETRY_LATER, STOPPED }
 
 private const val MAX_FAILURES_IN_A_ROW = 2
 
-private enum class Step { NEXT, OFFLINE, BUSY, REFUSED, STOPPED }
+private enum class Step { NEXT, OFFLINE, BUSY, REFUSED, UNREADABLE, STOPPED }
 
 /** Son atlanan soru; sonraki koşu ondan sonrasından başlar ki bozuk sorular sırayı tıkamasın. */
 interface LabelCursor {
@@ -25,29 +25,49 @@ interface LabelCursor {
 private class Streak {
     var temporary = 0
     var refused = 0
+    var unreadable = 0
     var postponed = false
+    private var labelled = false
+    private val unanswered = mutableListOf<QuestionEntity>()
 
-    fun clear() {
+    fun success() {
         temporary = 0
         refused = 0
+        unreadable = 0
+        labelled = true
     }
 
     fun temporaryFailure(): Step {
         refused = 0
+        unreadable = 0
         postponed = true
         return if (++temporary >= MAX_FAILURES_IN_A_ROW) Step.BUSY else Step.NEXT
     }
 
     fun refusal(): Step {
         temporary = 0
+        unreadable = 0
         return if (++refused >= MAX_FAILURES_IN_A_ROW) Step.REFUSED else Step.NEXT
     }
+
+    fun unreadableAnswer(question: QuestionEntity): Step {
+        temporary = 0
+        refused = 0
+        unanswered += question
+        if (++unreadable < MAX_FAILURES_IN_A_ROW) return Step.NEXT
+        // Art arda gelen yanıtsızlık sorudan değil ayardan olabilir; bunlar bekler.
+        repeat(unreadable) { unanswered.removeAt(unanswered.lastIndex) }
+        return Step.UNREADABLE
+    }
+
+    /** Başka soru etiketlenebildiyse ayar çalışıyordur; yanıtsız kalan sorunun kendisidir. */
+    fun failed(): List<QuestionEntity> = if (labelled) unanswered else emptyList()
 
     fun result(stop: Step?): LabelRunResult =
         when {
             stop == Step.STOPPED -> LabelRunResult.STOPPED
             stop == Step.OFFLINE || postponed -> LabelRunResult.RETRY_LATER
-            stop == Step.REFUSED -> LabelRunResult.STOPPED
+            stop == Step.REFUSED || stop == Step.UNREADABLE -> LabelRunResult.STOPPED
             else -> LabelRunResult.COMPLETED
         }
 }
@@ -75,6 +95,10 @@ class LabelRunner(
                         label(it, streak)
                     }.firstOrNull { it != Step.NEXT }
             waiting = untried(tried)
+        }
+        streak.failed().forEach { asked ->
+            // Koşu sırasında görseli ya da etiketi değişen soruya dokunulmaz.
+            pending(asked.id)?.takeIf { it.imageFile == asked.imageFile }?.let { giveUp(it) }
         }
         return streak.result(stop)
     }
@@ -137,19 +161,18 @@ class LabelRunner(
     ): Step =
         when (outcome) {
             is VisionOutcome.Success -> {
-                streak.clear()
                 val found = outcome.value.questions.let { all -> all.firstOrNull { it.main } ?: all.firstOrNull() }
                 if (found == null) {
-                    giveUp(question)
+                    postpone(question, streak)
                 } else {
+                    streak.success()
                     questions.applyAiTags(question.id, found.toTags())
                     Step.NEXT
                 }
             }
 
             VisionOutcome.Unreadable -> {
-                streak.clear()
-                giveUp(question)
+                postpone(question, streak)
             }
 
             VisionOutcome.Offline -> {
@@ -170,6 +193,14 @@ class LabelRunner(
                 Step.STOPPED
             }
         }
+
+    private fun postpone(
+        question: QuestionEntity,
+        streak: Streak,
+    ): Step {
+        cursor.lastSkippedId = question.id
+        return streak.unreadableAnswer(question)
+    }
 
     private suspend fun giveUp(question: QuestionEntity): Step {
         questions.setTagState(question.id, TagState.FAILED)

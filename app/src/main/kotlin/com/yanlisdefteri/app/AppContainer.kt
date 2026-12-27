@@ -13,7 +13,6 @@ import com.yanlisdefteri.app.scan.scanDependencies
 import com.yanlisdefteri.app.settings.DataBackupGateway
 import com.yanlisdefteri.app.settings.DataConnectionStore
 import com.yanlisdefteri.app.settings.DataThemePreference
-import com.yanlisdefteri.app.settings.NoBackgroundProcessing
 import com.yanlisdefteri.app.settings.ThemePreference
 import com.yanlisdefteri.app.settings.VisionConnectionTester
 import com.yanlisdefteri.app.ui.navigation.CaptureDependencies
@@ -89,11 +88,11 @@ class AppContainer(
         val application = appContext as YanlisDefteriApplication
         val debuggable = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val backup =
-            DataBackupGateway(appContext, data.backup, data.settings, NoBackgroundProcessing, clock, afterRestore = {
+            DataBackupGateway(appContext, data.backup, data.settings, processing.gate, clock, afterRestore = {
                 syncReviewReminder(application, application)
             })
         SettingsDependencies(
-            connectionStore = DataConnectionStore(data.settings),
+            connectionStore = DataConnectionStore(data.settings) { processing.scheduler.startLabeling() },
             connectionTester = VisionConnectionTester(data.settings, debuggable),
             themePreference = themePreference,
             backupGateway = backup,

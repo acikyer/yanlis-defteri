@@ -96,7 +96,7 @@ class ProcessingNotifications(
     private fun resultText(result: BatchSummary): String =
         listOfNotNull(
             result.retakePhotos.takeIf { it > 0 }?.let { quantity(R.plurals.result_retake, it) },
-            context.getString(R.string.result_labels_later).takeIf { result.savedWithoutLabels > 0 },
+            result.savedWithoutLabels.takeIf { it > 0 }?.let { quantity(R.plurals.result_labels_later, it) },
             result.failedPhotos.takeIf { it > 0 }?.let { quantity(R.plurals.result_failed, it) },
         ).joinToString(" ")
 

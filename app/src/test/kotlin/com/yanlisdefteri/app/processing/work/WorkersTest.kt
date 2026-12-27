@@ -13,10 +13,14 @@ import androidx.work.ListenableWorker.Result
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.google.common.util.concurrent.ListenableFuture
 import com.yanlisdefteri.app.processing.VisionOutcome
+import com.yanlisdefteri.app.processing.aiQuestion
+import com.yanlisdefteri.app.processing.analysis
+import com.yanlisdefteri.app.processing.box
 import com.yanlisdefteri.app.processing.leakedTimeout
 import com.yanlisdefteri.app.processing.notification.ProcessingNotifications
 import com.yanlisdefteri.core.model.RetakeReason
 import com.yanlisdefteri.data.db.PhotoState
+import com.yanlisdefteri.data.db.TagState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -51,6 +55,8 @@ private class RecordingForeground(
 
 private const val SETTLE_MILLIS = 300L
 
+private const val LABELS_LATER = "1 soru doğrudan deftere eklendi; ders ve konusu internet gelince dolar."
+
 @RunWith(AndroidJUnit4::class)
 class WorkersTest {
     private val environment = WorkTestEnvironment()
@@ -83,9 +89,36 @@ class WorkersTest {
             assertEquals(Result.success(), result)
             assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, foreground.infos.single().foregroundServiceType)
             assertEquals("1 soru hazır", posted(ProcessingNotifications.RESULT_ID)?.title())
-            assertEquals("Ders ve konular internet gelince dolar.", posted(ProcessingNotifications.RESULT_ID)?.text())
+            assertEquals(LABELS_LATER, posted(ProcessingNotifications.RESULT_ID)?.text())
             assertNull(posted(ProcessingNotifications.PROGRESS_ID))
             assertTrue(harness.queue.unnotified().isEmpty())
+            assertEquals(1, environment.works(ProcessingScheduler.LABEL_WORK).size)
+        }
+
+    @Test
+    fun onlyQuestionsAlreadyInTheNotebookAreReportedAsAwaitingLabels() =
+        runBlocking<Unit> {
+            harness.add(2, regions = listOf(box(0.0, 0.0, 1.0, 0.5)))
+            environment.vision.analyses += analysis(aiQuestion(box = box(0.0, 0.4, 1.0, 1.0)))
+            environment.vision.analyses += VisionOutcome.Offline
+
+            processingWorker(RecordingForeground()).doWork()
+
+            assertEquals(listOf(TagState.PENDING, TagState.PENDING), harness.questions().map { it.tagState })
+            assertEquals("2 soru hazır", posted(ProcessingNotifications.RESULT_ID)?.title())
+            assertEquals(LABELS_LATER, posted(ProcessingNotifications.RESULT_ID)?.text())
+        }
+
+    @Test
+    fun unmatchedDraftsAreLabelledLaterButNotReportedAsSaved() =
+        runBlocking<Unit> {
+            harness.add(regions = listOf(box(0.0, 0.0, 1.0, 0.5)))
+            environment.vision.fallback = analysis(aiQuestion(box = box(0.0, 0.4, 1.0, 1.0)))
+
+            processingWorker(RecordingForeground()).doWork()
+
+            assertEquals("1 soru hazır", posted(ProcessingNotifications.RESULT_ID)?.title())
+            assertNull(posted(ProcessingNotifications.RESULT_ID)?.extras?.getCharSequence(Notification.EXTRA_TEXT))
             assertEquals(1, environment.works(ProcessingScheduler.LABEL_WORK).size)
         }
 
