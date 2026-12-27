@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.processing
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.settings.ConnectionSettings
+import com.yanlisdefteri.core.ai.PhotoAnalysis
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -92,10 +93,52 @@ class LabelProblemTest {
             assertEquals(LabelProblem.SERVER, latest())
         }
 
+    private fun reasonDuringSecondRequest(
+        outcome: VisionOutcome<PhotoAnalysis>,
+        expected: LabelProblem?,
+    ) = runBlocking<Unit> {
+        vision.fallback = outcome
+        harness.add(2)
+        harness.run()
+        vision.fallback = analysis()
+        val seen = mutableListOf<LabelProblem?>()
+        vision.onAnalyze = { seen += latest() }
+
+        labeller.run()
+
+        assertEquals(2, seen.size)
+        assertEquals(expected, seen.last())
+    }
+
+    @Test
+    fun anAnswerForgetsThatTheServerWasUnreachable() = reasonDuringSecondRequest(VisionOutcome.Offline, null)
+
+    @Test
+    fun anAnswerForgetsTheRejection() = reasonDuringSecondRequest(VisionOutcome.Rejected, null)
+
+    @Test
+    fun anAnswerKeepsTheServerReasonUntilTheRunEnds() {
+        reasonDuringSecondRequest(VisionOutcome.Temporary, LabelProblem.SERVER)
+    }
+
+    @Test
+    fun aNewPhotoAnswerForgetsThatTheServerWasUnreachable() =
+        runBlocking<Unit> {
+            vision.fallback = VisionOutcome.Offline
+            harness.add()
+            harness.run()
+            vision.fallback = analysis()
+
+            harness.add()
+            harness.run()
+
+            assertNull(latest())
+        }
+
     @Test
     fun theCheckRoundIsNotTheReasonOfTheLabel() =
         runBlocking<Unit> {
-            vision.fallback = VisionOutcome.Offline
+            vision.fallback = VisionOutcome.Temporary
             harness.add()
             harness.run()
             vision.fallback = analysis()
@@ -105,7 +148,7 @@ class LabelProblemTest {
             harness.run()
 
             assertEquals(1, vision.checkCalls)
-            assertEquals(LabelProblem.OFFLINE, latest())
+            assertEquals(LabelProblem.SERVER, latest())
         }
 
     @Test

@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.processing
 import android.content.Context
 import androidx.core.content.edit
 import com.yanlisdefteri.app.processing.work.hasPending
+import com.yanlisdefteri.core.ai.PhotoAnalysis
 import com.yanlisdefteri.data.question.TagQueue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
 private const val KEY = "latest"
+private val disprovedByAnswer = setOf(LabelProblem.OFFLINE, LabelProblem.REJECTED)
 
 /** Etiketin neden hâlâ beklediği. */
 enum class LabelProblem { OFFLINE, REJECTED, SERVER, UNREADABLE }
@@ -36,6 +38,8 @@ interface LabelProblemStore {
 internal suspend fun LabelProblemStore.forgetUnlessWaiting(tags: TagQueue) {
     if (!tags.hasPending()) forget()
 }
+
+private fun VisionOutcome.Success<*>.hasQuestion(): Boolean = (value as? PhotoAnalysis)?.questions?.isNotEmpty() == true
 
 private fun VisionOutcome<*>.problem(): LabelProblem? =
     when (this) {
@@ -72,8 +76,13 @@ internal class PreferencesLabelProblemStore(
         outcome: VisionOutcome<*>,
         generation: Int,
     ) {
-        // Tek başarı, bekleyen öbür soruların nedenini değiştirmez.
-        if (generation == this.generation && outcome !is VisionOutcome.Success) write(outcome.problem())
+        if (generation != this.generation) return
+        if (outcome !is VisionOutcome.Success) {
+            write(outcome.problem())
+        } else if (outcome.hasQuestion() && state.value in disprovedByAnswer) {
+            // Yanıt gelmesi yalnız ulaşılamama ve reddi çürütür; öbür nedenler koşu sonuna kadar kalır.
+            write(null)
+        }
     }
 
     @Synchronized
