@@ -24,14 +24,14 @@ import androidx.compose.ui.unit.dp
 
 /** Liste baştan her ayrılışta ve dönüşte bütün düğümlerini yeni kimlikle kurar. */
 @Composable
-fun RecreatedRows() {
+fun RecreatedRows(rows: Int) {
     var pressed by remember { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
     val away by remember { derivedStateOf { scroll.value > 0 } }
     Column {
         Text("Sayı $pressed")
         Column(Modifier.height(200.dp).verticalScroll(scroll)) {
-            repeat(10) { key(away, it) { Button({ pressed++ }) { Text("${it + 1}. satır") } } }
+            repeat(rows) { key(away, it) { Button({ pressed++ }) { Text("${it + 1}. satır") } } }
         }
     }
 }

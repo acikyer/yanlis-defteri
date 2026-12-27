@@ -2,7 +2,9 @@ package com.yanlisdefteri.app.e2e
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.system.onRobolectric
 import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
+import com.yanlisdefteri.app.testing.ui.reactionWindow
 import com.yanlisdefteri.app.testing.ui.setResettableContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -19,11 +21,13 @@ class ProbeRecyclingTest {
 
     @Test
     fun recreatedNodesAreNotCountedAsNewButtons() {
-        val reset = compose.setResettableContent { RecreatedRows() }
+        // Telefonda her basış saniyeler sürer; 6 satır da kaydırıp yeniden kurdurmaya yeter.
+        val rows = if (onRobolectric) 10 else 6
+        val reset = compose.setResettableContent { RecreatedRows(rows) }
 
-        val pressed = DeadButtonProbe(compose, reset, waitMillis = 100).probe()
+        val pressed = DeadButtonProbe(compose, reset, waitMillis = reactionWindow()).probe()
 
-        assertEquals((1..10).map { "$it. satır" }, pressed)
+        assertEquals((1..rows).map { "$it. satır" }, pressed)
     }
 
     @Test
@@ -32,13 +36,13 @@ class ProbeRecyclingTest {
         // Üçüncü kurulum ilk basış denemesinin açılışıdır.
         val reset = compose.setResettableContent { BrieflyHiddenButton { ++openings == 3 } }
 
-        assertEquals(listOf("Aç"), DeadButtonProbe(compose, reset, waitMillis = 100).probe())
+        assertEquals(listOf("Aç"), DeadButtonProbe(compose, reset, waitMillis = reactionWindow()).probe())
     }
 
     @Test
     fun sameNamedButtonsFarApartAreBothPressed() {
         val reset = compose.setResettableContent { FarApartSameNames() }
-        val probe = DeadButtonProbe(compose, reset, waitMillis = 100)
+        val probe = DeadButtonProbe(compose, reset, waitMillis = reactionWindow())
 
         val message = assertThrows(AssertionError::class.java) { probe.probe() }.message.orEmpty()
 

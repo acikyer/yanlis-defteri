@@ -74,6 +74,11 @@ internal fun SemanticsNode.targetSizeDp(): Pair<Float, Float> {
     return minOf(touch.width, reserved.width) / density to minOf(touch.height, reserved.height) / density
 }
 
+internal fun SemanticsNode.touchSizeDp(): Pair<Float, Float> {
+    val density = layoutInfo.density.density
+    return touchBoundsInRoot.width / density to touchBoundsInRoot.height / density
+}
+
 internal fun SemanticsNode.isShown(): Boolean {
     var root = this
     while (true) root = root.parent ?: break

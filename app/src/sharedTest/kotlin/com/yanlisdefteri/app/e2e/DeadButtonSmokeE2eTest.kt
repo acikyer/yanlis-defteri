@@ -1,6 +1,8 @@
-package com.yanlisdefteri.app.e2e
+package com.yanlisdefteri.app.e2e // kural-muaf(KT_EMPTY_TEST): assert AppE2eTest.probe içindedir
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.seed.Seed
+import com.yanlisdefteri.app.testing.seed.Seeded
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -8,16 +10,17 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class DeadButtonSmokeE2eTest : AppE2eTest() {
     @Test
-    fun selectionSheet() {
-        val open = {
-            launchNotebook()
-            tap("Süz")
-            click("Konu")
-            waitText("Tamam")
-        }
-        // Yoklayıcı pencerenin arkasındaki süzme düğmelerine de basar; onları süzme yoklaması denetler.
-        val behind = listOf("Temizle", "Konu, Hepsi", "Hepsi").associateWith { "Açık alt sayfanın arkasında" }
+    @Seeded(Seed.EMPTY)
+    fun emptyHome() {
+        // Kamera ve galeri yoklaması tam koşudadır; burada telefonda dış uygulama açılmaz.
+        val allowed =
+            mapOf(
+                "Fotoğraf çek" to "DeadButtonE2eTest yoklar",
+                "Galeri" to "DeadButtonE2eTest yoklar",
+                "Soru ekle" to "DeadButtonE2eTest yoklar",
+                "Ana ekran" to "Zaten seçili olan seçili kalır",
+            )
 
-        probe(behind, open)
+        probe(allowed, ::launchHome)
     }
 }

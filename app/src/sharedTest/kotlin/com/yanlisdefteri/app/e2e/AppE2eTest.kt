@@ -25,6 +25,7 @@ import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.seed.SampleTags
 import com.yanlisdefteri.app.testing.seed.SeededApp
 import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
+import com.yanlisdefteri.app.testing.ui.reactionWindow
 import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.data.db.QuestionEntity
 import kotlinx.coroutines.flow.first
@@ -56,7 +57,7 @@ abstract class AppE2eTest {
         allowed: Map<String, String>,
         open: () -> Unit,
     ) {
-        val pressed = DeadButtonProbe(compose, open, allowed, waitMillis = REACTION_MILLIS).probe()
+        val pressed = DeadButtonProbe(compose, open, allowed, waitMillis = reactionWindow(REACTION_MILLIS)).probe()
 
         assertTrue("Hiçbir düğmeye basılmadı", pressed.isNotEmpty())
     }
