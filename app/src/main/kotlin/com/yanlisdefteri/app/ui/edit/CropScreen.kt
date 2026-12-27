@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -47,6 +48,7 @@ private val Night = Color(NIGHT_ARGB)
 private val FadedWhite = Color(FADED_WHITE_ARGB)
 private const val PANEL_SHARE = 0.55f
 private const val ICON_FONT_SCALE = 1.2f
+private val SidePanelWidth = 300.dp
 
 @Composable
 fun CropScreen(
@@ -119,10 +121,18 @@ private fun CropContent(
     onEvent: (CropEvent) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val panelLimit = maxHeight * PANEL_SHARE
-        Column(Modifier.fillMaxSize()) {
-            CropCanvas(state, onEvent, Modifier.weight(1f).fillMaxWidth())
-            CropPanel(state, onEvent, Modifier.heightIn(max = panelLimit))
+        if (maxWidth > maxHeight) {
+            val panelWidth = minOf(SidePanelWidth, maxWidth / 2)
+            Row(Modifier.fillMaxSize()) {
+                CropCanvas(state, onEvent, Modifier.weight(1f).fillMaxHeight())
+                CropPanel(state, onEvent, Modifier.width(panelWidth).fillMaxHeight(), narrow = true)
+            }
+        } else {
+            val panelLimit = maxHeight * PANEL_SHARE
+            Column(Modifier.fillMaxSize()) {
+                CropCanvas(state, onEvent, Modifier.weight(1f).fillMaxWidth())
+                CropPanel(state, onEvent, Modifier.heightIn(max = panelLimit))
+            }
         }
     }
 }
@@ -132,6 +142,7 @@ private fun CropPanel(
     state: CropUiState.Ready,
     onEvent: (CropEvent) -> Unit,
     modifier: Modifier,
+    narrow: Boolean = false,
 ) {
     val count = state.draft.frames.size
     Column(
@@ -160,7 +171,7 @@ private fun CropPanel(
                 color = AppTheme.colors.ink,
             )
         }
-        FrameButtons(state, onEvent)
+        FrameButtons(state, onEvent, narrow)
         if (state.saveFailed) {
             Text(stringResource(R.string.edit_split_failed), color = AppTheme.colors.danger)
         }
@@ -183,9 +194,10 @@ private fun CropPanel(
 private fun FrameButtons(
     state: CropUiState.Ready,
     onEvent: (CropEvent) -> Unit,
+    narrow: Boolean,
 ) {
-    // Büyük yazıda simgeler yer açmak için kalkar, yoksa sözcük ortadan bölünür.
-    val icons = LocalDensity.current.fontScale <= ICON_FONT_SCALE
+    // Büyük yazıda ve yan panelde simgeler yer açmak için kalkar, yoksa sözcük ortadan bölünür.
+    val icons = !narrow && LocalDensity.current.fontScale <= ICON_FONT_SCALE
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val half = Modifier.weight(1f).fillMaxHeight()
         AppButton(
