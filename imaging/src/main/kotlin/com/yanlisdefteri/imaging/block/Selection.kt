@@ -12,6 +12,7 @@ private const val ROW_GAP = 2.0
 private const val STRAY_ROWS = 1
 private const val HELD = 0.7
 private const val HELD_ROWS = 3
+private const val SIDE = 0.08
 private const val CHOICE_SPACE = 2.5
 
 private class Band(
@@ -98,15 +99,24 @@ private fun spread(
     em: Double,
 ): Boolean = row.sortedBy { it.x }.zipWithNext().count { (a, b) -> b.x - (a.x + a.w) > CHOICE_SPACE * em } >= 2
 
-/** Cuts a block that runs well past the hint; a picture the hint does not hold must not bridge the cut. */
+/** Whether a mark stands at the very side of the hint, where logos and edge strips run past several questions. */
+private fun atSide(
+    sheet: Sheet,
+    mark: Blob,
+): Boolean {
+    val middle = mark.x + mark.w / 2.0 - sheet.hintBox.x
+    return middle < SIDE * sheet.hintBox.w || middle > (1 - SIDE) * sheet.hintBox.w
+}
+
+/** Cuts a block that runs well past the hint; what the hint does not hold and what stands at its side must not bridge the cut. */
 private fun separated(
     sheet: Sheet,
     block: List<Blob>,
     figures: Set<Blob>,
 ): List<List<Blob>> {
-    val (loose, solid) = block.partition { it in figures && sheet.held(it) <= HELD }
+    val (loose, solid) = block.partition { (it in figures && sheet.held(it) <= HELD) || atSide(sheet, it) }
     if (solid.isEmpty() || !reachOf(sheet, solid).overrun) return listOf(block)
-    val pieces = blocksOf(solid, ROW_GAP * sheet.em, emptyList()).flatMap { cutAtHint(sheet, it) }.map { it.toMutableList() }
+    val pieces = blocksOf(solid, ROW_GAP * sheet.em, emptyList()).map { it.toMutableList() }
 
     fun away(
         piece: List<Blob>,
@@ -117,15 +127,14 @@ private fun separated(
     return pieces
 }
 
-/** Parts the rows above the hint from a piece that still runs well past it, when the hint holds several of its rows. */
-private fun cutAtHint(
+/** The rows the hint holds of a block that runs well past it; a row or two at its top may be the end of the neighbour above. */
+private fun heldRows(
     sheet: Sheet,
-    piece: List<Blob>,
-): List<List<Blob>> {
-    val reach = reachOf(sheet, piece)
-    if (reach.above <= reach.held || reach.held < HELD_ROWS) return listOf(piece)
-    val (above, rest) = rowsOf(piece).partition { row -> row.none { sheet.inside(it) } && row.first().cy < sheet.hintBox.y }
-    return listOf(above.flatten(), rest.flatten()).filter { it.isNotEmpty() }
+    block: List<Blob>,
+): List<Blob> {
+    val reach = reachOf(sheet, block)
+    if (!reach.overrun || reach.held < if (reach.above > reach.below) HELD_ROWS else 2) return emptyList()
+    return rowsOf(block).filter { row -> row.any { sheet.inside(it) } }.flatten()
 }
 
 private fun startsQuestion(
@@ -170,5 +179,5 @@ internal fun chosen(
             .filter { block -> block.any { it in figures } }
             .flatMap { block -> block.filter { sheet.deep(it, sheet.em) } }
     val main = kept.ifEmpty { listOfNotNull(blocks.maxByOrNull { block -> block.count { sheet.inside(it) } }) }.flatten()
-    return (main + pointed).distinct()
+    return (main + pointed + dropped.flatMap { heldRows(sheet, it) }).distinct()
 }

@@ -94,6 +94,35 @@ class NeighbourTest {
     }
 
     @Test
+    fun aStripAtThePageSideDoesNotTieTheQuestionAbove() {
+        val box =
+            boxOn(Rect(120, 330, 1100, 420), 0.0) {
+                lines(120 to "Yukarıdaki sayılardan asal olanların toplamı", 166 to "kaç tanedir, bulup yazınız?")
+                lines(212 to "Sonucu aşağıdaki boşluğa açıkça yazınız.")
+                listOf(140, 190, 240, 290, 340, 390).forEach { drawString("H", 125, it) }
+                question("2.", 400 to "Bir sayının üç katının beş eksiği on altıdır.", 446 to "Buna göre bu sayı kaçtır?")
+                lines(
+                    492 to "Aynı sayının iki katı ile dört fazlası toplanıyor.",
+                    538 to "Elde edilen toplam x ile gösteriliyor.",
+                )
+                fillRect(300, 570, 400, 150)
+            }
+        assertTrue("$box", box.y > 230 && box.y + box.height > 710)
+    }
+
+    @Test
+    fun textUnderAFigureStaysThoughMoreRowsFollowIt() {
+        val box =
+            boxOn(Rect(120, 180, 1100, 480), 0.0) {
+                fillPolygon(intArrayOf(300, 700, 500), intArrayOf(500, 500, 200), 3)
+                lines(590 to "Şekildeki üçgenin alanı kaç birimkaredir?", 636 to "A) 12      B) 18      C) 24      D) 30")
+                lines(690 to "Bir torbada beş kırmızı ve üç mavi top", 736 to "vardır. Rastgele çekilen bir topun mavi")
+                lines(782 to "olma olasılığı aşağıdakilerden hangisidir,", 828 to "bulup yazınız.")
+            }
+        assertTrue("$box", box.y < 210 && box.y + box.height > 630)
+    }
+
+    @Test
     fun lastLineOfTheQuestionAboveDoesNotBringItIn() {
         val endings =
             listOf(
