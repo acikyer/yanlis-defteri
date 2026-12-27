@@ -12,6 +12,9 @@ import org.opencv.core.Mat
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 
+private const val PRINTED = 190
+private const val SOLID = 100
+
 private class Specks(
     val labels: IntArray,
     val kill: BooleanArray,
@@ -24,6 +27,7 @@ private fun classify(
     gray: ByteArray,
     near: ByteArray?,
     limits: IntArray,
+    rows: Set<Int> = emptySet(),
 ): Specks {
     val (bigArea, tinyArea) = limits
     val darkest = IntArray(areas.size) { 255 }
@@ -36,10 +40,25 @@ private fun classify(
     }
     val kill =
         BooleanArray(areas.size) {
-            it > 0 && areas[it] < bigArea && (!close[it] || areas[it] < tinyArea || darkest[it] > 150)
+            it > 0 && it !in rows && areas[it] < bigArea && (!close[it] || areas[it] < tinyArea || darkest[it] > 150)
         }
     val big = ByteArray(labels.size) { if (labels[it] > 0 && areas[labels[it]] >= bigArea) -1 else 0 }
     return Specks(labels, kill, big)
+}
+
+private fun printedSpecks(
+    labels: IntArray,
+    areas: IntArray,
+    gray: ByteArray,
+    centres: DoubleArray,
+    limits: IntArray,
+): List<Mark> {
+    val (bigArea, tinyArea) = limits
+    val darkest = IntArray(areas.size) { 255 }
+    for (i in labels.indices) darkest[labels[i]] = minOf(darkest[labels[i]], gray[i].toInt() and 0xff)
+    return (1 until areas.size)
+        .filter { areas[it] < bigArea && areas[it] >= tinyArea && darkest[it] <= PRINTED }
+        .map { Mark(it, centres[2 * it], centres[2 * it + 1], areas[it], darkest[it] <= SOLID) }
 }
 
 /** Whitens isolated, tiny or faint dots; marks next to real glyphs (dots, commas) stay. */
@@ -53,7 +72,10 @@ fun despeckle(
     Imgproc.threshold(gray, ink, 214.0, 255.0, Imgproc.THRESH_BINARY_INV)
     val labelMat = m.mat()
     val stats = m.mat()
-    val count = Imgproc.connectedComponentsWithStats(ink, labelMat, stats, m.mat(), 8)
+    val centreMat = m.mat()
+    val count = Imgproc.connectedComponentsWithStats(ink, labelMat, stats, centreMat, 8)
+    val centres = DoubleArray(count * 2)
+    centreMat.get(0, 0, centres)
     val labels = IntArray(labelMat.total().toInt())
     labelMat.get(0, 0, labels)
     val table = IntArray(count * 5)
@@ -67,7 +89,8 @@ fun despeckle(
     val near = m.mat()
     val reach = m.track(Mat.ones(Size(maxOf(3.0, 121 * unit), maxOf(3.0, 61 * unit)), CvType.CV_8U))
     Imgproc.dilate(bigMat, near, reach)
-    val specks = classify(labels, areas, values, near.bytes(), limits)
+    val rows = evenRows(printedSpecks(labels, areas, values, centres, limits), 2 * textHeight)
+    val specks = classify(labels, areas, values, near.bytes(), limits, rows)
     val doomed = ByteArray(labels.size) { if (specks.kill[labels[it]]) -1 else 0 }
     val doomedMat = m.track(matOfBytes(gray.rows(), gray.cols(), 1, doomed))
     val margin = maxOf(3, (7 * unit).toInt())

@@ -3,6 +3,7 @@
 
 package com.yanlisdefteri.imaging.enhance
 
+import com.yanlisdefteri.imaging.ops.Mats
 import com.yanlisdefteri.imaging.ops.blurred
 import com.yanlisdefteri.imaging.ops.bytes
 import com.yanlisdefteri.imaging.ops.matOfBytes
@@ -10,6 +11,7 @@ import com.yanlisdefteri.imaging.ops.percentile
 import com.yanlisdefteri.imaging.ops.resized
 import com.yanlisdefteri.imaging.ops.toGray
 import com.yanlisdefteri.imaging.ops.withMats
+import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.Size
@@ -69,15 +71,37 @@ private fun localMinimum(
         out
     }
 
+private const val CRISP = 0.5
+private const val BLURRED = 0.35
+
+/** 0 for crisp print, 1 for a blurred photo: how much of the ink to paper step the steepest edges make in one pixel. */
+private fun blurOf(
+    gray: Mat,
+    m: Mats,
+): Double {
+    val dx = m.mat()
+    val dy = m.mat()
+    Imgproc.Sobel(gray, dx, CvType.CV_16S, 1, 0)
+    Imgproc.Sobel(gray, dy, CvType.CV_16S, 0, 1)
+    Core.convertScaleAbs(dx, dx, 0.25)
+    Core.convertScaleAbs(dy, dy, 0.25)
+    Core.max(dx, dy, dx)
+    val step = maxOf(1, NORM - percentile(gray.bytes(), 0.02))
+    val acuity = percentile(dx.bytes(), 0.99).toDouble() / step
+    return ((CRISP - acuity) / (CRISP - BLURRED)).coerceIn(0.0, 1.0)
+}
+
 private class Levels(
     val gray: ByteArray,
     val soft: ByteArray,
     val low: ByteArray,
     val settings: ToneSettings,
+    // extra sharpening, which brings back the dots and accents a blurred photo has nearly lost
+    val boost: Float,
 ) {
     fun text(i: Int): Float {
         val g = (gray[i].toInt() and 0xff).toFloat() / NORM
-        val sharp = g + settings.amount * (g - (soft[i].toInt() and 0xff).toFloat() / NORM)
+        val sharp = g + settings.amount * boost * (g - (soft[i].toInt() and 0xff).toFloat() / NORM)
         val local = (low[i].toInt() and 0xff).toFloat() / NORM + 0.02f
         val black = local.coerceIn(settings.black - 0.06f, 0.66f)
         val t = ((sharp - black) / (settings.white + 0.02f - black)).coerceIn(0f, 1f)
@@ -200,9 +224,10 @@ fun applyTone(
 ): Mat =
     withMats { m ->
         val gray = m.track(toGray(normalized))
-        val soft = m.track(blurred(gray, 2.2 * scale))
+        val blur = blurOf(gray, m)
+        val soft = m.track(blurred(gray, (2.2 + 1.3 * blur) * scale))
         val low = m.track(localMinimum(gray, scale))
-        val levels = Levels(gray.bytes(), soft.bytes(), low.bytes(), settings)
+        val levels = Levels(gray.bytes(), soft.bytes(), low.bytes(), settings, (1 + blur).toFloat())
         val denoised = m.track(denoiseFigures(normalized, figures))
         val wide = m.track(blurred(denoised, maxOf(0.8, 2 * scale)))
         val feather = m.mat()
