@@ -37,8 +37,7 @@ private fun YanlisDefteriApplication.settle(name: String) {
 
 // Aynı dosyada ikinci Room ve DataStore açılamaz; çalışan iş de eski kapta kalmamalı.
 private fun YanlisDefteriApplication.close(old: AppContainer) {
-    (read("widgetRefresh") as Job?)?.cancel()
-    write("widgetRefresh", null)
+    stopWidgetFollower()
     if (WorkManager.isInitialized()) WorkManager.getInstance(this).cancelAllWork().result.get()
     val delegate = old.read("data\$delegate") as Lazy<*>
     if (!delegate.isInitialized()) return
@@ -47,6 +46,14 @@ private fun YanlisDefteriApplication.close(old: AppContainer) {
     settings.closeDataStore()
     val database = checkNotNull(checkNotNull(data.read("store")).read("db"))
     database.javaClass.getMethod("close").invoke(database)
+}
+
+private fun YanlisDefteriApplication.stopWidgetFollower() {
+    val delegate = read("widgetFollower\$delegate") as Lazy<*>
+    if (!delegate.isInitialized()) return
+    val follower = checkNotNull(delegate.value)
+    (follower.read("job") as Job?)?.cancel()
+    follower.write("job", null)
 }
 
 // DataStore kapatma sunmaz; dosya ancak kendi kapsamı bitince bırakılır.

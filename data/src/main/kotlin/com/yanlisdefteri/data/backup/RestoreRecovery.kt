@@ -1,11 +1,16 @@
 package com.yanlisdefteri.data.backup
 
+import android.util.Log
 import com.yanlisdefteri.data.NotebookStore
+import com.yanlisdefteri.data.db.corruptCopyOf
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.settings.ArchivedSettings
 import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import java.io.File
+import java.io.IOException
 
 /** [token] satırlarla aynı işlemde veritabanına yazılır; eşitse değişim kalıcı olmuş demektir. */
 @Serializable
@@ -30,9 +35,31 @@ internal class RestoreRecovery(
     suspend fun recover() {
         if (!pending) return
         withContext(store.io) {
-            val journal = BackupNames.json.decodeFromString<RestoreJournal>(store.files.restoreJournal.readText())
-            if (applicationId() == journal.token) complete(journal) else abandon(journal)
+            val journal = readJournal() ?: return@withContext
+            // Kenara alınan veritabanı varsa "added" tek kopya olabilir; bozulma ancak applicationId() açınca anlaşılır.
+            when {
+                applicationId() == journal.token -> complete(journal)
+                databaseSetAside() -> setJournalAside()
+                else -> abandon(journal)
+            }
         }
+    }
+
+    // Bozuk günlükte satırların değişip değişmediği bilinemez; hiçbir dosya silinmeden günlük kenara alınır.
+    private fun readJournal(): RestoreJournal? =
+        try {
+            BackupNames.json.decodeFromString<RestoreJournal>(store.files.restoreJournal.readText())
+        } catch (e: SerializationException) {
+            Log.w("RestoreRecovery", "Geri yükleme günlüğü bozuk, kenara alındı", e)
+            setJournalAside()
+            null
+        }
+
+    private fun databaseSetAside(): Boolean = corruptCopyOf(File(checkNotNull(store.db.openHelper.writableDatabase.path))) != null
+
+    private fun setJournalAside() {
+        val aside = store.files.corruptRestoreJournal
+        if (!store.files.restoreJournal.renameTo(aside)) throw IOException("Geri yükleme günlüğü taşınamadı.")
     }
 
     suspend fun complete(journal: RestoreJournal) {
