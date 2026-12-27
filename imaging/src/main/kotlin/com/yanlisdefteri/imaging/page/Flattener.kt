@@ -4,6 +4,7 @@
 package com.yanlisdefteri.imaging.page
 
 import com.yanlisdefteri.imaging.ops.median
+import com.yanlisdefteri.imaging.ops.resized
 import com.yanlisdefteri.imaging.text.Baseline
 import com.yanlisdefteri.imaging.text.LineLinker
 import com.yanlisdefteri.imaging.text.baseline
@@ -12,11 +13,17 @@ import com.yanlisdefteri.imaging.text.medianHeight
 import com.yanlisdefteri.imaging.text.mergeLines
 import org.opencv.core.Mat
 import org.opencv.core.Rect
+import kotlin.math.sqrt
 
 private const val CURL_TERMS = 4
 private const val PASSES = 2
 private const val MIN_ROWS = 4
 private const val MIN_POINTS = 40
+private const val SMALL_PRINT_ZOOM = 2.0
+private const val SMALL_PRINT = 18.0
+
+// keeps the magnified copy within what a phone can spare
+private const val MAX_ZOOMED_PIXELS = 12e6
 
 /** A trusted page model of one photo region; [unitScale] is source pixels per page unit. */
 class PageSolution(
@@ -45,14 +52,32 @@ private fun rowsOf(
         Row(points)
     }
 
-private fun photoBaselines(
+private class PhotoLines(
+    val rows: List<Row>,
+    // median letter height in photo pixels
+    val height: Double,
+)
+
+/** Text lines of the photo region, found on a copy magnified [zoom] times and given in photo pixels. */
+private fun photoRows(
     gray: Mat,
     region: Rect,
-): List<Baseline> {
+    zoom: Double,
+): PhotoLines {
     val view = gray.submat(region)
-    val found = glyphsOf(view).map { it.copy(x = it.x + region.x, y = it.y + region.y) }
+    // unmagnified, the view itself is read so that the filters still see past the region's edges
+    val sized = if (zoom > 1) resized(view, zoom) else view
+    val found = glyphsOf(sized)
+    if (sized !== view) sized.release()
     view.release()
-    return LineLinker(found).link().mapNotNull { baseline(found, it) }
+    val baselines = LineLinker(found).link().mapNotNull { baseline(found, it) }
+    val rows =
+        rowsOf(baselines) { x, y, out ->
+            out[0] = region.x + x / zoom
+            out[1] = region.y + y / zoom
+        }
+    val height = if (baselines.isEmpty()) 0.0 else median(DoubleArray(baselines.size) { baselines[it].height }) / zoom
+    return PhotoLines(rows, height)
 }
 
 /** Page-space bounding box of an image-space polygon outline given as interleaved x, y. */
@@ -133,14 +158,16 @@ private fun trusted(
     region: Rect,
     model: PageModel,
     rows: List<Row>,
+    zoom: Double,
 ): PageSolution? {
     val fitter = PageFitter(model, rows)
     val first = fitter.fit(fitter.initial(CURL_TERMS))
     val scale = unitScale(model, first.params, rows)
-    val refined = scale?.let { refine(gray, region, model, it, first to rows) } ?: return null
+    val refined = scale?.let { refine(gray, region, model, it * zoom, first to rows) } ?: return null
     val extent = textExtent(model.Pose(refined.fit.params), refined.rows)
     val solution = PageSolution(model, refined.fit.params, scale, region, extent.first, extent.second)
-    val reliable = refined.fit.medianError < 0.07 * refined.height && refined.fit.p95Error < 0.22 * refined.height
+    val height = refined.height / zoom
+    val reliable = refined.fit.medianError < 0.07 * height && refined.fit.p95Error < 0.22 * height
     return solution.takeIf { reliable && isSane(it) }
 }
 
@@ -150,15 +177,24 @@ fun solvePage(
     region: Rect,
     focal35mm: Double,
 ): PageSolution? {
-    val found = photoBaselines(gray, region)
-    val enough = found.size >= MIN_ROWS && found.sumOf { it.x.size } >= MIN_POINTS
-    if (!enough) return null
-    val rows =
-        rowsOf(found) { x, y, out ->
-            out[0] = x
-            out[1] = y
-        }
-    return trusted(gray, region, PageModel(gray.cols(), gray.rows(), focal35mm), rows)
+    val model = PageModel(gray.cols(), gray.rows(), focal35mm)
+    val plain = photoRows(gray, region, 1.0)
+    val zoom = minOf(SMALL_PRINT_ZOOM, sqrt(MAX_ZOOMED_PIXELS / region.area()))
+    // letters of a page photographed from afar are too small for the text finder until magnified, and a few lines need them all
+    val unclear = plain.height < SMALL_PRINT || plain.rows.size in 2 until MIN_ROWS
+    return solveFrom(gray, region, model, plain.rows, 1.0)
+        ?: if (unclear && zoom > 1.2) solveFrom(gray, region, model, photoRows(gray, region, zoom).rows, zoom) else null
+}
+
+private fun solveFrom(
+    gray: Mat,
+    region: Rect,
+    model: PageModel,
+    rows: List<Row>,
+    zoom: Double,
+): PageSolution? {
+    val enough = rows.size >= MIN_ROWS && rows.sumOf { it.size } >= MIN_POINTS
+    return if (enough) trusted(gray, region, model, rows, zoom) else null
 }
 
 /** Flat x range covered by the fitted text rows. */

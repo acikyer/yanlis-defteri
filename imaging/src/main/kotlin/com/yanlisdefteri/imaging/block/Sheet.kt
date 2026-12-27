@@ -43,6 +43,7 @@ class Sheet(
     val figures: List<Blob>,
     val paint: Paint,
     private val hint: Hint,
+    val folds: List<Blob>,
 ) {
     val width: Int get() = hint.width
     val height: Int get() = hint.height
@@ -170,11 +171,20 @@ fun readSheet(
     bgr: Mat,
     outline: List<Point>,
 ): Sheet {
-    val marks =
-        withMats { m ->
-            val gray = m.track(toGray(bgr))
-            blobs(m.track(inkMask(gray))).filter { it.area > 4 }
-        }
+    val gray = toGray(bgr)
+    return try {
+        readSheet(bgr, gray, outline)
+    } finally {
+        gray.release()
+    }
+}
+
+private fun readSheet(
+    bgr: Mat,
+    gray: Mat,
+    outline: List<Point>,
+): Sheet {
+    val marks = withMats { m -> blobs(m.track(inkMask(gray))).filter { it.area > 4 } }
     val single = glyphs(marks)
     val first = chainsOf(single)
     val long = first.filter { it.size >= 7 }.ifEmpty { first }.flatten()
@@ -187,5 +197,5 @@ fun readSheet(
     val figures = picturesOf(bgr, em) + lineArt
     val print = Print(em, marks, letters, chains)
     val paint = paintOf(bgr, em)
-    return Sheet(print, figures, paint, Hint(outline, boxOf(outline), bgr.cols(), bgr.rows()))
+    return Sheet(print, figures, paint, Hint(outline, boxOf(outline), bgr.cols(), bgr.rows()), foldsOf(gray, em))
 }

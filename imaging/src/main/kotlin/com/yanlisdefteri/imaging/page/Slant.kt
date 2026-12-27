@@ -17,6 +17,9 @@ class Slant(
     val confidence: Double,
 )
 
+private const val PAPER_QUANTILE = 0.8
+private const val INK_SHARE = 0.8
+
 private val SHEARS = DoubleArray(97) { tan(Math.toRadians(-24 + it * 0.5)) }
 
 /** Dark pixels of a chunk, stored row by row. */
@@ -34,6 +37,24 @@ private class GrayPage(
     val height: Int,
 )
 
+private fun paperOf(
+    page: GrayPage,
+    area: Rect,
+): Double {
+    val counts = IntArray(256)
+    for (row in 0 until area.height) {
+        val start = (area.y + row) * page.width + area.x
+        for (x in 0 until area.width) counts[page.pixels[start + x].toInt() and 0xff]++
+    }
+    var seen = 0
+    val paper =
+        counts.indices.first {
+            seen += counts[it]
+            seen >= PAPER_QUANTILE * area.width * area.height
+        }
+    return paper.toDouble()
+}
+
 private fun ink(
     page: GrayPage,
     area: Rect,
@@ -45,13 +66,15 @@ private fun ink(
     val dys = DoubleArray(area.height)
     var n = 0
     val middle = area.y + area.height / 2.0
+    // ink is judged against this chunk's own paper, or shaded paper counts as ink and its upright edges win
+    val floor = paperOf(page, area) * INK_SHARE
     for (row in 0 until area.height) {
         val start = (area.y + row) * page.width + area.x
         for (x in 0 until area.width) {
-            val v = 255 - (gray[start + x].toInt() and 0xff) - 40
+            val v = floor - (gray[start + x].toInt() and 0xff)
             if (v > 0) {
                 xs[n] = x
-                values[n++] = v.toDouble()
+                values[n++] = v
             }
         }
         ends[row] = n
@@ -82,7 +105,8 @@ private fun sharpness(
     var sum = 0.0
     var previous = 0.0
     for (at in 2 until bins.size - 2) {
-        val smooth = (bins[at - 2] + 2 * bins[at - 1] + 3 * bins[at] + 2 * bins[at + 1] + bins[at + 2]) / 9
+        // no response at half a pixel, or unsheared rows look sharper than they are and upright always wins
+        val smooth = (bins[at - 2] + 2 * (bins[at - 1] + bins[at] + bins[at + 1]) + bins[at + 2]) / 8
         sum += (smooth - previous) * (smooth - previous)
         previous = smooth
     }
