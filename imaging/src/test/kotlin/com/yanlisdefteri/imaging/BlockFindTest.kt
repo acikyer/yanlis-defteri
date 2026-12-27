@@ -126,4 +126,17 @@ class BlockFindTest {
         assertTrue(inkCount(cleaned) > 100)
         listOf(strip, cleaned, page).forEach { it.release() }
     }
+
+    @Test
+    fun aPictureMostlyOutsideTheHintDoesNotBringTheNeighbourIn() {
+        val page =
+            canvas {
+                rows(100, 3)
+                rows(300, 6)
+                drawString("D) 12", 1000, 550)
+                fillRect(800, 190, 70, 130)
+            }
+        val box = find(page, 265, 580).box
+        assertTrue("top=${box.y}", box.y > 150)
+    }
 }

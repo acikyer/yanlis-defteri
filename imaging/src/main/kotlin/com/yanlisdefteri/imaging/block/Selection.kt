@@ -10,7 +10,7 @@ internal const val BLOCK_GAP = 4.5
 private const val FIGURE_WEIGHT = 12
 private const val ROW_GAP = 2.0
 private const val STRAY_ROWS = 1
-
+private const val HELD = 0.7
 private const val CHOICE_SPACE = 2.5
 
 private class Band(
@@ -97,6 +97,25 @@ private fun spread(
     em: Double,
 ): Boolean = row.sortedBy { it.x }.zipWithNext().count { (a, b) -> b.x - (a.x + a.w) > CHOICE_SPACE * em } >= 2
 
+/** Cuts a block that runs well past the hint; a picture the hint does not hold must not bridge the cut. */
+private fun separated(
+    sheet: Sheet,
+    block: List<Blob>,
+    figures: Set<Blob>,
+): List<List<Blob>> {
+    val (loose, solid) = block.partition { it in figures && sheet.held(it) <= HELD }
+    if (solid.isEmpty() || !reachOf(sheet, solid).overrun) return listOf(block)
+    val pieces = blocksOf(solid, ROW_GAP * sheet.em, emptyList()).map { it.toMutableList() }
+
+    fun away(
+        piece: List<Blob>,
+        mark: Blob,
+    ) = maxOf(piece.minOf { it.y } - mark.cy, mark.cy - piece.maxOf { it.y + it.h }, 0.0)
+    // it stays with whatever it lies beside, so nothing is lost here
+    loose.forEach { mark -> pieces.minBy { away(it, mark) }.add(mark) }
+    return pieces
+}
+
 /** Keeps the blocks that lie mostly inside the hint. */
 internal fun chosen(
     sheet: Sheet,
@@ -104,10 +123,7 @@ internal fun chosen(
     figures: Set<Blob>,
 ): List<Blob> {
     // a rough box misses a row at each end; more than that outside it belongs to a close neighbour
-    val parts =
-        blocks.flatMap { block ->
-            if (reachOf(sheet, block).overrun) blocksOf(block, ROW_GAP * sheet.em, emptyList()) else listOf(block)
-        }
+    val parts = blocks.flatMap { block -> separated(sheet, block, figures) }
 
     fun weigh(block: List<Blob>) = block.sumOf { if (it in figures) FIGURE_WEIGHT else 1 }
 
