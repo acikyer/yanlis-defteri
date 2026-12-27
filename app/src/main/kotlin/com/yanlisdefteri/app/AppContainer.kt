@@ -2,6 +2,8 @@ package com.yanlisdefteri.app
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import com.yanlisdefteri.app.capture.DataPhotoQueue
+import com.yanlisdefteri.app.capture.ImportPhotoIntake
 import com.yanlisdefteri.app.processing.ProcessingContainer
 import com.yanlisdefteri.app.report.DataWeeklyReportSource
 import com.yanlisdefteri.app.report.PdfReportExporter
@@ -13,6 +15,8 @@ import com.yanlisdefteri.app.settings.DataConnectionStore
 import com.yanlisdefteri.app.settings.DataThemePreference
 import com.yanlisdefteri.app.settings.ThemePreference
 import com.yanlisdefteri.app.settings.VisionConnectionTester
+import com.yanlisdefteri.app.ui.navigation.CaptureDependencies
+import com.yanlisdefteri.app.ui.navigation.captureDependencies
 import com.yanlisdefteri.app.ui.paper.PaperDependencies
 import com.yanlisdefteri.app.ui.paper.paperDependencies
 import com.yanlisdefteri.app.ui.report.ReportDependencies
@@ -40,6 +44,8 @@ class AppContainer(
 
     val data: DataContainer by lazy { DataContainer.create(appContext, clock) }
 
+    val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
+
     val imaging: ImagingEngine by lazy {
         OpenCvImagingEngine { check(OpenCVLoader.initLocal()) { "OpenCV yüklenemedi" } }
     }
@@ -49,7 +55,16 @@ class AppContainer(
         ProcessingContainer(appContext, data, { imaging }, curriculum, debuggable)
     }
 
-    val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
+    /** İlk erişim ana iş parçacığından olmalı: çekim bekleme alanı oradan çağrılır. */
+    val capture: CaptureDependencies by lazy {
+        captureDependencies(
+            context = appContext,
+            intake = ImportPhotoIntake({ processing.importService }),
+            queue = DataPhotoQueue(data) { processing.importService.retry(it) },
+            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            clock = clock,
+        )
+    }
 
     val themePreference: ThemePreference by lazy { DataThemePreference(data.settings) }
 
