@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
@@ -86,6 +87,12 @@ class TestNotebook(
     ): String = files.write(folder, "jpg") { it.write(content.toByteArray()) }
 
     fun exists(path: String): Boolean = files.file(path).exists()
+
+    fun age(path: String) {
+        assertTrue(files.file(path).setLastModified(clock.millis() - 2 * 60 * 60 * 1000))
+    }
+
+    fun oldFile(): String = file(StoreFolder.ORIGINALS).also { age(it) }
 
     fun newPhoto(replaces: String? = null) = NewPhoto(file(StoreFolder.ORIGINALS), PhotoSource.CAMERA, replacesPhotoId = replaces)
 
