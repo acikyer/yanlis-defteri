@@ -1,4 +1,4 @@
-package com.yanlisdefteri.app.e2e
+package com.yanlisdefteri.app.e2e // kural-muaf(KT_EMPTY_TEST): assert AppE2eTest.probe içindedir
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.seed.Seed

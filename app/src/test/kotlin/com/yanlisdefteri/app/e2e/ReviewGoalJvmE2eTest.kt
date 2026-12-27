@@ -26,6 +26,7 @@ import com.yanlisdefteri.app.review.reminder.nextReminderAt
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.widget.ReviewWidgetProvider
 import com.yanlisdefteri.app.widget.withPossessiveSuffix
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -68,6 +69,13 @@ class ReviewGoalJvmE2eTest : ReviewGoalE2eBase() {
             .getWorkInfosForUniqueWork(REMINDER_WORK)
             .get()
             .filterNot { it.state.isFinished }
+
+    // Koşu sırasında geçmeyecek bir saat; beklenen an böylece sınırda gün değiştirmez.
+    private fun hourAhead(hours: Int): Int = (ZonedDateTime.now(app.container.clock).hour + hours) % 24
+
+    private fun setReminder(hour: Int) {
+        runBlocking { app.data.settings.updatePreferences { it.copy(reminderMinutes = hour * 60) } }
+    }
 
     private fun plannedAt(time: LocalTime): Long =
         nextReminderAt(ZonedDateTime.now(app.container.clock), time).toInstant().toEpochMilli()
@@ -112,8 +120,10 @@ class ReviewGoalJvmE2eTest : ReviewGoalE2eBase() {
 
     @Test
     fun savingWithTheNotificationOffCancelsTheReminder() {
+        val hour = hourAhead(6)
+        setReminder(hour)
         openGoal()
-        waitReminder(LocalTime.of(18, 0))
+        waitReminder(LocalTime.of(hour, 0))
         scrollClick(TOGGLE)
 
         click("Kaydet")
@@ -146,13 +156,13 @@ class ReviewGoalJvmE2eTest : ReviewGoalE2eBase() {
     fun savingShowsTheGoalOnHomeAndWidgetAndMovesTheReminder() {
         // Tekrar dün yapılmış olsun ki bugün soru beklesin.
         app.seedNotebook(reviewedOn = app.today.minusDays(1))
+        val before = hourAhead(6)
+        setReminder(before)
         val widget = addWidget()
         openGoal()
         waitUntil { progress(10) in widget() }
-        waitReminder(LocalTime.of(18, 0))
-        // Koşu anında saati geçmeyecek, varsayılandan farklı bir saat.
-        val now = ZonedDateTime.now(app.container.clock).hour
-        val hour = (now + 3).let { if (it % 24 == 18) it + 1 else it } % 24
+        waitReminder(LocalTime.of(before, 0))
+        val hour = hourAhead(3)
         repeat(NEW_GOAL - 10) { tap("Artır") }
         pickHour(hour)
         scrollClick("Tamam")

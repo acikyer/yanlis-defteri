@@ -14,6 +14,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 /** Yazma izni kapatılınca sürecin ayar yazarken ölmesini taklit eder. */
@@ -109,8 +110,10 @@ class RecoveryTest : DataTest() {
             assertArrayEquals(content, notebook.filesRoot.resolve("restore-journal.corrupt.json").readBytes())
             assertNotNull(restarted.questions.get(kept.id))
             assertTrue(notebook.exists(kept.imageFile))
-            assertEquals("günlük bozukken toplu temizlik yapılmaz", 0, restarted.removeOrphanFiles())
-            assertTrue(notebook.exists(unknown))
+            notebook.age(kept.imageFile)
+            assertEquals("kenara alınan günlük temizliği durdurmaz", 1, restarted.removeOrphanFiles())
+            assertFalse(notebook.exists(unknown))
+            assertTrue(notebook.exists(kept.imageFile))
         }
 
     @Test
@@ -144,8 +147,81 @@ class RecoveryTest : DataTest() {
             assertFalse(notebook.filesRoot.resolve("staging").exists())
         }
 
-    private fun TestNotebook.oldFile(): String =
-        file(StoreFolder.ORIGINALS).also { files.file(it).setLastModified(clock.millis() - 2 * 60 * 60 * 1000) }
+    private fun TestNotebook.age(path: String) {
+        assertTrue(files.file(path).setLastModified(clock.millis() - 2 * 60 * 60 * 1000))
+    }
+
+    private fun TestNotebook.oldFile(): String = file(StoreFolder.ORIGINALS).also { age(it) }
+
+    private suspend fun TestNotebook.setLogo(): String =
+        file(StoreFolder.LOGO).also { logo ->
+            data.settings.updatePreferences { it.copy(sheet = it.sheet.copy(logoFile = logo)) }
+        }
+
+    @Test
+    fun aBrokenJournalAfterTheRowsKeepsEveryFileTheRowsAndSettingsShow() =
+        runBlocking {
+            val source = open()
+            source.addQuestions(2)
+            source.setLogo()
+            source.data.settings.setConnection("https://ornek.invalid", "yeni-model")
+            val bytes = source.backup()
+            val target = open()
+            val old = checkNotNull(target.data.questions.get(target.addQuestions().single()))
+            val oldLogo = target.setLogo()
+            target.data.settings.setConnection("https://ornek.invalid", "eski-model")
+            val store = BreakableStore(target.preferences)
+            store.broken = true
+            val failure = runCatching { container(target, store).backup.restore(ByteArrayInputStream(bytes)) }
+            assertTrue(failure.exceptionOrNull() is IOException)
+            target.journal().writeText("bozuk")
+
+            val restarted = container(target)
+
+            assertEquals(2, target.count("questions"))
+            assertEquals(
+                "eski-model",
+                restarted.settings.settings
+                    .first()
+                    .model,
+            )
+            val shown = target.database.archive().referencedFiles() + oldLogo
+            target.filesRoot
+                .walk()
+                .filter { it.isFile && it.parentFile?.parentFile == target.filesRoot }
+                .forEach { target.age(it.relativeTo(target.filesRoot).invariantSeparatorsPath) }
+            assertTrue(restarted.removeOrphanFiles() > 0)
+            shown.forEach { assertTrue(it, target.exists(it)) }
+            assertFalse(target.exists(old.imageFile))
+        }
+
+    @Test
+    fun backupAndRestoreWorkAfterABrokenJournalIsSetAside() =
+        runBlocking {
+            notebook.addQuestions(2)
+            val logo = notebook.setLogo()
+            notebook.journal().writeText("bozuk")
+            val restarted = container(notebook)
+            val output = ByteArrayOutputStream()
+
+            assertEquals(0, restarted.backup.export(output).missingFiles)
+            val target = open()
+            target.journal().apply { parentFile?.mkdirs() }.writeText("bozuk")
+            val other = container(target)
+            other.backup.restore(ByteArrayInputStream(output.toByteArray()))
+            restarted.backup.restore(ByteArrayInputStream(output.toByteArray()))
+
+            assertEquals(2, target.count("questions"))
+            assertEquals(2, notebook.count("questions"))
+            assertFalse(target.journal().exists())
+            assertFalse(notebook.journal().exists())
+            assertFalse("eski logo geri yüklemede silinir", notebook.exists(logo))
+            val restored =
+                restarted.settings.settings
+                    .first()
+                    .preferences.sheet.logoFile
+            assertTrue(notebook.exists(checkNotNull(restored)))
+        }
 
     @Test
     fun anEmptyDatabaseNeverTriggersABulkCleanup() =

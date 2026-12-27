@@ -15,8 +15,11 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -59,43 +62,85 @@ class WidgetFailureTest {
 
     private val handler = CoroutineExceptionHandler { _, error -> uncaught += error }
 
-    private fun warnings() = ShadowLog.getLogs().count { it.msg == "Widget izleme durdu" }
+    private fun logged(message: String) = ShadowLog.getLogs().count { it.msg == message }
+
+    private fun refreshes() = shadowOf(application).broadcastIntents.count { it.action == ReviewWidgetProvider.ACTION_REFRESH }
 
     @Test
-    fun aSourceThatCannotBeBuiltIsLoggedAndRetriedOnTheNextTrigger() =
+    fun aSourceThatFailsToBuildAtFirstIsRetriedAndTheWidgetRefreshes() =
         runTest {
             var attempts = 0
-            val follower =
-                follower {
-                    attempts++
-                    error("kurulamadı")
-                }
+            val before = refreshes()
 
-            repeat(2) {
-                follower.follow()
-                advanceUntilIdle()
-            }
+            follower {
+                if (++attempts == 1) error("kurulamadı")
+                flowOf(1)
+            }.follow()
+            advanceUntilIdle()
 
             assertEquals(2, attempts)
-            assertEquals(2, warnings())
+            assertEquals(1, refreshes() - before)
+            assertEquals(1, logged("Widget değişiklikleri izlenemedi"))
             assertEquals(emptyList<Throwable>(), uncaught)
         }
 
     @Test
-    fun aFailingRefreshBroadcastDoesNotEscape() =
+    fun aFailingRefreshBroadcastDoesNotStopTheWatch() =
         runTest {
+            var sends = 0
             val context =
                 object : ContextWrapper(application) {
                     override fun getApplicationContext(): Context = this
 
-                    override fun sendBroadcast(intent: Intent): Unit = throw SecurityException("yayın yok")
+                    override fun sendBroadcast(intent: Intent) {
+                        if (++sends == 1) throw SecurityException("yayın yok")
+                        super.sendBroadcast(intent)
+                    }
+                }
+            val before = refreshes()
+            val changes =
+                flow {
+                    emit(1)
+                    delay(REFRESH_DELAY_MILLIS * 2)
+                    emit(2)
                 }
 
-            follower(context) { flowOf(1) }.follow()
+            follower(context) { changes }.follow()
             advanceUntilIdle()
 
-            assertEquals(1, warnings())
+            assertEquals(2, sends)
+            assertEquals(1, refreshes() - before)
+            assertEquals(1, logged("Widget yenilenemedi"))
             assertEquals(emptyList<Throwable>(), uncaught)
+        }
+
+    @Test
+    fun aFollowWithoutWidgetsStartsNoJobSoTheNextOneIsNotLost() =
+        runTest {
+            var present = false
+            val context =
+                object : ContextWrapper(application) {
+                    override fun getPackageName(): String = if (present) application.packageName else "widgetsiz.ornek"
+                }
+            val scope = CoroutineScope(coroutineContext + SupervisorJob() + handler)
+            var attempts = 0
+            val follower =
+                WidgetFollower(context, scope) {
+                    attempts++
+                    flowOf(1)
+                }
+
+            follower.follow()
+            assertEquals(
+                0,
+                scope.coroutineContext.job.children
+                    .count(),
+            )
+            present = true
+            follower.follow()
+            advanceUntilIdle()
+
+            assertEquals(1, attempts)
         }
 
     @Test

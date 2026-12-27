@@ -16,6 +16,9 @@ import org.junit.runner.RunWith
 
 private const val TOGGLE = "Günlük bildirim"
 
+// Her deneme ortak yardımcının 5 saniyesi kadar bekler; yavaş sanal telefonda pencere geç açılabiliyor.
+private const val DIALOG_ATTEMPTS = 6
+
 /** Gerçek izin penceresi; izin her testte sıfırdan başlar. */
 @RunWith(AndroidJUnit4::class)
 class ReviewGoalDeviceE2eTest : ReviewGoalE2eBase() {
@@ -30,7 +33,7 @@ class ReviewGoalDeviceE2eTest : ReviewGoalE2eBase() {
 
         scrollClick(TOGGLE)
 
-        assertTrue("İzin penceresi açılmadı", PermissionDialog.isShown())
+        assertTrue("İzin penceresi açılmadı", (1..DIALOG_ATTEMPTS).any { PermissionDialog.isShown() })
         PermissionDialog.grant()
         waitUntil {
             compose.onAllNodes(hasText(TOGGLE) and isOn()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
