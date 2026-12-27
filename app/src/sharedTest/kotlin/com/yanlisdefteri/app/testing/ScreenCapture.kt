@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onLast
 import androidx.core.view.drawToBitmap
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.platform.io.PlatformTestStorageRegistry
 import com.yanlisdefteri.app.ui.components.LocalImageDispatcher
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
@@ -46,6 +47,7 @@ fun ComposeContentTestRule.captureScreen(
         val bitmap = topRootBitmap()
         File(screenshotDirectory(), "$name-$theme.png").also { file ->
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            publish(file)
         }
     }
 }
@@ -63,9 +65,16 @@ private fun screenshotDirectory(): File {
         if (Build.FINGERPRINT == "robolectric") {
             File("build/screenshots")
         } else {
-            val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
-            output?.let(::File) ?: File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "screenshots")
+            File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "screenshots")
         }
     check(directory.isDirectory || directory.mkdirs()) { "Ekran görüntüsü klasörü açılamadı: $directory" }
     return directory
+}
+
+// Uygulama verisi her testte silindiği için CI'a giden kopya test deposuna yazılır.
+private fun publish(file: File) {
+    if (Build.FINGERPRINT == "robolectric") return
+    PlatformTestStorageRegistry.getInstance().openOutputFile(file.name).use { output ->
+        file.inputStream().use { it.copyTo(output) }
+    }
 }
