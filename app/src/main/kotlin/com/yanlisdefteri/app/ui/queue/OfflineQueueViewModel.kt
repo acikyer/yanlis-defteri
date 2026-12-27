@@ -15,6 +15,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 private const val STOP_TIMEOUT_MS = 5_000L
+private const val REPLAY_EXPIRATION_MS = 0L
 
 data class OfflineQueueUiState(
     val loading: Boolean = true,
@@ -51,5 +52,10 @@ class OfflineQueueViewModel(
                 now = clock.instant(),
                 zone = clock.zone,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OfflineQueueUiState())
+        }.stateIn(
+            viewModelScope,
+            // Paylaşım durunca eski liste silinir; yenisi gelmeden etiketlenmiş soru açılmasın.
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS, REPLAY_EXPIRATION_MS),
+            OfflineQueueUiState(),
+        )
 }
