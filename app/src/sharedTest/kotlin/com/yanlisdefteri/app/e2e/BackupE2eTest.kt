@@ -1,7 +1,5 @@
 package com.yanlisdefteri.app.e2e
 
-import com.yanlisdefteri.app.testing.seed.Seeded
-import com.yanlisdefteri.app.testing.seed.Seed
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -15,6 +13,12 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.ai.FakeAiServer
+import com.yanlisdefteri.app.testing.seed.Seed
+import com.yanlisdefteri.app.testing.seed.Seeded
+import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.sheet.SheetLayout
+import com.yanlisdefteri.data.settings.ThemeMode
+import com.yanlisdefteri.data.settings.UserPreferences
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.hamcrest.Matchers.allOf
@@ -39,7 +43,8 @@ private const val FAILED = "Geri yüklenemedi"
 @Suppress("TooManyFunctions") // Her test bir düğme ya da akıştır.
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
-class BackupE2eTest : SettingsE2eBase() {    private val container get() = app.container
+class BackupE2eTest : SettingsE2eBase() {
+    private val container get() = app.container
     private val backupName get() = "yanlis-defteri-${app.today}.zip"
     private val file by lazy { File(application.cacheDir, "secici/$backupName").also { it.parentFile?.mkdirs() } }
 
@@ -114,6 +119,38 @@ class BackupE2eTest : SettingsE2eBase() {    private val container get() = app.c
         assertTrue(ids().isEmpty())
     }
 
+    private fun bookNames() = runBlocking { container.data.books.observe().first() }.map { it.name }.sorted()
+
+    /** Varsayılandan farklı; geri yüklemenin varsayılana dönmediği de görülür. */
+    private fun backedUp(preferences: UserPreferences) =
+        preferences.copy(
+            dailyGoal = 7,
+            reminderMinutes = 600,
+            themeMode = ThemeMode.LIGHT,
+            sheet = preferences.sheet.copy(layout = SheetLayout.CUTOUT, showQr = false),
+        )
+
+    private fun changeBooksAndSettings() =
+        runBlocking {
+            val book =
+                container.data.books
+                    .observe()
+                    .first()
+                    .single()
+            container.data.books.update(book.id, "Değişen Kitap", book.subject)
+            container.data.books.add("Sonradan Eklenen", Subject.SCIENCE)
+            container.data.settings.setConnection("https://ornek.test/v1", "baska-model")
+            container.data.settings.updatePreferences {
+                it.copy(
+                    dailyGoal = 30,
+                    reminderEnabled = false,
+                    reminderMinutes = 1200,
+                    themeMode = ThemeMode.DARK,
+                    sheet = it.sheet.copy(layout = SheetLayout.SOLUTION_SPACE, showQr = true),
+                )
+            }
+        }
+
     @Test
     @Covers("AKIS-26", "AYR-10", "AYR-16")
     fun backupDeleteRestoreBringsEverythingBackWithoutTheKey() {
@@ -121,7 +158,9 @@ class BackupE2eTest : SettingsE2eBase() {    private val container get() = app.c
         runBlocking {
             container.data.settings.setConnection("https://ornek.test/v1", FakeAiServer.MODEL)
             container.data.settings.setApiKey(FakeAiServer.KEY)
+            container.data.settings.updatePreferences { backedUp(it) }
         }
+        val books = bookNames()
         val before = container.dump(ignoreNames = true)
         open()
         backUp()
@@ -129,6 +168,8 @@ class BackupE2eTest : SettingsE2eBase() {    private val container get() = app.c
             assertFalse("$name anahtarı içeriyor", String(bytes, Charsets.ISO_8859_1).contains(FakeAiServer.KEY))
         }
         deleteAll()
+        changeBooksAndSettings()
+        assertNotEquals(books, bookNames())
         assertNotEquals(before, container.dump(ignoreNames = true))
 
         pressText("Yedekten geri yükle")
@@ -141,6 +182,10 @@ class BackupE2eTest : SettingsE2eBase() {    private val container get() = app.c
         waitText(RESTORED)
         assertEquals(before, container.dump(ignoreNames = true))
         assertEquals(seeded.toSet(), ids())
+        assertEquals(books, bookNames())
+        val restored = runBlocking { container.data.settings.settings.first() }
+        assertEquals(FakeAiServer.MODEL, restored.model)
+        assertEquals(backedUp(UserPreferences()), restored.preferences)
         val first = runBlocking { checkNotNull(container.data.questions.get(seeded.first())) }
         assertEquals("mat.uslu-ifadeler", first.topicId)
         assertEquals("Test 3", first.testName)

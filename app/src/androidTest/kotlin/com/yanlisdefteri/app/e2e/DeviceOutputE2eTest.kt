@@ -1,9 +1,16 @@
 package com.yanlisdefteri.app.e2e
 
+import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.net.Uri
+import android.os.Build
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.espresso.intent.rule.IntentsRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.testing.seed.Seeded
@@ -12,6 +19,7 @@ import com.yanlisdefteri.app.testing.system.ShareSheet
 import com.yanlisdefteri.app.widget.WidgetDestination
 import com.yanlisdefteri.app.widget.widgetPendingIntent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,13 +53,13 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
     fun shareOpensTheSystemSheetWithTheReportPdf() {
         openReport()
 
+        val pdf = File(application.cacheDir, "shared/report/haftalik-karne-${Weeks(app.today).thisMonday}.pdf")
+
         pressDescription("PDF olarak paylaş")
 
+        waitUntil { pdf.exists() }
         assertTrue(ShareSheet.isShown())
-        assertEquals(
-            "%PDF",
-            header(File(application.cacheDir, "shared/report/haftalik-karne-${Weeks(app.today).thisMonday}.pdf")),
-        )
+        assertEquals("%PDF", header(pdf))
         ShareSheet.dismiss()
     }
 
@@ -61,10 +69,49 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
         // Tekrar dün yapılmış olsun ki bugün iki soru beklesin.
         app.seedNotebook(reviewedOn = app.today.minusDays(1))
 
-        widgetPendingIntent(application, WidgetDestination.REVIEW).send()
+        sendFromBackground(widgetPendingIntent(application, WidgetDestination.REVIEW))
 
         waitText("1 / 2")
         compose.onNodeWithText("Çözdüm").assertExists()
+    }
+
+    @Test
+    @Covers("WID-01")
+    fun widgetIntentReusesTheOpenActivityForCardMode() {
+        app.seedNotebook(reviewedOn = app.today.minusDays(1))
+        launchSettings()
+        val open = mainActivities().single()
+
+        sendFromBackground(widgetPendingIntent(application, WidgetDestination.REVIEW))
+
+        waitText("1 / 2")
+        assertSame(open, mainActivities().single())
+    }
+
+    /** Yok edilmemiş ana etkinlikler. */
+    private fun mainActivities(): List<MainActivity> {
+        var found = emptyList<MainActivity>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+            found =
+                Stage.entries
+                    .filter { it != Stage.DESTROYED }
+                    .flatMap { monitor.getActivitiesInStage(it) }
+                    .filterIsInstance<MainActivity>()
+        }
+        return found
+    }
+
+    // Test süreci arka plandayken Android 14+ etkinlik başlatmayı ancak açık izinle yapar.
+    private fun sendFromBackground(intent: PendingIntent) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return intent.send()
+        val mode =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+            } else {
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+            }
+        intent.send(ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle())
     }
 
     @Test

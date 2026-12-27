@@ -1,7 +1,9 @@
 package com.yanlisdefteri.app.e2e
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Looper
 import android.view.View
 import androidx.compose.ui.test.hasContentDescription
@@ -58,6 +60,14 @@ class WidgetE2eTest : SettingsE2eBase() {
         return checkNotNull(shadowOf(application).nextStartedActivity)
     }
 
+    // Açık etkinliğin yeniden kullanılması bu bayraklara ve singleTop'a bağlıdır; gerçek teslim cihaz testindedir.
+    private fun assertReusesOpenActivity(intent: Intent) {
+        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        assertEquals(flags, intent.flags and flags)
+        val activity = application.packageManager.getActivityInfo(ComponentName(application, MainActivity::class.java), 0)
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, activity.launchMode)
+    }
+
     private fun seedDueQuestion() {
         // Tekrar dün yapılmış olsun ki bugün iki soru beklesin.
         app.seedNotebook(reviewedOn = app.today.minusDays(1))
@@ -87,6 +97,7 @@ class WidgetE2eTest : SettingsE2eBase() {
         open(Intent(application, MainActivity::class.java))
         await(hasContentDescription("Ayarlar"))
         openSettings()
+        assertReusesOpenActivity(intent)
 
         checkNotNull(opened).onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent) }
         compose.waitForIdle()

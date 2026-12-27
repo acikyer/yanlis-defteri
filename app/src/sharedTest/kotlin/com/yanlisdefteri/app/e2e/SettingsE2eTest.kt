@@ -1,35 +1,32 @@
 package com.yanlisdefteri.app.e2e
 
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollTo
-import com.yanlisdefteri.app.testing.ui.ScreenAuditor
-import com.yanlisdefteri.data.settings.ThemeMode
-import org.junit.Assert.assertFalse
-import com.yanlisdefteri.app.testing.seed.Seeded
-import com.yanlisdefteri.app.testing.seed.Seed
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.settings.ConnectionStore
+import com.yanlisdefteri.app.settings.ConnectionTester
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.ai.AiMode
 import com.yanlisdefteri.app.testing.ai.AiReply
 import com.yanlisdefteri.app.testing.ai.AiRequestKind
 import com.yanlisdefteri.app.testing.ai.FakeAiServer
+import com.yanlisdefteri.app.testing.seed.Seed
+import com.yanlisdefteri.app.testing.seed.Seeded
+import com.yanlisdefteri.app.testing.ui.ScreenAuditor
 import com.yanlisdefteri.app.ui.settings.SettingsDependencies
 import com.yanlisdefteri.core.ai.AiError
+import com.yanlisdefteri.data.settings.ThemeMode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,11 +34,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
 
-private const val DARK_LUMINANCE = 0.5f
 private const val HOME = "İlk yanlışını ekle"
 private const val SETTINGS = "Yapay zekâ bağlantısı"
 
@@ -49,7 +46,25 @@ private const val SETTINGS = "Yapay zekâ bağlantısı"
 @Suppress("TooManyFunctions") // Her test bir düğme ya da akıştır.
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
-class SettingsE2eTest : SettingsE2eBase() {    private fun settings() = runBlocking { app.data.settings.settings.first() }
+class SettingsE2eTest : SettingsE2eBase() {
+    private fun settings() = runBlocking { app.data.settings.settings.first() }
+
+    private fun overrideSettings(
+        real: SettingsDependencies,
+        store: ConnectionStore = real.connectionStore,
+        tester: ConnectionTester = real.connectionTester,
+    ) = override(
+        "settingsDependencies",
+        SettingsDependencies(
+            store,
+            tester,
+            real.themePreference,
+            real.backupGateway,
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            real.clock,
+            real.localHttpAllowed,
+        ),
+    )
 
     @Test
     @Covers("AYR-01")
@@ -106,13 +121,27 @@ class SettingsE2eTest : SettingsE2eBase() {    private fun settings() = runBlock
                 app.data.settings.setConnection(server.baseUrl, FakeAiServer.MODEL)
                 app.data.settings.setApiKey(FakeAiServer.KEY)
             }
-            server.enqueue(AiReply(AiMode.DELAYED, delayMillis = 2_000), AiReply(AiMode.UNAUTHORIZED))
+            server.enqueue(AiReply(), AiReply(AiMode.UNAUTHORIZED))
+            // Yanıt, test bırakana kadar ekrana ulaşmaz.
+            val release = CompletableDeferred<Unit>()
+            var calls = 0
+            val real = app.container.settingsDependencies
+            overrideSettings(
+                real,
+                tester = {
+                    calls++
+                    real.connectionTester.test().also { release.await() }
+                },
+            )
             launchSettings()
 
             pressText("Dene")
             waitText("Deneniyor")
+            waitUntil { server.requests.size == 1 }
             compose.onNodeWithText("Deneniyor").assertIsNotEnabled().performClick()
+            release.complete(Unit)
             waitText("Bağlantı çalışıyor")
+            assertEquals(1, calls)
             assertEquals(1, server.requests.size)
 
             pressText("Dene")
@@ -169,17 +198,7 @@ class SettingsE2eTest : SettingsE2eBase() {    private fun settings() = runBlock
                         )
                     }
             }
-        override(
-            "settingsDependencies",
-            SettingsDependencies(
-                store,
-                real.connectionTester,
-                real.themePreference,
-                real.backupGateway,
-                CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-                app.container.clock,
-            ),
-        )
+        overrideSettings(real, store = store)
         launchSettings()
         waitText("Kayıtlı bağlantı bilgileri okunamadı.")
 
@@ -225,12 +244,5 @@ class SettingsE2eTest : SettingsE2eBase() {    private fun settings() = runBlock
         val expected = (1..13).map { "AYR-%02d".format(it) }
         val fragments = (listOf(2, 3, 4) + (6..10)).map { "AYR-%02d".format(it) }.toSet()
         ScreenAuditor(compose, listOf("Ayarlar"), expected, fragmentCodes = fragments).audit()
-    }
-
-    // Sol kenar her zaman ekran zeminidir.
-    private fun dark(): Boolean {
-        compose.waitForIdle()
-        val pixels = compose.onRoot().captureToImage().toPixelMap()
-        return pixels[2, pixels.height / 2].luminance() < DARK_LUMINANCE
     }
 }

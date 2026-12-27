@@ -1,7 +1,5 @@
 package com.yanlisdefteri.app.e2e
 
-import com.yanlisdefteri.app.testing.seed.Seeded
-import com.yanlisdefteri.app.testing.seed.Seed
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -12,6 +10,8 @@ import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.ai.FakeAiServer
+import com.yanlisdefteri.app.testing.seed.Seed
+import com.yanlisdefteri.app.testing.seed.Seeded
 import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
 import com.yanlisdefteri.data.settings.ThemeMode
@@ -21,14 +21,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+
+// Liste satırı, hafta başka yılda bitiyorsa yılı yazar.
+private fun rowRange(
+    monday: LocalDate,
+    today: LocalDate,
+) = rangeText(monday, withYear = monday.plusDays(6).year != today.year)
 
 /** Ayarlar ve karne ekranlarında listede olmayan, küçük ya da hiçbir şey yapmayan düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
-class SettingsScreensE2eTest : SettingsE2eBase() {    private val server = FakeAiServer()
+class SettingsScreensE2eTest : SettingsE2eBase() {
+    private val server = FakeAiServer()
     private val weeks get() = Weeks(app.today)
-    private val lastWeekRow get() = "${rangeText(weeks.lastMonday)}, Geçen hafta: 3 yanlış, 0 çözülen"
-    private val thisWeekRow get() = "${rangeText(weeks.thisMonday)}, Bu hafta: 0 yanlış, 1 çözülen"
+    private val lastWeekRow get() = "${rowRange(weeks.lastMonday, app.today)}, Geçen hafta: 3 yanlış, 0 çözülen"
+    private val thisWeekRow get() = "${rowRange(weeks.thisMonday, app.today)}, Bu hafta: 0 yanlış, 1 çözülen"
 
     @Before
     fun setUp() {
@@ -53,7 +61,7 @@ class SettingsScreensE2eTest : SettingsE2eBase() {    private val server = FakeA
     private fun openFullSettings() {
         runBlocking { app.container.themePreference.setMode(ThemeMode.SYSTEM) }
         launchSettings()
-        val report = "Son karne ${dayText(weeks.lastSunday)}"
+        val report = "Son karne ${dayText(weeks.lastSunday, app.today)}"
         listOf("İki sütun, karekod açık", "Günde 10 soru, bildirim 18.00", report).forEach(::waitText)
         await(hasText(FakeAiServer.MODEL))
     }

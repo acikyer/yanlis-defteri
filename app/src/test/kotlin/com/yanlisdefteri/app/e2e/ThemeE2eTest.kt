@@ -1,11 +1,7 @@
 package com.yanlisdefteri.app.e2e
 
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.seed.Seed
@@ -26,13 +22,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "+night")
 class ThemeE2eTest : SettingsE2eBase() {
-    // Sol kenar her zaman ekran zeminidir.
-    private fun dark(): Boolean {
-        compose.waitForIdle()
-        val pixels = compose.onRoot().captureToImage().toPixelMap()
-        return pixels[2, pixels.height / 2].luminance() < 0.5f
-    }
-
     private fun stored() =
         runBlocking {
             app.container.themePreference.mode

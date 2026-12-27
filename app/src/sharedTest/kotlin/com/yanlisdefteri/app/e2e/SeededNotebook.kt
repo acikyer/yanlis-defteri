@@ -39,6 +39,12 @@ class Weeks(
 /** "23 Aralık" */
 fun dayText(day: LocalDate): String = day.format(DateTimeFormatter.ofPattern("d MMMM", turkish))
 
+/** Başka yıldaki günde yıl da yazılır. */
+fun dayText(
+    day: LocalDate,
+    today: LocalDate,
+): String = if (day.year == today.year) dayText(day) else "${dayText(day)} ${day.year}"
+
 /** "21–27 Aralık"; ay ya da yıl değişiyorsa iki uçta da yazılır. */
 fun rangeText(
     monday: LocalDate,

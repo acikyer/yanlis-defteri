@@ -1,25 +1,26 @@
 package com.yanlisdefteri.app.e2e
 
-import com.yanlisdefteri.app.testing.seed.Seeded
-import com.yanlisdefteri.app.testing.seed.Seed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.report.WeeklyReportSource
 import com.yanlisdefteri.app.testing.Covers
+import com.yanlisdefteri.app.testing.seed.Seed
+import com.yanlisdefteri.app.testing.seed.Seeded
 import com.yanlisdefteri.app.ui.report.ReportDependencies
 import com.yanlisdefteri.data.db.ReviewSource
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
 
-private const val THIS_WEEK = "Bu hafta: 3 yanlış, 3 çözülen"
-private const val LAST_WEEK = "Geçen hafta: 4 yanlış, 1 çözülen"
+private const val THIS_WEEK = "Bu hafta: 3 yanlış, 2 çözülen"
+private const val LAST_WEEK = "Geçen hafta: 5 yanlış, 1 çözülen"
 private const val LIST = "Haftalık karneler"
 private const val DETAIL = "Karneyi PDF yap"
 
@@ -28,7 +29,7 @@ private const val DETAIL = "Karneyi PDF yap"
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
 class ReportsE2eTest : SettingsE2eBase() {
-    // Geçen hafta 4 yanlış 1 çözüm; bu hafta 3 yanlış 3 çözüm; zayıflar Üslü 4, Üçgenler 3, Kareköklü 2, Veri 1.
+    // Geçen hafta 5 yanlış 1 çözüm; bu hafta 3 yanlış 2 çözüm; zayıflar Üslü 4, Üçgenler 3, Kareköklü 2, Veri 1.
     private fun seedTwoWeeks() =
         runBlocking {
             val container = app.container
@@ -46,6 +47,7 @@ class ReportsE2eTest : SettingsE2eBase() {
             val ucgen = lastWeek("b", "mat.ucgenler")
             val veri = lastWeek("c", "mat.veri-analizi")
             val koklu = lastWeek("d", "mat.karekoklu-ifadeler")
+            lastWeek("h", "mat.veri-analizi")
             app.on(lastMonday.plusDays(2)) { answer(uslu, true) }
             // Bu haftanın kayıtları bugüne yazılır; pazartesi günü de aynı hafta kalır.
             answer(uslu, false)
@@ -60,8 +62,8 @@ class ReportsE2eTest : SettingsE2eBase() {
             container.addQuestion("g", "mat.ucgenler")
             answer(uslu, true)
             answer(ucgen, true)
-            answer(veri, true)
-            answer(veri, true)
+            // Aynı sorunun ikinci çözümü sayıyı artırmaz.
+            answer(ucgen, true)
         }
 
     private fun openList() {
@@ -95,7 +97,7 @@ class ReportsE2eTest : SettingsE2eBase() {
         pressDescription(LAST_WEEK)
 
         waitText(rangeText(Weeks(app.today).lastMonday, withYear = true))
-        compose.onNodeWithContentDescription("Bu karne: 4").assertExists()
+        compose.onNodeWithContentDescription("Bu karne: 5").assertExists()
         pressDescription("Geri")
         await(hasContentDescription(THIS_WEEK, substring = true))
         compose.onNodeWithText(DETAIL).assertDoesNotExist()
@@ -110,13 +112,23 @@ class ReportsE2eTest : SettingsE2eBase() {
 
         openThisWeek()
 
-        compose.onNodeWithText("Geçen haftadan 1 yanlış az, 2 çözüm fazla").assertExists()
-        listOf("Bu hafta: 3", "Geçen hafta: 4", "Bu hafta: 3", "Geçen hafta: 1").forEach {
-            await(hasContentDescription(it))
-        }
-        listOf("Üslü İfadeler, 4 yanlış", "Üçgenler, 3 yanlış", "Kareköklü İfadeler, 2 yanlış").forEach {
-            compose.onNodeWithContentDescription(it).performScrollTo().assertExists()
-        }
+        compose.onNodeWithText("Geçen haftadan 2 yanlış az, 1 çözüm fazla").assertExists()
+        // Yukarıdan aşağıya: her sayı kendi başlığının altında, zayıf konular çoktan aza.
+        val order =
+            listOf(
+                hasText("Yeni yanlış"),
+                hasContentDescription("Bu hafta: 3"),
+                hasContentDescription("Geçen hafta: 5"),
+                hasText("Tekrarda çözülen"),
+                hasContentDescription("Bu hafta: 2"),
+                hasContentDescription("Geçen hafta: 1"),
+                hasText("En zayıf üç konu"),
+                hasContentDescription("Üslü İfadeler, 4 yanlış"),
+                hasContentDescription("Üçgenler, 3 yanlış"),
+                hasContentDescription("Kareköklü İfadeler, 2 yanlış"),
+            )
+        val tops = order.map { compose.onNode(it).fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.distinct().sorted(), tops)
         compose.onNodeWithContentDescription("Veri Analizi", substring = true).assertDoesNotExist()
     }
 
@@ -178,6 +190,6 @@ class ReportsE2eTest : SettingsE2eBase() {
         pressText("Yeniden dene")
 
         waitText(DETAIL)
-        compose.onNodeWithText("Geçen haftadan 1 yanlış az, 2 çözüm fazla").assertExists()
+        compose.onNodeWithText("Geçen haftadan 2 yanlış az, 1 çözüm fazla").assertExists()
     }
 }

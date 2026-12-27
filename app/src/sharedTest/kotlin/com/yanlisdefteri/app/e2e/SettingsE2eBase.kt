@@ -1,12 +1,16 @@
 package com.yanlisdefteri.app.e2e
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -16,6 +20,8 @@ import com.yanlisdefteri.app.AppContainer
 import com.yanlisdefteri.app.YanlisDefteriApplication
 import com.yanlisdefteri.app.integration.FakeAndroidKeyStore
 import org.junit.Rule
+
+private const val DARK_LUMINANCE = 0.5f
 
 /** Ayarlar, karne, yedek ve widget testlerinin ortak adımları. */
 @Suppress("TooManyFunctions")
@@ -66,6 +72,13 @@ abstract class SettingsE2eBase : AppE2eTest() {
     protected fun launchSettings() {
         launchApp()
         openSettings()
+    }
+
+    // Sol kenar her zaman ekran zeminidir.
+    protected fun dark(): Boolean {
+        compose.waitForIdle()
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        return pixels[2, pixels.height / 2].luminance() < DARK_LUMINANCE
     }
 
     protected fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))

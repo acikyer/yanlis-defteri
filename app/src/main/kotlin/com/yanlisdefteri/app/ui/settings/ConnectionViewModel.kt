@@ -26,7 +26,7 @@ class ConnectionViewModel(
     private val store: ConnectionStore,
     private val tester: ConnectionTester,
     private val writes: WriteQueue,
-    private val localHttpAllowed: Boolean = false,
+    localHttpAllowed: Boolean = false,
 ) : ViewModel() {
     private val initial = ConnectionUiState(localHttpAllowed = localHttpAllowed)
     private val mutableState = MutableStateFlow(initial)
