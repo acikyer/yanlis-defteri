@@ -13,6 +13,7 @@ data class DraftQuestion(
     val lowQuality: Boolean,
     val labelPending: Boolean,
     val duplicateOf: String?,
+    val needsCheck: Boolean,
 )
 
 /** [retakeReason] yoksa fotoğraf işlenirken hata almıştır. */

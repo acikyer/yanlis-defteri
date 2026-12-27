@@ -8,12 +8,14 @@ import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.model.RetakeReason
 import com.yanlisdefteri.core.model.Subject
+import com.yanlisdefteri.core.model.TagField
 import com.yanlisdefteri.data.DataContainer
 import com.yanlisdefteri.data.db.DuplicateDecision
 import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.db.ReviewSource
+import com.yanlisdefteri.data.db.TagState
 import com.yanlisdefteri.data.files.StoreFolder
 import com.yanlisdefteri.data.question.AiTags
 import com.yanlisdefteri.data.question.NewQuestion
@@ -150,6 +152,24 @@ class DataResultsGatewayTest {
                     .first()
                     .size,
             )
+        }
+
+    @Test
+    fun draftNeedsCheckOnlyWhenTheSubjectIsUncertainAndLabelled() =
+        runBlocking {
+            addDraft()
+            assertFalse(snapshot().drafts.single().needsCheck)
+            val entity =
+                data.questions
+                    .observeByStatus(QuestionStatus.DRAFT)
+                    .first()
+                    .single()
+            val curriculum = CurriculumParser.bundled()
+            val unsure = entity.copy(uncertainFields = setOf(TagField.SUBJECT))
+
+            assertTrue(unsure.toDraft(curriculum, data.files).needsCheck)
+            assertFalse(unsure.copy(tagState = TagState.PENDING).toDraft(curriculum, data.files).needsCheck)
+            assertFalse(entity.copy(uncertainFields = setOf(TagField.TOPIC)).toDraft(curriculum, data.files).needsCheck)
         }
 
     @Test
