@@ -32,7 +32,7 @@ internal class OutboxStore(
 
     /** Kameranın yazacağı geçici dosyayı ayırır; klasör açılamazsa ya da kimlik dosya adına uymazsa null döner. */
     fun reserve(replacesPhotoId: String?): PendingShot? {
-        val usable = directory.isDirectory || directory.mkdirs()
+        val usable = directory.mkdirs() || directory.isDirectory
         if (!usable || !isStorable(replacesPhotoId)) return null
         issued = maxOf(issued, stored().maxOfOrNull { it.sequence } ?: 0) + 1
         val id = UUID.randomUUID().toString()

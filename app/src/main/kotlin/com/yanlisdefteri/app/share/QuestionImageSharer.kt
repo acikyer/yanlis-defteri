@@ -67,7 +67,7 @@ class QuestionImageSharer(
 
 // Alt klasörler başka paylaşımlarındır; yalnız eski görseller silinir.
 private fun emptied(directory: File): File {
-    if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Paylaşım klasörü açılamadı.")
+    if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Paylaşım klasörü açılamadı.")
     val left = directory.listFiles { file -> file.isFile }.orEmpty().filterNot { it.delete() }
     if (left.isNotEmpty()) throw IOException("Eski paylaşım dosyası silinemedi.")
     return directory

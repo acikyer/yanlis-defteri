@@ -86,7 +86,7 @@ class PdfReportExporter(
         bytes: ByteArray,
     ): File {
         val directory = File(context.cacheDir, SHARED_DIRECTORY)
-        if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Paylaşım klasörü açılamadı")
+        if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Paylaşım klasörü açılamadı")
         val partial = File(directory, "$name.part")
         val file = File(directory, name)
         try {
