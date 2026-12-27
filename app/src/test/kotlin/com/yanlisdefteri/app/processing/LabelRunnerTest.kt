@@ -56,7 +56,7 @@ class LabelRunnerTest {
                 sourceDpi = 200,
                 hasColor = false,
                 lowQuality = false,
-                contentHash = question.contentHash,
+                contentHash = byteArrayOf(1),
             )
         check(harness.data.questions.replaceImage(id, image))
     }

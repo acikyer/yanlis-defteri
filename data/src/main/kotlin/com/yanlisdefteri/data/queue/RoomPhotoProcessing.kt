@@ -5,6 +5,7 @@ import com.yanlisdefteri.data.NotebookStore
 import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.db.ProcessingStep
+import com.yanlisdefteri.data.db.QuestionFeaturesEntity
 import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.question.toEntity
 
@@ -41,6 +42,8 @@ internal class RoomPhotoProcessing(
                 val photo = processing(photoId) ?: return@transaction emptyList()
                 val rows = questions.map { it.toEntity(photo, store.now(), store.today()) }
                 store.db.questions().insert(rows)
+                val features = rows.zip(questions) { row, new -> QuestionFeaturesEntity(row.id, new.image.contentHash) }
+                store.db.questions().putFeatures(features)
                 photos.update(photo.copy(state = PhotoState.DONE, step = ProcessingStep.WAITING))
                 removed += removeReplaced(photo)
                 store.settleBatches()

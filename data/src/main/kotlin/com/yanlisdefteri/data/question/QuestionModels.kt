@@ -148,7 +148,6 @@ internal fun NewQuestion.toEntity(
             sourceDpi = image.sourceDpi,
             hasColor = image.hasColor,
             lowQuality = image.lowQuality || photo.forceKeep,
-            contentHash = image.contentHash,
             tagState = tagState,
             subject = photo.subjectHint,
         ).filledWith(tags)

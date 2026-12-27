@@ -116,6 +116,7 @@ internal class ZipBackupService(
                 photos = archive.photos(),
                 books = archive.books(),
                 questions = archive.questions(),
+                questionFeatures = archive.questionFeatures(),
                 reviews = archive.reviews(),
                 exams = archive.exams(),
                 examItems = archive.examItems(),
@@ -197,12 +198,13 @@ internal class ZipBackupService(
         // Soru kendisinden sonra gelen bir soruyu gösterebilir; denetim işlem sonuna bırakılır.
         database.execSQL("PRAGMA defer_foreign_keys = TRUE")
         database.execSQL("PRAGMA application_id = $token")
-        listOf("exam_items", "exams", "reviews", "questions", "books", "photos", "batches")
+        listOf("exam_items", "exams", "reviews", "question_features", "questions", "books", "photos", "batches")
             .forEach { database.execSQL("DELETE FROM $it") }
         store.db.restore().insertBatches(data.batches)
         store.db.restore().insertPhotos(data.photos)
         store.db.restore().insertBooks(data.books)
         store.db.restore().insertQuestions(data.questions)
+        store.db.restore().insertQuestionFeatures(data.questionFeatures)
         store.db.restore().insertReviews(data.reviews)
         // Süren deneme başka bir açılışın sayacıyla ölçülemez.
         store.db.restore().insertExams(

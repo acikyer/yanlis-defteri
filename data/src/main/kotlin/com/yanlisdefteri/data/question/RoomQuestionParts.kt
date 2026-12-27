@@ -1,6 +1,7 @@
 package com.yanlisdefteri.data.question
 
 import com.yanlisdefteri.data.NotebookStore
+import com.yanlisdefteri.data.db.CandidateRow
 import com.yanlisdefteri.data.db.DuplicateDecision
 import com.yanlisdefteri.data.db.QuestionEntity
 import com.yanlisdefteri.data.db.TagState
@@ -8,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+
+private const val CANDIDATE_CHUNK = 50
 
 /** Kaydı tek işlemde okuyup değiştirir; kayıt yoksa false. */
 internal suspend fun NotebookStore.editQuestion(
@@ -56,22 +59,42 @@ internal class RoomDuplicates(
         threshold: Double,
         similarity: (ByteArray, ByteArray) -> Double,
     ): SimilarQuestion? {
-        val rows = store.db.questionLists().duplicateCandidates(questionId)
-        val best =
-            withContext(Dispatchers.Default) {
-                rows
-                    .map {
-                        ensureActive()
-                        it to similarity(contentHash, it.contentHash)
-                    }.filter { it.second >= threshold }
-                    .maxWithOrNull(compareBy({ it.first.saved }, { it.second }))
-            }
+        val best = bestCandidate(contentHash, questionId, threshold, similarity)
         return best?.let { (row, score) ->
             store.db
                 .questions()
                 .get(row.id)
                 ?.let { SimilarQuestion(it, score) }
         }
+    }
+
+    // Özetler büyük olduğu için adaylar belleğe parça parça alınır.
+    private suspend fun bestCandidate(
+        contentHash: ByteArray,
+        questionId: String,
+        threshold: Double,
+        similarity: (ByteArray, ByteArray) -> Double,
+    ): Pair<CandidateRow, Double>? {
+        var best: Pair<CandidateRow, Double>? = null
+        val candidates = store.db.questionLists().duplicateCandidates(questionId)
+        for (rows in candidates.chunked(CANDIDATE_CHUNK)) {
+            val features =
+                store.db
+                    .questions()
+                    .featuresOf(rows.map { it.id })
+                    .associate { it.questionId to it.features }
+            best =
+                withContext(Dispatchers.Default) {
+                    val scored =
+                        rows.mapNotNull { row ->
+                            ensureActive()
+                            features[row.id]?.let { row to similarity(contentHash, it) }
+                        }
+                    (listOfNotNull(best) + scored.filter { it.second >= threshold })
+                        .maxWithOrNull(compareBy({ it.first.saved }, { it.second }))
+                }
+        }
+        return best
     }
 
     override suspend fun markDuplicate(

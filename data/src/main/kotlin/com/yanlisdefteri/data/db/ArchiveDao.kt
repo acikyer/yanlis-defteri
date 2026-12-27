@@ -18,6 +18,9 @@ internal interface ArchiveDao {
     @Query("SELECT * FROM questions ORDER BY rowid")
     suspend fun questions(): List<QuestionEntity>
 
+    @Query("SELECT * FROM question_features ORDER BY rowid")
+    suspend fun questionFeatures(): List<QuestionFeaturesEntity>
+
     @Query("SELECT * FROM reviews ORDER BY rowid")
     suspend fun reviews(): List<ReviewEntity>
 

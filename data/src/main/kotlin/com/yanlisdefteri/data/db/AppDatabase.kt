@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
         BatchEntity::class,
         PhotoEntity::class,
         QuestionEntity::class,
+        QuestionFeaturesEntity::class,
         BookEntity::class,
         ReviewEntity::class,
         ExamEntity::class,

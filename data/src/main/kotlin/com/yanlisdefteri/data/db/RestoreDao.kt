@@ -18,6 +18,9 @@ internal interface RestoreDao {
     suspend fun insertQuestions(rows: List<QuestionEntity>)
 
     @Insert
+    suspend fun insertQuestionFeatures(rows: List<QuestionFeaturesEntity>)
+
+    @Insert
     suspend fun insertReviews(rows: List<ReviewEntity>)
 
     @Insert

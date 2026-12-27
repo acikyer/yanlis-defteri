@@ -6,9 +6,8 @@ import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
 import kotlinx.coroutines.flow.Flow
 
-internal data class HashRow(
+internal data class CandidateRow(
     val id: String,
-    val contentHash: ByteArray,
     val saved: Boolean,
 )
 
@@ -50,11 +49,11 @@ internal interface QuestionListDao {
 
     // Taslaklar birbirini karşılıklı işaretlemesin diye yalnız daha önce eklenmiş olanlar adaydır.
     @Query(
-        "SELECT q.id, q.contentHash, q.status = 'SAVED' AS saved FROM questions q " +
+        "SELECT q.id, q.status = 'SAVED' AS saved FROM questions q " +
             "JOIN questions target ON target.id = :questionId AND q.photoId != target.photoId " +
             "WHERE q.status = 'SAVED' OR q.rowid < target.rowid ORDER BY q.createdAt, q.rowid",
     )
-    suspend fun duplicateCandidates(questionId: String): List<HashRow>
+    suspend fun duplicateCandidates(questionId: String): List<CandidateRow>
 
     @Query(
         "SELECT q.id, q.createdAt, q.subject, q.topicId, b.name AS book, q.testName, q.mistakeReason, q.streak " +

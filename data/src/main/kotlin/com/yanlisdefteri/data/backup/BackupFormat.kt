@@ -6,6 +6,7 @@ import com.yanlisdefteri.data.db.ExamEntity
 import com.yanlisdefteri.data.db.ExamItemEntity
 import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.QuestionEntity
+import com.yanlisdefteri.data.db.QuestionFeaturesEntity
 import com.yanlisdefteri.data.db.ReviewEntity
 import com.yanlisdefteri.data.settings.UserPreferences
 import kotlinx.serialization.Serializable
@@ -80,6 +81,7 @@ internal data class NotebookData(
     val photos: List<PhotoEntity>,
     val books: List<BookEntity>,
     val questions: List<QuestionEntity>,
+    val questionFeatures: List<QuestionFeaturesEntity>,
     val reviews: List<ReviewEntity>,
     val exams: List<ExamEntity>,
     val examItems: List<ExamItemEntity>,

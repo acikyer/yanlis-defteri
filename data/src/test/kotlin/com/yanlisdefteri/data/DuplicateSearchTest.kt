@@ -15,7 +15,7 @@ class DuplicateSearchTest : DataTest() {
     private suspend fun twinOf(
         id: String,
         similarity: (ByteArray, ByteArray) -> Double = { _, _ -> 1.0 },
-    ) = questions.findSimilar(row(id).contentHash, id, 0.9, similarity)?.question?.id
+    ) = questions.findSimilar(notebook.features(id), id, 0.9, similarity)?.question?.id
 
     @Test
     fun ofTwoDraftsOnlyTheLaterOneFindsATwin() =
@@ -47,7 +47,7 @@ class DuplicateSearchTest : DataTest() {
             // Hedeften sonra eklenmiş olsa da kayıtlı soru adaydır.
             val saved = notebook.addQuestions().single()
             val savedHash = byteArrayOf(9)
-            notebook.sql("UPDATE questions SET contentHash = x'09' WHERE id = '$saved'")
+            notebook.sql("UPDATE question_features SET features = x'09' WHERE questionId = '$saved'")
 
             val twin = twinOf(target) { _, other -> if (other.contentEquals(savedHash)) 0.9 else 1.0 }
 
@@ -64,5 +64,17 @@ class DuplicateSearchTest : DataTest() {
             questions.delete(listOf(first))
 
             assertNull(row(second).duplicateOfId)
+        }
+
+    @Test
+    fun aTwinBeyondTheFirstReadChunkIsStillFound() =
+        runBlocking {
+            val ids = List(60) { notebook.addQuestions().single() }
+            val target = draft()
+            notebook.sql("UPDATE question_features SET features = x'09' WHERE questionId = '${ids.last()}'")
+
+            val twin = twinOf(target) { _, other -> if (other.contentEquals(byteArrayOf(9))) 1.0 else 0.0 }
+
+            assertEquals(ids.last(), twin)
         }
 }
