@@ -59,20 +59,22 @@ goal_row() {
   cut -d' ' -f3- <<< "$found"
 }
 
-# Uydurma tek soruluk sayfa telefonun galerisine konur.
+# Uydurma soru sayfası telefonun galerisine konur.
 push_photo() {
-  local target=/sdcard/Pictures/akis31-soru.jpg
-  adb push "$(dirname "$0")/akis31-soru.jpg" "$target"
+  local source=${1:-$(dirname "$0")/akis31-soru.jpg}
+  local name
+  name=$(basename "$source")
+  adb push "$source" "/sdcard/Pictures/$name"
   # Tarama çağrısı düşse de dosya kendiliğinden dizine girebilir; sonuç aşağıda sorgulanır.
-  adb shell content call --uri content://media --method scan_file --arg /storage/emulated/0/Pictures/akis31-soru.jpg ||
+  adb shell content call --uri content://media --method scan_file --arg "/storage/emulated/0/Pictures/$name" ||
     echo "Tarama çağrısı başarısız"
   local rows
   for _ in $(seq 1 30); do
     rows=$(adb shell content query --uri content://media/external/images/media --projection _display_name)
-    if grep -q akis31-soru.jpg <<< "$rows"; then return 0; fi
+    if grep -qF "$name" <<< "$rows"; then return 0; fi
     sleep 1
   done
-  fail "Deneme fotoğrafı galeriye eklenmedi"
+  fail "Deneme fotoğrafı galeriye eklenmedi: $name"
 }
 
 # Yapay zekâ ayarlı değilken soru Sonuçlar'da taslak olur ve elle kaydedilir.
@@ -159,6 +161,9 @@ after=$(goal_row)
 [ "$after" = "$before" ] || fail "Ayar korunmadı: '$before' -> '$after'"
 adb logcat -d > "$out/logcat-upgrade.txt"
 if grep -qE "ANR in $app|Process: $app" "$out/logcat-upgrade.txt"; then fail "Güncelleme sırasında çökme ya da donma"; fi
+
+# shellcheck source=release-resume.sh
+. "$(dirname "$0")/release-resume.sh"
 
 echo "AKIS-33: yayın APK'sında 5000 rastgele dokunuş."
 adb logcat -c
