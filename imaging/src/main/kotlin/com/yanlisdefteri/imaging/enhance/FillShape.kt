@@ -113,10 +113,7 @@ private fun darkerThanNear(
     return own < FILL_DEPTH * median(ring, values)
 }
 
-/**
- * Gives the letter sized holes of a fill to it in [filled], or print on it gets the levels of bare paper.
- * A larger hole gives it only what is [dim], such as the counters of white letters that touch.
- */
+/** Gives the letter sized holes of a fill to it in [filled], and of larger ones only what is [dim]. */
 internal fun closeLetterGaps(
     kept: Mat,
     filled: Mat,
