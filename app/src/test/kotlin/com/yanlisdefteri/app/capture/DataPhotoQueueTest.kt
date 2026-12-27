@@ -33,7 +33,10 @@ class DataPhotoQueueTest {
 
     private fun file(folder: StoreFolder) = data.files.write(folder, "jpg") { it.write(1) }
 
-    private fun question(tagState: TagState): NewQuestion {
+    private fun question(
+        tagState: TagState,
+        saved: Boolean = true,
+    ): NewQuestion {
         val image =
             QuestionImage(
                 recipe = EditRecipe(),
@@ -47,7 +50,7 @@ class DataPhotoQueueTest {
                 lowQuality = false,
                 contentHash = byteArrayOf(1),
             )
-        return NewQuestion(image, tagState = tagState, saved = true)
+        return NewQuestion(image, tagState = tagState, saved = saved)
     }
 
     private suspend fun finish(vararg states: TagState): Pair<String, List<String>> {
@@ -156,6 +159,26 @@ class DataPhotoQueueTest {
             val waiting = pending { it.size == 3 }
 
             assertEquals(questions, waiting.map { it.questionId })
+        }
+
+    @Test
+    fun draftWaitingForLabelsIsReadyUntilItIsSaved() =
+        runBlocking<Unit> {
+            stored.enqueue(1)
+            val photo = checkNotNull(data.photoQueue.claimNext())
+            val (saved, draft) =
+                data.photoQueue.complete(
+                    photo.id,
+                    listOf(question(TagState.PENDING), question(TagState.PENDING, saved = false)),
+                )
+
+            assertEquals(QueueStatus.READY, items { it.single().status != QueueStatus.PROCESSING }.single().status)
+            assertEquals(listOf(saved), pending { it.isNotEmpty() }.map { it.questionId })
+
+            data.questions.save(listOf(draft))
+
+            items { it.single().status == QueueStatus.LABEL_PENDING }
+            assertEquals(listOf(saved, draft), pending { it.size == 2 }.map { it.questionId })
         }
 
     private suspend fun failNext() {

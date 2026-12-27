@@ -5,6 +5,7 @@ import com.yanlisdefteri.data.db.PhotoEntity
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.db.ProcessingStep
 import com.yanlisdefteri.data.db.QuestionEntity
+import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.db.TagState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,11 +63,12 @@ class DataPhotoQueue(
         photos: List<PhotoEntity>,
         questions: List<QuestionEntity>,
     ): List<QueueItem> {
+        // Onay bekleyen taslağı olan fotoğraf "kaydedildi" görünmez.
         val pending =
             questions
-                .filter { it.tagState == TagState.PENDING }
                 .groupBy { it.photoId }
-                .mapValues { it.value.first().id }
+                .filterValues { of -> of.none { it.status == QuestionStatus.DRAFT } }
+                .mapValues { (_, of) -> of.firstOrNull { it.tagState == TagState.PENDING }?.id }
         // Yeniden çekilenin eskisi parti sayımında olduğu gibi listede de görünmez.
         val replaced = photos.mapNotNull { it.replacesPhotoId }.toSet()
         return photos.filter { it.id !in replaced }.map { toItem(it, pending[it.id]) }
@@ -94,6 +96,7 @@ class DataPhotoQueue(
     ): List<QueueItem> {
         val known = current.associateBy { it.photoId }
         return questions
+            .filter { it.status == QuestionStatus.SAVED }
             .map { question ->
                 known[question.photoId]?.copy(status = QueueStatus.LABEL_PENDING, questionId = question.id, step = null)
                     ?: QueueItem(
