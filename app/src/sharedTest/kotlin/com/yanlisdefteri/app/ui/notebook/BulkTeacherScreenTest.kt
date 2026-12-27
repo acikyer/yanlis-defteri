@@ -3,11 +3,13 @@ package com.yanlisdefteri.app.ui.notebook
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -25,6 +27,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val WAIT_MILLIS = 5_000L
 
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")
@@ -44,6 +48,26 @@ class BulkTeacherScreenTest {
 
     private fun scrollClick(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
+    private fun await(
+        condition: String,
+        matcher: SemanticsMatcher,
+        count: Int,
+    ) = compose.waitUntil(condition, WAIT_MILLIS) { compose.onAllNodes(matcher).fetchSemanticsNodes().size == count }
+
+    // Alt sayfa kapanmadan arkadaki satıra basılırsa yazılan ad sessizce düşer; her adım görülerek ilerlenir.
+    private fun typeName(
+        row: String,
+        typed: String,
+        saved: String,
+    ) {
+        scrollClick(row)
+        compose.onNode(hasSetTextAction()).performTextReplacement(typed)
+        await("$row alanında yazılan metin görünür", hasSetTextAction() and hasText(typed), 1)
+        click("Tamam")
+        await("Tamam sonrası $row sayfası kapanır", hasSetTextAction(), 0)
+        await("$row satırı '$saved' değerini gösterir", hasText(row) and hasText(saved), 1)
+    }
+
     @Test
     fun onlyTouchedFieldsEndUpInThePatch() {
         compose.show { Bulk() }
@@ -55,12 +79,8 @@ class BulkTeacherScreenTest {
         compose.onNodeWithText("Matematik").assertIsSelected()
         scrollClick("Konu")
         click("Üslü İfadeler")
-        scrollClick("Kitap")
-        compose.onNode(hasSetTextAction()).performTextReplacement("  Yeni kitap ")
-        click("Tamam")
-        scrollClick("Test")
-        compose.onNode(hasSetTextAction()).performTextReplacement("Deneme 3")
-        click("Tamam")
+        typeName("Kitap", "  Yeni kitap ", "Yeni kitap")
+        typeName("Test", "Deneme 3", "Deneme 3")
         scrollClick("Süre")
         click("3 soruya uygula")
 
