@@ -309,6 +309,7 @@ class FlowBackE2eTest : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-32")
     fun systemBackFromHomeLeavesTheApp() {
         launchHome()
 

@@ -9,7 +9,7 @@ app=com.yanlisdefteri.app
 mkdir -p "$out"
 
 fail() {
-  echo "::error::$1"
+  echo "::error::$1" >&2
   adb exec-out screencap -p > "$out/screen.png" || true
   adb logcat -d > "$out/logcat-fail.txt" || true
   exit 1
