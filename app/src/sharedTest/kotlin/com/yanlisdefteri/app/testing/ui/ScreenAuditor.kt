@@ -52,13 +52,13 @@ class ScreenAuditor(
 
     private class Seen(
         val name: String,
-        val labels: List<String>,
+        override val labels: List<String>,
         val position: String,
-    ) {
+    ) : Swept {
         var width = 0f
         var height = 0f
-        var shown = false
-        val isOversized get() = reach.isOversized
+        override var shown = false
+        override val isOversized get() = reach.isOversized
         private val reach = ScrollReach(MIN_TARGET_DP)
 
         fun observe(
@@ -117,12 +117,7 @@ class ScreenAuditor(
     private fun unreached(offScreen: List<Seen>): List<Seen> {
         val (large, small) = offScreen.partition { it.isOversized }
         if (large.isEmpty()) return offScreen
-        val swept = collect(fromStart = true, bring = false)
-        val seen = swept.map { it.labels }.toSet()
-        val names = large.map { it.labels }.toSet()
-        // Adaşlar ada göre değil gezintideki kendi kimliğiyle yargılanır; görünen biri diğerini örtmez.
-        val missed = swept.filter { !it.shown && it.isOversized && it.labels in names }
-        return small + large.filterNot { it.labels in seen } + missed
+        return small + unreachedOversized(large, collect(fromStart = true, bring = false))
     }
 
     private fun sectionRows(): List<CatalogRow> {

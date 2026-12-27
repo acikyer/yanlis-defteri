@@ -10,6 +10,10 @@ import java.io.File
 
 private const val CALL = "jobs:\n  release:\n    uses: ./.github/workflows/monkey.yml\n"
 
+private const val MARKER = "# Covers: AKIS-05, AKIS-30, AKIS-31, AKIS-33\n"
+private const val EMULATOR_CALL = "          script: bash .github/scripts/release-emulator.sh v1.apk v2.apk out\n"
+private const val SOURCE = """. "$(dirname "$0")/release-resume.sh\""""
+
 class WorkflowCoverageTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -19,10 +23,35 @@ class WorkflowCoverageTest {
     private fun workflows(
         ci: String,
         monkey: String,
+        call: String = EMULATOR_CALL,
+        script: String = SOURCE,
     ): File {
-        folder.newFile("ci.yml").writeText(ci)
-        folder.newFile("monkey.yml").writeText(monkey)
-        return folder.root
+        val root = folder.newFolder("workflows")
+        File(root, "ci.yml").writeText(ci)
+        File(root, "monkey.yml").writeText(monkey + call)
+        File(folder.newFolder("scripts"), "release-emulator.sh").writeText(script)
+        return root
+    }
+
+    @Test
+    fun releaseScriptCodesCountWhenTheChainIsIntact() {
+        val covered = WorkflowCoverage.scan(workflows(CALL, MARKER))
+
+        assertEquals(setOf("AKIS-05", "AKIS-30", "AKIS-31", "AKIS-33"), covered.keys)
+    }
+
+    @Test
+    fun releaseScriptCodesAreLostWhenTheWorkflowDropsTheScript() {
+        val root = workflows(CALL, MARKER, call = "# $EMULATOR_CALL")
+
+        assertEquals(emptySet<String>(), WorkflowCoverage.scan(root).keys)
+    }
+
+    @Test
+    fun resumeCodesAreLostWhenTheScriptStopsSourcingThem() {
+        val root = workflows(CALL, MARKER, script = "# $SOURCE")
+
+        assertEquals(setOf("AKIS-31", "AKIS-33"), WorkflowCoverage.scan(root).keys)
     }
 
     @Test

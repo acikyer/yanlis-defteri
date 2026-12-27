@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.flow.display
 
+import android.content.res.Configuration
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.e2e.display.RobolectricDisplayChanger
+import com.yanlisdefteri.app.e2e.display.assertSurvives
 import com.yanlisdefteri.app.flow.correction.CorrectionFlow
 import com.yanlisdefteri.app.flow.see
 import com.yanlisdefteri.app.flow.tap
@@ -26,7 +29,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** AKIS-29: döndürme açısı, araç ayarları ve kırpma çerçeveleri gerçek işlenmiş fotoğrafta korunur. */
@@ -59,25 +61,13 @@ class CorrectionSurvivalE2eTest {
         compose.waitForIdle()
     }
 
-    private fun survives(assertKept: () -> Unit) {
-        val changes =
-            listOf(
-                "+w640dp-h360dp-land" to "+w360dp-h640dp-port",
-                "+night" to "+notnight",
-            )
-        assertKept()
-        changes.forEach { (apply, revert) ->
-            listOf(apply, revert).forEach {
-                RuntimeEnvironment.setQualifiers(it)
-                recreate()
-                assertKept()
-            }
-        }
-        listOf(2.0f, 1.0f).forEach {
-            RuntimeEnvironment.setFontScale(it)
-            recreate()
-            assertKept()
-        }
+    private fun survives(assertKept: () -> Unit) =
+        RobolectricDisplayChanger.assertSurvives(::recreate, ::configuration, assertKept)
+
+    private fun configuration(): Configuration {
+        lateinit var current: Configuration
+        checkNotNull(flow.scenario).onActivity { current = Configuration(it.resources.configuration) }
+        return current
     }
 
     // Açı, "Döndür" aracının durum yazısındadır.

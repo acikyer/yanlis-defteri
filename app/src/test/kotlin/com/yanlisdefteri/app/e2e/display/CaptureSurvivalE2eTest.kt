@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.e2e.display
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -43,16 +44,13 @@ class CaptureSurvivalE2eTest {
 
     private val graph by lazy { CaptureGraphHarness(compose) }
 
-    private fun survives(assertKept: () -> Unit) {
-        assertKept()
-        DisplayChange.entries.forEach { change ->
-            RobolectricDisplayChanger.apply(change)
-            graph.recreate()
-            assertKept()
-            RobolectricDisplayChanger.revert(change)
-            graph.recreate()
-            assertKept()
-        }
+    private fun survives(assertKept: () -> Unit) =
+        RobolectricDisplayChanger.assertSurvives(graph::recreate, ::configuration, assertKept)
+
+    private fun configuration(): Configuration {
+        lateinit var current: Configuration
+        compose.activityRule.scenario.onActivity { current = Configuration(it.resources.configuration) }
+        return current
     }
 
     /** Izgara arka planda yüklenir; hücresi yalnız kaydırılınca kurulur. */

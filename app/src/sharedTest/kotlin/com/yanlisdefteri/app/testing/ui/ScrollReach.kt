@@ -6,6 +6,23 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 
+internal interface Swept {
+    val labels: List<String>
+    val isOversized: Boolean
+    val shown: Boolean
+}
+
+// Büyük öğeyi yalnız büyük adaşı aklar; adaşlar ada göre değil gezintideki kendi kimliğiyle yargılanır.
+internal fun <T : Swept> unreachedOversized(
+    large: List<T>,
+    swept: Collection<T>,
+): List<T> {
+    val oversized = swept.filter { it.isOversized }
+    val seen = oversized.map { it.labels }.toSet()
+    val names = large.map { it.labels }.toSet()
+    return large.filterNot { it.labels in seen } + oversized.filter { !it.shown && it.labels in names }
+}
+
 // Büyük öğe tek seferde bütün görünemez; her parçası görülmeli ve [minDp] karesi dokunulabilmelidir.
 internal class ScrollReach(
     private val minDp: Float,

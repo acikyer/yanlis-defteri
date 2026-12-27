@@ -70,6 +70,19 @@ sys.exit(0 if photos == (expected,) * 2 and questions == (expected,) * 3 else 1)
 PY
 }
 
+# Süreç dondurulur: okunan veritabanı ile ardından gelen kesinti arasında iş ilerleyemez.
+freeze_app() {
+  local status
+  pid=$(adb shell pidof "$app") || fail "Dondurulacak süreç yok"
+  adb shell su 0 kill -STOP "$pid" || fail "Süreç dondurulamadı"
+  status=$(adb shell su 0 cat "/proc/$pid/status") || fail "Süreç durumu okunamadı"
+  grep -qE '^State:[[:space:]]+T' <<< "$status" || fail "Süreç $pid dondurulmadı"
+}
+
+boot_id() {
+  adb shell cat /proc/sys/kernel/random/boot_id 2> /dev/null | tr -d '\r'
+}
+
 # Zorla durdurmadan ana ekranı açar.
 open_app() {
   adb shell am start -W -f 0x10008000 -n "$app/.MainActivity" > "$out/start.txt"
@@ -118,12 +131,12 @@ echo "AKIS-05: iş sürerken süreç sistem gibi öldürülür."
 submit_batch 6
 wait_queue
 adb shell input keyevent KEYCODE_HOME
-pid=$(adb shell pidof "$app") || fail "Öldürülecek süreç yok"
+freeze_app
+require_unfinished 6
 adb shell su 0 kill -9 "$pid" || fail "Süreç öldürülemedi"
 sleep 1
 now_pid=$(adb shell pidof "$app" || true)
 [ "$now_pid" != "$pid" ] || fail "Süreç $pid hâlâ yaşıyor"
-require_unfinished 6
 open_app
 finish_batch 6
 require_no_crash kill
@@ -191,18 +204,19 @@ wait_reminder 15 || fail "Bildirim açılınca işi kurulmadı"
 
 submit_batch 8
 wait_queue
-# Süreç dondurulur: okunan veritabanı ile yeniden başlatma arasında iş ilerleyemez.
-pid=$(adb shell pidof "$app") || fail "Dondurulacak süreç yok"
-adb shell su 0 kill -STOP "$pid" || fail "Süreç dondurulamadı"
-status=$(adb shell su 0 cat "/proc/$pid/status") || fail "Süreç durumu okunamadı"
-grep -qE '^State:[[:space:]]+T' <<< "$status" || fail "Süreç $pid dondurulmadı"
+freeze_app
 require_no_crash before-reboot
 require_unfinished 8
+old_boot=$(boot_id) || fail "Açılış kimliği okunamadı"
+[ -n "$old_boot" ] || fail "Açılış kimliği boş"
 adb reboot
-adb wait-for-device
 booted=
 for _ in $(seq 1 180); do
-  if [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then
+  adb wait-for-device
+  # Kapanmakta olan eski açılış da boot_completed=1 der; yalnız yeni kimlik sayılır.
+  new_boot=$(boot_id) || new_boot=
+  if [ -n "$new_boot" ] && [ "$new_boot" != "$old_boot" ] &&
+    [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then
     booted=1
     break
   fi

@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.e2e.display
 
+import android.content.res.Configuration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -51,23 +52,12 @@ abstract class InputSurvivalCases : PaperE2eTest() {
 
     protected abstract val display: DisplayChanger
 
-    private fun survives(assertKept: () -> Unit) {
-        assertKept()
-        DisplayChange.entries.forEach { change ->
-            display.apply(change)
-            recreate()
-            kept("$change uygulanınca", assertKept)
-            display.revert(change)
-            recreate()
-            kept("$change geri alınınca", assertKept)
-        }
-    }
+    private fun survives(assertKept: () -> Unit) = display.assertSurvives(::recreate, ::configuration, assertKept)
 
-    private fun kept(
-        step: String,
-        assertKept: () -> Unit,
-    ) {
-        runCatching(assertKept).onFailure { throw AssertionError("$step girdi kayboldu: ${it.message}", it) }
+    private fun configuration(): Configuration {
+        lateinit var current: Configuration
+        onActivity { current = Configuration(it.resources.configuration) }
+        return current
     }
 
     private fun chip(text: String) = compose.onNode(hasText(text) and isSelectable())
