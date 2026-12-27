@@ -18,14 +18,18 @@ internal enum class Skip(
 
 internal fun otherState(names: List<String>) = mapOf(Skip.OTHER_STATE to names)
 
+/** Basılan düğmelerin sıralı adları; sıra yerleşime göre değiştiği için sıralanır. */
+internal fun ComposeTestRule.pressOnce(
+    open: () -> Unit,
+    skipped: Map<Skip, List<String>>,
+): List<String> {
+    val allowed = skipped.flatMap { (why, names) -> names.map { it to why.reason } }.toMap()
+    return DeadButtonProbe(this, open, allowed, waitMillis = PROBE_WAIT_MS).probe().sorted()
+}
+
 // Her düğme tek durumda basılır; [pressed] birebir eşleşmesi yeni eklenen düğmenin denetimsiz geçmesini önler.
 internal fun ComposeTestRule.probeOnce(
     open: () -> Unit,
     skipped: Map<Skip, List<String>>,
     pressed: List<String>,
-) {
-    val allowed = skipped.flatMap { (why, names) -> names.map { it to why.reason } }.toMap()
-    val probe = DeadButtonProbe(this, open, allowed, waitMillis = PROBE_WAIT_MS)
-    // Aracın basış sırası yerleşime göre değişir; küme ve sayılar aynı kalmalı.
-    assertEquals(pressed.sorted(), probe.probe().sorted())
-}
+) = assertEquals(pressed.sorted(), pressOnce(open, skipped))

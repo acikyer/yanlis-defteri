@@ -62,9 +62,17 @@ abstract class AppE2eTest {
         allowed: Map<String, String>,
         open: () -> Unit,
     ) {
+        pressAll(allowed, open)
+    }
+
+    protected fun pressAll(
+        allowed: Map<String, String>,
+        open: () -> Unit,
+    ): List<String> {
         val pressed = DeadButtonProbe(compose, open, allowed, waitMillis = reactionWindow(REACTION_MILLIS)).probe()
 
         assertTrue("Hiçbir düğmeye basılmadı", pressed.isNotEmpty())
+        return pressed
     }
 
     /** Açık etkinlik varsa kapatır; yeni etkinlik [intent] yoksa ana ekrandan başlar. */

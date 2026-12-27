@@ -47,6 +47,14 @@ androidComponents {
     }
 }
 
+// "2/4": birim testlerinin dört parçasından üçüncüsü; verilmezse hepsi koşar.
+val testShard =
+    providers.gradleProperty("testShard").orNull?.let { shard ->
+        val (index, count) = shard.split("/").map(String::toInt)
+        require(index in 0 until count) { "Geçersiz test parçası: $shard" }
+        index to count
+    }
+
 android {
     namespace = "com.yanlisdefteri.app"
     compileSdk {
@@ -123,6 +131,13 @@ android {
                     it.inputs.dir(file(sources)).withPathSensitivity(PathSensitivity.RELATIVE)
                 }
                 it.outputs.dir(layout.buildDirectory.dir("reports/catalog"))
+                testShard?.let { (index, count) ->
+                    it.exclude { file ->
+                        // İç sınıf dosyaları dış sınıfıyla aynı parçada kalır.
+                        val testClass = file.name.substringBefore('.').substringBefore('$')
+                        !file.isDirectory && Math.floorMod(testClass.hashCode(), count) != index
+                    }
+                }
             }
         }
     }

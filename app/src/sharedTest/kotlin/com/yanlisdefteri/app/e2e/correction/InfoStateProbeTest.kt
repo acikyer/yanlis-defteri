@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.e2e.correction // kural-muaf(KT_EMPTY_TEST): asser
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,7 +54,7 @@ class InfoStateProbeTest {
         screens: InfoScreens,
         skipped: Map<Skip, List<String>>,
         pressed: List<String>,
-    ) = compose.probeOnce(screens::open, skipped, pressed)
+    ) = assertEquals(pressed.sorted(), compose.pressOnce(screens::open, skipped))
 
     @Test
     fun rejectedSolution() =

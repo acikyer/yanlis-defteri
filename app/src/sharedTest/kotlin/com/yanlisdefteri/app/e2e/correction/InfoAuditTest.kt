@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.e2e.correction // kural-muaf(KT_EMPTY_TEST): asser
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,7 +30,8 @@ class InfoAuditTest {
                 BOOK_SECTION -> setOf("KIT-02")
                 else -> emptySet()
             }
-        ScreenAuditor(compose, listOf(section), expected, CATALOG_VALUES, fragments).audit()
+        val result = ScreenAuditor(compose, listOf(section), expected, CATALOG_VALUES, fragments).audit()
+        assertEquals(emptyList<String>(), expected - result.matched.map { it.code }.toSet())
     }
 
     @Test

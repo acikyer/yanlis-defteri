@@ -17,6 +17,16 @@ private const val STAYS_SELECTED = "Zaten seçili olan seçili kalır"
 /** Her ekranda basınca hiçbir şey yapmayan düğme aranır. */
 @RunWith(AndroidJUnit4::class)
 class DeadButtonE2eTest : AppE2eTest() {
+    // Adın virgülden sonrası tarih ve sayıya göre değişir; yalnız ilk parça karşılaştırılır.
+    private fun assertPressed(
+        pressed: List<String>,
+        vararg expected: String,
+    ) = assertEquals(
+        "Basılmayan düğme; basılan: $pressed",
+        emptyList<String>(),
+        expected.toList() - pressed.map { it.substringBefore(",") }.toSet(),
+    )
+
     @Test
     fun everyDeclaredRouteIsRegisteredInTheGraph() {
         val registration = Regex("""\b(?:composable|dialog)<(?:[\w.]+\.)?(\w+)>""")
@@ -37,7 +47,9 @@ class DeadButtonE2eTest : AppE2eTest() {
 
     @Test
     fun home() {
-        probe(mapOf("Ana ekran" to STAYS_SELECTED), ::launchHome)
+        val pressed = pressAll(mapOf("Ana ekran" to STAYS_SELECTED), ::launchHome)
+
+        assertPressed(pressed, "Ayarlar", "Fotoğraf çek", "Galeri", "Defter", "Soru ekle", "Konular", "A4 hazırla")
     }
 
     @Test
@@ -52,13 +64,26 @@ class DeadButtonE2eTest : AppE2eTest() {
             waitText("1 soru seçili")
         }
 
-        probe(
+        val allowed =
             mapOf(
                 "Defter" to STAYS_SELECTED,
                 "Matematik 3" to STAYS_SELECTED,
                 "Sık liste" to STAYS_SELECTED,
-            ),
-            open,
+            )
+
+        val pressed = pressAll(allowed, open)
+
+        assertPressed(
+            pressed,
+            "Ara",
+            "Süz",
+            "Öğretmene sor listesi",
+            "Etiketle",
+            "A4 yap",
+            "Süzmeyi temizle",
+            "Geniş",
+            "Üçgenler",
+            "Üslü İfadeler",
         )
     }
 
@@ -75,7 +100,9 @@ class DeadButtonE2eTest : AppE2eTest() {
         // "Bu ay" sayısı ayın gününe bağlı kalmasın diye bütün örnekler bugüne yazılır.
         resetData(app.entries.map { it.copy(addedOn = app.today) })
 
-        probe(mapOf("Bu ay" to STAYS_SELECTED), ::openFilter)
+        val pressed = pressAll(mapOf("Bu ay" to STAYS_SELECTED), ::openFilter)
+
+        assertPressed(pressed, "Geri", "Temizle", "3 soruyu göster", "Matematik", "Bu hafta", "Tarih seç", "Süre")
     }
 
     @Test
@@ -88,7 +115,9 @@ class DeadButtonE2eTest : AppE2eTest() {
             waitText("3 soru bulundu. Ders, konu, kitap, test ve hata nedeninde arar.")
         }
 
-        probe(emptyMap(), open)
+        val pressed = pressAll(emptyMap(), open)
+
+        assertPressed(pressed, "Geri", "Defterde ara", "Üçgenler", "Üslü İfadeler", "Basit Olayların Olma Olasılığı")
     }
 
     @Test
@@ -103,7 +132,9 @@ class DeadButtonE2eTest : AppE2eTest() {
             scrollClick("Fen")
         }
 
-        probe(emptyMap(), open)
+        val pressed = pressAll(emptyMap(), open)
+
+        assertPressed(pressed, "Geri", "1 soruya uygula", "Fen", "Konu", "Kitap", "Test", "Bilgi eksiği", "Süre")
     }
 
     @Test
@@ -117,6 +148,8 @@ class DeadButtonE2eTest : AppE2eTest() {
             waitText("1 soru bekliyor")
             waitText("Geri al")
         }
-        probe(emptyMap(), open)
+        val pressed = pressAll(emptyMap(), open)
+
+        assertPressed(pressed, "Geri", "Geri al", "Soruldu", "Kuvâ-yı Millîye", "1 soruyu PDF yapıp gönder")
     }
 }
