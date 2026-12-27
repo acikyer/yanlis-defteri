@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.e2e
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,6 +39,7 @@ import org.junit.Rule
 
 private const val WAIT_MS = 10_000L
 private const val REACTION_MILLIS = 300L
+private const val PLACEHOLDER_RATIO = 0.6f
 
 /** Gerçek etkinlik, gerçek veritabanı ve gerçek gezinme. */
 @Suppress("TooManyFunctions")
@@ -117,7 +120,23 @@ abstract class AppE2eTest {
     /** Geniş kartlarda görseller arka planda çözülür; yerleşim onlar gelince durur. */
     protected fun waitImages() {
         if (app.entries.isNotEmpty()) waitDescription("Soru görseli")
+        waitCards()
+    }
+
+    // Geç gelen görsel altındaki düğmeleri basış sırasında kaydırır; listedeki her geniş kart beklenir.
+    private fun waitCards() {
+        val boxes = isToggleable() and hasContentDescription(" seç", substring = true)
+        waitUntil { compose.onAllNodes(boxes).fetchSemanticsNodes().all { isSettled(checkNotNull(it.parent)) } }
         compose.waitForIdle()
+    }
+
+    /** Sık liste satırı yer tutucudan bile kısadır; geniş kart görseli ya da hatası gelene kadar oturmamıştır. */
+    private fun isSettled(card: SemanticsNode): Boolean {
+        val descriptions = card.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+        // Tembel liste yerleştirmediği öğeleri de ağaçta tutar.
+        return !card.layoutInfo.isPlaced ||
+            card.size.height < card.size.width * PLACEHOLDER_RATIO ||
+            descriptions.any { it == "Soru görseli" || it == "Görsel açılamadı" }
     }
 
     /** Ekran geçişinde aynı yazı iki ekranda birden durabilir; teke inmesi beklenir. */
@@ -197,6 +216,7 @@ abstract class AppE2eTest {
     protected fun select(entry: SampleEntry) {
         val description = "${name(entry)} seç"
         reveal(description)
+        waitCards()
         val before = toggleState(description)
         tap(description)
         waitUntil { toggleState(description) != before }
