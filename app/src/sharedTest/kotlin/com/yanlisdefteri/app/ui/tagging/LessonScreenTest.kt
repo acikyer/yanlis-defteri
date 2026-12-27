@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.tagging
 
+import com.yanlisdefteri.app.testing.Covers
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -31,6 +32,7 @@ class LessonScreenTest {
     }
 
     @Test
+    @Covers("DER-01")
     fun der01BackDiscardsSelection() {
         val host = openPage("Ders")
         host.tap("Fen Bilimleri")
@@ -44,6 +46,7 @@ class LessonScreenTest {
     }
 
     @Test
+    @Covers("DER-02")
     fun der02SubjectChangesTopicListAndDropsForeignTopic() {
         val host = openPage("Ders")
 
@@ -60,6 +63,7 @@ class LessonScreenTest {
     }
 
     @Test
+    @Covers("DER-03")
     fun der03OnlyOneTopicStaysSelected() {
         val host = openPage("Konu")
         compose.onNodeWithText("Üçgenler").performScrollTo().assertIsSelected()
@@ -71,6 +75,7 @@ class LessonScreenTest {
     }
 
     @Test
+    @Covers("DER-04")
     fun der04ShortListShowsSelectedTopicThenAllByUnit() {
         val host = openPage("Konu")
         compose.onNodeWithText("Üçgenler").assertExists()
@@ -85,6 +90,7 @@ class LessonScreenTest {
     }
 
     @Test
+    @Covers("DER-05", "DER-06", "DER-07")
     fun der05And06And07ChoicesAppearOnInfoPageAfterDone() {
         val host = openPage("Soru tipi")
 
