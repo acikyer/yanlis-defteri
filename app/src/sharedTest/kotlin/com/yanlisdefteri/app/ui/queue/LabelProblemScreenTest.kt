@@ -20,7 +20,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Clock
 
-private const val REJECTED = "Yapay zekâ anahtarı kabul edilmedi, Ayarlar'dan kontrol et"
+private const val REJECTED = "Yapay zekâ ayarı kabul edilmedi, Ayarlar'dan adres, anahtar ve modeli kontrol et"
+private const val UNREACHABLE = "Yapay zekâ sunucusuna ulaşılamadı, bağlantını ve adresi kontrol et"
 private const val SERVER = "Yapay zekâ sunucusu yanıt vermiyor, yeniden denenecek"
 private const val UNREADABLE = "Yapay zekâ yanıtı okunamadı, Ayarlar'dan modeli kontrol et"
 private const val OFFLINE_STRIP = "İnternet yok, 1 soru etiket bekliyor"
@@ -72,8 +73,23 @@ class LabelProblemScreenTest {
     fun silentServerIsNamedOnTheQueue() = opensPendingListFrom(LabelProblem.SERVER, SERVER)
 
     @Test
-    @Covers("ISL-10")
+    @Covers("ISL-14")
     fun unreadableAnswerIsNamedOnTheQueue() = opensPendingListFrom(LabelProblem.UNREADABLE, UNREADABLE)
+
+    @Test
+    @Covers("ISL-15")
+    fun unreachableServerIsNamedOnTheQueueWhileOnline() = opensPendingListFrom(LabelProblem.OFFLINE, UNREACHABLE)
+
+    @Test
+    fun queueDropsTheReasonOnceNothingWaits() {
+        queue.labelProblem.value = LabelProblem.OFFLINE
+        showQueue()
+        compose.onNodeWithText(UNREACHABLE).assertIsDisplayed()
+
+        queue.items.value = listOf(queueItem("1", QueueStatus.READY, questionId = "1"))
+
+        compose.onNodeWithText(UNREACHABLE).assertDoesNotExist()
+    }
 
     @Test
     fun withoutConnectionTheQueueKeepsTheOfflineText() {
@@ -92,6 +108,8 @@ class LabelProblemScreenTest {
 
         compose.onNodeWithText(SERVER).assertIsDisplayed()
         queue.labelProblem.value = LabelProblem.OFFLINE
+        compose.onNodeWithText(UNREACHABLE).assertIsDisplayed()
+        queue.labelProblem.value = null
         compose.onNodeWithText("İnternet geldi, etiketler doluyor").assertIsDisplayed()
         queue.labelProblem.value = LabelProblem.SERVER
         queue.items.value = emptyList()

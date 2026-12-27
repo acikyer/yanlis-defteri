@@ -101,6 +101,7 @@ class LabelRunner(
             // Koşu sırasında görseli ya da etiketi değişen soruya dokunulmaz.
             pending(asked.id)?.takeIf { it.imageFile == asked.imageFile }?.let { giveUp(it) }
         }
+        problems.forgetUnlessWaiting(questions)
         return streak.result(stop)
     }
 
@@ -151,11 +152,12 @@ class LabelRunner(
     }
 
     private suspend fun ask(jpeg: ByteArray): VisionOutcome<PhotoAnalysis> {
+        val generation = problems.generation
         val first = vision.analyze(jpeg)
         val outcome = if (first == VisionOutcome.Unreadable) vision.analyze(jpeg) else first
         // Soru içermeyen yanıt da etiket getirmez; ekran bunu başarı saymamalı.
         val empty = outcome is VisionOutcome.Success && outcome.value.questions.isEmpty()
-        problems.record(if (empty) VisionOutcome.Unreadable else outcome)
+        problems.record(if (empty) VisionOutcome.Unreadable else outcome, generation)
         return outcome
     }
 

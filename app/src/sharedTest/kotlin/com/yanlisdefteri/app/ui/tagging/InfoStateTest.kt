@@ -48,7 +48,8 @@ class InfoStateTest {
 
         compose
             .onNodeWithText(
-                "Yapay zekâ anahtarı kabul edilmedi, Ayarlar'dan kontrol et. İstersen elle de doldurabilirsin.",
+                "Yapay zekâ ayarı kabul edilmedi, Ayarlar'dan adres, anahtar ve modeli kontrol et. " +
+                    "İstersen elle de doldurabilirsin.",
             ).assertIsDisplayed()
     }
 

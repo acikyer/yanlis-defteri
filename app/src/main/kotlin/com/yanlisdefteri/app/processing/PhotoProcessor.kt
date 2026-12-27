@@ -92,7 +92,9 @@ internal class PhotoProcessor(
     ): Advice {
         if (circuit.isOpen) return Advice.LabelLater
         queue.updateStep(photo.id, ProcessingStep.ANALYZING)
+        val generation = steps.problems.generation
         val outcome = steps.vision.analyze(session.analysisJpeg())
+        steps.problems.record(outcome, generation)
         circuit.record(outcome)
         return when (outcome) {
             is VisionOutcome.Success -> Advice.Analyzed(outcome.value)

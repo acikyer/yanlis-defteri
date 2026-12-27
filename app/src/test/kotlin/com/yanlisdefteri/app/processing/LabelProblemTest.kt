@@ -29,7 +29,7 @@ class LabelProblemTest {
     private suspend fun latest() = harness.problems.latest.first()
 
     @Test
-    fun photoAnalysisKeepsTheReasonAndASuccessfulAnswerClearsIt() =
+    fun photoAnalysisKeepsTheReasonWhileAnotherQuestionWaits() =
         runBlocking<Unit> {
             failures.forEach { (outcome, problem) ->
                 vision.fallback = outcome
@@ -42,11 +42,11 @@ class LabelProblemTest {
             harness.add()
             harness.run()
 
-            assertNull(latest())
+            assertEquals(failures.values.last(), latest())
         }
 
     @Test
-    fun labellingKeepsTheReasonAndASuccessfulAnswerClearsIt() =
+    fun labellingKeepsTheReasonAndClearsItOnceNothingWaits() =
         runBlocking<Unit> {
             vision.fallback = VisionOutcome.Offline
             harness.add()
@@ -77,9 +77,81 @@ class LabelProblemTest {
         }
 
     @Test
+    fun oneSuccessfulLabelKeepsTheReasonOfTheQuestionStillWaiting() =
+        runBlocking<Unit> {
+            vision.fallback = VisionOutcome.Offline
+            harness.add(2)
+            harness.run()
+            vision.analyses.add(VisionOutcome.Temporary)
+            vision.fallback = analysis()
+
+            labeller.run()
+
+            val waiting = harness.data.questions.observePendingTags()
+            assertEquals(1, waiting.first().size)
+            assertEquals(LabelProblem.SERVER, latest())
+        }
+
+    @Test
+    fun theCheckRoundIsNotTheReasonOfTheLabel() =
+        runBlocking<Unit> {
+            vision.fallback = VisionOutcome.Offline
+            harness.add()
+            harness.run()
+            vision.fallback = analysis()
+            vision.checkFallback = VisionOutcome.Rejected
+
+            harness.add()
+            harness.run()
+
+            assertEquals(1, vision.checkCalls)
+            assertEquals(LabelProblem.OFFLINE, latest())
+        }
+
+    @Test
+    fun aReasonLeftByDeletedQuestionsIsForgottenByTheNextPhoto() =
+        runBlocking<Unit> {
+            harness.problems.record(VisionOutcome.Rejected, harness.problems.generation)
+            var duringAnalysis: LabelProblem? = LabelProblem.REJECTED
+            vision.onAnalyze = { duringAnalysis = latest() }
+
+            harness.add()
+            harness.run()
+
+            assertNull(duringAnalysis)
+            assertNull(latest())
+        }
+
+    @Test
+    fun aRunThatLeavesNothingWaitingKeepsNoReason() =
+        runBlocking<Unit> {
+            vision.fallback = VisionOutcome.Offline
+            harness.editor.beforeRender = { _, _ -> error("çizilemedi") }
+            harness.add()
+
+            harness.run()
+
+            assertNull(latest())
+        }
+
+    @Test
+    fun aRequestStartedBeforeTheSettingsChangedDoesNotBringTheReasonBack() =
+        runBlocking<Unit> {
+            vision.fallback = VisionOutcome.Rejected
+            vision.onAnalyze = { harness.problems.clear() }
+            harness.add()
+
+            harness.run()
+            assertNull(latest())
+
+            labeller.run()
+            assertNull(latest())
+        }
+
+    @Test
     fun theReasonSurvivesTheProcess() =
         runBlocking<Unit> {
-            harness.problems.record(VisionOutcome.Rejected)
+            harness.problems.record(VisionOutcome.Rejected, harness.problems.generation)
             val context: Context = harness.application
 
             assertEquals(LabelProblem.REJECTED, PreferencesLabelProblemStore(context).latest.first())
@@ -88,7 +160,8 @@ class LabelProblemTest {
     @Test
     fun savingANewConnectionForgetsTheReason() =
         runBlocking<Unit> {
-            PreferencesLabelProblemStore(harness.application).record(VisionOutcome.Rejected)
+            val earlier = PreferencesLabelProblemStore(harness.application)
+            earlier.record(VisionOutcome.Rejected, earlier.generation)
             val container = harness.application.container
             assertEquals(LabelProblem.REJECTED, container.processing.labelProblem.first())
 

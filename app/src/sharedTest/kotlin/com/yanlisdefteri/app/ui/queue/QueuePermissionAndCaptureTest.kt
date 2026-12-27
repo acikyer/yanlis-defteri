@@ -125,13 +125,16 @@ class QueuePermissionAndCaptureTest {
     }
 
     @Test
-    fun settingsButtonIsAbsentWhileNotificationsAreOpenOrNothingIsProcessing() {
-        val queue = queue(QueueStatus.PROCESSING)
-        show(queue)
-        compose.onNodeWithText("Ayarları aç").assertDoesNotExist()
+    fun settingsButtonIsAbsentWhileNotificationsAreOpen() {
+        show(queue(QueueStatus.PROCESSING))
 
+        compose.onNodeWithText("Ayarları aç").assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsButtonIsAbsentWhenNothingIsProcessing() {
         permission.enabled = false
-        queue.items.value = listOf(queueItem("1", QueueStatus.READY))
+        show(queue(QueueStatus.READY))
 
         compose.onNodeWithText("Ayarları aç").assertDoesNotExist()
     }

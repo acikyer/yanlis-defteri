@@ -2,6 +2,8 @@ package com.yanlisdefteri.app.processing
 
 import android.content.Context
 import androidx.core.content.edit
+import com.yanlisdefteri.app.processing.work.hasPending
+import com.yanlisdefteri.data.question.TagQueue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -12,13 +14,27 @@ private const val KEY = "latest"
 /** Etiketin neden hâlâ beklediği. */
 enum class LabelProblem { OFFLINE, REJECTED, SERVER, UNREADABLE }
 
-/** Son etiketleme yanıtındaki sorun; başarılı yanıt siler. */
+/** Son etiketleme yanıtındaki sorun; bekleyen soru kalmayınca silinir. */
 interface LabelProblemStore {
     val latest: Flow<LabelProblem?>
 
-    fun record(outcome: VisionOutcome<*>)
+    /** İstek başlamadan alınır. */
+    val generation: Int
 
+    /** [clear] öncesinde başlayan isteğin sonucu yazılmaz. */
+    fun record(
+        outcome: VisionOutcome<*>,
+        generation: Int,
+    )
+
+    /** Bağlantı ayarı değişti. */
     fun clear()
+
+    fun forget()
+}
+
+internal suspend fun LabelProblemStore.forgetUnlessWaiting(tags: TagQueue) {
+    if (!tags.hasPending()) forget()
 }
 
 private fun VisionOutcome<*>.problem(): LabelProblem? =
@@ -47,11 +63,28 @@ internal class PreferencesLabelProblemStore(
 
     override val latest: Flow<LabelProblem?> = flow { emitAll(state) }
 
-    override fun record(outcome: VisionOutcome<*>) = write(outcome.problem())
-
-    override fun clear() = write(null)
+    @Volatile
+    override var generation = 0
+        private set
 
     @Synchronized
+    override fun record(
+        outcome: VisionOutcome<*>,
+        generation: Int,
+    ) {
+        // Tek başarı, bekleyen öbür soruların nedenini değiştirmez.
+        if (generation == this.generation && outcome !is VisionOutcome.Success) write(outcome.problem())
+    }
+
+    @Synchronized
+    override fun clear() {
+        generation++
+        write(null)
+    }
+
+    @Synchronized
+    override fun forget() = write(null)
+
     private fun write(problem: LabelProblem?) {
         preferences.edit { putString(KEY, problem?.name) }
         state.value = problem

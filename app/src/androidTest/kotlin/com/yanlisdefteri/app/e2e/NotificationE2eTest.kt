@@ -65,7 +65,7 @@ import java.time.LocalDate
 
 private const val RESULTS_SUBTITLE = "Dokunup kontrol edebilirsin"
 private const val CARD_HINT = "Kâğıtta çöz, sonra kaydır ya da dokun"
-private const val LATE_REPLY_MILLIS = 5_000L
+private const val LATE_REPLY_MILLIS = 20_000L
 private const val GOAL = 10
 
 /** Bildirim, widget, bildirim izni ve yeniden başlatma hazırlığı. */
