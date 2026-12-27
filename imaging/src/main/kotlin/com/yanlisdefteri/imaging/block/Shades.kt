@@ -22,7 +22,7 @@ private const val DEPTH = 0.3
 private const val FOLD_LENGTH = 14
 private const val SAMPLES = 24
 private const val SOFT = 0.15
-private const val UNEVEN = 0.05
+private const val UNEVEN = 0.07
 
 /** The edge of a shadow or of the lit part of the page: it leaves the hint and cuts through the text or lies under it. */
 internal fun isShade(
@@ -120,9 +120,9 @@ private fun isSoft(
             val deepest = tones.indices.minBy { tones[it] }
             maxOf(slopeOf(tones.take(deepest + 1).reversed()), slopeOf(tones.drop(deepest)))
         }
-    val floor = across.map { it.min() }.sorted()
-    val depth = across.maxOf { it.max() } - floor.first()
-    val uneven = floor[floor.size * 4 / 5] - floor[floor.size / 5] >= UNEVEN * depth
+    // against the paper of the same row, so a shadow lying over print does not look like a change of the print
+    val floor = across.map { it.min().toDouble() / maxOf(1, it.max()) }.sorted()
+    val uneven = floor[floor.size * 4 / 5] - floor[floor.size / 5] >= UNEVEN
     return uneven && slopes.sorted()[slopes.size / 2] >= SOFT * em
 }
 
