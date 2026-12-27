@@ -105,7 +105,7 @@ private fun markFills(
         val table = IntArray(count * 5)
         stats.get(0, 0, table)
         val boxes = ArrayList<Rect>()
-        for (shape in shapesOf(table, textHeight * SHRINK)) {
+        for (shape in shapesOf(table, textHeight * SHRINK) { printed[it] }) {
             val box = shape.box
             // a shadow comes in from outside the picture, so what reaches the border must be sharp to be print
             val outside = box.x == 0 || box.y == 0 || box.x + box.width == tone.cols() || box.y + box.height == tone.rows()
