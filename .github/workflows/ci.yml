@@ -32,7 +32,7 @@ jobs:
           yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"
       - name: Statik denetim ve birim testleri
-        run: ./gradlew --continue detekt ktlintCheck :app:lintDebug :core:test :data:test :imaging:test :app:assembleDebug
+        run: ./gradlew --continue --stacktrace detekt ktlintCheck :app:lintDebug :core:test :data:test :imaging:test :app:assembleDebug
       - name: Raporlar
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
