@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.e2e.paper
 
 import android.content.ContentUris
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.test.espresso.intent.Intents
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -23,11 +25,13 @@ import com.yanlisdefteri.app.testing.pdf.PageSize
 import com.yanlisdefteri.app.testing.pdf.PdfInspector
 import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.testing.seed.Seeded
+import com.yanlisdefteri.app.testing.system.IntentStubs
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
@@ -181,8 +185,9 @@ class PaperOutputDeviceE2eTest : PaperE2eTest() {
 
     @Test
     @Covers("ONI-03")
-    fun printOpensTheSystemPrintScreenWithAnA4Job() {
-        val file = preview()
+    fun printOpensTheSystemPrintScreenWithAnA4Job() = printOpensTheSystemScreen(preview())
+
+    private fun printOpensTheSystemScreen(file: File) {
         val device = UiDevice.getInstance(instrumentation)
 
         click("Yazdır")
@@ -202,5 +207,30 @@ class PaperOutputDeviceE2eTest : PaperE2eTest() {
         } finally {
             device.pressBack()
         }
+    }
+
+    @Test
+    @Covers("AKIS-19")
+    fun shareAndPrintOpenSystemScreensWithTheProducedPdf() {
+        val file = preview()
+        Intents.init()
+        try {
+            IntentStubs.share()
+            // Sanal telefonda WhatsApp yoktur; düğme genel paylaşma penceresini açmalıdır.
+            click("WhatsApp’la gönder")
+            val chooser = Intents.getIntents().single { it.action == Intent.ACTION_CHOOSER }
+
+            @Suppress("DEPRECATION")
+            val send = checkNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+            assertEquals(Intent.ACTION_SEND, send.action)
+            assertEquals("application/pdf", send.type)
+            assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+            @Suppress("DEPRECATION")
+            assertArrayEquals(file.readBytes(), bytes(checkNotNull(send.getParcelableExtra(Intent.EXTRA_STREAM))))
+        } finally {
+            Intents.release()
+        }
+
+        printOpensTheSystemScreen(file)
     }
 }
