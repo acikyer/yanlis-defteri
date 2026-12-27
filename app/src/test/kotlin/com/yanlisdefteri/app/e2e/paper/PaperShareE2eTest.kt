@@ -28,6 +28,8 @@ private const val TITLE_LOGO = "Logo"
 class PaperShareE2eTest : PaperE2eTest() {
     private fun send(): Intent {
         click("WhatsApp’la gönder")
+        // Niyet tam süit yükü altında gecikebiliyor.
+        waitUntil { shadowOf(resumedActivity()).peekNextStartedActivity() != null }
         return checkNotNull(shadowOf(resumedActivity()).nextStartedActivity)
     }
 
