@@ -140,7 +140,9 @@ internal fun chosen(
     fun neighbours(block: List<Blob>): Boolean {
         val end = block.maxOf { it.y + it.h }
         val next = parts.filter { other -> other.minOf { it.y } >= end && other.count { sheet.inside(it) } * 2 >= other.size }
-        val asked = next.any { other -> startsQuestion(other, starts) }
+        // a number set further in than this block's own text is a premise of the same question
+        val outer = starts.filter { it.x < block.minOf { mark -> mark.x } + 0.8 * sheet.em }
+        val asked = next.any { other -> startsQuestion(other, outer) }
         val closed = next.isNotEmpty() && spread(rowsOf(block).last(), sheet.em)
         return reachOf(sheet, block).below == 0 && (asked || closed)
     }

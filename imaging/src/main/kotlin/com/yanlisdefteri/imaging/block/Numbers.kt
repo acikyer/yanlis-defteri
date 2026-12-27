@@ -56,7 +56,7 @@ internal fun setNumbers(
 ): List<Blob> =
     lines.filter {
         val above = it.bottom <= box.top + 0.3 * sheet.em && box.top - it.bottom < 3 * sheet.em
-        above && sheet.reached(it).any { mark -> sheet.deep(mark, -sheet.em) }
+        above && sheet.reached(it).any { mark -> sheet.deep(mark, -2 * sheet.em) }
     }
 
 // a lone letter labelling a figure has no full stop after it; a question number does

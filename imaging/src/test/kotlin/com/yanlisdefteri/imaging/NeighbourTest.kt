@@ -89,4 +89,28 @@ class NeighbourTest {
             }
         }
     }
+
+    @Test
+    fun numberedPremisesAreNotOtherQuestions() {
+        for (tilt in listOf(0.0, 1.2, -1.2)) {
+            for (short in listOf(0, 60)) {
+                val box =
+                    boxOn(Rect(100, 313, 1100, 440 - short), tilt) {
+                        question("1.", 162 to "Bir sayının üç katının beş eksiği on altıdır.", 208 to "Buna göre sayı kaçtır?")
+                        question(
+                            "2.",
+                            300 to "Bir sayının iki katı ile dört fazlası toplanıyor, buna",
+                            346 to "göre verilen,",
+                            392 to "1. Sayı çifttir ve üçe tam bölünebilen bir",
+                            438 to "    sayıdır.",
+                            484 to "2. Sayı tek sayıdır ve beşe tam bölünebilen",
+                            530 to "    bir sayıdır.",
+                            576 to "ifadelerinden hangileri doğrudur?",
+                            640 to "A) I ve II      B) Yalnız I",
+                        )
+                    }
+                assertTrue("tilt=$tilt short=$short $box", box.y in 215..295 && box.y + box.height > 635)
+            }
+        }
+    }
 }

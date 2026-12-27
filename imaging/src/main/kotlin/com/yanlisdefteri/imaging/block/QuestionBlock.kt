@@ -107,7 +107,9 @@ private fun blockOn(sheet: Sheet): Found? {
     val em = sheet.em
     val numbers = numbersOf(sheet, junk, scope.column)
     val lines = ownLineNumbers(sheet, junk, scope)
-    val own = ownMarks(sheet, scope, numbers + lines + outdentedNumbers(sheet, scope), junk)
+    // where numbers hang beside the column, a numbered line inside it is a premise, not another question
+    val tucked = if (numbers.isEmpty()) outdentedNumbers(sheet, scope) else emptyList()
+    val own = ownMarks(sheet, scope, numbers + lines + tucked, junk)
     if (own.isEmpty()) return null
     val box = boxOf(own)
     val hanging = numbers.filter { it.cy > box.top - 3 * em && it.cy < box.bottom }
