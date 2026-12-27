@@ -131,7 +131,8 @@ require_no_crash kill
 # Günlük bildirim işi: gecikmesi cihazın bir sonraki 18.00'ine denk gelen JobScheduler işi.
 seconds_to_reminder() {
   local h m s
-  read -r h m s <<< "$(adb shell date '+%H %M %S')"
+  # adb bağımsız değişkenleri boşlukla birleştirir; biçimde boşluk olursa tarih bölünür.
+  IFS=: read -r h m s <<< "$(adb shell date +%H:%M:%S | tr -d '\r')"
   echo $(((18 * 3600 - (10#$h * 3600 + 10#$m * 60 + 10#$s) + 86400) % 86400))
 }
 
