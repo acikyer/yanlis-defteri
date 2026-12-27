@@ -73,7 +73,7 @@ private fun realImaging(): ImagingEngine =
         }
     }
 
-/** Gerçek Room, dosya deposu ve düzeltme grafı; yalnız sistem pencereleri ile kamera taklit edilir. */
+/** Gerçek Room, dosya deposu ve gezinme; yalnız sistem pencereleri ile kamera taklit edilir. */
 @Suppress("TooManyFunctions") // Testlerin ortak kullanım yüzeyi; her biri tek adımdır.
 internal class InfoDataHarness(
     private val compose: ComposeActivityRule,

@@ -3,6 +3,7 @@
 package com.yanlisdefteri.app.flow.correction
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.yanlisdefteri.app.share.QuestionSharer
 import com.yanlisdefteri.app.testing.ui.setResettableContent
+import com.yanlisdefteri.app.ui.components.LocalImageContext
 import com.yanlisdefteri.app.ui.edit.CropSource
 import com.yanlisdefteri.app.ui.edit.EditGateway
 import com.yanlisdefteri.app.ui.edit.EditPreview
@@ -40,6 +42,7 @@ import com.yanlisdefteri.app.ui.results.failed
 import com.yanlisdefteri.app.ui.results.pair
 import com.yanlisdefteri.app.ui.tagging.FakeTaggingGateway
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -104,7 +107,7 @@ private class SteadyResults(
         }
 }
 
-/** Gerçek düzeltme grafiği, sahte kapılar; [reset] her şeyi baştan kurar. */
+/** Sahte kapılarla; [reset] her şeyi baştan kurar. */
 internal class CorrectionHost(
     private val compose: ComposeContentTestRule,
 ) {
@@ -119,28 +122,31 @@ internal class CorrectionHost(
     fun show(start: Any) {
         restart =
             compose.setResettableContent {
-                YanlisDefteriTheme {
-                    val navController = rememberNavController()
-                    val dependencies =
-                        remember {
-                            val editing = SteadyPreviews(edit(), failFirstLoad, failFirstPreview)
-                            val listing = SteadyResults(results(), failFirstResults)
-                            CorrectionDependencies(editing, FakeTaggingGateway(), listing, QuestionSharer {})
-                        }
-                    var started by rememberSaveable { mutableStateOf(false) }
-                    NavHost(navController, startDestination = HomeRoute) {
-                        composable<HomeRoute> {
-                            Text("ana ekran")
-                            LaunchedEffect(Unit) {
-                                if (!started) {
-                                    started = true
-                                    navController.navigate(start)
+                // Görsel aynı iş parçacığında çözülsün; yoksa ekran basışsız da değişir.
+                CompositionLocalProvider(LocalImageContext provides Dispatchers.Unconfined) {
+                    YanlisDefteriTheme {
+                        val navController = rememberNavController()
+                        val dependencies =
+                            remember {
+                                val editing = SteadyPreviews(edit(), failFirstLoad, failFirstPreview)
+                                val listing = SteadyResults(results(), failFirstResults)
+                                CorrectionDependencies(editing, FakeTaggingGateway(), listing, QuestionSharer {})
+                            }
+                        var started by rememberSaveable { mutableStateOf(false) }
+                        NavHost(navController, startDestination = HomeRoute) {
+                            composable<HomeRoute> {
+                                Text("ana ekran")
+                                LaunchedEffect(Unit) {
+                                    if (!started) {
+                                        started = true
+                                        navController.navigate(start)
+                                    }
                                 }
                             }
+                            composable<CameraRoute> { Text("kamera ekranı") }
+                            composable<NotebookRoute> { Text("defter ekranı") }
+                            correctionGraph(navController, dependencies)
                         }
-                        composable<CameraRoute> { Text("kamera ekranı") }
-                        composable<NotebookRoute> { Text("defter ekranı") }
-                        correctionGraph(navController, dependencies)
                     }
                 }
             }

@@ -50,7 +50,10 @@ class DataResultsGateway(
         }.distinctUntilChanged()
             .flowOn(io)
 
-    override suspend fun saveAll(ids: List<String>) = questions.save(ids)
+    override suspend fun saveAll(
+        ids: List<String>,
+        keepDuplicates: Boolean,
+    ) = questions.save(ids, keepDuplicates)
 
     // Sıraya alma ile işlemenin başlatılması arasında iptal, fotoğrafı bekler halde bırakmasın.
     override suspend fun keepAnyway(photoId: String) {

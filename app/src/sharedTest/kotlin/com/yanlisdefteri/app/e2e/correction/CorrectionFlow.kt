@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.File
 
-/** Gerçek MainActivity üzerinde düzeltme akışlarının ortak adımları. */
 @Suppress("TooManyFunctions") // Akış testlerinin ortak adımları tek yerde durur.
 internal class CorrectionFlow(
     compose: ComposeTestRule,

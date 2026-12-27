@@ -87,7 +87,7 @@ private fun ColumnScope.ResultsContent(
     val snapshot = state.snapshot
     val duplicates = snapshot.drafts.filter { it.duplicateOf != null }
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val saveAll = { actions.onSave(snapshot.drafts.map { it.id }) }
+    val saveAll = { keep: Boolean -> actions.onSave(snapshot.drafts.map { it.id }, keep) }
     val writing = state.saving || state.saved
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     ResultsList(state, actions, writing) { deleting = it }
@@ -95,7 +95,7 @@ private fun ColumnScope.ResultsContent(
         state.actionError?.let { ErrorText(it) }
         AppButton(
             text = stringResource(R.string.results_save, snapshot.drafts.size),
-            onClick = { if (duplicates.isEmpty()) saveAll() else confirming = true },
+            onClick = { if (duplicates.isEmpty()) saveAll(false) else confirming = true },
             modifier = Modifier.fillMaxWidth(),
             icon = AppIcons.Check,
             enabled = snapshot.drafts.isNotEmpty() && !writing,
@@ -116,7 +116,7 @@ private fun ColumnScope.ResultsContent(
             kind = twinKind(snapshot.drafts),
             onConfirm = {
                 confirming = false
-                saveAll()
+                saveAll(true)
             },
             onDismiss = { confirming = false },
         )

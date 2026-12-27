@@ -21,7 +21,6 @@ private val TOOLS = listOf("Döndür", "Gölge", "Netlik", "Kalem izi")
 // Her durumda bulunan düğmeler; açılış durumunda (seçili "Gölge" dışında) bir kez basılır.
 private val SHARED = listOf("Geri", "Orijinale dön", "Önce ve sonra", "Kırp") + TOOLS + "Tamam"
 
-/** Düzeltme ekranının her durumunda listede olmayan, adsız, küçük ya da sessiz düğme kalmaz. */
 @Suppress("TooManyFunctions") // Her ekran durumu ayrı bir test.
 @RunWith(AndroidJUnit4::class)
 class EditAuditTest {

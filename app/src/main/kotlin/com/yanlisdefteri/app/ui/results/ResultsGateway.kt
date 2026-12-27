@@ -48,8 +48,11 @@ class PhotoActionRejectedException : IllegalStateException("Fotoğraf bu işleme
 interface ResultsGateway {
     fun observe(): Flow<ResultsSnapshot>
 
-    /** İdempotenttir: kaydedilmiş kimlik yeniden gelirse kopya oluşmaz. */
-    suspend fun saveAll(ids: List<String>)
+    /** İdempotenttir: kaydedilmiş kimlik yeniden gelirse kopya oluşmaz. [keepDuplicates] uyarılılara "ikisi de kalsın" yazar. */
+    suspend fun saveAll(
+        ids: List<String>,
+        keepDuplicates: Boolean = false,
+    )
 
     /** İş başlatılamazsa [PhotoActionRejectedException] atar; diğer fotoğraf işlemleri de öyle. */
     suspend fun keepAnyway(photoId: String)

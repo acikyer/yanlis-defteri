@@ -10,7 +10,7 @@ fun recordingActions(events: MutableList<String>) =
         onRetryPhoto = { events += "retryPhoto $it" },
         onDiscardPhoto = { events += "discardPhoto $it" },
         onSplit = { events += "split $it" },
-        onSave = { events += "save $it" },
+        onSave = { ids, keep -> events += if (keep) "save $ids ikisi de" else "save $ids" },
         onRetry = { events += "retry" },
     )
 

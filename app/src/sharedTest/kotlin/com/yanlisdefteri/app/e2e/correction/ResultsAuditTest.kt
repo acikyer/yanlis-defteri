@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
-import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
+import com.yanlisdefteri.app.e2e.correction.probeOnce
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
 import com.yanlisdefteri.app.ui.navigation.DuplicateRoute
 import com.yanlisdefteri.app.ui.navigation.ResultsRoute
@@ -19,8 +19,36 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val RESULTS = "Sonuçlar"
-private const val BEHIND = "Onay penceresinin arkasında kalır, dokunulamaz"
 private const val DUPLICATE = "Aynı soru uyarısı"
+
+private val ROWS =
+    listOf(
+        "Soru 1, Üçgenler",
+        "Soru 2, Konu yok",
+        "Soru 3, Üçgenler",
+        "1 soru defterde zaten var, Üçgenler, 12 Aralık’ta eklenmiş",
+    )
+
+// İlk hatalı fotoğraf yeniden çekim, ikincisi işlem hatasıdır.
+private val FIRST_FAILED =
+    listOf(
+        "Yeniden çek",
+        "Yine de kaydet",
+        "Soruları elle ayır",
+        "Fotoğrafı sil",
+    )
+
+private val SECOND_FAILED =
+    listOf(
+        "Yeniden çek",
+        "Yeniden dene",
+        "Soruları elle ayır",
+        "Fotoğrafı sil",
+    )
+
+private val LOADED = ROWS + FIRST_FAILED + SECOND_FAILED + "3 soruyu deftere kaydet"
+private val BEHIND_SAVE = LOADED + "Geri"
+private val BEHIND_DELETE = ROWS + FIRST_FAILED + "3 soruyu deftere kaydet" + "Geri"
 
 /** Sonuçlar ve aynı soru ekranlarında listede olmayan, adsız, küçük ya da sessiz düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
@@ -35,16 +63,12 @@ class ResultsAuditTest {
         ScreenAuditor(compose, listOf(RESULTS), expected.toList(), topics, fragmentCodes = setOf("SON-03")).audit()
     }
 
-    private fun probe(open: () -> Unit) {
-        DeadButtonProbe(compose, open, values = topics).probe()
-    }
-
     @Test
     fun loadedResultsHaveOnlyListedLiveButtons() {
         host.show(ResultsRoute)
 
         audit("SON-01", "SON-02", "SON-03", "SON-04", "SON-05", "SON-06", "SON-07", "SON-10", "SON-11")
-        probe(host::reset)
+        compose.probeOnce(host::reset, listOf("Geri"), LOADED)
     }
 
     @Test
@@ -57,7 +81,7 @@ class ResultsAuditTest {
         open()
 
         audit("SON-08", "SON-09")
-        DeadButtonProbe(compose, open, mapOf("3 soruyu deftere kaydet" to BEHIND), topics).probe()
+        compose.probeOnce(open, BEHIND_SAVE, listOf("Yine de ekle", "Vazgeç"))
     }
 
     @Test
@@ -73,7 +97,7 @@ class ResultsAuditTest {
         open()
 
         audit("SON-09", "SON-12")
-        DeadButtonProbe(compose, open, mapOf("Fotoğrafı sil" to BEHIND), topics).probe()
+        compose.probeOnce(open, BEHIND_DELETE, listOf("Sil", "Vazgeç"))
     }
 
     @Test
@@ -83,7 +107,7 @@ class ResultsAuditTest {
 
         compose.onNodeWithText("Sonuç yok").assertExists()
         audit("SON-01")
-        probe(host::reset)
+        compose.probeOnce(host::reset, emptyList(), listOf("Geri"))
     }
 
     @Test
@@ -92,7 +116,7 @@ class ResultsAuditTest {
         host.failFirstResults = true
         host.show(ResultsRoute)
         audit("SON-01", "SON-10")
-        probe(host::reset)
+        compose.probeOnce(host::reset, listOf("Geri"), listOf("Yeniden dene"))
         host.reset()
 
         host.tap("Yeniden dene")
@@ -106,7 +130,7 @@ class ResultsAuditTest {
         compose.mainClock.advanceTimeBy(1_000)
 
         ScreenAuditor(compose, listOf(DUPLICATE), listOf("AYN-01", "AYN-02", "AYN-03")).audit()
-        DeadButtonProbe(compose, host::reset).probe()
+        compose.probeOnce(host::reset, emptyList(), listOf("Geri", "Yenisini ekleme", "Farklı soru, ikisi de kalsın"))
     }
 
     @Test
@@ -116,6 +140,6 @@ class ResultsAuditTest {
 
         // Listede bu bölümün "Yeniden dene" satırı yoktur; Sonuçlar'daki aynı adlı satır kullanılır.
         ScreenAuditor(compose, listOf(DUPLICATE, RESULTS), listOf("AYN-01", "SON-10"), topics, setOf("SON-03")).audit()
-        DeadButtonProbe(compose, host::reset).probe()
+        compose.probeOnce(host::reset, listOf("Geri"), listOf("Yeniden dene"))
     }
 }

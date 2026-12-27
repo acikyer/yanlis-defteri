@@ -87,19 +87,30 @@ internal fun ColumnScope.InfoPage(
     }
     SaveBar(state, onEvent)
     if (confirmDelete) {
-        ConfirmDialog(
-            title = stringResource(R.string.tagging_delete_title),
-            message = stringResource(R.string.tagging_delete_message),
-            confirmText = stringResource(R.string.tagging_delete_confirm),
-            dismissText = stringResource(R.string.tagging_cancel),
+        DeleteDialog(
             onConfirm = {
                 confirmDelete = false
                 onEvent(TaggingEvent.Delete)
             },
             onDismiss = { confirmDelete = false },
-            destructive = true,
         )
     }
+}
+
+@Composable
+private fun DeleteDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.tagging_delete_title),
+        message = stringResource(R.string.tagging_delete_message),
+        confirmText = stringResource(R.string.tagging_delete_confirm),
+        dismissText = stringResource(R.string.tagging_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+    )
 }
 
 @Composable

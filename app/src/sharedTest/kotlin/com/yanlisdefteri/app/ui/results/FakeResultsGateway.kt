@@ -33,8 +33,11 @@ class FakeResultsGateway(
             snapshot.collect { emit(it) }
         }
 
-    override suspend fun saveAll(ids: List<String>) {
-        run("save $ids")
+    override suspend fun saveAll(
+        ids: List<String>,
+        keepDuplicates: Boolean,
+    ) {
+        run(if (keepDuplicates) "save $ids ikisi de" else "save $ids")
         savedIds += ids
         if (!delaySavedList) publishSaved()
     }

@@ -9,10 +9,7 @@ private const val ELSEWHERE = "Başka bir durumda basılır ya da bu durumda bas
 // Süre bu ekranlardaki en uzun sanal gecikmeden (300 ms önizleme) uzundur; sahte kapılar hemen yanıtlar.
 private const val PROBE_WAIT_MS = 500L
 
-/**
- * Her düğme tek durumda basılır: [skipped] başka durumda taranır, arkada kalır ya da zaten seçilidir.
- * [pressed] ile tam eşleşme aranır; ekrana eklenen yeni düğme burada görünmeden geçemez.
- */
+// Her düğme tek durumda basılır; [pressed] tam eşleşmesi yeni eklenen düğmenin denetimsiz geçmesini önler.
 internal fun ComposeTestRule.probeOnce(
     open: () -> Unit,
     skipped: List<String>,

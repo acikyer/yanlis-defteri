@@ -105,7 +105,7 @@ class ResultsScreenTest {
         compose.onNodeWithText("2 soruyu deftere kaydet").performClick()
         compose.onNodeWithText("Yine de ekle").performClick()
 
-        assertEquals(listOf("save [1, 2]"), events)
+        assertEquals(listOf("save [1, 2] ikisi de"), events)
     }
 
     @Test

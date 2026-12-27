@@ -112,6 +112,7 @@ class DuplicateFlowTest {
         compose.onNodeWithText("1 soru defterde zaten var, yine de eklensin mi?").assertDoesNotExist()
         assertEquals(1, flow.saved().size)
         assertEquals(1, flow.drafts().size)
+        assertNull(flow.drafts().single().duplicateDecision)
 
         robot.tap("1 soruyu deftere kaydet")
         val confirm = compose.onNodeWithText("Yine de ekle").fetchSemanticsNode()
@@ -127,6 +128,9 @@ class DuplicateFlowTest {
         }
         assertEquals(2, flow.saved().size)
         assertTrue(flow.drafts().isEmpty())
+        // Onay kararı da yazar; soru bilgisinde uyarı yeniden çıkmaz.
+        val added = flow.saved().single { it.duplicateOfId != null }
+        assertEquals(DuplicateDecision.KEEP_BOTH, added.duplicateDecision)
     }
 
     private companion object {

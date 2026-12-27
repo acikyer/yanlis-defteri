@@ -79,7 +79,11 @@ interface QuestionRepository :
 
     suspend fun get(questionId: String): QuestionEntity?
 
-    suspend fun save(questionIds: List<String>)
+    /** [keepDuplicates]: aynı soru uyarısı taşıyanlara "ikisi de kalsın" kararı da yazılır. */
+    suspend fun save(
+        questionIds: List<String>,
+        keepDuplicates: Boolean = false,
+    )
 
     /** Tek ve toplu etiketleme: yalnız [patch] içinde verilen alanlar değişir. Kitap silinmişse yazmaz, false döner. */
     suspend fun update(

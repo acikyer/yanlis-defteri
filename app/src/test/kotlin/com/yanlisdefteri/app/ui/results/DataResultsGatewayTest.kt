@@ -8,6 +8,7 @@ import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.model.RetakeReason
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.DataContainer
+import com.yanlisdefteri.data.db.DuplicateDecision
 import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.db.QuestionStatus
@@ -228,6 +229,23 @@ class DataResultsGatewayTest {
 
             assertNull(snapshot().drafts.single().duplicateOf)
             assertNull(gateway.observeDuplicate(draft).first())
+        }
+
+    @Test
+    fun addingAnywayKeepsBothOnlyForTheWarnedDraft() =
+        runBlocking {
+            val twin = addDraft()
+            data.questions.save(listOf(twin))
+            val warned = addDraft()
+            val plain = addDraft()
+            data.questions.markDuplicate(warned, twin)
+
+            gateway.saveAll(listOf(warned, plain), keepDuplicates = true)
+
+            assertEquals(DuplicateDecision.KEEP_BOTH, data.questions.get(warned)?.duplicateDecision)
+            assertNull(data.questions.get(plain)?.duplicateDecision)
+            assertEquals(QuestionStatus.SAVED, data.questions.get(warned)?.status)
+            assertNull(gateway.observeSavedDuplicate(warned).first())
         }
 
     @Test
