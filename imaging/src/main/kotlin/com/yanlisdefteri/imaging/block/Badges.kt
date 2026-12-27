@@ -49,6 +49,44 @@ internal fun badgesOf(
     }
 }
 
+/** Badge numbers hanging left of the text: each starts a question, like a plain hanging number. */
+internal fun badgeStarts(
+    sheet: Sheet,
+    junk: Junk,
+    scope: Scope,
+): List<Blob> {
+    val em = sheet.em
+    val left = scope.column.left
+    val wall = junk.barriers.filter { it < left }.maxOrNull() ?: -1.0
+    val hanging =
+        sheet.marks.filter {
+            val shaped = badgeSized(it, em, filled(it, em)) || ringed(it, em)
+            // shapes flush with the text are premises or parts of a figure
+            val beside = it.x + it.w <= left + 0.3 * em && it.x + it.w >= left - BADGE_REACH * em
+            val pointed = it.x > 4 && sheet.reached(it).any(sheet::inside)
+            shaped && beside && pointed && it.x > wall && it !in junk.dashes && !scope.foreign(it) && labels(sheet, it)
+        }
+    // only its upper part, so that a tall badge does not part the first line from the second
+    return hanging.map { it.copy(h = minOf(it.h, (2 * em).toInt())) }
+}
+
+/** Top of the badge heading a block that starts at [top], else 0; nothing loose above it is absorbed. */
+internal fun headOf(
+    starts: List<Blob>,
+    top: Int,
+    em: Double,
+): Int = starts.filter { it.y < top + em && it.y + it.h > top }.minOfOrNull { it.y } ?: 0
+
+/** Text follows on the same row, as it does after a number. */
+private fun labels(
+    sheet: Sheet,
+    badge: Blob,
+): Boolean =
+    sheet.letters.any {
+        val level = it.cy > badge.y && it.cy < badge.y + badge.h
+        level && it.x >= badge.x + badge.w && it.x - badge.x - badge.w < BADGE_REACH * sheet.em
+    }
+
 /** A pen ring round the number: wider than any badge, but almost all hollow. */
 private fun ringed(
     ring: Blob,

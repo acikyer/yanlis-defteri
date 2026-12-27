@@ -1,11 +1,13 @@
 package com.yanlisdefteri.imaging
 
 import com.yanlisdefteri.imaging.block.questionBlock
+import com.yanlisdefteri.imaging.block.readSheet
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.opencv.core.Point
 import org.opencv.core.Rect
+import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Graphics2D
 
@@ -39,6 +41,32 @@ private fun boxOn(
     page.release()
     return checkNotNull(found).box
 }
+
+private enum class Emblem { SQUARE, RING, DOT }
+
+/** A question number set in a shape, hanging left of the line whose baseline is [y]. */
+private fun Graphics2D.emblem(
+    kind: Emblem,
+    y: Int,
+) {
+    color = Color.BLACK
+    stroke = BasicStroke(3f)
+    when (kind) {
+        Emblem.SQUARE -> fillRect(80, y - 40, 75, 60)
+        Emblem.RING -> drawOval(90, y - 39, 60, 60)
+        Emblem.DOT -> fillOval(90, y - 39, 60, 60)
+    }
+    color = if (kind == Emblem.RING) Color.BLACK else Color.WHITE
+    drawString("2", 111, y)
+    color = Color.BLACK
+}
+
+private fun Graphics2D.above(last: Int) {
+    question("1.", last - 92 to "Yukarıdaki sayılardan asal olanların toplamı", last - 46 to "kaç tanedir, bulup yazınız?")
+    drawString("Sonucu aşağıdaki boşluğa açıkça yazınız.", TEXT_LEFT, last)
+}
+
+private fun Graphics2D.lines(vararg lines: Pair<Int, String>) = lines.forEach { (y, text) -> drawString(text, TEXT_LEFT, y) }
 
 class NeighbourTest {
     @Before
@@ -110,6 +138,104 @@ class NeighbourTest {
                         )
                     }
                 assertTrue("tilt=$tilt short=$short $box", box.y in 215..295 && box.y + box.height > 635)
+            }
+        }
+    }
+
+    @Test
+    fun dashedPageFrameAboveTheQuestionStaysOut() {
+        val box =
+            boxOn(Rect(100, 150, 1100, 430), 0.0) {
+                for (i in 0..8) fillRect(760 + i * 48, 190, 30, 4)
+                fillRect(738, 160, 14, 26)
+                fillRect(738, 176, 4, 22)
+                question("5.", 280 to "Bir kırtasiyede satılan ürünlerin fiyatları verilmiştir.", 326 to "Kalem kaç liradır?")
+                drawString("A) 140      B) 150      C) 160", TEXT_LEFT, 420)
+            }
+        assertTrue("$box", box.y > 215)
+    }
+
+    @Test
+    fun gutterShadowBesideASharpQuestionIsNotAWord() {
+        val page =
+            canvas {
+                color = Color.BLACK
+                textFont(30)
+                question("4.", 240 to "Bir kırtasiyede satılan ürünlerin fiyatları verilmiştir.", 286 to "Kalem kaç liradır?")
+                for (y in listOf(240, 286)) {
+                    fillRect(6, y - 20, 96, 3)
+                    for (i in 0..9) fillRect(6 + i * 10, y - 20, 3, 20)
+                }
+            }
+        val outline = listOf(Point(5.0, 180.0), Point(1190.0, 180.0), Point(1190.0, 400.0), Point(5.0, 400.0))
+        val letters = readSheet(page, outline).letters
+        page.release()
+        assertTrue("$letters", letters.size > 40 && letters.none { it.x < 100 })
+    }
+
+    @Test
+    fun aBadgeNumberKeepsTheQuestionAboveOut() {
+        val failed = mutableListOf<String>()
+        for ((kind, gap) in listOf(Emblem.SQUARE to 80, Emblem.SQUARE to 70, Emblem.RING to 70, Emblem.DOT to 70)) {
+            for (tilt in listOf(0.0, 1.2, -1.2)) {
+                val box =
+                    boxOn(Rect(70, 320, 1100, 230), tilt) {
+                        above(350 - gap)
+                        emblem(kind, 350)
+                        lines(
+                            350 to "Bir sayının üç katının beş eksiği on altıdır.",
+                            396 to "Aynı sayının iki katı ile dört fazlası toplanıyor.",
+                            442 to "Elde edilen toplam x ile gösteriliyor, buna",
+                            488 to "göre x sayısı kaçtır?",
+                        )
+                        drawString("A) 12      B) 18      C) 24", TEXT_LEFT, 534)
+                    }
+                // the tilt turns the page about the hint corner, so the left side moves by up to 2 px
+                if (box.y !in 290..335 || box.y + box.height < 532) failed += "$kind tilt=$tilt $box"
+            }
+        }
+        assertTrue(failed.toString(), failed.isEmpty())
+    }
+
+    @Test
+    fun circledPremisesDoNotSplitTheQuestion() {
+        for (tilt in listOf(0.0, 1.2, -1.2)) {
+            for (short in listOf(0, 60)) {
+                val box =
+                    boxOn(Rect(100, 313, 1100, 440 - short), tilt) {
+                        question(
+                            "2.",
+                            300 to "Bir sayının iki katı ile dört fazlası toplanıyor, buna",
+                            346 to "göre verilen aşağıdaki ifadeler inceleniyor:",
+                        )
+                        stroke = BasicStroke(3f)
+                        listOf(420, 530).forEachIndexed { i, y ->
+                            drawOval(TEXT_LEFT, y - 32, 44, 44)
+                            drawString("${i + 1}", TEXT_LEFT + 14, y)
+                            drawString("Sayı çifttir ve üçe tam bölünebilen bir", TEXT_LEFT + 60, y)
+                            drawString("sayıdır.", TEXT_LEFT + 60, y + 46)
+                        }
+                        lines(640 to "ifadelerinden hangileri doğrudur?", 700 to "A) I ve II      B) Yalnız I")
+                    }
+                assertTrue("tilt=$tilt short=$short $box", box.y < 295 && box.y + box.height > 695)
+            }
+        }
+    }
+
+    @Test
+    fun squaresAndCirclesOfAFigureDoNotSplitTheQuestion() {
+        for (tilt in listOf(0.0, 1.2, -1.2)) {
+            for (left in listOf(TEXT_LEFT, 420)) {
+                val box =
+                    boxOn(Rect(100, 190, 1100, 500), tilt) {
+                        question("2.", 220 to "Aşağıdaki şekilde verilen kare ve daireler", 266 to "sırayla diziliyor.")
+                        fillRect(left, 340, 75, 60)
+                        stroke = BasicStroke(3f)
+                        drawOval(left, 440, 60, 60)
+                        fillOval(left + 200, 440, 60, 60)
+                        lines(590 to "Buna göre sıradaki şekil hangisidir?", 660 to "A) Kare      B) Daire")
+                    }
+                assertTrue("tilt=$tilt left=$left $box", box.y < 215 && box.y + box.height > 655)
             }
         }
     }

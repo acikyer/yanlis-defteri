@@ -1,9 +1,12 @@
 package com.yanlisdefteri.imaging
 
 import com.yanlisdefteri.core.edit.EditRecipe
+import com.yanlisdefteri.imaging.enhance.NORM
 import com.yanlisdefteri.imaging.enhance.enhance
 import com.yanlisdefteri.imaging.enhance.fillMask
 import com.yanlisdefteri.imaging.enhance.keepFaint
+import com.yanlisdefteri.imaging.enhance.strokeMask
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.opencv.core.Core
@@ -174,6 +177,28 @@ class FaintTest {
             }
         val count = marked(out, 100, 415, 900, 50)
         assertTrue("marked=$count", count > 2000)
+    }
+
+    @Test
+    fun softBitsOfTheOtherSideAreNotKeptButALoneGrayLabelIs() {
+        checkNotNull(Engines.engine)
+        val page =
+            canvas(1200, 700, paper = Color(NORM, NORM, NORM)) {
+                val bits = (0..5).map { 150 + it * 90 }
+                for ((width, gray) in listOf(12f to 180, 7f to 157)) {
+                    stroke = BasicStroke(width)
+                    color = Color(gray, gray, gray)
+                    bits.forEach { drawLine(it, 350, it + 5, 357) }
+                }
+                font = Font(Font.SANS_SERIF, Font.PLAIN, 34)
+                drawString("B", 900, 450)
+            }
+        val strokes = strokeMask(page, TEXT)
+        val bits = strokes.submat(320, 400, 100, 800)
+        val label = strokes.submat(410, 460, 890, 940)
+        assertEquals(0, Core.countNonZero(bits))
+        assertTrue(Core.countNonZero(label) > 100)
+        listOf(bits, label, strokes, page).forEach { it.release() }
     }
 
     @Test
