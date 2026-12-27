@@ -84,11 +84,17 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
         app.seedNotebook(reviewedOn = app.today.minusDays(1))
         launchSettings()
         val open = mainActivities().single()
+        val launchIntent = open.intent
 
         sendFromBackground(widgetPendingIntent(application, WidgetDestination.REVIEW))
 
-        waitText("1 / 2")
-        assertSame(open, mainActivities().single())
+        try {
+            waitText("1 / 2")
+            assertSame(open, mainActivities().single())
+        } finally {
+            // ActivityScenario, niyeti değişen etkinliğin kapandığını görmez.
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { open.intent = launchIntent }
+        }
     }
 
     /** Soğuk açılışta Compose kökü yokken arama hata verir; önce etkinlik, sonra içerik beklenir. */
