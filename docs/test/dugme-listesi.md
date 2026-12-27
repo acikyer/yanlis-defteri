@@ -97,6 +97,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ISL-11 | Sil | Eklenemeyen fotoğraf şeridinde: silme onayı sorulur |
 | ISL-12 | Sil | Onay penceresinde: eklenemeyen fotoğraflar telefondan silinir, şerit kalkar |
 | ISL-13 | Vazgeç | Onay kapanır, eklenemeyen fotoğraflar ve şerit durur |
+| ISL-07 | Ayarları aç | Bildirim kapalıyken işlem sürerken görünür, uygulamanın bildirim ayarını açar |
 | ISL-08 | Yapay zekâ anahtarı kabul edilmedi, Ayarlar'dan kontrol et | İnternet varken anahtar reddedildiyse görünür, bekleyen sorular açılır |
 | ISL-09 | Yapay zekâ sunucusu yanıt vermiyor, yeniden denenecek | İnternet varken sunucu yanıt vermediyse görünür, bekleyen sorular açılır |
 | ISL-14 | Yapay zekâ yanıtı okunamadı, Ayarlar'dan modeli kontrol et | İnternet varken yanıt okunamadıysa görünür, bekleyen sorular açılır |

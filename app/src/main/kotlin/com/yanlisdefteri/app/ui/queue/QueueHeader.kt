@@ -20,12 +20,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.ui.components.AppButton
+import com.yanlisdefteri.app.ui.components.ButtonKind
+import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 @Composable
 internal fun QueueHeader(
     state: QueueUiState,
     onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val color = AppTheme.colors.onHero
     HeroHeader(onBack) {
@@ -50,6 +54,16 @@ internal fun QueueHeader(
         }
         HeroProgress(state.doneCount.toFloat() / state.batchSize.coerceAtLeast(1))
         Text(statusMessage(state), Modifier.padding(top = 18.dp), color)
+        // Bildirim metni yalnız iş sürerken yazılır; düğme de onunla görünür.
+        if (!state.allDone && !state.notificationsEnabled) {
+            AppButton(
+                text = stringResource(R.string.queue_open_settings),
+                onClick = onOpenSettings,
+                modifier = Modifier.padding(top = 12.dp),
+                kind = ButtonKind.LIGHT,
+                icon = AppIcons.Bell,
+            )
+        }
     }
 }
 

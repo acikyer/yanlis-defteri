@@ -2,10 +2,8 @@ package com.yanlisdefteri.app.review
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -17,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.yanlisdefteri.app.ui.components.openNotificationSettings
 
 class NotificationAccess(
     val allowed: Boolean,
@@ -49,12 +48,7 @@ fun rememberNotificationAccess(onResult: (Boolean) -> Unit): NotificationAccess 
                 onResult(notificationsAllowed(context))
             }
         },
-        openSettings = {
-            context.startActivity(
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-            )
-        },
+        openSettings = { openNotificationSettings(context) },
     )
 }
 

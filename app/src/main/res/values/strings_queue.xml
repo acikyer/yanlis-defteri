@@ -7,6 +7,7 @@
     <string name="queue_wait">Beklemene gerek yok, uygulamadan çıkabilirsin.</string>
     <string name="queue_notify">Bitince bildirim gelir.</string>
     <string name="queue_notify_off">Bildirim kapalı, bitince buradan bakabilirsin.</string>
+    <string name="queue_open_settings">Ayarları aç</string>
     <string name="queue_done_ready">%1$d fotoğraf hazır</string>
     <string name="queue_done_retake">%1$d fotoğraf yeniden çekilmeli</string>
     <string name="queue_done_retake_some">%1$d tanesi yeniden çekilmeli</string>
