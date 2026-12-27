@@ -79,6 +79,17 @@ class LayoutTest {
     }
 
     @Test
+    fun sidewaysCapitalsAreAtLeastLaidFlat() {
+        val capitals =
+            listOf("SONUÇ KAÇTIR ŞEKLİ ÇİZİNİZ", "MARMARA BÖLGESİ HARİTADA", "ÇOCUKLAR OKULA GİTTİLER")
+        val page = canvas { repeat(6) { paragraph(listOf(capitals[it % 3]), 180 + it * 80) } }
+        for (turns in listOf(1, 3)) {
+            val got = engine.detectQuarterTurns(PhotoInput(rotateQuarter(page, turns), 26.0))
+            assertEquals("turned=$turns got=$got", 1, got % 2)
+        }
+    }
+
+    @Test
     fun blankImageNeedsNoTurn() {
         assertEquals(0, engine.detectQuarterTurns(PhotoInput(canvas { }, null)))
     }
