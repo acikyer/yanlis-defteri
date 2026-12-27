@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.e2e.paper
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Environment
 import android.provider.Settings
@@ -8,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -36,6 +38,8 @@ class StoragePermissionE2eTest : PaperE2eTest() {
         compose.runOnUiThread {
             val request = shadowOf(activity).lastRequestedPermission
             assertEquals(listOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), request.requestedPermissions.toList())
+            // Çerçeve yanıtı iletirken bu bayrağı indirir; indirilmezse ikinci istek hiç sorulmaz.
+            Activity::class.java.getDeclaredField("mHasCurrentPermissionsRequest").apply { isAccessible = true }.setBoolean(activity, false)
             activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(result))
         }
         compose.waitForIdle()
@@ -46,7 +50,10 @@ class StoragePermissionE2eTest : PaperE2eTest() {
     fun allowAsksAgainAndThenThePdfIsSaved() {
         val file = askToSave(canAskAgain = true)
 
+        val first = shadowOf(resumedActivity()).lastRequestedPermission
+
         click("İzin ver")
+        assertNotSame(first, shadowOf(resumedActivity()).lastRequestedPermission)
         shadowOf(context).grantPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         answer(PackageManager.PERMISSION_GRANTED)
 

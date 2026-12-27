@@ -16,7 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
+import java.time.Duration
 
 private const val WHATSAPP = "com.whatsapp"
 private const val TITLE_LOGO = "Logo"
@@ -24,11 +26,9 @@ private const val TITLE_LOGO = "Logo"
 /** Sistem pencerelerine giden niyetler; telefonda karşılığı PaperOutputDeviceE2eTest'tedir. */
 @RunWith(AndroidJUnit4::class)
 class PaperShareE2eTest : PaperE2eTest() {
-    private fun share(): Pair<Intent, File> {
-        openPaper(app.entries.take(2))
-        val file = awaitNewPdf { click("Önizle") }
+    private fun send(): Intent {
         click("WhatsApp’la gönder")
-        return checkNotNull(shadowOf(resumedActivity()).nextStartedActivity) to file
+        return checkNotNull(shadowOf(resumedActivity()).nextStartedActivity)
     }
 
     private fun assertCarries(
@@ -46,18 +46,33 @@ class PaperShareE2eTest : PaperE2eTest() {
         assertArrayEquals(file.readBytes(), bytes)
     }
 
-    @Test
-    fun whatsAppReceivesTheProducedPdfWhenInstalled() {
+    private fun installWhatsApp() {
         val target = ComponentName(WHATSAPP, "$WHATSAPP.Share")
         shadowOf(context.packageManager).addActivityIfNotPresent(target)
         val filter = IntentFilter(Intent.ACTION_SEND).apply { addCategory(Intent.CATEGORY_DEFAULT) }
         filter.addDataType("application/pdf")
         shadowOf(context.packageManager).addIntentFilterForActivity(target, filter)
+    }
 
-        val (started, file) = share()
+    @Test
+    @Covers("ONI-02")
+    fun shareOpensTheChooserWithoutWhatsAppAndWhatsAppWhenInstalled() {
+        openPaper(app.entries.take(2))
+        val file = awaitNewPdf { click("Önizle") }
 
-        assertEquals(WHATSAPP, started.`package`)
-        assertCarries(started, file)
+        val chooser = send()
+
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION")
+        assertCarries(checkNotNull(chooser.getParcelableExtra(Intent.EXTRA_INTENT)), file)
+
+        installWhatsApp()
+        // Robolectric saati kendiliğinden ilerlemez; çift dokunuş koruması süresi elle geçirilir.
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
+        val direct = send()
+
+        assertEquals(WHATSAPP, direct.`package`)
+        assertCarries(direct, file)
     }
 
     private fun pickLogo() {
