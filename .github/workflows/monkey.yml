@@ -1,5 +1,5 @@
-# Yayın APK'sı: üstüne kurulum, öldürme, yeniden başlatma ve rastgele dokunuş. main'e her push'ta ci.yml çağırır.
-# Covers: AKIS-05, AKIS-30, AKIS-31, AKIS-33
+# Yayın APK'sı: eski sürümün üstüne kurulum ve rastgele dokunuş. main'e her push'ta ci.yml çağırır.
+# Covers: AKIS-31, AKIS-33
 name: Monkey
 
 on:
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   monkey:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,7 +61,7 @@ jobs:
           fi
           build_apk . 2
           rm -f "$KEYSTORE_FILE"
-      - name: Yükseltme, öldürme, yeniden başlatma ve 5000 dokunuş
+      - name: Sürüm yükseltme ve rastgele 5000 dokunuş
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
