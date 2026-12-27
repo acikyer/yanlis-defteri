@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -65,6 +66,10 @@ class CaptureSurvivalE2eTest {
         compose.waitForIdle()
     }
 
+    // Çekim arka planda eklenir; waitForIdle o işi beklemez.
+    private fun waitText(text: String) =
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
     private fun shoot() {
         compose.onNodeWithContentDescription("Fotoğraf çek").performClick()
         compose.waitForIdle()
@@ -76,7 +81,9 @@ class CaptureSurvivalE2eTest {
         graph.show()
         graph.go(CameraRoute())
         shoot()
+        waitText("1 soru çekildi")
         shoot()
+        waitText("2 soru çekildi")
 
         survives { compose.onNodeWithText("2 soru çekildi").assertExists() }
     }
@@ -88,8 +95,9 @@ class CaptureSurvivalE2eTest {
         graph.show()
         graph.go(CameraRoute())
         shoot()
+        waitText("Fotoğraf kaydedilemedi. Telefonda yer açıp yeniden dene.")
         compose.onNodeWithContentDescription("Kapat").performClick()
-        compose.waitForIdle()
+        waitText("1 fotoğraf eklenemedi")
 
         survives { compose.onNodeWithText("1 fotoğraf eklenemedi", substring = true).assertExists() }
     }

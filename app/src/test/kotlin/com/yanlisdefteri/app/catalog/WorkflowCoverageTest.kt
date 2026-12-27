@@ -12,7 +12,7 @@ private const val CALL = "jobs:\n  release:\n    uses: ./.github/workflows/monke
 
 private const val MARKER = "# Covers: AKIS-05, AKIS-30, AKIS-31, AKIS-33\n"
 private const val EMULATOR_CALL = "          script: bash .github/scripts/release-emulator.sh v1.apk v2.apk out\n"
-private const val SOURCE = """. "$(dirname "$0")/release-resume.sh\""""
+private const val SOURCE = """. "$(dirname "$0")/release-resume.sh""""
 
 class WorkflowCoverageTest {
     @get:Rule

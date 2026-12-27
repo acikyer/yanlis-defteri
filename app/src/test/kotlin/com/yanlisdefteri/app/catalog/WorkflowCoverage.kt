@@ -3,7 +3,7 @@ package com.yanlisdefteri.app.catalog
 import com.yanlisdefteri.app.testing.catalog.CatalogRow
 import java.io.File
 
-private const val RESUME_SOURCE = """. "$(dirname "$0")/release-resume.sh\""""
+private const val RESUME_SOURCE = """. "$(dirname "$0")/release-resume.sh""""
 
 /** İş akışlarındaki `# Covers: KOD, KOD` satırları; yalnız `ci.yml` o iş akışını çağırıyorsa sayılır. */
 object WorkflowCoverage {
