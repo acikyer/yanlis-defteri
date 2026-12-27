@@ -94,6 +94,76 @@ class NeighbourTest {
     }
 
     @Test
+    fun aStripAtThePageSideDoesNotTieTheQuestionAbove() {
+        val box =
+            boxOn(Rect(120, 330, 1100, 420), 0.0) {
+                lines(120 to "Yukarıdaki sayılardan asal olanların toplamı", 166 to "kaç tanedir, bulup yazınız?")
+                lines(212 to "Sonucu aşağıdaki boşluğa açıkça yazınız.")
+                listOf(140, 190, 240, 290, 340, 390).forEach { drawString("H", 125, it) }
+                question("2.", 400 to "Bir sayının üç katının beş eksiği on altıdır.", 446 to "Buna göre bu sayı kaçtır?")
+                lines(
+                    492 to "Aynı sayının iki katı ile dört fazlası toplanıyor.",
+                    538 to "Elde edilen toplam x ile gösteriliyor.",
+                )
+                fillRect(300, 570, 400, 150)
+            }
+        assertTrue("$box", box.y > 230 && box.y + box.height > 710)
+    }
+
+    @Test
+    fun twoHeldLinesOfTheQuestionBelowDoNotJoin() {
+        val below =
+            listOf(
+                "Bir torbada beş kırmızı ve üç mavi top",
+                "vardır. Rastgele çekilen bir topun mavi",
+                "olma olasılığı hangisidir, bulup",
+            )
+        for (number in listOf("2.", "")) {
+            val box =
+                boxOn(Rect(100, 90, 1100, 280), 0.0) {
+                    question(
+                        "1.",
+                        130 to "Bir sayının üç katının beş eksiği on",
+                        176 to "altıdır. Aynı sayının iki katı ile",
+                        222 to "dört fazlası kaçtır?",
+                    )
+                    question(number, *(0..6).map { 312 + it * 46 to below[it % 3] }.toTypedArray())
+                }
+            assertTrue("$number $box", box.y + box.height < 260)
+        }
+    }
+
+    @Test
+    fun textUnderAFigureStaysThoughMoreRowsFollowIt() {
+        for (number in listOf("", "1.")) {
+            val box =
+                boxOn(Rect(120, 180, 1100, 480), 0.0) {
+                    fillPolygon(intArrayOf(300, 700, 500), intArrayOf(500, 500, 200), 3)
+                    drawString(number, NUMBER_LEFT, 590)
+                    lines(590 to "Şekildeki üçgenin alanı kaç birimkaredir?", 636 to "A) 12      B) 18      C) 24      D) 30")
+                    lines(690 to "Bir torbada beş kırmızı ve üç mavi top", 736 to "vardır. Rastgele çekilen bir topun mavi")
+                    lines(782 to "olma olasılığı aşağıdakilerden hangisidir,", 828 to "bulup yazınız.")
+                }
+            assertTrue("$number $box", box.y < 210 && box.y + box.height > 630)
+        }
+    }
+
+    @Test
+    fun heldLinesOfTheQuestionUnderAFigureDoNotJoinAShortQuestion() {
+        val below = listOf("Bir torbada beş kırmızı ve üç mavi top", "vardır. Rastgele çekilen bir topun mavi")
+        val beside = listOf(240 to "Yandaki üçgenin", 286 to "alanı kaç", 332 to "birimkaredir?")
+        for (text in listOf(beside, listOf(240 to "x = ?"), listOf(240 to ""))) {
+            val box =
+                boxOn(Rect(100, 180, 1100, 448), 0.0) {
+                    question("1.", *text.toTypedArray())
+                    drawPolygon(intArrayOf(700, 1100, 900), intArrayOf(500, 500, 200), 3)
+                    question("2.", *(0..5).map { 590 + it * 46 to below[it % 2] }.toTypedArray())
+                }
+            assertTrue("$text $box", box.y + box.height < 560)
+        }
+    }
+
+    @Test
     fun lastLineOfTheQuestionAboveDoesNotBringItIn() {
         val endings =
             listOf(

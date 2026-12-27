@@ -51,6 +51,8 @@ class ModelCache {
     ): PageSolution? =
         solvePage(gray, grown(crop, 0.02, 0.04, gray.cols(), gray.rows()), focal)
             ?: solvePage(gray, grown(crop, 0.05, 0.35, gray.cols(), gray.rows()), focal)
+            // a question of two or three lines borrows the lines around it
+            ?: solvePage(gray, grown(crop, 0.15, 1.5, gray.cols(), gray.rows()), focal)
 
     private fun remember(
         key: Key,

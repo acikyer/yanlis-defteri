@@ -105,7 +105,7 @@ fun outsizedOf(
         val long = maxOf(it.w, it.h) > 8 * sheet.em
         // a shadow runs off the window; a picture lying within the hint is the question's, however far out
         val stray = touches && (!sheet.inside(it) || sheet.held(it) < 0.6)
-        long && !sheet.holds(it) && (past > 4 * sheet.em || it.w > 1.4 * text.width || stray)
+        isShade(sheet, it) || (long && !sheet.holds(it) && (past > 4 * sheet.em || it.w > 1.4 * text.width || stray))
     }
 
 /** The column, the pictures that are not the question's and the test for marks that are page furniture. */
