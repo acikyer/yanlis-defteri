@@ -97,7 +97,7 @@ class SeededApp : TestRule {
     private fun install(application: YanlisDefteriApplication): AppContainer {
         check(seeded !== application) { "Uygulama daha önce dolduruldu; her test ayrı süreçte (Test Orchestrator) koşmalı" }
         seeded = application
-        // Açılıştaki yarım iş kurtarması kabı önceden kurar; bitmeden değiştirilirse eski kapla yarışır.
+        // Uygulama kabı açılışta kendisi de kurar; o iş sürerken kap değiştirilirse iki kap yarışır.
         runBlocking { application.startup.join() }
         val field = YanlisDefteriApplication::class.java.getDeclaredField("container\$delegate")
         field.isAccessible = true
