@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -29,10 +28,12 @@ import com.yanlisdefteri.app.ui.components.AppIconButton
 import com.yanlisdefteri.app.ui.components.BottomActionBar
 import com.yanlisdefteri.app.ui.components.ButtonKind
 import com.yanlisdefteri.app.ui.components.TopHeader
+import com.yanlisdefteri.app.ui.components.WideGridCells
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 private const val COLUMNS = 3
+private val WIDE_CELL = 130.dp
 private const val STACKED_FONT_SCALE = 1.3f
 
 data class GalleryActions(
@@ -58,7 +59,7 @@ fun GalleryContent(
     Column(modifier.fillMaxSize()) {
         GalleryHeader(actions)
         LazyVerticalGrid(
-            columns = GridCells.Fixed(COLUMNS),
+            columns = WideGridCells(COLUMNS, WIDE_CELL),
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
