@@ -106,4 +106,63 @@ class OpenBookTest {
             assertTrue("$width $box", box.x <= 130 && box.x + box.width >= 800 + width && box.y + box.height >= 270 + height)
         }
     }
+
+    @Test
+    fun aPrintedUprightRuleDoesNotCutTheQuestion() {
+        for (width in listOf(3, 6, 24)) {
+            val table =
+                boxOn(Rect(90, 200, 1010, 320)) {
+                    for (row in 0..4) {
+                        listOf("Kalem", "Defter", "Çanta").forEachIndexed { i, text ->
+                            drawString(
+                                text,
+                                130 + 340 * i,
+                                240 + 55 * row,
+                            )
+                        }
+                    }
+                    fillRect(450, 205, width, 280)
+                    fillRect(790, 205, width, 280)
+                }
+            assertTrue("$width $table", table.x <= 130 && table.x + table.width > 860)
+            val choices =
+                boxOn(Rect(90, 200, 1010, 320)) {
+                    lines(100, 240, QUESTION.map { it.take(30) })
+                    fillRect(660, 205, width, 290)
+                    lines(720, 240, listOf("A) 12", "B) 18", "C) 24", "D) 30"))
+                }
+            assertTrue("$width $choices", choices.x <= 100 && choices.x + choices.width > 780)
+        }
+    }
+
+    @Test
+    fun aBoxOfPrintCloseBesideTheTextStays() {
+        for (short in listOf(0, 50, 70)) {
+            val box =
+                boxOn(Rect(90, 250, 810 - short, 390)) {
+                    QUESTION.forEachIndexed { i, text ->
+                        val line = text.take(24)
+                        drawString(line, 508 - fontMetrics.stringWidth(line), 290 + 46 * i)
+                        drawString("Ali 1$i", 532, 290 + 46 * i)
+                    }
+                    drawRect(520, 255, 380, 240)
+                    fillOval(700, 300, 120, 120)
+                    drawString("A) 12     B) 18     C) 24", 100, 600)
+                }
+            assertTrue("$short $box", box.x + box.width > 818 && box.y + box.height > 596)
+        }
+    }
+
+    @Test
+    fun choicesTheRoughBoxMissesUnderAPictureStay() {
+        for (missed in listOf(40, 80)) {
+            val box =
+                boxOn(Rect(90, 90, 1080, 730 - missed)) {
+                    lines(130, 130, QUESTION.dropLast(1))
+                    fillRect(300, 320, 500, 400)
+                    drawString(QUESTION.last(), 130, 808)
+                }
+            assertTrue("$missed $box", box.y + box.height > 804)
+        }
+    }
 }

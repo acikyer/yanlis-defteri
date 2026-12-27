@@ -8,7 +8,7 @@ import com.yanlisdefteri.imaging.text.Blob
 private const val ROW_GAP = 2.0
 private const val STRAY_ROWS = 1
 private const val HELD = 0.7
-private const val FAR = 3.0
+private const val FAR = 6.0
 private const val SIDE = 0.08
 
 /** Rows of a block that the hint misses, above and below it, and how many it holds. */
@@ -50,11 +50,14 @@ private fun piecesOf(
     marks: List<Blob>,
 ): List<List<Blob>> = blocksOf(marks, ROW_GAP * sheet.em, emptyList())
 
-/** A rough box may miss a row by a little, but not a whole piece of the question by this much. */
+/** Print this far above a rough box ends the question before; one that follows below is told by its number. */
 private fun strays(
     sheet: Sheet,
     marks: List<Blob>,
-): Boolean = piecesOf(sheet, marks).any { piece -> piece.none { sheet.deep(it, -FAR * sheet.em) } }
+): Boolean =
+    piecesOf(sheet, marks).any { piece ->
+        piece.none { it.cy > sheet.hintBox.y + sheet.hintBox.h / 2.0 || sheet.deep(it, -FAR * sheet.em) }
+    }
 
 /** Cuts a block that runs well past the hint; what the hint does not hold and what stands at its side must not bridge the cut. */
 internal fun separated(

@@ -20,6 +20,8 @@ private const val SEARCH_EM = 4.0
 private const val VALLEY = 6.0
 private const val DEPTH = 0.3
 private const val FOLD_LENGTH = 14
+private const val SAMPLES = 24
+private const val SOFT = 0.3
 
 /** The edge of a shadow or of the lit part of the page: it leaves the hint and cuts through the text or lies under it. */
 internal fun isShade(
@@ -50,7 +52,8 @@ private fun cutsThrough(
     val level = asked.filter { it.cy > mark.y && it.cy < mark.y + mark.h }
     return listOf(mark.x, mark.x + mark.w).any { edge ->
         val (before, after) = level.filter { abs(it.cx - edge) < 3 * em }.partition { it.cx < edge }
-        val cut = before.filter { letter -> after.any { abs(it.cy - letter.cy) < 0.5 * em } }
+        // running text goes straight on past the edge, while print beside a box keeps its distance
+        val cut = before.filter { mark -> after.any { abs(it.cy - mark.cy) < 0.5 * em && it.x - mark.x - mark.w < 0.8 * em } }
         grouped(cut, 0.5 * em) { it.cy }.size >= CUT_ROWS
     }
 }
@@ -88,9 +91,38 @@ internal fun foldsOf(
         Imgproc.morphologyEx(valley, valley, Imgproc.MORPH_OPEN, upright)
         val stats = m.mat()
         val count = Imgproc.connectedComponentsWithStats(valley, m.mat(), stats, m.mat())
-        val boxes = (1 until count).map { part -> IntArray(4) { stats.get(part, it)[0].toInt() } }
-        boxes
-            .filter { (_, _, width, height) -> height >= FOLD_LENGTH * unit && height > 5 * width }
-            .map { box -> box.map { (it / scale).toInt() } }
-            .map { (x, y, width, height) -> Blob(x, y, width, height, width * height) }
+        (1 until count)
+            .map { part ->
+                val (x, y) = List(2) { (stats.get(part, it)[0] / scale).toInt() }
+                val (width, height) = List(2) { (stats.get(part, 2 + it)[0] / scale).toInt() }
+                Blob(x, y, width, height, width * height)
+            }.filter { it.h >= FOLD_LENGTH * em && it.h > 5 * it.w && isSoft(gray, it, em) }
     }
+
+/** Paper bends into a fold and darkens little by little; a printed rule or bar has sharp sides. */
+private fun isSoft(
+    gray: Mat,
+    valley: Blob,
+    em: Double,
+): Boolean {
+    val reach = (2 * em).toInt()
+    val left = maxOf(0, valley.x - reach)
+    val right = minOf(gray.cols(), valley.x + valley.w + reach)
+    val row = ByteArray(right - left)
+    val slopes =
+        (1 until SAMPLES).map { step ->
+            gray.get((valley.y + valley.h * step / SAMPLES).coerceAtMost(gray.rows() - 1), left, row)
+            val tones = IntArray(row.size) { row[it].toInt() and 0xff }
+            val deepest = tones.indices.minBy { tones[it] }
+            maxOf(slopeOf(tones.take(deepest + 1).reversed()), slopeOf(tones.drop(deepest)))
+        }
+    return slopes.sorted()[slopes.size / 2] >= SOFT * em
+}
+
+/** Steps from three quarters of the way down up to near the lightest tone, going out from the deepest point. */
+private fun slopeOf(tones: List<Int>): Int {
+    val dark = tones.first()
+    val light = tones.max()
+    val from = tones.indexOfFirst { it > dark + (light - dark) / 4 }
+    return tones.indexOfFirst { it > dark + (light - dark) * 0.8 } - from
+}
