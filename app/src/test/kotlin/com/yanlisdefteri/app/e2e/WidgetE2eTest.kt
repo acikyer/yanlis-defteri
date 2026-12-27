@@ -99,7 +99,12 @@ class WidgetE2eTest : SettingsE2eBase() {
         openSettings()
         assertReusesOpenActivity(intent)
 
-        checkNotNull(opened).onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent) }
+        checkNotNull(opened).onActivity {
+            val launched = it.intent
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent)
+            // ActivityScenario etkinliği açılış niyetiyle tanır; değişirse kapanışı göremeyip takılır.
+            it.intent = launched
+        }
         compose.waitForIdle()
 
         assertCardMode()
