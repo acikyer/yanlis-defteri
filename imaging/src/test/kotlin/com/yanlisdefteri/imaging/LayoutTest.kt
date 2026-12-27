@@ -90,6 +90,26 @@ class LayoutTest {
     }
 
     @Test
+    fun uprightNumbersAndCapitalsAreNotTurnedAround() {
+        val rows =
+            listOf("12,5   3,75   0,25   7,125   9,5   14,75", "1,2,3,4,5,6,7,8,9,10,11,12,13", "SONUÇ KAÇTIR ŞEKLİ ÇİZİNİZ")
+        for (text in rows) {
+            for (size in listOf(30, 36, 42)) {
+                val page =
+                    canvas(1800, 1400) {
+                        color = java.awt.Color.BLACK
+                        textFont(size)
+                        repeat(8) { drawString(text, 170, 200 + it * 90) }
+                    }
+                listOf(
+                    page,
+                    shoot(page),
+                ).forEach { assertEquals("$text $size", 0, engine.detectQuarterTurns(PhotoInput(it, 26.0))) }
+            }
+        }
+    }
+
+    @Test
     fun blankImageNeedsNoTurn() {
         assertEquals(0, engine.detectQuarterTurns(PhotoInput(canvas { }, null)))
     }

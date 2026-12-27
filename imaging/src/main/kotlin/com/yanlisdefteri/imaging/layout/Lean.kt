@@ -12,6 +12,10 @@ import org.opencv.core.Mat
 import org.opencv.imgproc.Imgproc
 import kotlin.math.floor
 
+// heights of small letters as a share of tall ones, and how many of them a line of words has
+private const val SPECK = 0.5
+private const val SMALL_LETTER = 0.76
+private const val MIXED = 0.3
 private const val BINS = 81
 private const val MIDDLE = BINS / 2
 
@@ -131,6 +135,13 @@ private fun outsideBody(
     return above to below
 }
 
+/** Whether a line has small letters among tall ones; digits and capitals look the same both ways up. */
+private fun mixesHeights(line: List<Blob>): Boolean {
+    val heights = line.map { it.h }.sorted()
+    val tall = heights[heights.size * 9 / 10]
+    return heights.count { it > SPECK * tall && it < SMALL_LETTER * tall } >= MIXED * heights.size
+}
+
 /** Capitals, ascenders and dots put far more ink above the small letters of [lines] than descenders put below. */
 fun leanOf(
     mask: Mat,
@@ -139,7 +150,7 @@ fun leanOf(
     val heights = lines.flatten().map { it.h.toDouble() }.toDoubleArray()
     if (heights.isEmpty()) return Lean(0.0, 0.0, 0)
     val ink = letterInk(mask, median(heights))
-    val sides = lines.mapNotNull { outsideBody(ink, it) }
+    val sides = lines.filter(::mixesHeights).mapNotNull { outsideBody(ink, it) }
     val up = sides.count { it.first > LEAN * it.second }
     val down = sides.count { it.second > LEAN * it.first }
     return Lean(sides.sumOf { it.first }.toDouble(), sides.sumOf { it.second }.toDouble(), up - down)
