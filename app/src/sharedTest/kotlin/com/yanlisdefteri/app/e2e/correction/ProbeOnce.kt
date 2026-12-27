@@ -4,17 +4,28 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
 import org.junit.Assert.assertEquals
 
-private const val ELSEWHERE = "Başka bir durumda basılır ya da bu durumda basmak bir şey değiştirmez"
-
 // Süre bu ekranlardaki en uzun sanal gecikmeden (300 ms önizleme) uzundur; sahte kapılar hemen yanıtlar.
 private const val PROBE_WAIT_MS = 500L
 
-// Her düğme tek durumda basılır; [pressed] tam eşleşmesi yeni eklenen düğmenin denetimsiz geçmesini önler.
+/** Bir düğmeye bu durumda neden basılmadığı. */
+internal enum class Skip(
+    val reason: String,
+) {
+    BEHIND_DIALOG("Açık pencerenin ya da tam ekran görselin arkasında kalır"),
+    SELECTED("Zaten seçili ya da odakta; yeniden basmak bir şey değiştirmez"),
+    OTHER_STATE("Aynı düğme bu ekranın başka bir durumunda basılır"),
+}
+
+internal fun otherState(names: List<String>) = mapOf(Skip.OTHER_STATE to names)
+
+// Her düğme tek durumda basılır; [pressed] birebir eşleşmesi yeni eklenen düğmenin denetimsiz geçmesini önler.
 internal fun ComposeTestRule.probeOnce(
     open: () -> Unit,
-    skipped: List<String>,
+    skipped: Map<Skip, List<String>>,
     pressed: List<String>,
 ) {
-    val probe = DeadButtonProbe(this, open, skipped.associateWith { ELSEWHERE }, waitMillis = PROBE_WAIT_MS)
-    assertEquals(pressed, probe.probe())
+    val allowed = skipped.flatMap { (why, names) -> names.map { it to why.reason } }.toMap()
+    val probe = DeadButtonProbe(this, open, allowed, waitMillis = PROBE_WAIT_MS)
+    // Aracın basış sırası yerleşime göre değişir; küme ve sayılar aynı kalmalı.
+    assertEquals(pressed.sorted(), probe.probe().sorted())
 }

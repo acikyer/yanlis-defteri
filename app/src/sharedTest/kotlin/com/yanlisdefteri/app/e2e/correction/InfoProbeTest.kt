@@ -27,7 +27,7 @@ private val INFO_ROWS =
         "Kaydet",
     )
 
-// Pencerenin arkasında kalan ya da düz bilgi ekranında basılanlar.
+// Soru bilgisi ekranının kendi düğmeleri.
 private val BEHIND = INFO_ROWS + "Geri" + "Çözümü ekle"
 
 @RunWith(AndroidJUnit4::class)
@@ -37,38 +37,40 @@ class InfoProbeTest {
 
     private fun probe(
         screens: InfoScreens,
-        skipped: List<String>,
+        skipped: Map<Skip, List<String>>,
         pressed: List<String>,
     ) = compose.probeOnce(screens::open, skipped, pressed)
+
+    private fun behindDialog() = mapOf(Skip.BEHIND_DIALOG to BEHIND)
 
     @Test
     fun info() {
         val rows = INFO_ROWS.dropLast(2)
-        probe(compose.plainInfo(), emptyList(), listOf("Geri") + rows + "Çözümü ekle" + INFO_ROWS.takeLast(2))
+        probe(compose.plainInfo(), emptyMap(), listOf("Geri") + rows + "Çözümü ekle" + INFO_ROWS.takeLast(2))
     }
 
     @Test
-    fun infoWithSolution() = probe(compose.solvedInfo(), INFO_ROWS + "Geri", listOf("Çözümü gör"))
+    fun infoWithSolution() = probe(compose.solvedInfo(), mapOf(Skip.OTHER_STATE to INFO_ROWS + "Geri"), listOf("Çözümü gör"))
 
     @Test
-    fun infoWithDuplicate() = probe(compose.duplicateInfo(), BEHIND, listOf("Bu soru defterde zaten var"))
+    fun infoWithDuplicate() = probe(compose.duplicateInfo(), otherState(BEHIND), listOf("Bu soru defterde zaten var"))
 
     @Test
-    fun deleteConfirmation() = probe(compose.deleteDialog(), BEHIND, listOf("Sil", "Vazgeç"))
+    fun deleteConfirmation() = probe(compose.deleteDialog(), behindDialog(), listOf("Sil", "Vazgeç"))
 
     @Test
-    fun discardConfirmation() = probe(compose.discardDialog(), BEHIND, listOf("Kaydetmeden çık", "Vazgeç"))
+    fun discardConfirmation() = probe(compose.discardDialog(), behindDialog(), listOf("Kaydetmeden çık", "Vazgeç"))
 
     @Test
     fun solutionSourceDialog() =
-        probe(compose.sourceDialog(), BEHIND, listOf("Fotoğraf çek", "Galeriden seç", "Vazgeç"))
+        probe(compose.sourceDialog(), behindDialog(), listOf("Fotoğraf çek", "Galeriden seç", "Vazgeç"))
 
     // Görüntüleyicinin "Geri" düğmesi taransın diye arkadaki aynı adlı düğme de basılır.
     @Test
     fun solutionViewer() =
         probe(
             compose.solutionViewer(),
-            INFO_ROWS + "Çözümü gör",
+            mapOf(Skip.BEHIND_DIALOG to INFO_ROWS + "Çözümü gör"),
             listOf("Geri", "Geri", "Çözümü değiştir", "Çözümü sil"),
         )
 
@@ -76,7 +78,7 @@ class InfoProbeTest {
     fun removeSolutionConfirmation() =
         probe(
             compose.removeSolutionDialog(),
-            INFO_ROWS + "Çözümü gör" + "Geri" + "Çözümü değiştir" + "Çözümü sil",
+            mapOf(Skip.BEHIND_DIALOG to INFO_ROWS + "Çözümü gör" + "Geri" + "Çözümü değiştir" + "Çözümü sil"),
             listOf("Sil", "Vazgeç"),
         )
 }

@@ -31,11 +31,20 @@ class CropScreenTest : CropScreenFixture() {
     }
 
     @Test
+    @Covers("KIR-10", "KIR-11")
     fun kir01CloseWithChangesAsksFirst() {
         show()
         compose.onNodeWithText("Çerçeve ekle").performClick()
+        val changed = draft().frames
         compose.onNodeWithContentDescription("Kapat").performClick()
         assertTrue(events.isEmpty())
+        compose.onNodeWithText("Düzeltmeye devam et").performClick()
+
+        compose.onNodeWithText("Düzeltmeye devam et").assertDoesNotExist()
+        assertEquals(changed, draft().frames)
+        assertTrue(events.isEmpty())
+
+        compose.onNodeWithContentDescription("Kapat").performClick()
         compose.onNodeWithText("Kaydetmeden çık").performClick()
 
         assertEquals(listOf("close"), events)

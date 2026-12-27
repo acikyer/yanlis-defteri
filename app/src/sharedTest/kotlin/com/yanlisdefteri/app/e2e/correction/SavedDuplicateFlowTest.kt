@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.flow.see
 import com.yanlisdefteri.app.flow.tap
 import com.yanlisdefteri.app.flow.tapDescription
@@ -78,21 +79,48 @@ class SavedDuplicateFlowTest {
         robot.waitFor(hasText("Yenisini ekleme") and isEnabled())
     }
 
+    private fun askToDrop() {
+        robot.tap("Yenisini ekleme")
+        robot.see(ASK)
+        robot.see("Çözümü ve tekrar geçmişi de silinir.")
+    }
+
     @Test
-    @Covers("AYN-02")
+    @Covers("AYN-06")
+    fun cancellingTheConfirmationKeepsBothSavedCopies() {
+        val (first, second) = twoSavedCopies()
+        openNewestQuestion()
+        openWarning()
+        askToDrop()
+        assertEquals(2, flow.saved().size)
+
+        checkNotNull(flow.scenario).recreate()
+        robot.see(ASK)
+        robot.tap("Vazgeç")
+
+        compose.waitForIdle()
+        compose.onNodeWithText(ASK).assertDoesNotExist()
+        compose.onNodeWithText("Bu soru defterde var").assertExists()
+        assertEquals(setOf(first, second), flow.saved().map { it.id }.toSet())
+        assertNull(robot.question(second).duplicateDecision)
+    }
+
+    @Test
+    @Covers("AYN-05", "SOR-25")
     fun droppingTheSavedCopyDeletesItAndReturnsToTheNotebook() {
         val (first, second) = twoSavedCopies()
         openNewestQuestion()
         openWarning()
+        askToDrop()
 
-        robot.tap("Yenisini ekleme")
+        robot.tap("Sil")
 
         // Defterdeki sayaç, silme tamamlanınca güncellenir.
         robot.see("1 soru")
         assertEquals(listOf(first), flow.saved().map { it.id })
         compose.waitForIdle()
         compose.onNodeWithText("Soru bilgisi").assertDoesNotExist()
-        compose.onNodeWithText("Bu soru bulunamadı").assertDoesNotExist()
+        compose.onNodeWithText(robot.application.getString(R.string.tagging_missing_title)).assertDoesNotExist()
         assertTrue(flow.saved().none { it.id == second })
         // Sekme değişip geri gelince silinen sorunun ekranı açılmaz.
         robot.tap("Ana ekran")
@@ -162,6 +190,7 @@ class SavedDuplicateFlowTest {
     }
 
     private companion object {
+        const val ASK = "Bu soru silinsin mi?"
         const val LINE = "Bu soru defterde zaten var"
         const val NO_TOPIC = "Konusuz soru"
     }

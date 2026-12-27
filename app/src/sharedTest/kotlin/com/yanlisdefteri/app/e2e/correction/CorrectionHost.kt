@@ -34,6 +34,7 @@ import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.navigation.NotebookRoute
 import com.yanlisdefteri.app.ui.navigation.correctionGraph
 import com.yanlisdefteri.app.ui.results.DuplicatePair
+import com.yanlisdefteri.app.ui.results.PAST_DAY
 import com.yanlisdefteri.app.ui.results.FakeResultsGateway
 import com.yanlisdefteri.app.ui.results.ResultsGateway
 import com.yanlisdefteri.app.ui.results.ResultsSnapshot
@@ -88,7 +89,7 @@ internal fun sampleResults() =
             listOf(failed("8"), failed("9", reason = null)),
             processingCount = 1,
         ),
-    ).also { it.pairs.value = mapOf("3" to pair()) }
+    ).also { it.pairs.value = mapOf("3" to pair(addedOn = PAST_DAY)) }
 
 private class SteadyResults(
     private val real: ResultsGateway,

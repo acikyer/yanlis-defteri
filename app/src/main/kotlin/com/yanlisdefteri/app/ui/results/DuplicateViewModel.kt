@@ -26,6 +26,8 @@ private const val DECISION_LOCK_MILLIS = 500L
 data class DuplicateUiState(
     val questionId: String = "",
     val pair: DuplicatePair? = null,
+    /** Yenisi de defterdeyse onu çıkarmak silmektir. */
+    val savedQuestion: Boolean = false,
     val loadError: ResultsError? = null,
     val actionError: ResultsError? = null,
     val deciding: Boolean = false,
@@ -48,7 +50,8 @@ class DuplicateViewModel(
     private var watching: Job? = null
     private var unlocking: Job? = null
 
-    private val mutableState = MutableStateFlow(DuplicateUiState(questionId = currentId, today = today()))
+    private val mutableState =
+        MutableStateFlow(DuplicateUiState(questionId = currentId, savedQuestion = savedQuestion, today = today()))
     val state: StateFlow<DuplicateUiState> = mutableState.asStateFlow()
 
     init {

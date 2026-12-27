@@ -39,6 +39,9 @@ class InfoAuditTest {
     fun infoWithSolution() = audit(compose.solvedInfo(), INFO_SECTION, INFO_CODES + "SOR-17")
 
     @Test
+    fun infoWithDuplicate() = audit(compose.duplicateInfo(), INFO_SECTION, INFO_CODES + "SOR-25")
+
+    @Test
     fun deleteConfirmation() = audit(compose.deleteDialog(), INFO_SECTION, listOf("SOR-20", "SOR-21"))
 
     @Test

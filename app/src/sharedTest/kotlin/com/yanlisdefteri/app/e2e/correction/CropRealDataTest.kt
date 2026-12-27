@@ -47,7 +47,7 @@ class CropRealDataTest {
     }
 
     @Test
-    @Covers("KIR-06", "DUZ-04", "KIR-04")
+    @Covers("KIR-06", "DUZ-04")
     fun anAddedFrameIsCutAsItsOwnQuestion() {
         flow.seed(flow.sample(SamplePage.THREE_QUESTIONS))
         val before = flow.drafts()
@@ -84,7 +84,7 @@ class CropRealDataTest {
     }
 
     @Test
-    @Covers("KIR-08", "KIR-09", "KIR-05")
+    @Covers("KIR-08", "KIR-09")
     fun aSavedQuestionIsReplacedOnlyAfterConfirmation() {
         flow.seed(flow.sample(SamplePage.THREE_QUESTIONS))
         flow.openResults()

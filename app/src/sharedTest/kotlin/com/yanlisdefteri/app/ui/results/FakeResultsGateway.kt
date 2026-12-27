@@ -119,6 +119,10 @@ fun pair(
     topic: String? = "Üçgenler",
     newPath: String = "/yok/new.png",
     existingPath: String = "/yok/old.png",
-) = DuplicatePair(newPath, existingPath, TODAY, LocalDate.of(2026, 12, 12), topic, 2, 2)
+    addedOn: LocalDate = LocalDate.of(2026, 12, 12),
+) = DuplicatePair(newPath, existingPath, TODAY, addedOn, topic, 2, 2)
 
 val TODAY: LocalDate = LocalDate.of(2026, 12, 26)
+
+/** Gerçek ViewModel bugünü kullanır; geçmiş yıl her "bugün"de aynı metni verir. */
+val PAST_DAY: LocalDate = LocalDate.of(2020, 12, 12)

@@ -51,22 +51,22 @@ class InfoStateProbeTest {
 
     private fun probe(
         screens: InfoScreens,
-        skipped: List<String>,
+        skipped: Map<Skip, List<String>>,
         pressed: List<String>,
     ) = compose.probeOnce(screens::open, skipped, pressed)
 
     @Test
     fun rejectedSolution() =
-        probe(compose.failedSolution(), INFO_ROWS + "Geri" + "Çözümü ekle", listOf("Yeniden dene", "Vazgeç"))
+        probe(compose.failedSolution(), otherState(INFO_ROWS + "Geri" + "Çözümü ekle"), listOf("Yeniden dene", "Vazgeç"))
 
     @Test
-    fun failedLoad() = probe(compose.failedLoad(), emptyList(), listOf("Geri", "Yeniden dene"))
+    fun failedLoad() = probe(compose.failedLoad(), emptyMap(), listOf("Geri", "Yeniden dene"))
 
     @Test
     fun lesson() =
         probe(
             compose.lessonPage(),
-            listOf("Matematik", "Üçgenler", "Şekil", "Orta"),
+            mapOf(Skip.SELECTED to listOf("Matematik", "Üçgenler", "Şekil", "Orta")),
             listOf("Geri") + SUBJECTS + UNITS + "6 konunun hepsini göster" + KINDS + "Kolay" + "Zor" + "Tamam",
         )
 
@@ -81,8 +81,11 @@ class InfoStateProbeTest {
             }
         probe(
             screens,
-            listOf("Geri", "Matematik", "Üslü İfadeler", "Çarpanlar ve Katlar", "Kareköklü İfadeler") +
-                SUBJECTS + KINDS + "Şekil" + "Kolay" + "Orta" + "Zor" + "Tamam",
+            mapOf(
+                Skip.SELECTED to listOf("Matematik", "Üslü İfadeler", "Şekil", "Orta"),
+                Skip.OTHER_STATE to
+                    listOf("Geri", "Çarpanlar ve Katlar", "Kareköklü İfadeler", "Kolay", "Zor", "Tamam") + SUBJECTS + KINDS,
+            ),
             listOf("Veri Analizi", "Basit Olayların Olasılığı", "Üçgenler"),
         )
     }
@@ -91,18 +94,22 @@ class InfoStateProbeTest {
     fun lessonWithoutSubject() =
         probe(
             compose.unchosenLesson(),
-            listOf("Geri") + SUBJECTS + KINDS + "Kolay" + "Zor" + "Tamam",
+            mapOf(Skip.OTHER_STATE to listOf("Geri") + SUBJECTS + KINDS + "Kolay" + "Zor" + "Tamam"),
             listOf("Matematik", "Şekil", "Orta"),
         )
 
     @Test
-    fun book() = probe(compose.bookPage(), emptyList(), BOOK_PAGE)
+    fun book() = probe(compose.bookPage(), emptyMap(), BOOK_PAGE)
 
     @Test
-    fun emptyBookDialog() = probe(compose.newBookDialog(), BOOK_PAGE, listOf("Kitap adı", "Vazgeç"))
+    fun emptyBookDialog() = probe(compose.newBookDialog(), mapOf(Skip.BEHIND_DIALOG to BOOK_PAGE), listOf("Kitap adı", "Vazgeç"))
 
     // Yazılan alan zaten odaktadır; yeniden dokunmak bir şey değiştirmez.
     @Test
     fun filledBookDialog() =
-        probe(compose.newBookDialog("Deneme seti"), BOOK_PAGE + "Kitap adı" + "Vazgeç", listOf("Ekle"))
+        probe(
+            compose.newBookDialog("Deneme seti"),
+            mapOf(Skip.BEHIND_DIALOG to BOOK_PAGE, Skip.SELECTED to listOf("Kitap adı"), Skip.OTHER_STATE to listOf("Vazgeç")),
+            listOf("Ekle"),
+        )
 }

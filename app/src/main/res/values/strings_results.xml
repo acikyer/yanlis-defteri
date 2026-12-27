@@ -49,6 +49,8 @@
     <string name="results_existing_info">%1$s, %2$s</string>
     <string name="results_discard_new">Yenisini ekleme</string>
     <string name="results_keep_both">Farklı soru, ikisi de kalsın</string>
+    <string name="results_discard_saved_title">Bu soru silinsin mi?</string>
+    <string name="results_discard_saved_message">Çözümü ve tekrar geçmişi de silinir.</string>
 
     <string name="results_today">Bugün</string>
     <string name="results_added_today">Bugün eklenmiş</string>

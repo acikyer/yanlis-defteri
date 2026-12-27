@@ -5,6 +5,7 @@ package com.yanlisdefteri.app.flow.correction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.e2e.correction.Skip
 import com.yanlisdefteri.app.e2e.correction.probeOnce
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
 import com.yanlisdefteri.app.ui.edit.FakeEditGateway
@@ -14,7 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val EDIT = "Düzeltme"
-private const val RESULTS = "Sonuçlar"
 
 private val TOOLS = listOf("Döndür", "Gölge", "Netlik", "Kalem izi")
 
@@ -37,9 +37,14 @@ class EditAuditTest {
 
     private fun probe(
         open: () -> Unit,
-        skipped: List<String>,
+        skipped: Map<Skip, List<String>>,
         pressed: List<String>,
     ) = compose.probeOnce(open, skipped, pressed)
+
+    private fun selected(
+        tool: String,
+        others: List<String>,
+    ) = mapOf(Skip.SELECTED to listOf(tool), Skip.OTHER_STATE to others)
 
     private fun state(steps: CorrectionHost.() -> Unit): () -> Unit {
         host.show(EditRoute("2"))
@@ -58,7 +63,7 @@ class EditAuditTest {
         audit(always + listOf("DUZ-03", "DUZ-09"))
         probe(
             open,
-            listOf("Gölge"),
+            mapOf(Skip.SELECTED to listOf("Gölge")),
             listOf("Geri", "Orijinale dön", "Önce ve sonra", "Kırp", "Döndür", "Netlik", "Kalem izi", "Gölge ayarı", "Tamam"),
         )
     }
@@ -69,7 +74,7 @@ class EditAuditTest {
         val open = state { scrollTap("Döndür") }
 
         audit(always + listOf("DUZ-09", "DUZ-11"))
-        probe(open, SHARED - "Gölge", listOf("Gölge", "90° döndür", "Döndür ayarı"))
+        probe(open, selected("Döndür", SHARED - "Gölge" - "Döndür"), listOf("Gölge", "90° döndür", "Döndür ayarı"))
     }
 
     @Test
@@ -77,7 +82,7 @@ class EditAuditTest {
         val open = state { scrollTap("Netlik") }
 
         audit(always + "DUZ-09")
-        probe(open, SHARED, listOf("Netlik ayarı"))
+        probe(open, selected("Netlik", SHARED - "Netlik"), listOf("Netlik ayarı"))
     }
 
     @Test
@@ -85,7 +90,7 @@ class EditAuditTest {
         val open = state { scrollTap("Kalem izi") }
 
         audit(always + "DUZ-15")
-        probe(open, SHARED, listOf("Renkli kalemi sil"))
+        probe(open, selected("Kalem izi", SHARED - "Kalem izi"), listOf("Renkli kalemi sil"))
     }
 
     @Test
@@ -93,7 +98,8 @@ class EditAuditTest {
         val open = state { tapDescription("Orijinale dön") }
 
         audit(listOf("DUZ-01", "DUZ-10", "DUZ-12"))
-        probe(open, SHARED - "Orijinale dön" + "Gölge ayarı", listOf("Otomatik düzeltmeyi geri getir"))
+        val others = SHARED - "Orijinale dön" - "Gölge" + "Gölge ayarı"
+        probe(open, selected("Gölge", others), listOf("Otomatik düzeltmeyi geri getir"))
     }
 
     @Test
@@ -107,7 +113,8 @@ class EditAuditTest {
 
         compose.onNodeWithText("Değişiklikler kaydedilmedi").assertExists()
         audit(listOf("DUZ-13", "DUZ-14"))
-        probe(open, SHARED + "90° döndür" + "Döndür ayarı", listOf("Kaydetmeden çık", "Düzeltmeye devam et"))
+        val behind = mapOf(Skip.BEHIND_DIALOG to SHARED + "90° döndür" + "Döndür ayarı")
+        probe(open, behind, listOf("Kaydetmeden çık", "Düzeltmeye devam et"))
     }
 
     @Test
@@ -125,9 +132,8 @@ class EditAuditTest {
         host.failFirstLoad = true
         val open = state {}
 
-        // Listede bu bölümün "Yeniden dene" satırı yoktur; Sonuçlar'daki aynı adlı satır kullanılır.
-        ScreenAuditor(compose, listOf(EDIT, RESULTS), listOf("DUZ-01", "SON-10"), tools + ("konu" to setOf("-"))).audit()
-        probe(open, listOf("Geri"), listOf("Yeniden dene"))
+        audit(listOf("DUZ-01", "DUZ-16"))
+        probe(open, mapOf(Skip.OTHER_STATE to listOf("Geri")), listOf("Yeniden dene"))
     }
 
     @Test
@@ -135,7 +141,7 @@ class EditAuditTest {
         host.failFirstPreview = true
         val open = state {}
 
-        ScreenAuditor(compose, listOf(EDIT, RESULTS), listOf("DUZ-10", "SON-10"), tools + ("konu" to setOf("-"))).audit()
-        probe(open, SHARED - "Önce ve sonra" + "Gölge ayarı", listOf("Yeniden dene"))
+        audit(listOf("DUZ-10", "DUZ-17"))
+        probe(open, selected("Gölge", SHARED - "Önce ve sonra" - "Gölge" + "Gölge ayarı"), listOf("Yeniden dene"))
     }
 }

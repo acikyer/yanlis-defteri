@@ -14,6 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
@@ -23,6 +27,7 @@ import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.ui.components.AppButton
 import com.yanlisdefteri.app.ui.components.BottomActionBar
 import com.yanlisdefteri.app.ui.components.ButtonKind
+import com.yanlisdefteri.app.ui.components.ConfirmDialog
 import com.yanlisdefteri.app.ui.components.LocalImage
 import com.yanlisdefteri.app.ui.components.TopHeader
 import com.yanlisdefteri.app.ui.theme.AppTheme
@@ -87,12 +92,13 @@ private fun ColumnScope.Comparison(
             )
         }
     }
+    var confirming by rememberSaveable { mutableStateOf(false) }
     BottomActionBar {
         state.actionError?.let { ErrorText(it) }
         val enabled = !state.deciding && !state.locked && !state.closed
         AppButton(
             text = stringResource(R.string.results_discard_new),
-            onClick = { actions.onDiscardNew(state.questionId) },
+            onClick = { if (state.savedQuestion) confirming = true else actions.onDiscardNew(state.questionId) },
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
         )
@@ -104,6 +110,31 @@ private fun ColumnScope.Comparison(
             enabled = enabled,
         )
     }
+    if (confirming) {
+        DeleteSavedDialog(
+            onConfirm = {
+                confirming = false
+                actions.onDiscardNew(state.questionId)
+            },
+            onDismiss = { confirming = false },
+        )
+    }
+}
+
+@Composable
+private fun DeleteSavedDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.results_discard_saved_title),
+        message = stringResource(R.string.results_discard_saved_message),
+        confirmText = stringResource(R.string.results_delete_confirm),
+        dismissText = stringResource(R.string.results_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+    )
 }
 
 @Composable

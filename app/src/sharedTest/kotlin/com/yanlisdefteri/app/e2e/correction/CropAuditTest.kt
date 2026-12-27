@@ -5,6 +5,7 @@ package com.yanlisdefteri.app.flow.correction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.e2e.correction.Skip
 import com.yanlisdefteri.app.e2e.correction.probeOnce
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
 import com.yanlisdefteri.app.ui.edit.FakeEditGateway
@@ -14,8 +15,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val CROP = "Kırpma ve soruları ayırma"
-private const val EDIT = "Düzeltme"
-private const val RESULTS = "Sonuçlar"
 
 private val TOOLBAR = listOf("Kapat", "Geri al", "1. çerçeve", "2. çerçeve", "Çerçeve ekle", "Çerçeveyi sil")
 private val BEHIND_DELETE = TOOLBAR + "2 soruyu ayrı ayrı kes"
@@ -50,9 +49,18 @@ class CropAuditTest {
         audit("KIR-01", "KIR-03", "KIR-04", "KIR-05", "KIR-06")
         compose.probeOnce(
             open,
-            listOf("Kapat", "1. çerçeve"),
+            mapOf(Skip.OTHER_STATE to listOf("Kapat"), Skip.SELECTED to listOf("1. çerçeve")),
             listOf("2. çerçeve", "3. çerçeve", "Çerçeve ekle", "Çerçeveyi sil", "3 soruyu ayrı ayrı kes"),
         )
+    }
+
+    // İlk durumda seçili olan "1. çerçeve" burada basılır.
+    @Test
+    fun secondFrameSelectedKeepsTheFirstFrameLive() {
+        val open = state { tapDescription("2. çerçeve") }
+        val others = TOOLBAR - "Geri al" - "1. çerçeve" - "2. çerçeve" + "3. çerçeve" + "3 soruyu ayrı ayrı kes"
+
+        compose.probeOnce(open, mapOf(Skip.OTHER_STATE to others, Skip.SELECTED to listOf("2. çerçeve")), listOf("1. çerçeve"))
     }
 
     @Test
@@ -64,10 +72,10 @@ class CropAuditTest {
             }
 
         audit("KIR-01", "KIR-02", "KIR-03", "KIR-04", "KIR-07")
-        compose.probeOnce(open, listOf("Kapat", "1. çerçeve", "Çerçeve ekle"), listOf("Geri al", "1 soruyu kes"))
+        val skipped = mapOf(Skip.OTHER_STATE to listOf("Kapat", "Çerçeve ekle"), Skip.SELECTED to listOf("1. çerçeve"))
+        compose.probeOnce(open, skipped, listOf("Geri al", "1 soruyu kes"))
     }
 
-    // Kaydetmeden çıkma onayının düğmeleri listede yalnız [EDIT] bölümündedir.
     @Test
     fun discardConfirmationHasOnlyListedLiveButtons() {
         val open =
@@ -76,8 +84,8 @@ class CropAuditTest {
                 tapDescription("Kapat")
             }
 
-        ScreenAuditor(compose, listOf(CROP, EDIT), listOf("DUZ-13", "DUZ-14"), mapOf("araç" to setOf("-"))).audit()
-        compose.probeOnce(open, BEHIND_DISCARD, listOf("Kaydetmeden çık", "Düzeltmeye devam et"))
+        audit("KIR-10", "KIR-11")
+        compose.probeOnce(open, mapOf(Skip.BEHIND_DIALOG to BEHIND_DISCARD), listOf("Kaydetmeden çık", "Düzeltmeye devam et"))
     }
 
     @Test
@@ -90,7 +98,7 @@ class CropAuditTest {
 
         compose.onNodeWithText("1 soru silinecek").assertExists()
         audit("KIR-08", "KIR-09")
-        compose.probeOnce(open, BEHIND_DELETE, listOf("Sil ve kes", "Vazgeç"))
+        compose.probeOnce(open, mapOf(Skip.BEHIND_DIALOG to BEHIND_DELETE), listOf("Sil ve kes", "Vazgeç"))
     }
 
     @Test
@@ -100,7 +108,7 @@ class CropAuditTest {
 
         compose.onNodeWithText("Fotoğraf bulunamadı").assertExists()
         audit("KIR-01")
-        compose.probeOnce(open, emptyList(), listOf("Kapat"))
+        compose.probeOnce(open, emptyMap(), listOf("Kapat"))
     }
 
     @Test
@@ -108,8 +116,7 @@ class CropAuditTest {
         host.failFirstLoad = true
         val open = state {}
 
-        // Listede bu bölümün "Yeniden dene" satırı yoktur; Sonuçlar'daki aynı adlı satır kullanılır.
-        ScreenAuditor(compose, listOf(CROP, RESULTS), listOf("KIR-01", "SON-10"), mapOf("konu" to setOf("-"))).audit()
-        compose.probeOnce(open, listOf("Kapat"), listOf("Yeniden dene"))
+        audit("KIR-01", "KIR-12")
+        compose.probeOnce(open, mapOf(Skip.OTHER_STATE to listOf("Kapat")), listOf("Yeniden dene"))
     }
 }

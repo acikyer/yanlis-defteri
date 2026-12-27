@@ -22,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@Suppress("TooManyFunctions") // Her test bir ekran davranışıdır.
 @RunWith(AndroidJUnit4::class)
 class EditToolTest : EditScreenFixture() {
     @Test
@@ -127,6 +128,38 @@ class EditToolTest : EditScreenFixture() {
         compose.onNodeWithText("Yeniden dene").performClick()
 
         compose.onNodeWithText("Soru bulunamadı").assertExists()
+    }
+
+    @Test
+    @Covers("DUZ-16")
+    fun duz16RetryReadsThePhotoAgain() {
+        gateway.failLoad = true
+        show()
+        compose.onNodeWithText("Açılamadı").assertExists()
+        gateway.failLoad = false
+
+        compose.onNodeWithText("Yeniden dene").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Açılamadı").assertDoesNotExist()
+        compose.onNodeWithText("Tamam").assertIsEnabled()
+    }
+
+    @Test
+    @Covers("DUZ-17")
+    fun duz17RetryPreparesThePreviewAgain() {
+        gateway.failPreview = true
+        show()
+        compose.onNodeWithText("Önizleme hazırlanamadı.").assertExists()
+        val tried = gateway.previews.size
+        gateway.failPreview = false
+
+        compose.onNodeWithText("Yeniden dene").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(tried + 1, gateway.previews.size)
+        compose.onNodeWithText("Önizleme hazırlanamadı.").assertDoesNotExist()
+        compose.onNodeWithText("Baskıya hazır", substring = true).assertExists()
     }
 
     @Test
