@@ -107,8 +107,13 @@ class DataContainer internal constructor(
             }
         }
 
-    // Bozulma ancak veritabanı açılınca anlaşılır.
-    private fun databaseFile(): File = File(checkNotNull(store.db.openHelper.writableDatabase.path))
+    // Bozulma ancak açılınca anlaşılır; açılamazsa ekranlar bunu dosya hatası olarak karşılar.
+    private fun databaseFile(): File =
+        try {
+            File(checkNotNull(store.db.openHelper.writableDatabase.path))
+        } catch (e: SQLiteException) {
+            throw IOException("Defter açılamadı", e)
+        }
 
     /** Kaydı olmayan eski dosyaları siler; silinen sayısını döner. */
     suspend fun removeOrphanFiles(): Int {

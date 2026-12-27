@@ -56,7 +56,9 @@ private class GuardedCallback(
 
     override fun onCorruption(db: SupportSQLiteDatabase) {
         val path = db.path ?: return
-        val aside = "$path$MARKER${System.currentTimeMillis()}"
+        // Saat geri alınsa da yeni kopya en yeni sayılmalı.
+        val newest = corruptCopyOf(File(path))?.let { copyTime(it.name) } ?: 0L
+        val aside = "$path$MARKER${maxOf(System.currentTimeMillis(), newest + 1)}"
         // Kapatma günlük dosyalarını silebildiği için taşıma önce yapılır.
         listOf("", "-wal", "-shm", "-journal").forEach { File(path + it).renameTo(File(aside + it)) }
         if (db.isOpen) db.close()

@@ -488,16 +488,53 @@ class RecoveryTest : DataTest() {
 
             corrupt()
             assertEquals(false, next()?.restored)
-            // Aynı milisaniyede ikinci kopya aynı adı almasın.
-            Thread.sleep(5)
             corrupt()
             assertEquals(false, next()?.restored)
             notebook.restore(notebook.backup())
             assertEquals(true, next()?.restored)
-            Thread.sleep(5)
             corrupt()
             assertEquals(false, next()?.restored)
             subscription.cancel()
+        }
+
+    @Test
+    fun aCopyMadeAfterTheClockWentBackIsStillTheNewest() =
+        runBlocking {
+            val path = databasePath()
+            val ahead = System.currentTimeMillis() + 24L * 60 * 60 * 1000
+            val older = listOf("$path.corrupt-$ahead", "$path.corrupt-$ahead-restored").map { File(it) }
+            older.forEach { it.writeText("x") }
+            notebook.database.openHelper.close()
+            listOf("-wal", "-shm", "-journal").forEach { File(path + it).delete() }
+            File(path).writeBytes(ByteArray(8192) { (it % 7 + 1).toByte() })
+
+            val state = notebook.data.corruptCopyState.first()
+
+            assertEquals(CorruptCopy("${File(path).name}.corrupt-${ahead + 1}", false), state)
+            notebook.data.dismissCorruptDatabase(checkNotNull(state).name)
+            assertTrue(older.none { it.exists() })
+            assertNull(notebook.data.corruptCopyState.first())
+        }
+
+    @Test
+    fun aDatabaseThatCannotBeOpenedFailsTheDismissalWithoutDeletingAnything() =
+        runBlocking {
+            val name = "unopenable.db"
+            val path = notebook.context.getDatabasePath(name)
+            assertTrue(path.mkdirs())
+            val copy = File("${path.path}.corrupt-1").apply { writeText("x") }
+            val photo = notebook.oldFile()
+            val database = AppDatabase.open(notebook.context, name)
+            val broken =
+                DataContainer(database, notebook.files, notebook.preferences, ReversingCipher, notebook.clock, notebook.boot)
+
+            val failure = runCatching { broken.dismissCorruptDatabase(copy.name) }.exceptionOrNull()
+
+            assertTrue("$failure", failure is IOException)
+            assertTrue(generateSequence(failure) { it.cause }.any { it is SQLiteException })
+            assertTrue(copy.exists())
+            assertTrue(notebook.exists(photo))
+            database.close()
         }
 
     @Test
