@@ -179,10 +179,10 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | Kod | Etiket | Beklenen sonuç |
 |---|---|---|
 | AYN-01 | Geri | Sonuçlara döner, karar verilmemiş sayılır |
-| AYN-02 | Yenisini ekleme | Yeni soru sonuçlardan çıkar, defterdeki değişmez |
+| AYN-02 | Yenisini ekleme | Henüz kaydedilmemiş yeni soru sonuçlardan çıkar, defterdeki değişmez; soru defterdeyse onay sorulur |
 | AYN-03 | Farklı soru, ikisi de kalsın | Uyarı kalkar, iki soru da kalır |
 | AYN-04 | Yeniden dene | Okuma hatasında görünür, iki soru yeniden okunur |
-| AYN-05 | Sil | Onay penceresinde: kayıtlı soru silinir, deftere dönülür |
+| AYN-05 | Sil | Onay penceresinde: kayıtlı soru çözümü ve tekrar geçmişiyle silinir, deftere dönülür |
 | AYN-06 | Vazgeç | Onay kapanır, hiçbir şey silinmez |
 
 ## Soru bilgisi
