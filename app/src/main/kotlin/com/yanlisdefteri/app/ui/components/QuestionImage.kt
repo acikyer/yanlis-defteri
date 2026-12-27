@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,10 +67,13 @@ fun QuestionImage(
     maxHeight: Dp = Dp.Unspecified,
 ) {
     BoxWithConstraints(modifier.background(Color.White).clipToBounds()) {
-        val state by rememberImage(path, constraints.maxWidth)
+        val key = imageKey(path, constraints.maxWidth)
+        val state by rememberImage(key)
         val current = state
         val fit = maxHeight != Dp.Unspecified
-        val fullHeight = if (current is ImageState.Ready) maxWidth * current.bitmap.ratio() else maxWidth * PLACEHOLDER_RATIO
+        // Görsel gelince kart boy değiştirmesin diye oran ilk ölçümde dosya başlığından okunur.
+        val ratio = if (fit) remember(key) { QuestionImageLoader.ratio(key.path) } else null
+        val fullHeight = maxWidth * (ratio ?: PLACEHOLDER_RATIO)
         val box = if (fit) Modifier.fillMaxWidth().height(minOf(fullHeight, maxHeight)) else Modifier.fillMaxSize()
         Box(box, contentAlignment = Alignment.Center) {
             when (current) {
@@ -82,13 +86,17 @@ fun QuestionImage(
 }
 
 @Composable
-private fun rememberImage(
+private fun imageKey(
     path: String,
     widthPx: Int,
-): State<ImageState> {
-    val dispatcher = LocalImageDispatcher.current
+): ImageKey {
     val minimum = with(LocalDensity.current) { 48.dp.roundToPx() }
-    val key = QuestionImageLoader.key(path, widthPx.coerceAtLeast(minimum))
+    return QuestionImageLoader.key(path, widthPx.coerceAtLeast(minimum))
+}
+
+@Composable
+private fun rememberImage(key: ImageKey): State<ImageState> {
+    val dispatcher = LocalImageDispatcher.current
     val cached = QuestionImageLoader.cached(key)
     return produceState(cached?.let { ImageState.Ready(it) } ?: ImageState.Loading, key) {
         // Anahtar değişince eski görsel yeni sorunun yerinde kalmasın.
@@ -97,8 +105,6 @@ private fun rememberImage(
         value = bitmap?.let { ImageState.Ready(it) } ?: ImageState.Failed
     }
 }
-
-private fun Bitmap.ratio(): Float = height.toFloat() / width
 
 @Composable
 private fun BoxScope.LoadedImage(
