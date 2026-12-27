@@ -22,7 +22,7 @@ Fotoğrafta en azından bir kısmı görünen her soru için bir kayıt ver. Yal
 $COMMANDS,"koseler":[[x,y],[x,y],[x,y],[x,y]] veya null},"tekrar_cek":true/false,"tekrar_cek_nedeni":"kenar_kesik|el|bulanik|parlama|cozunurluk|soru_yok" veya null,"kesik_kenar":"sol|ust|sag|alt" veya null}
 ana: öğrencinin çekmek istediği soru; kadrajda en bütün duran soru veya sorular. Kenardan giren komşu sorular false.
 Şıkkın üstündeki kalem izi, daire veya karalama eksiklik sayılmaz; o soruya tam de.
-tekrar_cek: yalnızca ana sorulardan birinin basılı metni, şekli veya şıkkı kesikse, elle kapanmışsa ya da okunmuyorsa true. Komşu sorular ve gölge için true yapma.
+tekrar_cek: yalnızca ana sorulardan birinin basılı metni, şekli veya şıkkı kesikse, elle kapanmışsa ya da okunmuyorsa true. Komşu sorular ve gölge için true yapma. Yazı ya da şık sayfa kıvrımında kayboluyorsa neden bulanik değil kenar_kesik, kesik_kenar da kıvrımın olduğu kenardır.
 kutu: gönderilen görüntüde, döndürmeden önceki yerler; sol üst 0,0 sağ alt 1000,1000; x genişliğe, y yüksekliğe göre. Kutu sorunun numarasını, metnini, şekillerini ve bütün şıklarını içersin, komşu soruyu içermesin.
 koseler: yalnızca sayfanın dört köşesi de görünüyorsa, kutu ile aynı ölçekte; sol üst, sağ üst, sağ alt, sol alt. Görünmüyorsa null.
 gorunen_siklar: harfi ve içeriği tam okunan şıklar.
