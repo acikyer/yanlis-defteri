@@ -79,11 +79,12 @@ internal fun dimmerThanPaper(
     return out
 }
 
-/** Clearly darker than the paper far around or, when [wide] enough to judge, than most of what is next to it. */
+/** Clearly darker than the paper far around, if [sure] to be no shadow, or when [wide] than most of what is next to it. */
 internal fun isFill(
     region: Mat,
     page: Flatness,
     wide: Boolean,
+    sure: Boolean,
     m: Mats,
 ): Boolean {
     val inside = region.bytes()
@@ -91,7 +92,7 @@ internal fun isFill(
     val values = m.track(page.tone.clone()).bytes()
     val own = median(inside, values)
     val paper = median(inside, m.track(page.peak.clone()).bytes())
-    val clear = own < CLEAR_DEPTH * paper
+    val clear = sure && own < CLEAR_DEPTH * paper
     return own > FILL_FLOOR * paper && (clear || (wide && darkerThanNear(region, page, own, values, m)))
 }
 
