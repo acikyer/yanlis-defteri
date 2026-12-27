@@ -19,11 +19,15 @@ class DeadButtonE2eTest : AppE2eTest() {
     private fun assertPressed(
         pressed: List<String>,
         vararg expected: String,
-    ) = assertEquals("Basılmayan düğme", emptyList<String>(), expected.toList() - pressed.map { it.substringBefore(",") }.toSet())
+    ) = assertEquals(
+        "Basılmayan düğme; basılan: $pressed",
+        emptyList<String>(),
+        expected.toList() - pressed.map { it.substringBefore(",") }.toSet(),
+    )
 
     @Test
     fun home() {
-        val pressed = probe(mapOf("Ana ekran" to STAYS_SELECTED), ::launchHome)
+        val pressed = pressAll(mapOf("Ana ekran" to STAYS_SELECTED), ::launchHome)
 
         assertPressed(pressed, "Ayarlar", "Fotoğraf çek", "Galeri", "Defter", "Soru ekle", "Konular", "A4 hazırla")
     }
@@ -47,9 +51,20 @@ class DeadButtonE2eTest : AppE2eTest() {
                 "Sık liste" to STAYS_SELECTED,
             )
 
-        val pressed = probe(allowed, open)
+        val pressed = pressAll(allowed, open)
 
-        assertPressed(pressed, "Ara", "Süz", "Öğretmene sor listesi", "Etiketle", "A4 yap", "Süzmeyi temizle", "Geniş")
+        assertPressed(
+            pressed,
+            "Ara",
+            "Süz",
+            "Öğretmene sor listesi",
+            "Etiketle",
+            "A4 yap",
+            "Süzmeyi temizle",
+            "Geniş",
+            "Üçgenler",
+            "Üslü İfadeler",
+        )
     }
 
     private fun openFilter() {
@@ -65,7 +80,7 @@ class DeadButtonE2eTest : AppE2eTest() {
         // "Bu ay" sayısı ayın gününe bağlı kalmasın diye bütün örnekler bugüne yazılır.
         resetData(app.entries.map { it.copy(addedOn = app.today) })
 
-        val pressed = probe(mapOf("Bu ay" to STAYS_SELECTED), ::openFilter)
+        val pressed = pressAll(mapOf("Bu ay" to STAYS_SELECTED), ::openFilter)
 
         assertPressed(pressed, "Geri", "Temizle", "3 soruyu göster", "Matematik", "Bu hafta", "Tarih seç", "Süre")
     }
@@ -80,7 +95,7 @@ class DeadButtonE2eTest : AppE2eTest() {
             waitText("3 soru bulundu. Ders, konu, kitap, test ve hata nedeninde arar.")
         }
 
-        val pressed = probe(emptyMap(), open)
+        val pressed = pressAll(emptyMap(), open)
 
         assertPressed(pressed, "Geri", "Defterde ara", "Üçgenler", "Üslü İfadeler", "Basit Olayların Olma Olasılığı")
     }
@@ -97,7 +112,7 @@ class DeadButtonE2eTest : AppE2eTest() {
             scrollClick("Fen")
         }
 
-        val pressed = probe(emptyMap(), open)
+        val pressed = pressAll(emptyMap(), open)
 
         assertPressed(pressed, "Geri", "1 soruya uygula", "Fen", "Konu", "Kitap", "Test", "Bilgi eksiği", "Süre")
     }
@@ -115,8 +130,8 @@ class DeadButtonE2eTest : AppE2eTest() {
         }
         val preview = "1 soruyu PDF yapıp gönder" to "Robolectric önizlemenin PDF sayfasını çizemez; OGR-04 testi doğrular"
 
-        val pressed = probe(mapOf(preview), open)
+        val pressed = pressAll(mapOf(preview), open)
 
-        assertPressed(pressed, "Geri", "Geri al", "Soruldu")
+        assertPressed(pressed, "Geri", "Geri al", "Soruldu", "Kuvâ-yı Millîye")
     }
 }

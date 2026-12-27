@@ -61,6 +61,13 @@ abstract class AppE2eTest {
     protected fun probe(
         allowed: Map<String, String>,
         open: () -> Unit,
+    ) {
+        pressAll(allowed, open)
+    }
+
+    protected fun pressAll(
+        allowed: Map<String, String>,
+        open: () -> Unit,
     ): List<String> {
         val pressed = DeadButtonProbe(compose, open, allowed, waitMillis = reactionWindow(REACTION_MILLIS)).probe()
 
