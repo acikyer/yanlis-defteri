@@ -1,4 +1,4 @@
-# Yayın APK'sı: eski sürümün üstüne kurulum ve rastgele dokunuş. main'e her push'ta ci.yml çağırır.
+# Yayın APK denemesi: şimdilik elle başlatılır; bütün ekranlar gelince ci.yml main push'unda çağıracak.
 # Covers: AKIS-33
 name: Monkey
 

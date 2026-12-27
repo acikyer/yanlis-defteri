@@ -62,7 +62,7 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
 
         pressDescription("PDF olarak paylaş")
 
-        // Pencereyi Compose açar; sistem penceresi yoklanırken Compose kare işlemez, bu yüzden önce niyet beklenir.
+        // Pencereyi Compose etkisi açar; istek gönderilene kadar Compose ilerletilmeli.
         waitUntil { Intents.getIntents().any { it.action == Intent.ACTION_CHOOSER } }
         assertTrue(ShareSheet.isShown())
         assertEquals("%PDF", header(pdf))
