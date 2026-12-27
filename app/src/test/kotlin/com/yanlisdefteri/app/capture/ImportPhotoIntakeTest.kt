@@ -74,6 +74,15 @@ class ImportPhotoIntakeTest {
         }
 
     @Test
+    fun laterPhotosJoinTheEndOfTheRunningQueue() =
+        runBlocking<Unit> {
+            val first = intake().add(listOf(image(1), image(2)), PhotoSource.CAMERA)
+            val later = intake().add(listOf(image(3)), PhotoSource.GALLERY)
+
+            assertEquals(first.photoIds + later.photoIds, photos().map { it.id })
+        }
+
+    @Test
     fun sameKeyReturnsTheFirstIdsWithoutASecondPhoto() =
         runBlocking<Unit> {
             val intake = intake()

@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.ui.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,8 +14,11 @@ import com.yanlisdefteri.app.pdf.PdfOpenException
 import com.yanlisdefteri.app.pdf.PdfProblem
 import com.yanlisdefteri.app.testing.queueItem
 import com.yanlisdefteri.app.testing.sharedUris
+import com.yanlisdefteri.data.db.PhotoSource
+import com.yanlisdefteri.app.testing.Covers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +43,7 @@ class CaptureGraphShareTest {
     private fun sharePhotos() = graph.share("image/jpeg", sharedUris(3))
 
     @Test
+    @Covers("PAY-01")
     fun sharedPhotosOpenOverAnyScreenAndBackGoesHome() {
         graph.show()
         graph.go(GalleryRoute)
@@ -56,9 +61,11 @@ class CaptureGraphShareTest {
         sharePhotos()
         graph.systemBack()
         assertEquals(listOf(HOME), graph.stack())
+        assertTrue(graph.intake.calls.isEmpty())
     }
 
     @Test
+    @Covers("PAY-04")
     fun shareThatStartsTheAppKeepsHomeUnderneathAndImportOpensTheQueue() {
         graph.inbox.accept(
             android.content.Intent(android.content.Intent.ACTION_SEND)
@@ -73,6 +80,8 @@ class CaptureGraphShareTest {
         compose.waitForIdle()
 
         assertEquals(listOf(HOME, QUEUE), graph.stack())
+        assertEquals(listOf(sharedUris(1)), graph.intake.calls.map { it.images })
+        assertEquals(PhotoSource.SHARE, graph.intake.calls.single().source)
     }
 
     @Test
@@ -90,6 +99,7 @@ class CaptureGraphShareTest {
     }
 
     @Test
+    @Covers("PDF-04")
     fun anotherPdfReplacesTheBrokenOne() {
         graph.pdfReader.failure = PdfOpenException(PdfProblem.CORRUPT)
         graph.show()
@@ -99,12 +109,14 @@ class CaptureGraphShareTest {
         compose.onNodeWithText("Başka PDF seç").performClick()
         compose.waitForIdle()
 
+        assertTrue(graph.system.launches.single().contract is ActivityResultContracts.OpenDocument)
         assertEquals(listOf(HOME, PDF), graph.stack())
         assertEquals("content://test/yeni.pdf", graph.navController.currentBackStackEntry?.toRoute<PdfPagesRoute>()?.uri)
         compose.onNodeWithContentDescription("Sayfa 1").assertExists()
     }
 
     @Test
+    @Covers("ISL-06", "CEV-03")
     fun queueOpensOfflineListAndItsButtonsWork() {
         graph.connectivity.online.value = false
         graph.setQueue(queueItem("1", QueueStatus.LABEL_PENDING, questionId = "9"))
@@ -131,6 +143,7 @@ class CaptureGraphShareTest {
     }
 
     @Test
+    @Covers("CEV-01")
     fun offlineBackReturnsHome() {
         graph.show()
         graph.go(QueueRoute)

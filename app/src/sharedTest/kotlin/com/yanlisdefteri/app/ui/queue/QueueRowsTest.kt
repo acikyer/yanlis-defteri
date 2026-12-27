@@ -22,6 +22,7 @@ import com.yanlisdefteri.app.testing.FakeQueue
 import com.yanlisdefteri.app.testing.queueItem
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
 import kotlinx.coroutines.CompletableDeferred
+import com.yanlisdefteri.app.testing.Covers
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +77,7 @@ class QueueRowsTest {
     }
 
     @Test
+    @Covers("ISL-05")
     fun failedRowRetriesOnceWhileRunning() {
         val queue = queue(QueueStatus.FAILED)
         queue.retryGate = CompletableDeferred()

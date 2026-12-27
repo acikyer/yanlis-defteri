@@ -1,13 +1,17 @@
 package com.yanlisdefteri.app.ui.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +40,7 @@ class CaptureGraphGalleryTest {
     }
 
     @Test
+    @Covers("EKL-01", "EKL-03")
     fun galleryButtonsOpenTheirScreensOnce() {
         graph.show()
         graph.go(GalleryRoute)
@@ -72,12 +77,18 @@ class CaptureGraphGalleryTest {
     }
 
     @Test
+    @Covers("EKL-02")
     fun pickedPdfOpensItsPagesAndImportLeavesBothScreens() {
         graph.show()
         graph.go(GalleryRoute)
         compose.onNodeWithText("PDF’ten al").performClick()
         compose.waitForIdle()
+        val launch = graph.system.launches.single()
+        assertTrue(launch.contract is ActivityResultContracts.OpenDocument)
+        assertArrayEquals(arrayOf("application/pdf"), launch.input as Array<*>)
         assertEquals(listOf(HOME, GALLERY, "PdfPagesRoute"), graph.stack())
+        compose.onNodeWithContentDescription("Sayfa 12").assertDoesNotExist()
+        compose.onNodeWithText("deneme-3.pdf, 12 sayfa").assertExists()
         assertEquals("content://test/yeni.pdf", graph.navController.currentBackStackEntry?.toRoute<PdfPagesRoute>()?.uri)
 
         compose.onNodeWithContentDescription("Sayfa 1").performClick()
