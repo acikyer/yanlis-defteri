@@ -1,0 +1,141 @@
+// Sayılar görüntü işleme eşikleridir; kullanıldıkları hesabın yanında okunur.
+@file:Suppress("MagicNumber")
+
+package com.yanlisdefteri.imaging.enhance
+
+import com.yanlisdefteri.imaging.ops.Mats
+import com.yanlisdefteri.imaging.ops.bytes
+import com.yanlisdefteri.imaging.ops.toGray
+import org.opencv.core.Core
+import org.opencv.core.CvType
+import org.opencv.core.Mat
+import org.opencv.core.Scalar
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
+
+private const val SHARP = 0.2
+private const val VISIBLE = 20.0
+private const val LEFT_SIDE = 1
+private const val RIGHT_SIDE = 2
+private const val TOP_SIDE = 4
+private const val BOTTOM_SIDE = 8
+
+private fun across(sides: Int): Boolean =
+    sides and (LEFT_SIDE or RIGHT_SIDE) == LEFT_SIDE or RIGHT_SIDE ||
+        sides and (TOP_SIDE or BOTTOM_SIDE) == TOP_SIDE or BOTTOM_SIDE
+
+/**
+ * Marks in [out] the pixels of label [id], and its whole bounding box unless that is most of the picture:
+ * the light parts of a printed picture are not paper either.
+ */
+internal fun spare(
+    labels: IntArray,
+    id: Int,
+    cols: Int,
+    out: ByteArray,
+) {
+    var left = cols
+    var right = 0
+    var top = labels.size / cols
+    var bottom = 0
+    for (i in labels.indices) {
+        if (labels[i] != id) continue
+        out[i] = -1
+        left = minOf(left, i % cols)
+        right = maxOf(right, i % cols)
+        top = minOf(top, i / cols)
+        bottom = maxOf(bottom, i / cols)
+    }
+    if (2 * (right - left + 1) * (bottom - top + 1) > labels.size) return
+    for (y in top..bottom) out.fill(-1, y * cols + left, y * cols + right + 1)
+}
+
+private fun square(
+    m: Mats,
+    size: Int,
+): Mat = m.track(Mat.ones(size, size, CvType.CV_8U))
+
+/**
+ * One byte per cell of a [size] grid, set where the tone nearby changes in one sharp step.
+ * Print does that; a cast shadow fades in over its penumbra.
+ */
+internal fun sharpSteps(
+    bgr: Mat,
+    size: Size,
+    m: Mats,
+): ByteArray {
+    val tone = m.track(toGray(bgr))
+    Imgproc.medianBlur(tone, tone, 5)
+    Imgproc.GaussianBlur(tone, tone, Size(0.0, 0.0), 1.5)
+    // print inside a fill or a shadow is not its edge
+    Imgproc.morphologyEx(tone, tone, Imgproc.MORPH_CLOSE, square(m, 15))
+    val step = m.mat()
+    Imgproc.morphologyEx(tone, step, Imgproc.MORPH_GRADIENT, square(m, 3))
+    val window = square(m, maxOf(31, (3 * bgr.cols() / size.width).toInt()) or 1)
+    Imgproc.dilate(step, step, window)
+    val high = m.mat()
+    Imgproc.dilate(tone, high, window)
+    val low = m.mat()
+    Imgproc.erode(tone, low, window)
+    Core.subtract(high, low, high)
+    val limit = m.mat()
+    Core.multiply(high, Scalar(SHARP), limit)
+    val sharp = m.mat()
+    Core.compare(step, limit, sharp, Core.CMP_GT)
+    val visible = m.mat()
+    Imgproc.threshold(high, visible, VISIBLE, 255.0, Imgproc.THRESH_BINARY)
+    Core.bitwise_and(sharp, visible, sharp)
+    val out = m.mat()
+    Imgproc.resize(sharp, out, size, 0.0, 0.0, Imgproc.INTER_NEAREST)
+    return out.bytes()
+}
+
+private fun boundary(
+    labels: IntArray,
+    cols: Int,
+    i: Int,
+): Boolean {
+    val id = labels[i]
+    val x = i % cols
+    val beside = (x > 0 && labels[i - 1] != id) || (x < cols - 1 && labels[i + 1] != id)
+    return beside || (i >= cols && labels[i - cols] != id) || (i + cols < labels.size && labels[i + cols] != id)
+}
+
+/** The sides of the picture that cell [i] lies on. */
+private fun sidesAt(
+    i: Int,
+    cols: Int,
+    size: Int,
+): Int {
+    val x = i % cols
+    var out = 0
+    if (x == 0) out = out or LEFT_SIDE
+    if (x == cols - 1) out = out or RIGHT_SIDE
+    if (i < cols) out = out or TOP_SIDE
+    if (i >= size - cols) out = out or BOTTOM_SIDE
+    return out
+}
+
+/**
+ * Per label, whether it is printed: most of its boundary inside the picture is a sharp step.
+ * What runs from one side of the picture to the opposite one is left to the shadow handling.
+ */
+internal fun printedAreas(
+    labels: IntArray,
+    count: Int,
+    cols: Int,
+    sharp: ByteArray,
+): BooleanArray {
+    val edge = IntArray(count)
+    val crisp = IntArray(count)
+    val sides = IntArray(count)
+    for (i in labels.indices) {
+        val id = labels[i]
+        sides[id] = sides[id] or sidesAt(i, cols, labels.size)
+        if (id != 0 && boundary(labels, cols, i)) {
+            edge[id]++
+            if (sharp[i].toInt() != 0) crisp[id]++
+        }
+    }
+    return BooleanArray(count) { 2 * crisp[it] > edge[it] && !across(sides[it]) }
+}

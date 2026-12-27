@@ -107,11 +107,16 @@ private fun markFills(
     val count = Imgproc.connectedComponentsWithStats(levelMask(tone, m), labels, stats, m.mat(), 4)
     val smallest = 4 * (textHeight * SHRINK) * (textHeight * SHRINK)
     val kept = m.track(Mat.zeros(tone.size(), CvType.CV_8U))
+    val printed by lazy {
+        val ids = IntArray(tone.rows() * tone.cols())
+        labels.get(0, 0, ids)
+        printedAreas(ids, count, tone.cols(), sharpSteps(bgr, tone.size(), m))
+    }
     for (id in 1 until count) {
         val box = IntArray(5) { stats.get(id, it)[0].toInt() }
-        // a shadow comes in from outside the picture, a printed fill lies within it
+        // a shadow comes in from outside the picture, so what reaches the border must be sharp to be print
         val outside = box[0] == 0 || box[1] == 0 || box[0] + box[2] == tone.cols() || box[1] + box[3] == tone.rows()
-        if (outside || box[4] < smallest) continue
+        if (box[4] < smallest || (outside && !printed[id])) continue
         val region = m.mat()
         Core.compare(labels, Scalar(id.toDouble()), region, Core.CMP_EQ)
         if (isFill(region, tone, m)) Core.bitwise_or(kept, region, kept)

@@ -4,8 +4,11 @@
 package com.yanlisdefteri.imaging.enhance
 
 import com.yanlisdefteri.imaging.ops.Mats
+import com.yanlisdefteri.imaging.ops.bytes
 import com.yanlisdefteri.imaging.ops.matOfBytes
 import com.yanlisdefteri.imaging.ops.percentile
+import com.yanlisdefteri.imaging.ops.resized
+import com.yanlisdefteri.imaging.ops.withMats
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.Size
@@ -30,12 +33,14 @@ internal fun neutral(
     return (max - min) / (max + 1f) < 0.22f
 }
 
-/** A shadow falls in from outside the page, so only broad dim areas that reach the border are taken for one. */
+/** A shadow falls in from outside the page, soft edged; other broad dim areas are print. */
 private fun shadeMask(
     dim: ByteArray,
     rows: Int,
     cols: Int,
+    sharp: ByteArray,
     m: Mats,
+    spared: ByteArray? = null,
 ): ByteArray {
     val broad = m.track(matOfBytes(rows, cols, 1, dim))
     Imgproc.morphologyEx(broad, broad, Imgproc.MORPH_OPEN, ellipse(m))
@@ -53,6 +58,12 @@ private fun shadeMask(
         outer[labels[y * cols + cols - 1]] = true
     }
     outer[0] = false
+    val printed = printedAreas(labels, count, cols, sharp)
+    for (id in 1 until count) {
+        if (!printed[id] || !outer[id]) continue
+        outer[id] = false
+        if (spared != null) spare(labels, id, cols, spared)
+    }
     return ByteArray(dim.size) { if (outer[labels[it]]) -1 else 0 }
 }
 
@@ -70,27 +81,71 @@ private fun dimmed(
     bright: Int,
 ): Boolean = value < LIT * bright && value > DARK * bright
 
-/** Null when no shadow falls on the page. */
-internal fun shadowOn(
+/** The picture at full size and its small copy with print closed away. */
+internal class Sheet(
+    val photo: Mat,
+    val closed: ByteArray,
+    val rows: Int,
+    val cols: Int,
+)
+
+/** Which cells of [level] belong to the paper itself, shaded or not. */
+private fun barePaper(
     closed: ByteArray,
-    rows: Int,
-    cols: Int,
+    level: ByteArray,
+    bright: Int,
+    shade: ByteArray,
+    exclude: ByteArray?,
+): ByteArray =
+    ByteArray(level.size) {
+        val lit = (level[it].toInt() and 0xff) >= LIT * bright || shade[it].toInt() != 0
+        val excluded = exclude != null && exclude[it].toInt() != 0
+        if (lit && !excluded && neutral(closed, it)) -1 else 0
+    }
+
+/**
+ * Null when no shadow falls on the page.
+ * [printed] collects the dim areas at the border that turn out to be print.
+ */
+internal fun shadowOn(
+    sheet: Sheet,
     exclude: ByteArray?,
     m: Mats,
+    printed: ByteArray? = null,
 ): Shadow? {
-    val level = ByteArray(rows * cols) { brightest(closed, it).toByte() }
+    val closed = sheet.closed
+    val level = ByteArray(sheet.rows * sheet.cols) { brightest(closed, it).toByte() }
     val bright = percentile(level, 0.85)
     val dim = BooleanArray(level.size) { dimmed(level[it].toInt() and 0xff, bright) }
-    val shade = shadeMask(ByteArray(level.size) { if (dim[it] && neutral(closed, it)) -1 else 0 }, rows, cols, m)
-    if (shade.count { it.toInt() != 0 } < SHADE_SHARE * level.size) return null
-    val bare =
-        ByteArray(level.size) {
-            val lit = (level[it].toInt() and 0xff) >= LIT * bright || shade[it].toInt() != 0
-            val excluded = exclude != null && exclude[it].toInt() != 0
-            if (lit && !excluded && neutral(closed, it)) -1 else 0
-        }
-    return Shadow(closed, bare, shadeMask(ByteArray(level.size) { if (dim[it]) -1 else 0 }, rows, cols, m))
+    val grey = ByteArray(level.size) { if (dim[it] && neutral(closed, it)) -1 else 0 }
+    if (!broadEnough(grey)) return null
+    val sharp = sharpSteps(sheet.photo, Size(sheet.cols.toDouble(), sheet.rows.toDouble()), m)
+    val shade = shadeMask(grey, sheet.rows, sheet.cols, sharp, m, printed)
+    return if (broadEnough(shade)) {
+        val dimmedArea = ByteArray(level.size) { if (dim[it]) -1 else 0 }
+        val side = shadeMask(dimmedArea, sheet.rows, sheet.cols, sharp, m)
+        Shadow(closed, barePaper(closed, level, bright, shade, exclude), side)
+    } else {
+        null
+    }
 }
+
+private fun broadEnough(mask: ByteArray): Boolean = mask.count { it.toInt() != 0 } >= SHADE_SHARE * mask.size
+
+/** 255 over printed pictures that reach the border and are as dim as a shadow; caller owns the result. */
+internal fun borderPictures(
+    bgr: Mat,
+    factor: Double,
+): Mat =
+    withMats { m ->
+        val small = m.track(resized(bgr, factor))
+        val printed = ByteArray(small.rows() * small.cols())
+        shadowOn(Sheet(bgr, closedPaper(small, m).bytes(), small.rows(), small.cols()), null, m, printed)
+        val mask = m.track(matOfBytes(small.rows(), small.cols(), 1, printed))
+        val out = Mat()
+        Imgproc.resize(mask, out, bgr.size(), 0.0, 0.0, Imgproc.INTER_NEAREST)
+        out
+    }
 
 /** The small image with print closed away; unlike a blur it keeps the edge of a shadow where it is. */
 internal fun closedPaper(

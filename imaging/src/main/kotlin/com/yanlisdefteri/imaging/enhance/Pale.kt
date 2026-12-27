@@ -22,6 +22,7 @@ private const val TINT = 7
 
 /** Colour distance of every pixel from the paper's own cast; 0 where the pixel is too dark to be a pale fill. */
 private fun tintOf(
+    photo: Mat,
     small: Mat,
     m: Mats,
 ): ByteArray {
@@ -32,7 +33,7 @@ private fun tintOf(
     val light = ByteArray(n) { pixels[3 * it] }
     val bright = percentile(light, 0.6)
     // the shaded half of a fill is as much part of it as the lit half
-    val shaded = shadowOn(closedPaper(small, m).bytes(), small.rows(), small.cols(), null, m) != null
+    val shaded = shadowOn(Sheet(photo, closedPaper(small, m).bytes(), small.rows(), small.cols()), null, m) != null
     val floor = if (shaded) 0.35 else 0.75
     // fills are darker than bare paper, so the brightest pixels tell the cast of the light
     val top = percentile(light, 0.85)
@@ -88,7 +89,7 @@ private fun markPale(
     out: Mat,
 ) = withMats { m ->
     val small = m.track(resized(bgr, SHRINK))
-    val tint = m.track(matOfBytes(small.rows(), small.cols(), 1, tintOf(small, m)))
+    val tint = m.track(matOfBytes(small.rows(), small.cols(), 1, tintOf(bgr, small, m)))
     val mask = m.mat()
     Imgproc.threshold(tint, mask, TINT.toDouble(), 255.0, Imgproc.THRESH_BINARY)
     Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_OPEN, m.track(Mat.ones(5, 5, CvType.CV_8U)))
