@@ -165,14 +165,18 @@ class QueueResultsE2eTest : QueueE2eBase() {
         phone.goOffline()
         val (first, second) = seedPhotos(3)
         val questions = listOf(first, second).map { finish(it, TagState.PENDING) }
-        openQueue(total = 3)
-        click("İnternet yok, 2 soru etiket bekliyor")
-        // Liste yüklenene kadar düğme kapalıdır.
-        shown("2 soru bekliyor")
+        val openPending = {
+            openQueue(total = 3)
+            click("İnternet yok, 2 soru etiket bekliyor")
+            // Liste yüklenene kadar düğme kapalıdır.
+            shown("2 soru bekliyor")
+        }
+        openPending()
 
         labelManually(questions[0])
         assertEquals(null, runBlocking { app.data.questions.get(questions[1])?.subject })
-        shown("2 soru bekliyor")
+        // Dönülen ekranda sayı değişmez, yeni listenin geldiği görülemez; ekran baştan açılır.
+        openPending()
 
         labelManually(questions[1])
     }
