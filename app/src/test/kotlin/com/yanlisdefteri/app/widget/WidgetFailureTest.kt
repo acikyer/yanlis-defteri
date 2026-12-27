@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Looper
-import android.view.View
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -153,8 +152,9 @@ class WidgetFailureTest {
         var shown = ""
         while (shown != expected && System.currentTimeMillis() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
-            val view = manager.getViewFor(widgetId).findViewById<View>(R.id.widget_message) as TextView
-            shown = view.text.toString()
+            // Görünüm başka iş parçacığında yeniden kurulurken mesaj alanı bir an bulunmayabilir.
+            val view = manager.getViewFor(widgetId).findViewById<TextView?>(R.id.widget_message)
+            shown = view?.text?.toString().orEmpty()
             Thread.yield()
         }
         assertEquals(expected, shown)
