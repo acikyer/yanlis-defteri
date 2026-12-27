@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,6 +43,7 @@ class CropScreenTest : CropScreenFixture() {
     }
 
     @Test
+    @Covers("KIR-02")
     fun kir02UndoRevertsOneDragAtATime() {
         show()
         compose.onNodeWithContentDescription("Geri al").assertIsNotEnabled()
@@ -58,6 +60,7 @@ class CropScreenTest : CropScreenFixture() {
     }
 
     @Test
+    @Covers("KIR-03")
     fun kir03TapSelectsAndCornerResizesInsidePhoto() {
         show()
         frame(1).assertIsSelected()

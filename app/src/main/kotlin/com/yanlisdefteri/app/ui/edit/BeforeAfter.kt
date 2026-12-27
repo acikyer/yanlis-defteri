@@ -6,8 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -100,12 +102,14 @@ private fun Progress(modifier: Modifier) {
 
 @Composable
 private fun PreviewFailed(onEvent: (EditEvent) -> Unit) {
-    AppButton(
-        text = stringResource(R.string.edit_preview_failed),
-        onClick = { onEvent(EditEvent.Retry) },
-        modifier = Modifier.padding(24.dp),
-        kind = ButtonKind.TONAL,
-    )
+    Column(
+        Modifier.padding(24.dp).background(AppTheme.colors.surface, RoundedCornerShape(14.dp)).padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.edit_preview_failed), style = AppTheme.typography.bodyMedium, color = AppTheme.colors.ink)
+        AppButton(stringResource(R.string.edit_retry), { onEvent(EditEvent.Retry) }, kind = ButtonKind.TONAL)
+    }
 }
 
 @Composable

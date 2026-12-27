@@ -14,7 +14,7 @@
     <string name="edit_before">Önce</string>
     <string name="edit_after">Sonra</string>
     <string name="edit_preview_loading">Önizleme hazırlanıyor</string>
-    <string name="edit_preview_failed">Önizleme hazırlanamadı. Yeniden dene</string>
+    <string name="edit_preview_failed">Önizleme hazırlanamadı.</string>
     <string name="edit_quality_ready">Baskıya hazır, %1$d dpi</string>
     <string name="edit_quality_soft">Baskıda yumuşak çıkabilir, %1$d dpi</string>
     <string name="edit_quality_poor">Baskı için yetersiz, yeniden çekmen iyi olur, %1$d dpi</string>
@@ -37,6 +37,7 @@
     <string name="edit_erase_pen">Renkli kalemi sil</string>
     <string name="edit_rotate_quarter">90° döndür</string>
     <string name="edit_degrees">%1$d°</string>
+    <string name="edit_turned">%1$d° döndürülmüş</string>
     <string name="edit_strength_off">Kapalı</string>
     <string name="edit_strength_light">Hafif</string>
     <string name="edit_strength_medium">Orta</string>

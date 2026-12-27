@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -117,13 +119,15 @@ internal fun ToolRow(
             )
             EditTool.entries.forEach { tool ->
                 val selected = state.tool == tool
+                val turned = turnedDescription(state.settings.quarterTurns).takeIf { tool == EditTool.ROTATE }
                 ToolButton(
                     tool.icon(),
                     tool.label(),
                     selected,
-                    item.selectable(selected = selected, enabled = !state.locked, role = Role.Tab) {
-                        onEvent(EditEvent.SelectTool(tool))
-                    },
+                    item
+                        .selectable(selected = selected, enabled = !state.locked, role = Role.Tab) {
+                            onEvent(EditEvent.SelectTool(tool))
+                        }.semantics { if (turned != null) stateDescription = turned },
                 )
             }
         }

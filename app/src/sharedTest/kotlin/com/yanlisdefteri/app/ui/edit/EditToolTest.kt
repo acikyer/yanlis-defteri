@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.captureScreen
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -24,6 +25,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EditToolTest : EditScreenFixture() {
     @Test
+    @Covers("DUZ-05", "DUZ-11")
     fun duz05RotateTurnsImageAndShowsItsSetting() {
         show()
         tool("Döndür").performClick().assertIsSelected()
@@ -37,6 +39,7 @@ class EditToolTest : EditScreenFixture() {
     }
 
     @Test
+    @Covers("DUZ-06")
     fun duz06ShadowToolIsSelectedWithItsSetting() {
         show()
         tool("Netlik").performClick()
@@ -47,6 +50,7 @@ class EditToolTest : EditScreenFixture() {
     }
 
     @Test
+    @Covers("DUZ-07")
     fun duz07SharpnessToolShowsItsSetting() {
         show()
         tool("Netlik").performClick().assertIsSelected()
@@ -56,6 +60,7 @@ class EditToolTest : EditScreenFixture() {
     }
 
     @Test
+    @Covers("DUZ-08", "DUZ-15")
     fun duz08PenToolTurnsRemovalOnAndRowTogglesIt() {
         show()
         tool("Kalem izi").performClick().assertIsSelected()
@@ -67,6 +72,7 @@ class EditToolTest : EditScreenFixture() {
     }
 
     @Test
+    @Covers("DUZ-09")
     fun duz09SliderRedrawsWithNewSetting() {
         show()
         setSlider("Gölge ayarı", 90f)

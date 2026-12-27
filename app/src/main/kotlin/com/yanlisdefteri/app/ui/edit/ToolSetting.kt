@@ -27,6 +27,8 @@ import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 import kotlin.math.roundToInt
 
+private const val QUARTER_DEGREES = 90
+
 @Composable
 internal fun ToolSetting(
     state: EditUiState.Ready,
@@ -72,10 +74,12 @@ private fun SliderSetting(
         if (rotate) stringResource(R.string.edit_degrees, value.roundToInt()) else stringResource(strengthLabel(value))
     val description = stringResource(R.string.edit_setting, stringResource(state.tool.label()))
     if (rotate) {
+        val turned = turnedDescription(state.settings.quarterTurns)
         AppButton(
             text = stringResource(R.string.edit_rotate_quarter),
             onClick = { onEvent(EditEvent.Rotate) },
-            modifier = Modifier.fillMaxWidth(),
+            // Çeyrek tur yalnız görüntüde görünür; ekran okuyucu yönü buradan duyar.
+            modifier = Modifier.fillMaxWidth().semantics { stateDescription = turned },
             kind = ButtonKind.TONAL,
             icon = AppIcons.Rotate,
             enabled = !state.locked,
@@ -98,6 +102,9 @@ private fun SliderSetting(
             },
     )
 }
+
+@Composable
+internal fun turnedDescription(quarterTurns: Int): String = stringResource(R.string.edit_turned, quarterTurns * QUARTER_DEGREES)
 
 private fun settingTitle(tool: EditTool): Int =
     when (tool) {
