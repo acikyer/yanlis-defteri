@@ -1,5 +1,5 @@
 # Yayın APK'sı: eski sürümün üstüne kurulum ve rastgele dokunuş. main'e her push'ta ci.yml çağırır.
-# Covers: AKIS-31, AKIS-33
+# Covers: AKIS-33
 name: Monkey
 
 on:

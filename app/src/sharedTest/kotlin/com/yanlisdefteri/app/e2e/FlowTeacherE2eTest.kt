@@ -6,7 +6,6 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.e2e.paper.PaperE2eTest
 import com.yanlisdefteri.app.e2e.paper.PrintedPdf
-import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.samples.SampleEntry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -17,7 +16,7 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class FlowTeacherE2eTest : PaperE2eTest() {
-    // İşaretleme düğmesinin ekranı (soru bilgisi) henüz yok; işaret uygulamanın gerçek deposuyla konur.
+    // Soru bilgisi ekranı gelene kadar işaret depoyla konur; bu yüzden AKIS-24 kapsanmış sayılmaz.
     private fun mark(entry: SampleEntry) = runBlocking { app.data.questions.setAskTeacher(app.ids.getValue(entry.id), true) }
 
     private fun sendAsPdf(count: Int): PrintedPdf {
@@ -38,7 +37,6 @@ class FlowTeacherE2eTest : PaperE2eTest() {
     }
 
     @Test
-    @Covers("AKIS-24")
     fun markedQuestionsBecomeThePdfAndAnAskedOneLeavesTheList() {
         val added = app.entries.first { !it.askTeacher }
         mark(added)
