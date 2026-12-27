@@ -18,6 +18,10 @@ internal data class PlannedQuestion(
     val check: Boolean = false,
 )
 
+// Kullanıcının çizmediği, neredeyse bütün kareyi kaplayan çerçeve soruyu ayıramamış olabilir.
+internal val EditRecipe.unsureFrame: Boolean
+    get() = !cropExact && crop?.let { area(it) >= LARGE_FRAME } == true
+
 /** Kullanıcının zorladığı ya da çerçevesini çizdiği fotoğraf yeniden çekime düşmez. */
 internal val PhotoEntity.mustKeep: Boolean
     get() = forceKeep || regions != null
@@ -60,8 +64,10 @@ private suspend fun fromEngineRegions(
             .orEmpty()
             .singleOrNull { it.main }
             .takeIf { frames.size == 1 }
-    // neredeyse bütün kareyi kaplayan çerçeve soruyu ayıramamış olabilir
-    return frames.map { PlannedQuestion(whole.copy(crop = it, corners = null), unboxed, check = area(it) >= LARGE_FRAME) }
+    return frames.map {
+        val recipe = whole.copy(crop = it, corners = null)
+        PlannedQuestion(recipe, unboxed, check = recipe.unsureFrame)
+    }
 }
 
 private fun fromUserRegions(

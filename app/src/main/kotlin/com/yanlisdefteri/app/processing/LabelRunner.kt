@@ -173,7 +173,7 @@ class LabelRunner(
                     postpone(question, streak)
                 } else {
                     streak.success()
-                    questions.applyAiTags(question.id, found.toTags())
+                    questions.applyAiTags(question.id, found.toTags(question.recipe.unsureFrame))
                     Step.NEXT
                 }
             }
