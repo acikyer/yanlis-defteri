@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -64,40 +68,58 @@ private fun PendingList(
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
+    // Yükleme listenin içinde çizilirse kayıtlı kaydırma konumu kırpılır.
+    val listState = rememberLazyListState()
+    if (state.loading) {
+        LoadingList(state.online, onBack, modifier)
+    } else {
+        LoadedList(state, listState, onBack, modifier)
+    }
+}
+
+@Composable
+private fun LoadingList(
+    online: Boolean,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        OfflineHeader(online, onBack)
+        Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    }
+}
+
+@Composable
+private fun LoadedList(
+    state: OfflineQueueUiState,
+    listState: LazyListState,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) {
     val words = DayWords(stringResource(R.string.queue_today), stringResource(R.string.queue_yesterday))
-    LazyColumn(modifier.fillMaxWidth()) {
+    LazyColumn(modifier.fillMaxWidth(), state = listState) {
         item(key = "header") { OfflineHeader(state.online, onBack) }
-        when {
-            state.loading -> {
-                item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
+        if (state.pending.isEmpty()) {
+            item(key = "empty") {
+                EmptyState(
+                    icon = AppIcons.Check,
+                    title = stringResource(R.string.queue_offline_empty_title),
+                    message = stringResource(R.string.queue_offline_empty_message),
+                    modifier = Modifier.padding(top = 48.dp),
+                )
             }
-
-            state.pending.isEmpty() -> {
-                item(key = "empty") {
-                    EmptyState(
-                        icon = AppIcons.Check,
-                        title = stringResource(R.string.queue_offline_empty_title),
-                        message = stringResource(R.string.queue_offline_empty_message),
-                        modifier = Modifier.padding(top = 48.dp),
-                    )
-                }
-            }
-
-            else -> {
-                item(key = "count") { PendingCount(state.pending.size) }
-                items(state.pending, key = { it.questionId ?: it.photoId }) { item ->
-                    PhotoRow(
-                        item = item,
-                        title = formatAddedAt(item.addedAt, state.now, state.zone, words),
-                        status = stringResource(R.string.queue_status_label_pending),
-                        modifier = Modifier.semantics(mergeDescendants = true) {},
-                    ) {
-                        Icon(AppIcons.Clock, contentDescription = null, Modifier.size(26.dp), tint = AppTheme.colors.muted)
-                    }
+        } else {
+            item(key = "count") { PendingCount(state.pending.size) }
+            items(state.pending, key = { it.questionId ?: it.photoId }) { item ->
+                PhotoRow(
+                    item = item,
+                    title = formatAddedAt(item.addedAt, state.now, state.zone, words),
+                    status = stringResource(R.string.queue_status_label_pending),
+                    modifier = Modifier.semantics(mergeDescendants = true) {},
+                ) {
+                    Icon(AppIcons.Clock, contentDescription = null, Modifier.size(26.dp), tint = AppTheme.colors.muted)
                 }
             }
         }
