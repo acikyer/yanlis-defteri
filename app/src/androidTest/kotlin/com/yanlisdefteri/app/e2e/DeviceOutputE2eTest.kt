@@ -4,6 +4,7 @@ import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.net.Uri
 import android.os.Build
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.espresso.intent.rule.IntentsRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +27,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.DataInputStream
 import java.io.File
+
+private const val COLD_START_MILLIS = 30_000L
 
 /** Gerçek PdfDocument, sistem paylaşma penceresi ve widget niyetinin sistemden gönderilmesi. */
 @RunWith(AndroidJUnit4::class)
@@ -71,7 +74,7 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
 
         sendFromBackground(widgetPendingIntent(application, WidgetDestination.REVIEW))
 
-        waitText("1 / 2")
+        waitColdStart("1 / 2")
         compose.onNodeWithText("Çözdüm").assertExists()
     }
 
@@ -86,6 +89,14 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
 
         waitText("1 / 2")
         assertSame(open, mainActivities().single())
+    }
+
+    /** Soğuk açılışta Compose kökü yokken arama hata verir; önce etkinlik, sonra içerik beklenir. */
+    private fun waitColdStart(text: String) {
+        compose.waitUntil(COLD_START_MILLIS) { mainActivities().isNotEmpty() }
+        compose.waitUntil(COLD_START_MILLIS) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 
     /** Yok edilmemiş ana etkinlikler. */
@@ -115,7 +126,6 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
     }
 
     @Test
-    @Covers("KRN-04")
     fun makingThePdfWritesARealPdfToTheChosenFile() {
         val target = File(application.cacheDir, "karne.pdf")
         IntentStubs.createDocument(Uri.fromFile(target))

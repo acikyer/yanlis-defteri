@@ -34,6 +34,8 @@ class WidgetE2eTest : SettingsE2eBase() {
     @After
     fun closeOpened() {
         opened?.close()
+        // Widget izleme işi sonraki teste hata taşımasın.
+        application.onTerminate()
     }
 
     private fun open(intent: Intent) {

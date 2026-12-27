@@ -97,6 +97,42 @@ class RecoveryTest : DataTest() {
             )
         }
 
+    private fun startsSafelyWithJournal(content: ByteArray) =
+        runBlocking {
+            val kept = checkNotNull(notebook.data.questions.get(notebook.addQuestions().single()))
+            val unknown = notebook.oldFile()
+            notebook.journal().writeBytes(content)
+
+            val restarted = container(notebook)
+
+            assertFalse(notebook.journal().exists())
+            assertArrayEquals(content, notebook.filesRoot.resolve("restore-journal.corrupt.json").readBytes())
+            assertNotNull(restarted.questions.get(kept.id))
+            assertTrue(notebook.exists(kept.imageFile))
+            assertEquals("günlük bozukken toplu temizlik yapılmaz", 0, restarted.removeOrphanFiles())
+            assertTrue(notebook.exists(unknown))
+        }
+
+    @Test
+    fun anEmptyJournalDoesNotStopTheStart() {
+        startsSafelyWithJournal(ByteArray(0))
+    }
+
+    @Test
+    fun aHalfWrittenJournalDoesNotStopTheStart() {
+        startsSafelyWithJournal("""{"token":5,"settings":{"model":"ye""".toByteArray())
+    }
+
+    @Test
+    fun aGarbageJournalDoesNotStopTheStart() {
+        startsSafelyWithJournal(ByteArray(64) { (it * 37).toByte() })
+    }
+
+    @Test
+    fun aJournalWithMissingFieldsDoesNotStopTheStart() {
+        startsSafelyWithJournal("""{"token":5}""".toByteArray())
+    }
+
     @Test
     fun cleanupRemovesStagingLeftovers() =
         runBlocking {

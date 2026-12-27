@@ -12,7 +12,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.ai.FakeAiServer
 import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.testing.seed.Seeded
-import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
 import com.yanlisdefteri.data.settings.ThemeMode
 import kotlinx.coroutines.runBlocking
@@ -29,14 +28,12 @@ private fun rowRange(
     today: LocalDate,
 ) = rangeText(monday, withYear = monday.plusDays(6).year != today.year)
 
-/** Ayarlar ve karne ekranlarında listede olmayan, küçük ya da hiçbir şey yapmayan düğme kalmaz. */
-@RunWith(AndroidJUnit4::class)
-@Seeded(Seed.EMPTY)
-class SettingsScreensE2eTest : SettingsE2eBase() {
+/** Dolu ayar ve karne ekranlarını açar. */
+abstract class SettingsScreensBase : SettingsE2eBase() {
     private val server = FakeAiServer()
-    private val weeks get() = Weeks(app.today)
-    private val lastWeekRow get() = "${rowRange(weeks.lastMonday, app.today)}, Geçen hafta: 3 yanlış, 0 çözülen"
-    private val thisWeekRow get() = "${rowRange(weeks.thisMonday, app.today)}, Bu hafta: 0 yanlış, 1 çözülen"
+    protected val weeks get() = Weeks(app.today)
+    protected val lastWeekRow get() = "${rowRange(weeks.lastMonday, app.today)}, Geçen hafta: 3 yanlış, 0 çözülen"
+    protected val thisWeekRow get() = "${rowRange(weeks.thisMonday, app.today)}, Bu hafta: 0 yanlış, 1 çözülen"
 
     @Before
     fun setUp() {
@@ -58,7 +55,7 @@ class SettingsScreensE2eTest : SettingsE2eBase() {
         server.close()
     }
 
-    private fun openFullSettings() {
+    protected fun openFullSettings() {
         runBlocking { app.container.themePreference.setMode(ThemeMode.SYSTEM) }
         launchSettings()
         val report = "Son karne ${dayText(weeks.lastSunday, app.today)}"
@@ -66,18 +63,23 @@ class SettingsScreensE2eTest : SettingsE2eBase() {
         await(hasText(FakeAiServer.MODEL))
     }
 
-    private fun openReports() {
+    protected fun openReports() {
         launchSettings()
         pressText("Haftalık karneler")
         await(hasContentDescription(lastWeekRow))
     }
 
-    private fun openReport() {
+    protected fun openReport() {
         openReports()
         pressDescription(thisWeekRow)
         waitText("Karneyi PDF yap")
     }
+}
 
+/** Ayarlar ve karne ekranlarında listede olmayan ya da küçük düğme kalmaz. */
+@RunWith(AndroidJUnit4::class)
+@Seeded(Seed.EMPTY)
+class SettingsScreensE2eTest : SettingsScreensBase() {
     private fun code(number: Int) = "AYR-" + number.toString().padStart(2, '0')
 
     @Test
@@ -97,32 +99,19 @@ class SettingsScreensE2eTest : SettingsE2eBase() {
     }
 
     @Test
-    fun everySettingsButtonDoesSomething() {
-        DeadButtonProbe(
-            compose,
-            open = ::openFullSettings,
-            allowed = mapOf("Telefona uy" to "Seçili seçeneğe yeniden basmak bir şey değiştirmez"),
-        ).probe()
-    }
-
-    @Test
-    fun reportListHasOnlyListedElementsThatWork() {
+    fun reportListHasOnlyListedReachableElements() {
         openReports()
         val rows = mapOf("hafta" to setOf(thisWeekRow, lastWeekRow))
 
         ScreenAuditor(compose, listOf("Eski karneler"), listOf("KRL-01", "KRL-02"), rows).audit()
-
-        DeadButtonProbe(compose, open = ::openReports).probe()
     }
 
     @Test
-    fun reportHasOnlyListedElementsThatWork() {
+    fun reportHasOnlyListedReachableElements() {
         openReport()
         val topics = mapOf("konu" to setOf("Üçgenler, 1 yanlış"))
         val expected = listOf("KRN-01", "KRN-02", "KRN-03", "KRN-04")
 
         ScreenAuditor(compose, listOf("Haftalık karne"), expected, topics).audit()
-
-        DeadButtonProbe(compose, open = ::openReport).probe()
     }
 }

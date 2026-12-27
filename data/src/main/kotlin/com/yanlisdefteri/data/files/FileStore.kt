@@ -114,6 +114,9 @@ class FileStore(
     internal val restoreJournal: File
         get() = File(root, "restore-journal.json")
 
+    internal val corruptRestoreJournal: File
+        get() = File(root, "restore-journal.corrupt.json")
+
     internal fun writeRestoreJournal(text: String) {
         ensureDirectory(root)
         val temporary = File(root, "${restoreJournal.name}.tmp")

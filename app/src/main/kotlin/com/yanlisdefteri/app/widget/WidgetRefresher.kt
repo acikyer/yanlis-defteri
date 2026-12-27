@@ -5,10 +5,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.launch
 
 // Toplu kayıtta her satır için ayrı yenileme yapılmasın.
 internal const val REFRESH_DELAY_MILLIS = 500L
@@ -41,5 +44,31 @@ internal suspend fun refreshWidgetsOnChange(
     changes.collectLatest {
         delay(REFRESH_DELAY_MILLIS)
         if (hasReviewWidgets(context)) ReviewWidgetProvider.requestUpdate(context)
+    }
+}
+
+/** Widget değişimlerini izleyen tek iş; iş bittiyse sonraki [follow] yeniden başlatır. */
+internal class WidgetFollower(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val changes: () -> Flow<*>,
+) {
+    private var job: Job? = null
+
+    // Widget işi uygulamayı düşürmemeli; hata kaydedilir.
+    @Suppress("TooGenericExceptionCaught")
+    fun follow() {
+        if (job?.isActive == true) return
+        job =
+            scope.launch {
+                try {
+                    // Widget yokken veritabanı yalnız izlemek için açılmaz.
+                    if (hasReviewWidgets(context)) refreshWidgetsOnChange(context, changes().retryWithBackoff())
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "Widget izleme durdu", error)
+                }
+            }
     }
 }

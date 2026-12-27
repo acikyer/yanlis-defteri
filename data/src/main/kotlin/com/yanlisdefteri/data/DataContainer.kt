@@ -84,8 +84,8 @@ class DataContainer internal constructor(
             recovery.recover()
             withContext(store.io) { files.clearStaging() }
             val rows = store.db.archive().referencedFiles()
-            // Boş ya da bozulmuş bir defterde "yetim" görünen dosyalar tek kopya olabilir.
-            if (rows.isEmpty() || corruptDatabaseCopy() != null) {
+            // Boş ya da bozulmuş defterde veya günlükte "yetim" görünen dosyalar tek kopya olabilir.
+            if (rows.isEmpty() || corruptDatabaseCopy() != null || files.corruptRestoreJournal.exists()) {
                 0
             } else {
                 val referenced =
