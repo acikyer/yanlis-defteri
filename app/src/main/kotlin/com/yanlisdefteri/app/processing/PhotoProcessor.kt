@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import java.util.logging.Level
 import java.util.logging.Logger
 
-private const val DUPLICATE_THRESHOLD = 0.9
+private const val DUPLICATE_THRESHOLD = 0.1
 
 private sealed interface Advice {
     data class Analyzed(

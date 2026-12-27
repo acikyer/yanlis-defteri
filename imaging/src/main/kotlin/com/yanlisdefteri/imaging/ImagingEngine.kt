@@ -62,8 +62,10 @@ interface ImagingEngine {
         recipe: EditRecipe,
     ): ProcessedImage
 
+    /** Feature points of a processed question image; only [similarity] reads the bytes. */
     fun contentHash(image: Mat): ByteArray
 
+    /** 0..1 share of agreeing points spread over the question; 0 for unrelated ones and for hashes it cannot read. */
     fun similarity(
         a: ByteArray,
         b: ByteArray,

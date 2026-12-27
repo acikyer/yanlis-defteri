@@ -351,7 +351,7 @@ class PhotoFlowTest {
         runBlocking<Unit> {
             vision.fallback = VisionOutcome.Offline
             editor.hash = { _, _ -> byteArrayOf(5) }
-            harness.similarity = { _, _ -> 0.9 }
+            harness.similarity = { _, _ -> 0.1 }
             harness.add(2)
 
             harness.run()
@@ -365,7 +365,7 @@ class PhotoFlowTest {
     fun lessSimilarQuestionIsNotMarkedAndSearchErrorKeepsThePhotoDone() =
         runBlocking<Unit> {
             vision.fallback = VisionOutcome.Offline
-            harness.similarity = { _, _ -> 0.89 }
+            harness.similarity = { _, _ -> 0.09 }
             harness.add(2)
             harness.run()
             assertTrue(harness.questions().all { it.duplicateOfId == null })
