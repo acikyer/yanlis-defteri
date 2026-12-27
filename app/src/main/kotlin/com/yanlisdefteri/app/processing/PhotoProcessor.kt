@@ -142,7 +142,7 @@ internal class PhotoProcessor(
                 advice == Advice.LabelsOff -> TagState.OFF
                 else -> TagState.PENDING
             }
-        val tags = planned.question?.toTags() ?: AiTags()
+        val tags = planned.question?.toTags(planned.check) ?: AiTags()
         // Yanıt gelmiş ama eşleşmemiş soru PENDING olsa da Sonuçlar'da onay bekler.
         return NewQuestion(image, tags, tagState, saved = advice == Advice.LabelLater)
     }

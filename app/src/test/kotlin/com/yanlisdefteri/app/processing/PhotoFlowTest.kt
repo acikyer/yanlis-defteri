@@ -148,6 +148,32 @@ class PhotoFlowTest {
         }
 
     @Test
+    fun labelsOnAnEngineFrameCoveringMostOfThePhotoAllAskForACheck() =
+        runBlocking<Unit> {
+            harness.add()
+            editor.frames = listOf(box(0.0, 0.0, 1.0, 0.8))
+            vision.fallback = analysis(aiQuestion(box = null))
+
+            harness.run()
+
+            val saved = harness.questions().single()
+            assertEquals(TagState.DONE, saved.tagState)
+            assertEquals(TagField.entries.toSet(), saved.uncertainFields)
+        }
+
+    @Test
+    fun labelsOnASmallerEngineFrameStayCertain() =
+        runBlocking<Unit> {
+            harness.add()
+            editor.frames = listOf(box(0.0, 0.0, 1.0, 0.79))
+            vision.fallback = analysis(aiQuestion(box = null))
+
+            harness.run()
+
+            assertEquals(emptySet<TagField>(), harness.questions().single().uncertainFields)
+        }
+
+    @Test
     fun severalEngineFramesStayUnlabelled() =
         runBlocking<Unit> {
             harness.add()

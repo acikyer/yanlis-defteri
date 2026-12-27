@@ -9,11 +9,13 @@ import com.yanlisdefteri.core.geometry.QuarterTurn
 import com.yanlisdefteri.data.db.PhotoEntity
 
 private const val MIN_OVERLAP = 0.3
+private const val LARGE_FRAME = 0.8
 
-/** Bir soru olarak işlenecek reçete; [question] etiketlerin geldiği yapay zekâ kaydıdır. */
+/** İşlenecek reçete; [question] etiketlerin geldiği yapay zekâ kaydıdır, [check] bütün etiketleri onaya bırakır. */
 internal data class PlannedQuestion(
     val recipe: EditRecipe,
     val question: AiQuestion?,
+    val check: Boolean = false,
 )
 
 /** Kullanıcının zorladığı ya da çerçevesini çizdiği fotoğraf yeniden çekime düşmez. */
@@ -58,7 +60,8 @@ private suspend fun fromEngineRegions(
             .orEmpty()
             .singleOrNull { it.main }
             .takeIf { frames.size == 1 }
-    return frames.map { PlannedQuestion(whole.copy(crop = it, corners = null), unboxed) }
+    // neredeyse bütün kareyi kaplayan çerçeve soruyu ayıramamış olabilir
+    return frames.map { PlannedQuestion(whole.copy(crop = it, corners = null), unboxed, check = area(it) >= LARGE_FRAME) }
 }
 
 private fun fromUserRegions(
