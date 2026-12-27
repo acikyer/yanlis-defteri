@@ -100,13 +100,20 @@ class DataPhotoQueue(
         return questions
             .filter { it.status == QuestionStatus.SAVED }
             .map { question ->
-                known[question.photoId]?.copy(status = QueueStatus.LABEL_PENDING, questionId = question.id, step = null)
+                val chosen = question.subject != null && question.topicId != null
+                known[question.photoId]?.copy(
+                    status = QueueStatus.LABEL_PENDING,
+                    questionId = question.id,
+                    step = null,
+                    lessonChosen = chosen,
+                )
                     ?: QueueItem(
                         photoId = question.photoId,
                         status = QueueStatus.LABEL_PENDING,
                         image = data.files.file(question.thumbFile),
                         addedAt = Instant.ofEpochMilli(question.createdAt),
                         questionId = question.id,
+                        lessonChosen = chosen,
                     )
             }.sortedBy { it.addedAt }
     }

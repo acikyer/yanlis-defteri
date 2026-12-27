@@ -9,6 +9,7 @@ import com.yanlisdefteri.app.testing.seed.Seeded
 import com.yanlisdefteri.core.model.MistakeReason
 import com.yanlisdefteri.core.model.Subject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,21 +56,31 @@ class FlowE2eTest : AppE2eTest() {
         assertEquals(expected, allStored())
     }
 
-    // AKIS-01'in var olan sekmeleri; "Soru ekle", "Fotoğraf çek" ve "Galeri" hedefleri henüz olmadığı için kod yazılmadı.
     @Test
+    @Covers("AKIS-01")
     @Seeded(Seed.EMPTY)
     fun cleanInstallExplainsTheEmptyNotebookOnEveryTab() {
         launchHome()
         shown("İlk yanlışını ekle")
+        shown("Fotoğrafını çek")
 
         tab("Defter")
         shown("Defterin boş")
+        shown("Yanlış yaptığın soruların fotoğrafları burada toplanacak.")
         tab("Konular")
+        shown("Bu derste henüz kayıt yok.")
         shown("3 ve üstü")
         tab("A4")
         shown("Kâğıtta soru yok")
+        tap("Soru ekle")
+        shown("Fotoğraf seç")
+        shown("Fotoğraflarına izin ver")
+        shown("İzin ver")
+        tap("Geri")
+        shown("Kâğıtta soru yok")
         tab("Ana ekran")
         shown("İlk yanlışını ekle")
+        assertFalse(hasLeftApp())
     }
 
     private fun backFrom(

@@ -15,6 +15,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 private const val STOP_TIMEOUT_MS = 5_000L
+private const val REPLAY_EXPIRATION_MS = 0L
 
 data class OfflineQueueUiState(
     val loading: Boolean = true,
@@ -24,7 +25,12 @@ data class OfflineQueueUiState(
     val now: Instant = Instant.EPOCH,
     val zone: ZoneId = ZoneId.of("UTC"),
 ) {
-    val firstQuestionId: String? get() = pending.firstNotNullOfOrNull { it.questionId }
+    // Elle etiketlenen soru beklemeye devam eder; sıradakine geçilebilsin.
+    val labelQuestionId: String?
+        get() {
+            val labellable = pending.filter { it.questionId != null }
+            return (labellable.firstOrNull { !it.lessonChosen } ?: labellable.firstOrNull())?.questionId
+        }
 }
 
 class OfflineQueueViewModel(
@@ -46,5 +52,10 @@ class OfflineQueueViewModel(
                 now = clock.instant(),
                 zone = clock.zone,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), OfflineQueueUiState())
+        }.stateIn(
+            viewModelScope,
+            // Paylaşım durunca eski liste silinir; yenisi gelmeden etiketlenmiş soru açılmasın.
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS, REPLAY_EXPIRATION_MS),
+            OfflineQueueUiState(),
+        )
 }

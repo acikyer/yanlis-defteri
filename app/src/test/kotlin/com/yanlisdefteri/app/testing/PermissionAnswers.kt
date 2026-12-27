@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.testing
 import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.app.NotificationManager
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import org.robolectric.Shadows.shadowOf
@@ -36,6 +37,10 @@ object PermissionAnswers {
             val denied = IntArray(permissions.size) { PackageManager.PERMISSION_DENIED }
             // Sonuç elle iletilince "istek sürüyor" bayrağı kalır ve sonraki istek boş yanıtla düşer.
             ReflectionHelpers.setField(Activity::class.java, activity, "mHasCurrentPermissionsRequest", false)
+            // Telefonda ret bildirimleri de kapatır; gölge bunu kendisi yapmaz.
+            if (Manifest.permission.POST_NOTIFICATIONS in permissions) {
+                shadowOf(application.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
+            }
             activity.onRequestPermissionsResult(request.requestCode, permissions, denied)
         }
     }

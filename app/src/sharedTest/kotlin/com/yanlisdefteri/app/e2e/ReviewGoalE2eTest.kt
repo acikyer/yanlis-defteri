@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.e2e
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -71,7 +72,17 @@ abstract class ReviewGoalE2eBase : SettingsE2eBase() {
 }
 
 @RunWith(AndroidJUnit4::class)
-class ReviewGoalE2eTest : ReviewGoalE2eBase() {
+open class ReviewGoalE2eTest : ReviewGoalE2eBase() {
+    // Saat kadranı sistem bileşenidir; listede yalnız pencerenin düğmeleri vardır.
+    @Test
+    fun timeDialogButtonsStayOnScreen() {
+        openGoal()
+        pickHour(21)
+
+        compose.onNodeWithText("Tamam").assertIsDisplayed()
+        compose.onNodeWithText("Vazgeç").assertIsDisplayed()
+    }
+
     @Test
     @Covers("TEK-01")
     fun backReturnsToSettingsWithoutSaving() {

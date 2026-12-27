@@ -3,6 +3,8 @@ package com.yanlisdefteri.app.e2e
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.test.espresso.intent.Intents
@@ -66,11 +68,16 @@ abstract class SettingsScreensBase : SettingsE2eBase() {
     protected fun openReports() {
         launchSettings()
         pressText("Haftalık karneler")
-        await(hasContentDescription(lastWeekRow))
+        // Kısa ekranda tembel liste satırı kaydırılmadan kurmaz.
+        await(hasScrollToNodeAction())
+        await(hasContentDescription("yanlış", substring = true))
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(lastWeekRow))
     }
 
     protected fun openReport() {
         openReports()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(thisWeekRow))
         pressDescription(thisWeekRow)
         waitText("Karneyi PDF yap")
     }
@@ -79,7 +86,7 @@ abstract class SettingsScreensBase : SettingsE2eBase() {
 /** Ayarlar ve karne ekranlarında listede olmayan ya da küçük düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
-class SettingsScreensE2eTest : SettingsScreensBase() {
+open class SettingsScreensE2eTest : SettingsScreensBase() {
     private fun code(number: Int) = "AYR-" + number.toString().padStart(2, '0')
 
     @Test

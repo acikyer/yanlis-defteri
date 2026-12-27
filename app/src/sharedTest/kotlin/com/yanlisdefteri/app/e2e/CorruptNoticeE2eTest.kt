@@ -5,11 +5,11 @@ import android.app.Instrumentation
 import android.content.Intent
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.espresso.intent.Intents
-import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
+import com.yanlisdefteri.app.testing.ui.ScreenAuditor
 import com.yanlisdefteri.data.db.AppDatabase
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,9 +23,13 @@ import java.io.File
 private const val NOTICE = "Defter dosyası bozulmuştu. Kopyası saklandı."
 private const val CONFIRM = "Kopya silinsin mi?"
 
+// Başlık ve alt yazılı ana ekran satırları tek parçayla eşleşir.
+private val HOME_ROWS = setOf("ANA-06", "ANA-08", "ANA-09")
+
 /** Bozuk defter uyarısının düğmeleri; kopya diskte gerçek dosyadır. */
 @RunWith(AndroidJUnit4::class)
-class CorruptNoticeE2eTest : SettingsE2eBase() {
+@Suppress("TooManyFunctions") // Her liste kodu ayrı test ister.
+open class CorruptNoticeE2eTest : SettingsE2eBase() {
     private lateinit var copy: File
     private lateinit var journal: File
 
@@ -61,8 +65,7 @@ class CorruptNoticeE2eTest : SettingsE2eBase() {
 
         scrollClick("Yedekten geri yükle")
 
-        waitUntil { pickRequests() == 1 }
-        intended(hasAction(Intent.ACTION_OPEN_DOCUMENT))
+        awaitIntent(hasAction(Intent.ACTION_OPEN_DOCUMENT))
         waitText("Yapay zekâ bağlantısı")
         onActivity { it.recreate() }
         waitText("Yapay zekâ bağlantısı")
@@ -106,5 +109,31 @@ class CorruptNoticeE2eTest : SettingsE2eBase() {
         assertEquals(1, compose.onAllNodesWithText(NOTICE).fetchSemanticsNodes().size)
         assertTrue(copy.exists())
         assertTrue(journal.exists())
+    }
+
+    private fun audit(vararg expected: String) {
+        val topics = app.entries.map { name(it) }.toSet()
+        val values = mapOf("konu" to topics)
+        val sections = listOf("Ana ekran", "Ortak alt menü")
+
+        val matched = ScreenAuditor(compose, sections, expected.toList(), values, HOME_ROWS).audit().matched.map { it.code }
+
+        assertEquals(emptyList<String>(), expected.toList() - matched.toSet())
+    }
+
+    @Test
+    fun noticeHasNoUnlistedOrSmallElement() {
+        openHomeWithNotice()
+
+        audit("ANA-12", "ANA-13")
+    }
+
+    @Test
+    fun deleteConfirmationHasNoUnlistedOrSmallElement() {
+        openHomeWithNotice()
+        scrollClick("Kopyayı sil")
+        waitText(CONFIRM)
+
+        audit("ANA-14", "ANA-15")
     }
 }

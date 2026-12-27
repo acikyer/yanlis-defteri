@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
 
 @RunWith(AndroidJUnit4::class)
 class FakeAiServerTest {
@@ -76,6 +77,17 @@ class FakeAiServerTest {
         server.enqueue(AiReply(AiMode.DELAYED, delayMillis = 2_000))
 
         assertThrows(SocketTimeoutException::class.java) { client.call(readTimeout = 200) }
+    }
+
+    @Test
+    fun heldReplyComesOnlyAfterRelease() {
+        server.held = CountDownLatch(1)
+        assertThrows(SocketTimeoutException::class.java) { client.call(readTimeout = 200) }
+        assertEquals(1, server.requests.size)
+
+        server.held?.countDown()
+
+        assertEquals(200, client.call().first)
     }
 
     @Test

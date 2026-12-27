@@ -14,8 +14,11 @@ import java.io.File
 internal object FlowDevice {
     private val inserted = mutableListOf<Pair<ContentResolver, Uri>>()
 
-    fun prepare(application: YanlisDefteriApplication) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    fun prepare(
+        application: YanlisDefteriApplication,
+        allowNotifications: Boolean,
+    ) {
+        if (allowNotifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             InstrumentationRegistry
                 .getInstrumentation()
                 .uiAutomation

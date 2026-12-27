@@ -37,7 +37,6 @@ class PdfShareFlowTest : AppE2eTest() {
     @After
     fun removeSharedFiles() = files.close()
 
-    // AKIS-12'deki soruların ayrı gelmesi burada doğrulanamadığı için kod yazılmadı.
     @Test
     fun twoPdfPagesAreQueuedAsSeparatePhotos() {
         launch(shareIntent("application/pdf", listOf(files.pdf())))

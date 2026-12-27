@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
@@ -32,10 +31,14 @@ import com.yanlisdefteri.app.ui.components.BottomActionBar
 import com.yanlisdefteri.app.ui.components.EmptyState
 import com.yanlisdefteri.app.ui.components.ProgressBar
 import com.yanlisdefteri.app.ui.components.TopHeader
+import com.yanlisdefteri.app.ui.components.WideGridCells
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 private const val COLUMNS = 2
+
+// Yaygın yatay telefonlarda hücre dikeydekinden küçük çıkmasın; 640 dp genişlikte 193 dp eder.
+private val WIDE_CELL = 230.dp
 
 @Composable
 fun PdfPagesContent(
@@ -114,7 +117,7 @@ private fun ColumnScope.Pages(
     onToggle: (Int) -> Unit,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(COLUMNS),
+        columns = WideGridCells(COLUMNS, WIDE_CELL),
         modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -15,7 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.e2e.AppE2eTest
 import com.yanlisdefteri.app.testing.Covers
 import org.junit.After
-import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,8 +58,8 @@ class CameraRetryE2eTest : AppE2eTest() {
     fun retryOpensTheCameraAgain() {
         launchHome()
         tap("Karekod oku")
-        val first = checkNotNull(preview())
         waitText("Kamera açılamadı")
+        waitUntil { preview() == null }
         // Yeni açılışın başladığı, CameraX'in iş vermesinden anlaşılır; iş tutulunca açılış sürer durur.
         ProcessCameraProvider.shutdown()
         ProcessCameraProvider.configureInstance(
@@ -74,6 +74,6 @@ class CameraRetryE2eTest : AppE2eTest() {
         waitUntil { held.isNotEmpty() }
         waitText("Karekodu kameraya gösterin")
         absent("Kamera açılamadı")
-        assertNotSame(first, checkNotNull(preview()))
+        assertNotNull(preview())
     }
 }

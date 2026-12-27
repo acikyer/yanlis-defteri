@@ -23,7 +23,7 @@ import java.time.ZoneId
 
 /** İnternet yokken ekranının durumları: listede olmayan, küçük ya da sessiz düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
-class OfflineQueueAuditTest {
+open class OfflineQueueAuditTest {
     @get:Rule
     val compose = createComposeRule()
 

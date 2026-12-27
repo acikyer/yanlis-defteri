@@ -9,6 +9,7 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.yanlisdefteri.app.YanlisDefteriApplication
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler
+import com.yanlisdefteri.app.testing.PermissionAnswers
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 
@@ -16,7 +17,11 @@ import java.io.File
 internal object FlowDevice {
     private var shared = 0
 
-    fun prepare(application: YanlisDefteriApplication) {
+    fun prepare(
+        application: YanlisDefteriApplication,
+        allowNotifications: Boolean,
+    ) {
+        if (allowNotifications) PermissionAnswers.allowNotifications()
         val configuration =
             Configuration
                 .Builder()

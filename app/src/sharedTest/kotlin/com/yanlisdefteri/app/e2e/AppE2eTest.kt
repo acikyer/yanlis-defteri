@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.e2e
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.intent.Intents
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.seed.SampleTags
@@ -34,12 +37,16 @@ import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.data.db.QuestionEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.hamcrest.Matcher
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import kotlin.math.abs
 
 private const val WAIT_MS = 10_000L
 private const val REACTION_MILLIS = 300L
+private const val PLACEHOLDER_RATIO = 0.6f
 private const val IMAGE = "Soru görseli"
 
 /** Gerçek etkinlik, gerçek veritabanı ve gerçek gezinme. */
@@ -93,6 +100,12 @@ abstract class AppE2eTest {
         compose.waitForIdle()
     }
 
+    /** Yapılandırma değişikliğinde sistemin yaptığı gibi etkinliği yeniden kurar. */
+    protected fun recreate() {
+        checkNotNull(scenario).recreate()
+        compose.waitForIdle()
+    }
+
     /** Basışın kalıcı değiştirdiği veriyi geri getirir. */
     protected fun resetData(samples: List<SampleEntry> = app.entries) {
         scenario?.close()
@@ -132,6 +145,18 @@ abstract class AppE2eTest {
             condition()
         }
 
+    /** Espresso `intended` pencere odağı ister; gönderilen niyet odaksız da beklenebilir. Tam bir eşleşme olmalı. */
+    protected fun awaitIntent(matcher: Matcher<Intent>): Intent {
+        fun matches() = Intents.getIntents().filter(matcher::matches)
+        compose.waitUntil("Beklenen niyet gönderilmedi: $matcher", WAIT_MS) {
+            compose.waitForIdle()
+            matches().isNotEmpty()
+        }
+        val found = matches()
+        assertEquals("Niyet bir kez gönderilmeliydi: $matcher", 1, found.size)
+        return found.single()
+    }
+
     private fun texts(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes()
 
     private fun descriptions(text: String) = compose.onAllNodesWithContentDescription(text).fetchSemanticsNodes()
@@ -156,8 +181,31 @@ abstract class AppE2eTest {
                 cards.isNotEmpty() && cards.all { IMAGE in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
             }
         }
+        waitCards()
+    }
+
+    // Geç gelen görsel altındaki düğmeleri basış sırasında kaydırır; listedeki her geniş kart beklenir.
+    private fun waitCards() {
+        val boxes = isToggleable() and hasContentDescription(" seç", substring = true)
+        waitUntil { compose.onAllNodes(boxes).fetchSemanticsNodes().all { isSettled(it) } }
         compose.waitForIdle()
     }
+
+    /** Sık liste satırı yer tutucudan bile kısadır; geniş kart görseli ya da hatası gelene kadar oturmamıştır. */
+    private fun isSettled(box: SemanticsNode): Boolean {
+        val card = checkNotNull(box.parent)
+        // Sık satırda onay kutusu dikeyde ortadadır; büyük yazıda satır yer tutucu oranını aşar.
+        val compact = abs(box.middle() - card.middle()) <= 1f
+        val descriptions = card.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+        // Tembel liste yerleştirmediği öğeleri de ağaçta tutar.
+        return !card.layoutInfo.isPlaced ||
+            compact ||
+            card.size.height < card.size.width * PLACEHOLDER_RATIO ||
+            descriptions.any { it == IMAGE || it == "Görsel açılamadı" }
+    }
+
+    // Sınırlar görünür alana kırpılır; yarım satırda ortası kayar.
+    private fun SemanticsNode.middle() = positionInRoot.y + size.height / 2f
 
     /** Ekran geçişinde aynı yazı iki ekranda birden durabilir; teke inmesi beklenir. */
     protected fun shown(text: String) {
@@ -236,6 +284,7 @@ abstract class AppE2eTest {
     protected fun select(entry: SampleEntry) {
         val description = "${name(entry)} seç"
         reveal(description)
+        waitCards()
         val before = toggleState(description)
         tap(description)
         waitUntil { toggleState(description) != before }
