@@ -10,6 +10,7 @@ private const val BADGE_SIZE = 4.5
 private const val BADGE_WIDTH = 10
 private const val BADGE_HEIGHT = 8
 private const val BADGE_REACH = 8.0
+private const val RING_SIZE = 6.5
 
 /** Short runs hanging left of the column, where a question number is printed. */
 internal fun numbersOf(
@@ -107,8 +108,17 @@ internal fun badgesOf(
         // a badge may already have pulled the column out to itself
         val reach = if (solid) BADGE_REACH else 2.5
         val near = it.x + it.w >= column.left - reach * em && it.x <= column.left + 0.5 * em
-        val beside = near && it.x > wall
+        val beside = near && (badgeSized(it, em, solid) && it.x > wall || ringed(it, em) && it.cx > wall)
         val level = it.y < box.top + 1.5 * em && it.y + it.h > box.top
-        badgeSized(it, em, solid) && beside && level && sheet.inside(it) && it !in junk.dashes && !scope.foreign(it)
+        beside && level && sheet.inside(it) && it !in junk.dashes && !scope.foreign(it)
     }
+}
+
+/** A pen ring round the number: wider than any badge, but almost all hollow. */
+private fun ringed(
+    ring: Blob,
+    em: Double,
+): Boolean {
+    val sized = ring.h >= 1.8 * em && ring.h < RING_SIZE * em && ring.w < RING_SIZE * em && ring.w < 2 * ring.h
+    return sized && ring.h < 2 * ring.w && ring.area < 0.3 * ring.w * ring.h
 }

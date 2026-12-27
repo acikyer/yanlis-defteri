@@ -10,6 +10,7 @@ import org.junit.Before
 import org.junit.Test
 import org.opencv.core.Mat
 import org.opencv.core.Point
+import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Graphics2D
 
@@ -125,6 +126,19 @@ class BlockFindTest {
         assertEquals(0, inkCount(strip))
         assertTrue(inkCount(cleaned) > 100)
         listOf(strip, cleaned, page).forEach { it.release() }
+    }
+
+    @Test
+    fun aLargePenRingRoundTheNumberStaysWithTheQuestion() {
+        val page =
+            canvas {
+                rows(300, 6, 330)
+                stroke = BasicStroke(3f)
+                drawOval(200, 260, 100, 100)
+                for (y in listOf(20, 70, 120, 170, 395, 445, 495, 545, 595, 645, 695)) fillRect(222, y, 3, 34)
+            }
+        val box = find(page, 250, 600, 3000).box
+        assertTrue("left=${box.x}", box.x <= 201)
     }
 
     @Test
