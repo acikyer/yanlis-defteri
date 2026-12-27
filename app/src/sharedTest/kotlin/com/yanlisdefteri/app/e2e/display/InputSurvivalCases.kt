@@ -415,7 +415,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     @Covers("AKIS-29")
     fun previewGreyChoice() {
         openPaper()
-        click("Önizle")
+        awaitNewPdf { click("Önizle") }
         waitText("Gri baskı")
         val grey = hasText("Gri baskı") and isToggleable()
         compose.onNode(grey).performClick()
