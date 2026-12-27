@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.opencv.core.Core
 import org.opencv.core.Mat
+import org.opencv.core.Rect
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Font
@@ -90,5 +91,22 @@ class FillPrintTest {
         val line = out.patchMean(500, 449, 3)
         assertTrue("fill=$fill line=$line", fill < 215 && line - fill > 18)
         listOf(input, out).forEach { it.release() }
+    }
+
+    @Test
+    fun packedSquaresAllStayGray() {
+        val squares = (0 until 35).map { Rect(200 + it % 7 * 56, 300 + it / 7 * 56, 52, 52) }
+        val columns = (0 until 9).map { Rect(200 + it * 46, 300, 40, 280) }
+        for (shapes in listOf(squares, columns)) {
+            val input =
+                page {
+                    color = gray(185)
+                    shapes.forEach { fillRect(it.x, it.y, it.width, it.height) }
+                }
+            val out = enhance(input, EditRecipe(), TEXT_HEIGHT).image
+            val seen = shapes.map { out.patchMean(it.x + 10, it.y + 10, 20).toInt() }
+            assertTrue("seen=$seen", seen.all { it < 210 })
+            listOf(input, out).forEach { it.release() }
+        }
     }
 }

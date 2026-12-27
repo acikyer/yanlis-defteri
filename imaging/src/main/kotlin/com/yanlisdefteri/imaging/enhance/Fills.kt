@@ -41,6 +41,12 @@ private fun levelMask(
     return out
 }
 
+/** The reduced page [tone] and where it is level. */
+private class Flatness(
+    val tone: Mat,
+    val level: Mat,
+)
+
 /** The printed fills of a page, each under its own id from 1. */
 class Fills(
     // the pixels a fill covers, including the step around it
@@ -84,7 +90,8 @@ private fun markFills(
         val tone = m.track(blurred(darkestChannel(m.track(resized(bgr, SHRINK)), m), 0.7))
         val labels = m.mat()
         val stats = m.mat()
-        val count = Imgproc.connectedComponentsWithStats(levelMask(tone, m), labels, stats, m.mat(), 4)
+        val level = levelMask(tone, m)
+        val count = Imgproc.connectedComponentsWithStats(level, labels, stats, m.mat(), 4)
         val smallest = 4 * (textHeight * SHRINK) * (textHeight * SHRINK)
         val kept = m.track(Mat.zeros(tone.size(), CvType.CV_16U))
         val printed by lazy {
@@ -97,9 +104,12 @@ private fun markFills(
             val box = IntArray(5) { stats.get(id, it)[0].toInt() }
             // a shadow comes in from outside the picture, so what reaches the border must be sharp to be print
             val outside = box[0] == 0 || box[1] == 0 || box[0] + box[2] == tone.cols() || box[1] + box[3] == tone.rows()
-            val candidate = box[4] >= smallest && (!outside || printed[id])
+            // the blurred step around a fill is not level, which would leave a small square under the size
+            val rim = if (minOf(box[2], box[3]) >= textHeight * SHRINK) 4 * (box[2] + box[3] + 4) else 0
+            val area = box[4] + rim
+            val candidate = area >= smallest && (!outside || printed[id])
             val around = grown(Rect(box[0], box[1], box[2], box[3]), RING, tone.size())
-            if (candidate && markFill(labels, id, tone, around, kept)) {
+            if (candidate && markFill(labels, id, Flatness(tone, level), around, kept)) {
                 boxes.add(grown(scaled(around, tone.size(), bgr.size()), 0, bgr.size()))
             }
         }
@@ -111,14 +121,14 @@ private fun markFills(
 private fun markFill(
     labels: Mat,
     id: Int,
-    tone: Mat,
+    page: Flatness,
     around: Rect,
     kept: Mat,
 ): Boolean =
     withMats { m ->
         val region = m.mat()
         Core.compare(m.track(labels.submat(around)), Scalar(id.toDouble()), region, Core.CMP_EQ)
-        val fill = isFill(region, m.track(tone.submat(around)), m)
+        val fill = isFill(region, m.track(page.tone.submat(around)), m.track(page.level.submat(around)), m)
         if (fill) {
             val next = Core.minMaxLoc(kept).maxVal + 1
             m.track(kept.submat(around)).setTo(Scalar(next), region)

@@ -21,10 +21,26 @@ private fun square(
     size: Int,
 ): Mat = m.track(Mat.ones(size, size, CvType.CV_8U))
 
+/** Level areas of the same tone, with the step around them: fills alike, which are not the paper around. */
+private fun siblingsOf(
+    tone: Mat,
+    level: Mat,
+    own: Int,
+    m: Mats,
+): ByteArray {
+    val alike = m.mat()
+    val spread = (1 - FILL_DEPTH) * own
+    Core.inRange(tone, Scalar(own - spread), Scalar(own + spread), alike)
+    Core.bitwise_and(alike, level, alike)
+    Imgproc.dilate(alike, alike, square(m, 5))
+    return alike.bytes()
+}
+
 /** Darker than what surrounds most of it, unlike paper seen between lines. */
 internal fun isFill(
     region: Mat,
     tone: Mat,
+    level: Mat,
     m: Mats,
 ): Boolean {
     val outer = m.mat()
@@ -43,6 +59,8 @@ internal fun isFill(
         return if (at == 0) 0 else percentile(chosen, 0.5)
     }
     val own = median(inside)
+    val siblings = siblingsOf(tone, level, own, m)
+    for (i in ring.indices) if (siblings[i].toInt() != 0) ring[i] = 0
     val around = median(ring)
     return own < FILL_DEPTH * around && own > FILL_FLOOR * around
 }
