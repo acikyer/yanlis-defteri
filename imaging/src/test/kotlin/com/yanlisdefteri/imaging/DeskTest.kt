@@ -96,4 +96,14 @@ class DeskTest {
         val share = tidied(Rect(0, 0, EDGE, PAGE_HEIGHT)) { table(30) }
         assertTrue("share=$share", share < 0.01)
     }
+
+    @Test
+    fun aSpeckledTableWithAFewGlintsInARowIsCleared() {
+        val share =
+            tidied(Rect(0, 0, EDGE, PAGE_HEIGHT)) {
+                table(30)
+                for (i in 0..3) fillRect(10 + i * 19, 500, 12, 20)
+            }
+        assertTrue("share=$share", share < 0.05)
+    }
 }

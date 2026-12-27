@@ -11,6 +11,7 @@ import org.opencv.imgproc.Imgproc
 import kotlin.math.abs
 
 private const val WRITING = 4
+private const val SPECKS = 3
 
 // a title strip has letter sized holes set side by side on one line; the grain of a table does not
 internal fun writtenOn(
@@ -20,12 +21,14 @@ internal fun writtenOn(
     cols: Int,
     textHeight: Double,
 ): Boolean {
+    val holes = holesOf(labels, part, box, cols)
     val letters =
-        holesOf(labels, part, box, cols).filter {
+        holes.filter {
             val enclosed = it.x > 0 && it.y > 0 && it.x + it.width < box.width && it.y + it.height < box.height
             enclosed && it.height > 0.4 * textHeight && it.height < 2.5 * textHeight && it.width < 3 * textHeight
         }
-    return letters.any { inLine(it, letters, textHeight) }
+    // grain and glints come with far more specks than the dots and accents of real writing
+    return holes.size <= SPECKS * letters.size && letters.any { inLine(it, letters, textHeight) }
 }
 
 /** Boxes of whatever in [box] is not the component itself. */
