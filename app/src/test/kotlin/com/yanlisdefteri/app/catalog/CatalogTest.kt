@@ -14,7 +14,8 @@ class CatalogTest {
 
     private val rows: List<CatalogRow> by lazy { documents.flatMap(CatalogParser::parse) }
     private val covered: Map<String, List<String>> by lazy {
-        CoverageScanner.scan(listOf("androidTest", "sharedTest", "test").map { File(root, "app/src/$it") })
+        val tests = CoverageScanner.scan(listOf("androidTest", "sharedTest", "test").map { File(root, "app/src/$it") })
+        WorkflowCoverage.merge(tests, WorkflowCoverage.scan(File(root, ".github/workflows")))
     }
 
     @Test
@@ -37,7 +38,7 @@ class CatalogTest {
 
     @Test
     fun coveredCodesExist() {
-        val unknown = covered.filterKeys { code -> rows.none { it.code == code } }
+        val unknown = WorkflowCoverage.unknown(covered, rows)
 
         assertEquals("Listede olmayan kod kullanılmış", emptyMap<String, List<String>>(), unknown)
     }

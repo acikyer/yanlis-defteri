@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Yayın APK'sı debuggable değildir: durum yalnız ekrandan okunur ve yazılır.
+set -euo pipefail
+
+old_apk=$1
+new_apk=$2
+out=$3
+app=com.yanlisdefteri.app
+mkdir -p "$out"
+
+fail() {
+  echo "::error::$1"
+  adb exec-out screencap -p > "$out/screen.png" || true
+  adb logcat -d > "$out/logcat-fail.txt" || true
+  exit 1
+}
+
+# Yazısı ya da erişilebilirlik adı verilen düzenli ifadeye tümüyle uyan ilk öğe: "x y yazı".
+find_node() {
+  adb shell rm -f /sdcard/ui.xml
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || return 1
+  adb exec-out cat /sdcard/ui.xml > "$out/ui.xml" || return 1
+  python3 -I - "$out/ui.xml" "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as tree
+for node in tree.parse(sys.argv[1]).iter("node"):
+    for label in (node.get("text"), node.get("content-desc")):
+        if label and re.fullmatch(sys.argv[2], label):
+            left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+            print((left + right) // 2, (top + bottom) // 2, label)
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+
+# Bulunana kadar bekler; "scroll" verilirse her denemede sayfayı kaydırır.
+wait_node() {
+  local found
+  for _ in $(seq 1 30); do
+    if found=$(find_node "$1"); then
+      echo "$found"
+      return 0
+    fi
+    if [ "${2:-}" = scroll ]; then adb shell input swipe 540 1800 540 900 300; else sleep 1; fi
+  done
+  return 1
+}
+
+tap() {
+  local found x y
+  found=$(wait_node "$1" "${2:-}") || fail "Ekranda bulunamadı: $1"
+  read -r x y _ <<< "$found"
+  adb shell input tap "$x" "$y"
+  sleep 1
+}
+
+goal_row() {
+  local found
+  found=$(wait_node 'Günde [0-9]+ soru, bildirim .+' scroll) || fail "Tekrar hedefi satırı görünmedi"
+  cut -d' ' -f3- <<< "$found"
+}
+
+start_app() {
+  adb shell am force-stop "$app"
+  adb shell am start -W -n "$app/.MainActivity" > "$out/start.txt"
+  grep -q '^Status: ok' "$out/start.txt" || fail "Uygulama açılmadı"
+}
+
+require_version() {
+  local info
+  info=$(adb shell dumpsys package "$app")
+  grep -qE "versionCode=$1( |$)" <<< "$info" || fail "Kurulu sürüm $1 değil"
+  if grep -qE 'flags=\[.* DEBUGGABLE ' <<< "$info"; then fail "Kurulan APK yayın sürümü değil (debuggable)"; fi
+}
+
+require_alive() {
+  local first second
+  first=$(adb shell pidof "$app") || fail "Uygulama süreci yok"
+  sleep 5
+  second=$(adb shell pidof "$app") || fail "Uygulama süreci öldü"
+  [ "$first" = "$second" ] || fail "Uygulama süreci yeniden başladı"
+}
+
+# Sistem hata penceresi gizlenir; çökme ve donma monkey çıktısından ve logcat'ten yakalanır.
+adb shell settings put global hide_error_dialogs 1
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+adb logcat -G 16M
+adb logcat -c
+
+echo "AKIS-31: sürüm 1 kurulur, günlük hedef ekrandan değiştirilir."
+adb install "$old_apk"
+require_version 1
+# İzin penceresi "Kaydet" akışını bölmesin.
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+start_app
+tap 'Ayarlar'
+tap 'Tekrar hedefi' scroll
+wait_node '10 soru' > /dev/null || fail "Başlangıç hedefi 10 değil"
+tap 'Artır'
+tap 'Artır'
+tap 'Artır'
+tap 'Kaydet'
+# Kaydetmenin bittiği, ekran yeniden açılınca okunan değerden anlaşılır.
+sleep 3
+start_app
+tap 'Ayarlar'
+before=$(goal_row)
+case "$before" in 'Günde 13 soru,'*) ;; *) fail "Hedef kaydedilmedi: $before" ;; esac
+
+echo "Sürüm 2 üstüne kurulur."
+adb install -r "$new_apk"
+require_version 2
+start_app
+require_alive
+tap 'Ayarlar'
+after=$(goal_row)
+[ "$after" = "$before" ] || fail "Ayar korunmadı: '$before' -> '$after'"
+adb logcat -d > "$out/logcat-upgrade.txt"
+if grep -qE "ANR in $app|Process: $app" "$out/logcat-upgrade.txt"; then fail "Güncelleme sırasında çökme ya da donma"; fi
+
+echo "AKIS-33: yayın APK'sında 5000 rastgele dokunuş."
+adb logcat -c
+status=0
+adb shell monkey -p "$app" --pct-syskeys 0 --throttle 100 -s 42 -v 5000 > "$out/monkey.txt" 2>&1 || status=$?
+adb logcat -d > "$out/logcat.txt"
+tail -20 "$out/monkey.txt"
+[ "$status" -eq 0 ] || fail "monkey $status koduyla bitti"
+grep -q "Events injected: 5000" "$out/monkey.txt" || fail "5000 olay gönderilmedi"
+if grep -qE "// (CRASH|NOT RESPONDING): $app" "$out/monkey.txt"; then fail "monkey çökme ya da donma bildirdi"; fi
+if grep -qE "ANR in $app|Process: $app" "$out/logcat.txt"; then fail "logcat'te çökme ya da donma var"; fi

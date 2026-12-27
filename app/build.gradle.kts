@@ -117,6 +117,7 @@ android {
                 it.systemProperty("catalogStrict", providers.gradleProperty("catalogStrict").getOrElse("false"))
                 // Kapsam testi bu dosyaları okur; değişince test yeniden koşmalı, rapor önbellekten de gelmeli.
                 it.inputs.dir(rootProject.file("docs/test")).withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs.dir(rootProject.file(".github/workflows")).withPathSensitivity(PathSensitivity.RELATIVE)
                 // Covers kaynakta kaldığı için kod değişikliği sınıf dosyasını değiştirmez.
                 listOf("src/androidTest", "src/sharedTest", "src/test").forEach { sources ->
                     it.inputs.dir(file(sources)).withPathSensitivity(PathSensitivity.RELATIVE)
