@@ -76,6 +76,41 @@ private val LABELLED_ANSWER =
         rule(420, 220)
     }
 
+private fun Graphics2D.frame(
+    x: Int,
+    width: Int,
+    height: Int,
+) {
+    color = Color.BLACK
+    stroke = BasicStroke(2f)
+    drawRect(x, 360, width, height)
+}
+
+/** An empty frame to write the answer in, under two lines of text. */
+private fun framed(
+    width: Int,
+    height: Int,
+) = Question(Rectangle(150, 180, 1000, 330)) {
+    stem()
+    frame(LEFT_EDGE, width, height)
+}
+
+private val LABELLED_FRAME =
+    Question(Rectangle(150, 180, 1000, 330)) {
+        stem()
+        text("Cevap:", LEFT_EDGE, 388)
+        frame(LEFT_EDGE + 110, 300, 36)
+    }
+
+/** One small box per digit of the answer. */
+private fun digitBoxes(
+    side: Int,
+    gap: Int,
+) = Question(Rectangle(150, 180, 1000, 330)) {
+    stem()
+    for (i in 0 until 5) frame(LEFT_EDGE + i * (side + gap), side, side)
+}
+
 private enum class Mark { PILL, SQUARE, DISC, DOT }
 
 private fun numbered(
@@ -203,6 +238,25 @@ open class BoxContentKeptTest {
                 "labelled" to LABELLED_ANSWER,
             ),
         )
+
+    @Test
+    fun lowAnswerFramesAreKept() =
+        assertWhole(listOf("300x36" to framed(300, 36), "500x36" to framed(500, 36), "labelled" to LABELLED_FRAME))
+
+    @Test
+    fun longAnswerFramesAreKept() {
+        val cases = listOf("800x36" to framed(800, 36), "900x44" to framed(900, 44))
+        assertWhole(cases, listOf(null, FLAT))
+        cases.forEach { (name, question) ->
+            // the degree left after flattening makes a frame this long taller, as it does a single line
+            val share = aspect(question, TILTED) / inkAspect(alone(question))
+            assertTrue("$name tilted shape=$share", share in 0.94..1.10)
+        }
+    }
+
+    @Test
+    fun aRowOfSmallAnswerBoxesIsKept() =
+        assertWhole(listOf("36 apart" to digitBoxes(36, 12), "44 apart" to digitBoxes(44, 20), "40 joined" to digitBoxes(40, 0)))
 
     @Test
     fun widePillsBigFiguresAndFarDotsStayWithTheNumber() =
