@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.ui.results
 
+import com.yanlisdefteri.app.processing.LabelProblem
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.core.model.ReviewEvent
 import com.yanlisdefteri.data.db.PhotoEntity
@@ -32,6 +33,7 @@ class DataResultsGateway(
     private val curriculum: Flow<Curriculum>,
     private val resubmit: PhotoResubmit,
     private val clock: Clock,
+    private val labelProblem: Flow<LabelProblem?>,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ResultsGateway {
     override fun observe(): Flow<ResultsSnapshot> =
@@ -40,12 +42,14 @@ class DataResultsGateway(
             photoQueue.observeProblems(),
             photoQueue.observeCurrent(),
             curriculum,
-        ) { drafts, problems, batch, topics ->
+            labelProblem,
+        ) { drafts, problems, batch, topics, reason ->
             ResultsSnapshot(
                 // Depo en yeniyi önce verir; "Soru 1" ilk işlenen olmalı.
                 drafts = drafts.asReversed().map { it.toDraft(topics, files) },
                 failed = problems.map { it.toFailed(files) },
                 processingCount = batch?.let { it.total - it.finished } ?: 0,
+                labelProblem = reason,
             )
         }.distinctUntilChanged()
             .flowOn(io)

@@ -13,7 +13,7 @@ Her akış sanal telefonda, örnek veri ve sahte yapay zekâ sunucusuyla koşar.
 | AKIS-07 | Bulanık ve kesik fotoğraf | Neden yazılır; "Yine de kaydet" düşük kalite işaretler ve PDF öncesi hatırlatır |
 | AKIS-08 | İnternetsiz çekim, sonra bağlantı | Soru hemen kaydolur; bağlantı gelince etiket kendiliğinden dolar, elle girilen etiket ezilmez |
 | AKIS-09 | Sunucu 401, 500, geç yanıt ve bozuk JSON verir | Uygulama çökmez, neden yazılır, fotoğraf kaybolmaz, sonradan yeniden denenir |
-| AKIS-10 | Yapay zekâ sınır dışı komut ve listede olmayan konu döner | Komut uygulanmaz, konu "Kontrol et" olarak kalır |
+| AKIS-10 | Yapay zekâ sınır dışı komut ve listede olmayan konu döner | Sınır dışı düzey sınıra çekilir, geçersiz komut atılır, konu “Kontrol et” olarak kalır |
 | AKIS-11 | Başka uygulamadan 1 ve 3 görsel paylaş | Paylaşımla gelenler açılır, işlenince defterde görünür |
 | AKIS-12 | PDF’ten iki sayfa seç | Sayfalardaki sorular ayrı ayrı gelir |
 | AKIS-13 | Aynı fotoğrafı iki kez ekle | Uyarı çıkar; "Yenisini ekleme" ve "ikisi de kalsın" doğru çalışır |

@@ -7,6 +7,7 @@
     <string name="queue_wait">Beklemene gerek yok, uygulamadan çıkabilirsin.</string>
     <string name="queue_notify">Bitince bildirim gelir.</string>
     <string name="queue_notify_off">Bildirim kapalı, bitince buradan bakabilirsin.</string>
+    <string name="queue_open_settings">Ayarları aç</string>
     <string name="queue_done_ready">%1$d fotoğraf hazır</string>
     <string name="queue_done_retake">%1$d fotoğraf yeniden çekilmeli</string>
     <string name="queue_done_retake_some">%1$d tanesi yeniden çekilmeli</string>
@@ -43,6 +44,11 @@
     <string name="queue_offline_count">%1$d soru bekliyor</string>
     <string name="queue_offline_empty_title">Bekleyen soru yok</string>
     <string name="queue_offline_empty_message">Bütün soruların etiketi tamam.</string>
+    <string name="queue_problem_message">Soruların kaydedildi. İstersen elle de etiketleyebilirsin.</string>
+    <string name="label_problem_rejected">Yapay zekâ ayarı kabul edilmedi, Ayarlar\'dan adres, anahtar ve modeli kontrol et</string>
+    <string name="label_problem_unreachable">Yapay zekâ sunucusuna ulaşılamadı, bağlantını ve adresi kontrol et</string>
+    <string name="label_problem_server">Yapay zekâ sunucusu yanıt vermiyor, yeniden denenecek</string>
+    <string name="label_problem_unreadable">Yapay zekâ yanıtı okunamadı, Ayarlar\'dan modeli kontrol et</string>
     <string name="queue_today">Bugün</string>
     <string name="queue_yesterday">Dün</string>
     <string name="queue_label_manually">Elle etiketle</string>

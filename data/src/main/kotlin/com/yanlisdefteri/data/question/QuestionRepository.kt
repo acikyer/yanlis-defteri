@@ -28,10 +28,10 @@ interface TagQueue {
 }
 
 interface Duplicates {
-    /** Defterde benzerliği en yüksek ve [threshold] ve üzeri olan soru; [similarity] görüntü motorundan gelir. */
+    /** Başka fotoğraflardaki en benzer soru; adaylar kayıtlılar (öncelikli) ve [questionId]'den önceki taslaklar. */
     suspend fun findSimilar(
         contentHash: ByteArray,
-        excludeId: String,
+        questionId: String,
         threshold: Double,
         similarity: (ByteArray, ByteArray) -> Double,
     ): SimilarQuestion?

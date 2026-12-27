@@ -91,6 +91,8 @@ class VisionAiTest {
                     .jsonPrimitive.content
             curriculum.subjects.flatMap { it.topics }.forEach { assertTrue(it.name, prompt.contains(it.name)) }
             assertTrue(prompt.contains("\"tip\"") && prompt.contains("\"zorluk\""))
+            assertTrue(prompt.contains("ana soruların hepsi tam ise false; komşu soru kesik ya da elle kapalı olsa"))
+            assertTrue(prompt.contains("kıvrımında kayboluyorsa neden bulanik değil kenar_kesik, kesik_kenar da kıvrımın"))
             val image = parts[1].jsonObject.getValue("image_url").jsonObject
             assertEquals("data:image/jpeg;base64,AQID", image.getValue("url").jsonPrimitive.content)
         }

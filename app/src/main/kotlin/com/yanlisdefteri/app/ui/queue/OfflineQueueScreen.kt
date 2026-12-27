@@ -71,7 +71,7 @@ private fun PendingList(
     // Yükleme listenin içinde çizilirse kayıtlı kaydırma konumu kırpılır.
     val listState = rememberLazyListState()
     if (state.loading) {
-        LoadingList(state.online, onBack, modifier)
+        LoadingList(state, onBack, modifier)
     } else {
         LoadedList(state, listState, onBack, modifier)
     }
@@ -79,12 +79,12 @@ private fun PendingList(
 
 @Composable
 private fun LoadingList(
-    online: Boolean,
+    state: OfflineQueueUiState,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        OfflineHeader(online, onBack)
+        OfflineHeader(state, onBack)
         Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
@@ -100,7 +100,7 @@ private fun LoadedList(
 ) {
     val words = DayWords(stringResource(R.string.queue_today), stringResource(R.string.queue_yesterday))
     LazyColumn(modifier.fillMaxWidth(), state = listState) {
-        item(key = "header") { OfflineHeader(state.online, onBack) }
+        item(key = "header") { OfflineHeader(state, onBack) }
         if (state.pending.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
@@ -128,25 +128,35 @@ private fun LoadedList(
 
 @Composable
 private fun OfflineHeader(
-    online: Boolean,
+    state: OfflineQueueUiState,
     onBack: () -> Unit,
 ) {
     val color = AppTheme.colors.onHero
+    // Bağlantı yoksa asıl neden odur; bekleyen kalmadıysa eski sorun gösterilmez.
+    val reason = state.labelProblem.reasonRes().takeIf { state.online && state.pending.isNotEmpty() }
+    val icon =
+        when {
+            reason != null -> AppIcons.Tag
+            state.online -> AppIcons.Check
+            else -> AppIcons.Offline
+        }
+    val title = reason ?: if (state.online) R.string.queue_online_title else R.string.queue_offline_title
+    val message = if (reason == null) R.string.queue_offline_message else R.string.queue_problem_message
     HeroHeader(onBack) {
         Row(
             Modifier.padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Icon(if (online) AppIcons.Check else AppIcons.Offline, contentDescription = null, Modifier.size(44.dp), color)
+            Icon(icon, contentDescription = null, Modifier.size(44.dp), color)
             Text(
-                text = stringResource(if (online) R.string.queue_online_title else R.string.queue_offline_title),
+                text = stringResource(title),
                 style = AppTheme.typography.headlineLarge,
                 color = color,
                 modifier = Modifier.semantics { heading() },
             )
         }
-        Text(stringResource(R.string.queue_offline_message), Modifier.padding(top = 16.dp), color)
+        Text(stringResource(message), Modifier.padding(top = 16.dp), color)
     }
 }
 

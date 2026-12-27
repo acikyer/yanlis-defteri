@@ -62,7 +62,7 @@ class AppContainer(
         captureDependencies(
             context = appContext,
             intake = ImportPhotoIntake({ processing.importService }),
-            queue = DataPhotoQueue(data) { processing.importService.retry(it) },
+            queue = DataPhotoQueue(data, processing.labelProblem) { processing.importService.retry(it) },
             appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             clock = clock,
         )
@@ -96,7 +96,7 @@ class AppContainer(
                 syncReviewReminder(application, application)
             })
         SettingsDependencies(
-            connectionStore = DataConnectionStore(data.settings) { processing.scheduler.startLabeling() },
+            connectionStore = DataConnectionStore(data.settings) { processing.onConnectionChanged() },
             connectionTester = VisionConnectionTester(data.settings, debuggable),
             themePreference = themePreference,
             backupGateway = backup,

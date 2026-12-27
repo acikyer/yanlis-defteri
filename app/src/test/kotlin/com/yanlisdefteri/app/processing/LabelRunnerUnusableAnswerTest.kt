@@ -16,7 +16,7 @@ class LabelRunnerUnusableAnswerTest {
     private var image: (String) -> ByteArray = { byteArrayOf(1) }
     private val runner = newRunner()
 
-    private fun newRunner() = LabelRunner(harness.data.questions, vision, cursor) { image(it.id) }
+    private fun newRunner() = LabelRunner(harness.data.questions, vision, cursor, harness.problems) { image(it.id) }
 
     private suspend fun pending(count: Int): List<String> {
         vision.fallback = VisionOutcome.Offline

@@ -78,14 +78,16 @@ private fun QuestionCell(
         draft.topicName
             ?: stringResource(if (draft.labelPending) R.string.results_label_pending else R.string.results_no_topic)
     val label = stringResource(R.string.results_question_label, number, topic)
-    val quality = stringResource(R.string.results_low_quality)
+    val check = stringResource(R.string.tagging_check).takeIf { draft.needsCheck }
+    val quality = stringResource(R.string.results_low_quality).takeIf { draft.lowQuality }
+    val warnings = listOfNotNull(check, quality).joinToString()
     val shape = RoundedCornerShape(6.dp)
     Column(
         modifier
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
-                if (draft.lowQuality) stateDescription = quality
+                if (warnings.isNotEmpty()) stateDescription = warnings
             },
     ) {
         Column(Modifier.clearAndSetSemantics {}) {
@@ -104,15 +106,35 @@ private fun QuestionCell(
                 color = AppTheme.colors.ink,
                 modifier = Modifier.padding(top = 5.dp),
             )
-            if (draft.lowQuality) {
-                Text(
-                    quality,
-                    style = AppTheme.typography.bodySmall,
-                    color = AppTheme.colors.danger,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            CellWarnings(check, quality)
         }
+    }
+}
+
+@Composable
+private fun CellWarnings(
+    check: String?,
+    quality: String?,
+) {
+    if (check != null) {
+        Text(
+            check,
+            style = AppTheme.typography.bodySmall,
+            color = AppTheme.colors.onHighlight,
+            fontWeight = FontWeight.SemiBold,
+            modifier =
+                Modifier
+                    .background(AppTheme.colors.highlight, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 4.dp),
+        )
+    }
+    if (quality != null) {
+        Text(
+            quality,
+            style = AppTheme.typography.bodySmall,
+            color = AppTheme.colors.danger,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

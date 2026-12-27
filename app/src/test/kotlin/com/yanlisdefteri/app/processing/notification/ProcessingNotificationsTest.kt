@@ -73,7 +73,7 @@ class ProcessingNotificationsTest {
         assertEquals("8 soru hazır", result()?.title())
         assertEquals(
             "2 fotoğrafı yeniden çekmen gerekiyor. 1 soru doğrudan deftere eklendi; " +
-                "ders ve konusu internet gelince dolar. 1 fotoğraf işlenemedi.",
+                "ders ve konusu sonra dolar. 1 fotoğraf işlenemedi.",
             result()?.text(),
         )
     }

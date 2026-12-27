@@ -3,6 +3,7 @@ package com.yanlisdefteri.app.ui.queue
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -44,6 +46,7 @@ import com.yanlisdefteri.app.ui.components.ButtonKind
 import com.yanlisdefteri.app.ui.components.EmptyState
 import com.yanlisdefteri.app.ui.components.StatusBarIcons
 import com.yanlisdefteri.app.ui.components.TopHeader
+import com.yanlisdefteri.app.ui.components.openNotificationSettings
 import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
@@ -69,7 +72,17 @@ fun QueueScreen(
         onPauseOrDispose {}
     }
     val unsaved = UnsavedActions(viewModel::onRetryUnsaved, viewModel::onDeleteUnsaved)
-    QueueContent(state, onBack, onAddPhotos, onOpenResults, onOpenOffline, viewModel::onRetry, unsaved = unsaved)
+    val context = LocalContext.current
+    QueueContent(
+        state,
+        onBack,
+        onAddPhotos,
+        onOpenResults,
+        onOpenOffline,
+        viewModel::onRetry,
+        unsaved = unsaved,
+        onOpenSettings = { openNotificationSettings(context) },
+    )
 }
 
 @Composable
@@ -82,6 +95,7 @@ fun QueueContent(
     onRetry: (String) -> Unit,
     modifier: Modifier = Modifier,
     unsaved: UnsavedActions = UnsavedActions(),
+    onOpenSettings: () -> Unit = {},
 ) {
     // Soru şeridin içinde tutulmaz: şerit listeden kalkınca saklanan durum sonradan geri gelirdi.
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -102,7 +116,8 @@ fun QueueContent(
             else -> {
                 StatusBarIcons(darkIcons = false)
                 HeroStatusStrip()
-                QueueList(state, onBack, onOpenResults, onOpenOffline, onRetry, stripActions, Modifier.weight(1f))
+                val exits = QueueExits(onBack, onOpenResults, onOpenOffline, onOpenSettings)
+                QueueList(state, exits, onRetry, stripActions, Modifier.weight(1f))
                 QueueActions(state, onAddPhotos, onOpenResults)
             }
         }
@@ -118,6 +133,13 @@ fun QueueContent(
         )
     }
 }
+
+private class QueueExits(
+    val back: () -> Unit,
+    val results: () -> Unit,
+    val offline: () -> Unit,
+    val settings: () -> Unit,
+)
 
 @Composable
 private fun Loading(onBack: () -> Unit) {
@@ -150,20 +172,19 @@ private fun EmptyQueue(
 @Composable
 private fun QueueList(
     state: QueueUiState,
-    onBack: () -> Unit,
-    onOpenResults: () -> Unit,
-    onOpenOffline: () -> Unit,
+    exits: QueueExits,
     onRetry: (String) -> Unit,
     unsaved: UnsavedActions,
     modifier: Modifier,
 ) {
     LazyColumn(modifier.fillMaxWidth()) {
-        item(key = "header") { QueueHeader(state, onBack) }
+        item(key = "header") { QueueHeader(state, exits.back, exits.settings) }
         if (state.unsavedCount > 0) {
             item(key = "unsaved") { UnsavedStrip(state.unsavedCount, unsaved) }
         }
-        if (!state.online && state.labelPendingCount > 0) {
-            item(key = "offline") { OfflineStrip(state.labelPendingCount, onOpenOffline) }
+        val reason = state.labelProblem.reasonRes()
+        if (state.labelPendingCount > 0 && (!state.online || reason != null)) {
+            item(key = "offline") { PendingStrip(state.labelPendingCount, reason.takeIf { state.online }, exits.offline) }
         }
         if (state.retryFailed) {
             item(key = "error") {
@@ -179,7 +200,7 @@ private fun QueueList(
                 item = item,
                 number = index + 1,
                 retrying = item.photoId in state.retrying,
-                onOpen = onOpenResults,
+                onOpen = exits.results,
                 onRetry = { onRetry(item.photoId) },
             )
         }
@@ -187,10 +208,13 @@ private fun QueueList(
 }
 
 @Composable
-private fun OfflineStrip(
+private fun PendingStrip(
     count: Int,
+    @StringRes reason: Int?,
     onClick: () -> Unit,
 ) {
+    val icon = if (reason == null) AppIcons.Offline else AppIcons.Tag
+    val text = if (reason == null) stringResource(R.string.queue_offline_strip, count) else stringResource(reason)
     Row(
         modifier =
             Modifier
@@ -202,8 +226,8 @@ private fun OfflineStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(AppIcons.Offline, contentDescription = null, Modifier.size(24.dp), tint = AppTheme.colors.ink)
-        Text(stringResource(R.string.queue_offline_strip, count), Modifier.weight(1f), color = AppTheme.colors.ink)
+        Icon(icon, contentDescription = null, Modifier.size(24.dp), tint = AppTheme.colors.ink)
+        Text(text, Modifier.weight(1f), color = AppTheme.colors.ink)
         Icon(AppIcons.Next, contentDescription = null, Modifier.size(20.dp), tint = AppTheme.colors.ink)
     }
 }

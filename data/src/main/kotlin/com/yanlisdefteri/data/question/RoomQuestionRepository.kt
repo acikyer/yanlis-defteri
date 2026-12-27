@@ -8,6 +8,7 @@ import com.yanlisdefteri.data.db.DuplicateDecision
 import com.yanlisdefteri.data.db.EntryRow
 import com.yanlisdefteri.data.db.PhotoState
 import com.yanlisdefteri.data.db.QuestionEntity
+import com.yanlisdefteri.data.db.QuestionFeaturesEntity
 import com.yanlisdefteri.data.db.QuestionStatus
 import com.yanlisdefteri.data.queue.removePhotoIfUnused
 import com.yanlisdefteri.data.queue.settleBatches
@@ -101,9 +102,9 @@ internal class RoomQuestionRepository(
                         sourceDpi = image.sourceDpi,
                         hasColor = image.hasColor,
                         lowQuality = image.lowQuality || forced,
-                        contentHash = image.contentHash,
                     ),
                 )
+                questions.putFeatures(listOf(QuestionFeaturesEntity(questionId, image.contentHash)))
                 true
             }
         store.deleteFiles(replaced)

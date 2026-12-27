@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.processing.LabelProblem
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +40,17 @@ class InfoStateTest {
         compose.onNodeWithText("Fotoğrafın kalitesi düşük.").assertIsDisplayed()
         compose.onAllNodesWithText("Seçilmedi").assertCountEquals(5)
         compose.onAllNodesWithText("Yok").assertCountEquals(2)
+    }
+
+    @Test
+    fun explanationNamesTheReasonTheLabelIsWaiting() {
+        open(FakeTaggingGateway(QuestionInfo(labelPending = true, labelProblem = LabelProblem.REJECTED)))
+
+        compose
+            .onNodeWithText(
+                "Yapay zekâ ayarı kabul edilmedi, Ayarlar'dan adres, anahtar ve modeli kontrol et. " +
+                    "İstersen elle de doldurabilirsin.",
+            ).assertIsDisplayed()
     }
 
     @Test

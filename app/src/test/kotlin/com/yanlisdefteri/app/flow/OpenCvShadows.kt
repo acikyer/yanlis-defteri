@@ -29,10 +29,12 @@ object ShadowOpenCvUtils {
         bitmap: Bitmap,
         mat: Mat,
     ) {
-        val source = bitmap.takeIf { it.config == Bitmap.Config.ARGB_8888 } ?: bitmap.copy(Bitmap.Config.ARGB_8888, false)
-        // ARGB_8888 bellekte RGBA sırasındadır; Android'deki dönüşümle aynı baytlar.
-        val pixels = ByteBuffer.allocate(source.byteCount).also(source::copyPixelsToBuffer)
-        mat.create(source.height, source.width, CvType.CV_8UC4)
-        mat.put(0, 0, pixels.array())
+        // copyPixelsToBuffer Robolectric'te BGRA verir; Android'deki RGBA sırası getPixels ile kurulur.
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val bytes = ByteBuffer.allocate(pixels.size * Int.SIZE_BYTES)
+        pixels.forEach { bytes.putInt(it.rotateLeft(Byte.SIZE_BITS)) }
+        mat.create(bitmap.height, bitmap.width, CvType.CV_8UC4)
+        mat.put(0, 0, bytes.array())
     }
 }

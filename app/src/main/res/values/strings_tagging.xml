@@ -5,6 +5,7 @@
     <string name="tagging_share">Paylaş</string>
     <string name="tagging_edit_image">Görseli düzelt</string>
     <string name="tagging_explain_pending">Etiket internet bekliyor. İstersen elle de doldurabilirsin.</string>
+    <string name="tagging_explain_problem">%1$s. İstersen elle de doldurabilirsin.</string>
     <string name="tagging_explain_manual">Bilgileri elle doldurabilirsin.</string>
     <string name="tagging_explain_ai">Ders, konu, tip ve zorluğu yapay zekâ doldurdu.</string>
     <string name="tagging_explain_ai_review">Ders, konu, tip ve zorluğu yapay zekâ doldurdu. Sarı olanı kontrol et.</string>
