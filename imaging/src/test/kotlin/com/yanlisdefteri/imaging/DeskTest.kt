@@ -53,6 +53,15 @@ private fun survival(draw: Graphics2D.() -> Unit): Double {
     return share
 }
 
+private fun keeps(draw: Graphics2D.() -> Unit) {
+    val share =
+        survival {
+            color = Color.BLACK
+            draw()
+        }
+    assertTrue("share=$share", share > 0.97)
+}
+
 private fun darkShare(
     image: Mat,
     rect: Rect,
@@ -206,6 +215,53 @@ class DeskTest {
                 color = Color.WHITE
                 textFont(34)
                 drawString("12", 20, 42)
+            }
+        assertTrue("share=$share", share > 0.97)
+    }
+
+    @Test
+    fun aLargeBlackSquareInTheCornerIsKept() = keeps { fillRect(PAGE_WIDTH - 500, PAGE_HEIGHT - 500, 500, 500) }
+
+    @Test
+    fun aLargeBlackTriangleInTheCornerIsKept() =
+        keeps {
+            val x = intArrayOf(PAGE_WIDTH, PAGE_WIDTH, PAGE_WIDTH - 500)
+            fillPolygon(x, intArrayOf(PAGE_HEIGHT, PAGE_HEIGHT - 500, PAGE_HEIGHT), 3)
+        }
+
+    @Test
+    fun aShortTitleOnADarkStripIsKept() =
+        keeps {
+            fillRect(0, 0, PAGE_WIDTH / 3, 100)
+            color = Color.WHITE
+            textFont(34)
+            drawString("A 5", 100, 62)
+        }
+
+    @Test
+    fun aThickFrameAlongTheImageEdgeIsKept() =
+        keeps {
+            stroke = BasicStroke(20f)
+            drawRect(9, 9, PAGE_WIDTH - 19, PAGE_HEIGHT - 19)
+        }
+
+    @Test
+    fun aBlackBottomRowOfAFramedTableIsKept() =
+        keeps {
+            stroke = BasicStroke(3f)
+            drawRect(1, 500, PAGE_WIDTH - 3, PAGE_HEIGHT - 502)
+            fillRect(0, PAGE_HEIGHT - 70, PAGE_WIDTH, 70)
+        }
+
+    @Test
+    fun aShapeTiedToTheTableByAThinRuleIsKept() {
+        val share =
+            tidied(Rect(500, 850, 300, 180)) {
+                color = Color(25, 25, 25)
+                fillRect(0, 0, EDGE, PAGE_HEIGHT)
+                stroke = BasicStroke(3f)
+                drawLine(EDGE, 940, 500, 940)
+                fillRect(500, 850, 300, 180)
             }
         assertTrue("share=$share", share > 0.97)
     }

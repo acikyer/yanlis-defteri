@@ -32,6 +32,10 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | ANA-09 | Süreli deneme | Deneme kurma açılır; yarım deneme varsa o deneme sürer |
 | ANA-10 | {n} soru hazır | Sonuçlar açılır; kontrol bekleyen soru yokken görünmez |
 | ANA-11 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
+| ANA-12 | Yedekten geri yükle | Defter bozulduysa çıkan uyarıda görünür, yedek seçme açılır |
+| ANA-13 | Kopyayı sil | Bozuk defterin saklanan kopyası için onay sorulur |
+| ANA-14 | Sil | Onay penceresinde: kopya silinir, uyarı kalkar |
+| ANA-15 | Vazgeç | Onay kapanır, kopya durur |
 
 ## Çekim
 
@@ -108,6 +112,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | BIL-01 | {n} soru hazır | Bildirime dokununca Sonuçlar açılır |
 | BIL-02 | Bugün {n} soru tekrar bekliyor | Bildirime dokununca kart modu açılır |
+| BIL-03 | {n} fotoğraf işleniyor | Süren işlem bildirimine dokununca İşleniyor ekranı açılır |
 
 ## Widget
 
@@ -470,7 +475,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | KRN-01 | Geri | Eski karnelere döner |
 | KRN-02 | PDF olarak paylaş | Paylaşma penceresi karne PDF’iyle açılır |
-| KRN-03 | {konu} | O konunun soruları ya da konu haritası açılır |
+| KRN-03 | {konu} | Defter o konunun sorularıyla açılır |
 | KRN-04 | Karneyi PDF yap | PDF kaydedilir, nereye kaydedildiği yazılır |
 | KRN-05 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
@@ -486,6 +491,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | KRK-06 | Vazgeç | Bulunan soru işaretlenmeden kapanır, okuma sürer |
 | KRK-07 | İzin ver | Kamera izni istenir |
 | KRK-08 | Ayarları aç | İzin kalıcı reddedilince görünür, telefonun uygulama ayarını açar |
+| KRK-09 | Yeniden dene | Kamera açılamayınca görünür, kamera yeniden açılır |
 
 ## Ayarlar
 

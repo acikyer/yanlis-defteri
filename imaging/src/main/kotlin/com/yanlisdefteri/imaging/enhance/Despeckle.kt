@@ -11,9 +11,11 @@ import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
+import kotlin.math.hypot
 
 private const val PRINTED = 190
 private const val SOLID = 100
+private const val LONG_ROW = 8
 
 private class Specks(
     val labels: IntArray,
@@ -61,6 +63,30 @@ private fun printedSpecks(
         .map { Mark(it, centres[2 * it], centres[2 * it + 1], areas[it], darkest[it] <= SOLID) }
 }
 
+/** Rows of [marks] that are [beside] print or long; three specks in line far from any print are chance. */
+private fun settled(
+    marks: List<Mark>,
+    rows: Set<Int>,
+    textHeight: Double,
+    beside: (Mark) -> Boolean,
+): Set<Int> {
+    val left = marks.filter { it.id in rows }.toMutableList()
+    val found = HashSet<Int>()
+    while (left.isNotEmpty()) {
+        val row = arrayListOf(left.removeAt(left.lastIndex))
+        var at = 0
+        while (at < row.size) {
+            val mark = row[at++]
+            val (linked, rest) = left.partition { hypot(it.x - mark.x, it.y - mark.y) <= 2 * textHeight }
+            row.addAll(linked)
+            left.clear()
+            left.addAll(rest)
+        }
+        if (row.size >= LONG_ROW || row.any(beside)) row.mapTo(found) { it.id }
+    }
+    return found
+}
+
 /** Whitens isolated, tiny or faint dots; marks next to real glyphs (dots, commas) stay. */
 fun despeckle(
     image: Mat,
@@ -89,8 +115,14 @@ fun despeckle(
     val near = m.mat()
     val reach = m.track(Mat.ones(Size(maxOf(3.0, 121 * unit), maxOf(3.0, 61 * unit)), CvType.CV_8U))
     Imgproc.dilate(bigMat, near, reach)
-    val rows = evenRows(printedSpecks(labels, areas, values, centres, limits), 2 * textHeight)
-    val specks = classify(labels, areas, values, near.bytes(), limits, rows)
+    val beside = near.bytes()
+    val dots = printedSpecks(labels, areas, values, centres, limits)
+    val rows =
+        settled(dots, evenRows(dots, 2 * textHeight), textHeight) {
+            beside[it.y.toInt() * gray.cols() + it.x.toInt()].toInt() !=
+                0
+        }
+    val specks = classify(labels, areas, values, beside, limits, rows)
     val doomed = ByteArray(labels.size) { if (specks.kill[labels[it]]) -1 else 0 }
     val doomedMat = m.track(matOfBytes(gray.rows(), gray.cols(), 1, doomed))
     val margin = maxOf(3, (7 * unit).toInt())
