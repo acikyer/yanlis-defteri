@@ -1,6 +1,7 @@
 package com.yanlisdefteri.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -65,10 +66,16 @@ class DataContainer internal constructor(
             try {
                 runBlocking(store.io) { recovery.recover() }
             } catch (e: IOException) {
-                // Günlük durur; yedek ve temizlik işlemleri yeniden dener.
-                Log.w("DataContainer", "Yarım geri yükleme tamamlanamadı", e)
+                postponeRecovery(e)
+            } catch (e: SQLiteException) {
+                postponeRecovery(e)
             }
         }
+    }
+
+    // Günlük durur; yedek ve temizlik işlemleri yeniden dener.
+    private fun postponeRecovery(cause: Exception) {
+        Log.w("DataContainer", "Yarım geri yükleme tamamlanamadı", cause)
     }
 
     /** Bozulduğu için kenara alınan veritabanı; boşsa bozulma yaşanmamıştır. */

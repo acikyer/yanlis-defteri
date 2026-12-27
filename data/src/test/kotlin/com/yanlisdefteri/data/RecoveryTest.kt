@@ -1,5 +1,6 @@
 package com.yanlisdefteri.data
 
+import android.database.sqlite.SQLiteException
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.yanlisdefteri.data.db.AppDatabase
@@ -97,6 +98,68 @@ class RecoveryTest : DataTest() {
                     .model,
             )
         }
+
+    @Test
+    fun aPendingRestoreWaitsWhileTheDatabaseCannotBeOpened() =
+        runBlocking {
+            val bytes = sourceBackup()
+            val target = open()
+            val old = checkNotNull(target.data.questions.get(target.addQuestions().single()))
+            val store = BreakableStore(target.preferences)
+            store.broken = true
+            val cut = runCatching { container(target, store).backup.restore(ByteArrayInputStream(bytes)) }
+            assertTrue(cut.exceptionOrNull() is IOException)
+            val journal = target.journal().readText()
+            val files = target.storedFiles()
+            target.database.close()
+            val path = target.context.getDatabasePath(target.databaseName)
+            val parked = path.resolveSibling("${path.name}.parked")
+            assertTrue(path.renameTo(parked))
+            // Yerinde dolu bir klasör durdukça SQLite veritabanını açamaz.
+            path.resolve("engel").mkdirs()
+
+            val unopened = AppDatabase.open(target.context, target.databaseName)
+            val blocked =
+                DataContainer(unopened, target.files, target.preferences, ReversingCipher, target.clock, target.boot)
+
+            val cleanup = runCatching { blocked.removeOrphanFiles() }
+            assertTrue(cleanup.exceptionOrNull() is SQLiteException)
+            val again = runCatching { blocked.backup.restore(ByteArrayInputStream(bytes)) }
+            assertTrue(again.exceptionOrNull() is SQLiteException)
+            assertEquals(journal, target.journal().readText())
+            assertEquals(files, target.storedFiles())
+            unopened.close()
+
+            assertTrue(path.deleteRecursively())
+            assertTrue(parked.renameTo(path))
+            val reopened = AppDatabase.open(target.context, target.databaseName)
+            val restarted =
+                DataContainer(reopened, target.files, target.preferences, ReversingCipher, target.clock, target.boot)
+
+            assertFalse(target.journal().exists())
+            assertEquals(
+                "yeni-model",
+                restarted.settings.settings
+                    .first()
+                    .model,
+            )
+            val rows = reopened.archive().referencedFiles()
+            assertEquals(2, rows.count { it.startsWith("questions/") })
+            rows.forEach { assertTrue(it, target.exists(it)) }
+            assertFalse(target.exists(old.imageFile))
+            reopened.close()
+        }
+
+    private fun TestNotebook.storedFiles(): Set<String> =
+        StoreFolder.entries
+            .flatMap {
+                filesRoot
+                    .resolve(it.directory)
+                    .listFiles()
+                    .orEmpty()
+                    .toList()
+            }.map { it.relativeTo(filesRoot).invariantSeparatorsPath }
+            .toSet()
 
     private fun startsSafelyWithJournal(content: ByteArray) =
         runBlocking {
