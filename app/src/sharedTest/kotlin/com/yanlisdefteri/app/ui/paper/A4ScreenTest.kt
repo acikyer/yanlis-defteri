@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -207,6 +208,32 @@ class A4ScreenTest {
         }
         compose.waitForIdle()
         assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
+    }
+
+    @Test
+    fun rowsOfDifferentHeightsKeepTheirOwnDragDistance() {
+        val names = listOf("Olasılık", "Sürdürülebilir Kalkınma", "Üçgenler")
+        val questions = names.mapIndexed { index, name -> paperQuestion("${index + 1}", name) }
+        val fixture = PaperFixture(questions = FakeQuestions(questions))
+        show(fixture)
+
+        dragBy("Olasılık", 80.dp)
+        assertEquals(listOf("2", "1", "3"), fixture.queuedIds())
+        dragBy("Sürdürülebilir Kalkınma", 48.dp)
+        assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
+    }
+
+    private fun dragBy(
+        name: String,
+        distance: Dp,
+    ) {
+        node("$name, sürükle").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, viewConfiguration.touchSlop + 1f))
+            repeat(8) { moveBy(Offset(0f, distance.toPx() / 8)) }
+            up()
+        }
+        compose.waitForIdle()
     }
 
     @Test
