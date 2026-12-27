@@ -22,7 +22,12 @@ data class OfflineQueueUiState(
     val now: Instant = Instant.EPOCH,
     val zone: ZoneId = ZoneId.of("UTC"),
 ) {
-    val firstQuestionId: String? get() = pending.firstNotNullOfOrNull { it.questionId }
+    // Elle etiketlenen soru beklemeye devam eder; sıradakine geçilebilsin.
+    val labelQuestionId: String?
+        get() {
+            val labellable = pending.filter { it.questionId != null }
+            return (labellable.firstOrNull { !it.lessonChosen } ?: labellable.firstOrNull())?.questionId
+        }
 }
 
 class OfflineQueueViewModel(

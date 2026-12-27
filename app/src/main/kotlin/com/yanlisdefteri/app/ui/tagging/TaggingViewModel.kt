@@ -58,6 +58,7 @@ class TaggingViewModel(
     val questionId: String,
     private val savedState: SavedStateHandle,
     private val today: () -> LocalDate = LocalDate::now,
+    startPage: TagPage = TagPage.INFO,
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
     private val local = MutableStateFlow(Local())
@@ -78,6 +79,10 @@ class TaggingViewModel(
         }.stateIn(viewModelScope, SharingStarted.Eagerly, TaggingUiState())
 
     init {
+        // Taslak bir kez yazıldıysa ekran yeniden kuruluyordur; kullanıcı sayfaya geri zorlanmaz.
+        if (startPage != TagPage.INFO && savedState.get<String>(DRAFT_KEY).isNullOrEmpty()) {
+            savedState.put(TaggingDraft(page = startPage))
+        }
         savedState.pendingSolution()?.let(::attach)
     }
 
@@ -267,9 +272,10 @@ class TaggingViewModel(
         fun factory(
             gateway: TaggingGateway,
             questionId: String,
+            startPage: TagPage = TagPage.INFO,
         ): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { TaggingViewModel(gateway, questionId, createSavedStateHandle()) }
+                initializer { TaggingViewModel(gateway, questionId, createSavedStateHandle(), startPage = startPage) }
             }
     }
 }

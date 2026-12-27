@@ -5,12 +5,15 @@ import com.yanlisdefteri.app.testing.StoredNotebook
 import com.yanlisdefteri.app.testing.await
 import com.yanlisdefteri.core.edit.EditRecipe
 import com.yanlisdefteri.core.model.RetakeReason
+import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.db.PhotoSource
 import com.yanlisdefteri.data.db.ProcessingStep
 import com.yanlisdefteri.data.db.TagState
 import com.yanlisdefteri.data.files.StoreFolder
+import com.yanlisdefteri.data.question.Change
 import com.yanlisdefteri.data.question.NewQuestion
 import com.yanlisdefteri.data.question.QuestionImage
+import com.yanlisdefteri.data.question.QuestionPatch
 import com.yanlisdefteri.data.queue.NewPhoto
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -179,6 +182,28 @@ class DataPhotoQueueTest {
 
             items { it.single().status == QueueStatus.LABEL_PENDING }
             assertEquals(listOf(saved, draft), pending { it.size == 2 }.map { it.questionId })
+        }
+
+    @Test
+    fun lessonIsChosenOnlyWhenSubjectAndTopicAreBothFilled() =
+        runBlocking<Unit> {
+            stored.enqueue(1)
+            val (_, old) = finish(TagState.PENDING)
+            stored.clock.now = stored.clock.now.plusSeconds(60)
+            stored.enqueue(1)
+            val (_, new) = finish(TagState.PENDING)
+            val ids = old + new
+            assertEquals(listOf(false, false), pending { it.size == 2 }.map { it.lessonChosen })
+
+            ids.forEach { data.questions.update(listOf(it), QuestionPatch(subject = Change(Subject.MATH))) }
+            data.questions.update(listOf(ids.first()), QuestionPatch(topicId = Change("konu")))
+
+            val waiting = pending { list -> list.any { it.lessonChosen } }
+            assertEquals(listOf(true, false), waiting.map { it.lessonChosen })
+
+            data.questions.update(listOf(ids.last()), QuestionPatch(topicId = Change("konu")))
+
+            pending { list -> list.size == 2 && list.all { it.lessonChosen } }
         }
 
     private suspend fun failNext() {
