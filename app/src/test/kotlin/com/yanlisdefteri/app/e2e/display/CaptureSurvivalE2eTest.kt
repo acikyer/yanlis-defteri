@@ -18,8 +18,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.fakeUri
 import com.yanlisdefteri.app.ui.gallery.galleryPermissions
+import com.yanlisdefteri.app.ui.navigation.CameraRoute
 import com.yanlisdefteri.app.ui.navigation.CaptureGraphHarness
 import com.yanlisdefteri.app.ui.navigation.GalleryRoute
 import com.yanlisdefteri.app.ui.navigation.PdfPagesRoute
@@ -28,10 +30,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 private const val LOAD_MS = 5_000L
 
-/** AKIS-29: galeri ve PDF seçimi ile paylaşılan fotoğraflar etkinlik yeniden kurulunca korunur. */
+/** AKIS-29: çekim, galeri, PDF ve paylaşım girdileri etkinlik yeniden kurulunca korunur. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w360dp-h640dp-port-notnight-xhdpi")
 class CaptureSurvivalE2eTest {
@@ -64,7 +67,37 @@ class CaptureSurvivalE2eTest {
         compose.waitForIdle()
     }
 
+    private fun shoot() {
+        compose.onNodeWithContentDescription("Fotoğraf çek").performClick()
+        compose.waitForIdle()
+    }
+
     @Test
+    @Covers("AKIS-29")
+    fun cameraCaptureCount() {
+        graph.show()
+        graph.go(CameraRoute())
+        shoot()
+        shoot()
+
+        survives { compose.onNodeWithText("2 soru çekildi").assertExists() }
+    }
+
+    @Test
+    @Covers("AKIS-29")
+    fun unsentCaptureAndItsExitWarning() {
+        graph.intake.failure = IOException("sıra yazılamadı")
+        graph.show()
+        graph.go(CameraRoute())
+        shoot()
+        compose.onNodeWithContentDescription("Kapat").performClick()
+        compose.waitForIdle()
+
+        survives { compose.onNodeWithText("1 fotoğraf eklenemedi", substring = true).assertExists() }
+    }
+
+    @Test
+    @Covers("AKIS-29")
     fun gallerySelectionAndItsOrder() {
         graph.gallery.ids = listOf(1L, 2L, 3L)
         graph.system.granted += galleryPermissions()
@@ -81,6 +114,7 @@ class CaptureSurvivalE2eTest {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun pdfPageSelection() {
         graph.show()
         graph.go(PdfPagesRoute("content://test/deneme.pdf"))
@@ -95,6 +129,7 @@ class CaptureSurvivalE2eTest {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun sharedPhotosAndTheirSubject() {
         graph.show()
         graph.share("image/jpeg", listOf(fakeUri(1), fakeUri(2)))

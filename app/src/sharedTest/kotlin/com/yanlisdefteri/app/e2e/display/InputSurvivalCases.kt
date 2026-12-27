@@ -1,7 +1,10 @@
 package com.yanlisdefteri.app.e2e.display
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -12,16 +15,23 @@ import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.material3.R as MaterialR
 import com.yanlisdefteri.app.e2e.DatePickerDriver
 import com.yanlisdefteri.app.e2e.SEARCH_HINT
 import com.yanlisdefteri.app.e2e.paper.PaperE2eTest
 import com.yanlisdefteri.app.integration.FakeAndroidKeyStore
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.samples.SampleReview
 import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.ui.notebook.formatDay
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -29,8 +39,11 @@ import org.junit.Test
 private const val BOOK_HINT = "Kitap adı yaz"
 private const val TYPED = "Yeni Deneme Kitabı"
 private const val DUE_AGE_DAYS = 10L
+private const val TEST_HINT = "Test adı ya da numarası yaz"
+private const val TYPED_KEY = "denenen-anahtar"
+private const val PICKED_HOUR = 21
 
-/** AKIS-29'un "girilen bilgi kaybolmaz" yarısı; her girdi üç değişikliğin her birinde ve geri alınınca aranır. */
+/** AKIS-29: her girdi yatay, koyu tema ve %200 yazıda, bir de geri alınınca aranır. */
 @Suppress("TooManyFunctions")
 abstract class InputSurvivalCases : PaperE2eTest() {
     @get:Rule(order = -1)
@@ -100,6 +113,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun searchQuery() {
         launchNotebook()
         tap("Ara")
@@ -110,6 +124,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun filterChoices() {
         launchNotebook()
         tap("Süz")
@@ -123,6 +138,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun notebookSelection() {
         openBulk()
 
@@ -130,6 +146,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun bulkTaggingChoices() {
         openBulk()
         click("Etiketle")
@@ -144,6 +161,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun bulkBookPickerTypedName() {
         openBulk()
         click("Etiketle")
@@ -155,6 +173,34 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
+    fun bulkTestPickerTypedName() {
+        openBulk()
+        click("Etiketle")
+        scrollClick("Test")
+        waitText(TEST_HINT)
+        type(hasSetTextAction(), "12A")
+
+        survives { assertTyped("12A") }
+    }
+
+    @Test
+    @Covers("AKIS-29")
+    fun questionTestNameAndNumber() {
+        openQuestion()
+        scrollClick("Kitap")
+        waitText("Kitap ve test")
+        type(hasSetTextAction() and hasText("Test"), "12A")
+        type(hasSetTextAction() and hasText("Soru no"), "147")
+
+        survives {
+            assertTyped("12A")
+            assertTyped("147")
+        }
+    }
+
+    @Test
+    @Covers("AKIS-29")
     fun questionInfoReason() {
         openQuestion()
         choose("Süre")
@@ -163,6 +209,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun questionBookPickerTypedName() {
         openQuestion()
         scrollClick("Kitap")
@@ -175,6 +222,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun settingsConnection() {
         launchHome()
         tap("Ayarlar")
@@ -188,6 +236,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun reviewGoalDraft() {
         launchHome()
         tap("Ayarlar")
@@ -201,6 +250,40 @@ abstract class InputSurvivalCases : PaperE2eTest() {
         survives { waitUntil { goalTexts() == chosen } }
     }
 
+    /** Kaydedilmeyen anahtar ViewModel'de durur; kayıtlı anahtar alana geri yüklenmez (savedKeyIsNeverLoadedIntoTheField). */
+    @Test
+    @Covers("AKIS-29")
+    fun settingsTypedApiKey() {
+        launchHome()
+        tap("Ayarlar")
+        type(hasSetTextAction() and hasText("API anahtarı"), TYPED_KEY)
+        val typed = SemanticsMatcher("yazılan anahtar") { it.config.getOrNull(SemanticsProperties.InputText)?.text == TYPED_KEY }
+
+        survives { waitUntil { exists(typed) } }
+    }
+
+    @Test
+    @Covers("AKIS-29")
+    fun reviewGoalOpenTimeDialog() {
+        launchHome()
+        tap("Ayarlar")
+        scrollClick("Tekrar hedefi")
+        scrollClick("Saat")
+        waitText("Tamam")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val hour = context.getString(MaterialR.string.m3c_time_picker_hour_24h_suffix, PICKED_HOUR)
+        waitUntil { exists(hasContentDescription(hour)) }
+        compose.onNodeWithContentDescription(hour).performClick()
+        compose.waitForIdle()
+
+        survives {
+            waitText("Tamam")
+            compose.onNodeWithText("Vazgeç").performScrollTo().assertIsDisplayed()
+        }
+        scrollClick("Tamam")
+        waitText(LocalTime.of(PICKED_HOUR, 0).format(DateTimeFormatter.ofPattern("HH.mm")))
+    }
+
     private fun goalTexts(): List<String> = texts(" soru")
 
     private fun texts(part: String): List<String> =
@@ -210,6 +293,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
             .map { it.config.toString().substringAfter("Text : ").substringBefore(']') }
 
     @Test
+    @Covers("AKIS-29")
     fun examSetupSubject() {
         launchHome()
         scrollClick("Süreli deneme")
@@ -223,6 +307,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun runningExamPosition() {
         launchHome()
         scrollClick("Süreli deneme")
@@ -235,6 +320,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun examMarks() {
         launchHome()
         scrollClick("Süreli deneme")
@@ -249,6 +335,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun a4Draft() {
         openPaper(app.entries.take(3))
         row("çıkar", app.entries[1]).performScrollTo().performClick()
@@ -262,6 +349,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun dateRangeChoice() {
         launchNotebook()
         tap("Süz")
@@ -279,6 +367,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun paperSettingsDraft() {
         openPaper()
         openSettings()
@@ -296,6 +385,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun lessonPageChoice() {
         openQuestion()
         scrollClick("Ders")
@@ -306,6 +396,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun newBookDialogTypedName() {
         openQuestion()
         scrollClick("Kitap")
@@ -317,6 +408,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun examSetupDuration() {
         launchHome()
         scrollClick("Süreli deneme")
@@ -330,6 +422,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun previewGreyChoice() {
         openPaper()
         click("Önizle")
@@ -345,6 +438,7 @@ abstract class InputSurvivalCases : PaperE2eTest() {
     }
 
     @Test
+    @Covers("AKIS-29")
     fun cardModePosition() {
         val due = SampleReview(0, 0, app.today.minusDays(1), learned = false)
         val cards = app.samples(Seed.SMALL).take(2).map { it.copy(addedOn = app.today.minusDays(DUE_AGE_DAYS), review = due) }
