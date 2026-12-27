@@ -56,7 +56,7 @@ internal fun tidyEdges(
     }
 }
 
-// what runs in from the border and is far darker than any ink on lit paper is the table, not the book
+// what runs in from the border and is far darker than any ink on lit paper is the table, unless it is written on
 private fun clearDesk(
     image: Mat,
     source: Mat,
@@ -72,7 +72,8 @@ private fun clearDesk(
         BooleanArray(parts.boxes.size) {
             val box = parts.boxes[it]
             val border = box.x == 0 || box.y == 0 || box.x + box.width == gray.cols() || box.y + box.height == gray.rows()
-            it > 0 && border && box.width.toDouble() * box.height > large
+            val wide = it > 0 && border && box.width.toDouble() * box.height > large
+            wide && !writtenOn(parts.labels, it, box, gray.cols(), textHeight)
         }
     if (desk.none { it }) return@withMats
     val mask = m.track(Mat(image.rows(), image.cols(), CvType.CV_8U))
