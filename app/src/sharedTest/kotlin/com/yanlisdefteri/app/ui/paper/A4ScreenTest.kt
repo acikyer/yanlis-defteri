@@ -1,12 +1,16 @@
 package com.yanlisdefteri.app.ui.paper
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -26,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -359,6 +364,33 @@ class A4ScreenTest {
         assertRowsFit()
     }
 
+    @Test
+    fun longTopicNamesBreakOnlyBetweenWords() {
+        val names = listOf("Sürdürülebilir Kalkınma", "Modifikasyon ve Adaptasyon", "Biyoteknoloji", "Özdeşlikler")
+        val ids = names.indices.map { "${it + 1}" }
+        var width by mutableIntStateOf(360)
+        val fixture = PaperFixture(ids, FakeQuestions(ids.zip(names) { id, name -> paperQuestion(id, name) }))
+        show(fixture, "a4-long-names") {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(width.dp, 800.dp)), it)
+        }
+
+        listOf(360, 372, 384, 390, 393, 411).forEach { next ->
+            compose.runOnUiThread { width = next }
+            names.forEach { name ->
+                val layout = nameLayout(name)
+                for (line in 0 until layout.lineCount - 1) {
+                    assertEquals("$name, $next dp", ' ', name[layout.getLineEnd(line) - 1])
+                }
+            }
+        }
+    }
+
+    private fun nameLayout(name: String): TextLayoutResult {
+        val lines = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(name).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(lines)
+        return lines.single()
+    }
+
     private fun assertRowsFit() {
         listOf("Olasılık", "Üçgenler", "Özdeşlikler").forEach { name ->
             listOf("boyutu değiştir", "sürükle", "çıkar").forEach { control ->
@@ -367,9 +399,7 @@ class A4ScreenTest {
                     .assertIsDisplayed()
                     .assertAtLeast48Dp()
             }
-            val lines = mutableListOf<TextLayoutResult>()
-            compose.onNodeWithText(name).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(lines)
-            assertEquals(name, 1, lines.single().lineCount)
+            assertEquals(name, 1, nameLayout(name).lineCount)
         }
     }
 

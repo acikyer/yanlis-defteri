@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +37,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.yanlisdefteri.app.R
@@ -45,6 +48,8 @@ import com.yanlisdefteri.app.ui.icons.AppIcons
 import com.yanlisdefteri.app.ui.theme.AppTheme
 
 private val ONE_LINE_WIDTH = 330.dp
+private val FIXED_PARTS_WIDTH = 190.dp
+private val SCALED_PARTS_WIDTH = 65.dp
 
 @Composable
 internal fun OrderRow(
@@ -67,7 +72,7 @@ internal fun OrderRow(
             .padding(vertical = 8.dp)
     BoxWithConstraints(frame, contentAlignment = Alignment.CenterStart) {
         // Büyük yazıda ve dar ekranda ad kendi satırını alır; düğmeler altına iner.
-        if (maxWidth < ONE_LINE_WIDTH * LocalDensity.current.fontScale) {
+        if (!fitsOneLine(item.name, maxWidth)) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NumberAndThumbnail(item, index)
@@ -85,6 +90,21 @@ internal fun OrderRow(
             }
         }
     }
+}
+
+/** Konu adı kelime ortasından bölünecekse satır yetmiyor demektir. */
+@Composable
+private fun fitsOneLine(
+    name: String,
+    width: Dp,
+): Boolean {
+    val density = LocalDensity.current
+    if (width < ONE_LINE_WIDTH * density.fontScale) return false
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.merge(fontWeight = FontWeight.Medium)
+    val longestWord = remember(name, style, density) { name.split(' ').maxOf { measurer.measure(it, style).size.width } }
+    val left = width - FIXED_PARTS_WIDTH - SCALED_PARTS_WIDTH * density.fontScale
+    return with(density) { longestWord.toDp() } <= left
 }
 
 @Composable
