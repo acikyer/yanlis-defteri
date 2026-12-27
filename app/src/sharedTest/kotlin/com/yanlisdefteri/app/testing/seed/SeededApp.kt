@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import com.yanlisdefteri.app.AppContainer
 import com.yanlisdefteri.app.YanlisDefteriApplication
+import com.yanlisdefteri.app.testing.forgetFileProviderRoots
 import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.samples.SampleNotebook
+import com.yanlisdefteri.app.testing.system.onRobolectric
 import com.yanlisdefteri.data.DataContainer
 import kotlinx.coroutines.runBlocking
 import org.junit.rules.TestRule
@@ -50,6 +52,9 @@ class SeededApp : TestRule {
 
     val today: LocalDate get() = LocalDate.now(clock)
 
+    /** Uygulamanın saatini [day] öğlesine alır; etkinlik yeniden açılmalıdır, [reset] bugüne döndürür. */
+    fun moveTo(day: LocalDate) = clock.moveTo(day)
+
     fun samples(seed: Seed): List<SampleEntry> {
         val all = SampleNotebook(clock).entries
         return when (seed) {
@@ -61,6 +66,7 @@ class SeededApp : TestRule {
 
     /** Defteri boşaltıp verilen örnekleri yazar. */
     suspend fun reset(samples: List<SampleEntry>) {
+        clock.restore()
         val seeder = SampleSeeder(data, clock)
         seeder.clear()
         ids = seeder.seed(samples)
@@ -74,6 +80,7 @@ class SeededApp : TestRule {
         object : Statement() {
             override fun evaluate() {
                 loadNativeRuntime()
+                if (onRobolectric) forgetFileProviderRoots()
                 container = install(ApplicationProvider.getApplicationContext())
                 val annotation =
                     description.getAnnotation(Seeded::class.java)
