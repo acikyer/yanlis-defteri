@@ -31,6 +31,9 @@ private fun tintOf(
     val n = pixels.size / 3
     val light = ByteArray(n) { pixels[3 * it] }
     val bright = percentile(light, 0.6)
+    // the shaded half of a fill is as much part of it as the lit half
+    val shaded = shadowOn(closedPaper(small, m).bytes(), small.rows(), small.cols(), null, m) != null
+    val floor = if (shaded) 0.35 else 0.75
     // fills are darker than bare paper, so the brightest pixels tell the cast of the light
     val top = percentile(light, 0.85)
     val paper = BooleanArray(n) { (light[it].toInt() and 0xff) >= top }
@@ -44,7 +47,7 @@ private fun tintOf(
     val paperA = cast(1)
     val paperB = cast(2)
     return ByteArray(n) {
-        val pale = (light[it].toInt() and 0xff) > 0.75 * bright
+        val pale = (light[it].toInt() and 0xff) > floor * bright
         val distance = abs((pixels[3 * it + 1].toInt() and 0xff) - paperA) + abs((pixels[3 * it + 2].toInt() and 0xff) - paperB)
         (if (pale) minOf(distance, 255) else 0).toByte()
     }

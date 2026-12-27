@@ -187,22 +187,23 @@ class LabelRunnerTest {
         }
 
     @Test
-    fun secondUnreadableAnswerNoQuestionOrMissingFileMarksFailed() =
+    fun unreadableAnswerNoQuestionOrMissingFileMarksFailedOnceAnotherIsLabelled() =
         runBlocking<Unit> {
             val ids = pending(4)
-            val (unreadable, empty, missing) = ids
+            val (unreadable, labelled, empty) = ids
+            val missing = ids.last()
             image = { if (it.id == missing) null else byteArrayOf(1) }
             vision.analyses.addAll(
-                listOf(VisionOutcome.Unreadable, VisionOutcome.Unreadable, analysis(*emptyArray()), VisionOutcome.Unreadable),
+                listOf(VisionOutcome.Unreadable, VisionOutcome.Unreadable, analysis(), analysis(*emptyArray())),
             )
 
             assertEquals(LabelRunResult.COMPLETED, runner.run())
 
             val states = harness.questions().associate { it.id to it.tagState }
             assertEquals(TagState.FAILED, states[unreadable])
+            assertEquals(TagState.DONE, states[labelled])
             assertEquals(TagState.FAILED, states[empty])
             assertEquals(TagState.FAILED, states[missing])
-            assertEquals(TagState.DONE, states[ids.last()])
         }
 
     @Test

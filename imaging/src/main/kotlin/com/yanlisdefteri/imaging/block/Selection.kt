@@ -122,7 +122,9 @@ private fun reachOf(
     block: List<Blob>,
 ): Reach {
     val middle = sheet.hintBox.y + sheet.hintBox.h / 2.0
-    val (held, missed) = rowsOf(block).partition { row -> row.count { sheet.inside(it) } * 2 >= row.size }
+    val (held, rest) = rowsOf(block).partition { row -> row.count { sheet.inside(it) } * 2 >= row.size }
+    // a row the hint edge runs through was boxed by the user, so it is not one the box missed
+    val missed = rest.filter { row -> row.none { sheet.inside(it) } }
     val above = missed.count { it.first().cy < middle }
     return Reach(above, missed.size - above, held.size)
 }
