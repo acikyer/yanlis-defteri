@@ -71,21 +71,48 @@ private fun grid(boxes: Int): Mat =
         }
     }
 
-private fun millis(
-    page: Mat,
-    toned: Mat = page.clone(),
-): Long {
+private fun millis(page: Mat): Long {
     val start = System.nanoTime()
     val fills = fillMask(page, TEXT)
+    val toned = page.clone()
     val strokes = Mat.zeros(page.size(), CvType.CV_8U)
     keepFaint(toned, page, strokes, fills)
     val taken = (System.nanoTime() - start) / 1_000_000
-    strokes.release()
+    listOf(toned, strokes).forEach { it.release() }
     fills.release()
     return taken
 }
 
 class FaintTest {
+    @Test
+    fun neighbouringFillsKeepTheirOrder() {
+        val tones = listOf(165, 140, 215, 190)
+        val out =
+            cleaned {
+                tones.forEachIndexed { i, gray ->
+                    color = Color(gray, gray, gray)
+                    fillRect(100 + i / 2 * 500 + i % 2 * 200, 350, 200, 200)
+                }
+            }
+        val seen = tones.indices.map { tone(out, 180 + it / 2 * 500 + it % 2 * 200, 430)[0] }
+        assertTrue("seen=$seen", seen[0] - seen[1] > 12 && seen[2] - seen[3] > 12)
+    }
+
+    @Test
+    fun aBoxInsideABoxKeepsItsColour() {
+        val out =
+            cleaned {
+                color = Color(255, 215, 170)
+                fillRect(200, 300, 700, 350)
+                color = Color(120, 170, 255)
+                fillRect(400, 380, 300, 180)
+            }
+        val (blue, _, red) = tone(out, 530, 450)
+        val (outerBlue, _, outerRed) = tone(out, 250, 450)
+        assertTrue("inner b=$blue r=$red", blue - red > 80)
+        assertTrue("outer b=$outerBlue r=$outerRed", outerRed - outerBlue > 40)
+    }
+
     @Test
     fun manyFillsCostNoFullPageEach() {
         checkNotNull(Engines.engine)
@@ -93,15 +120,15 @@ class FaintTest {
         val many = grid(120)
         millis(few)
         val base = millis(few)
-        val levelled = many.clone()
-        val taken = millis(many, levelled)
+        val taken = millis(many)
         assertTrue("few=$base many=$taken", taken < 5 * base + 200)
+        val page = enhance(many, EditRecipe(), TEXT).image
         for (i in 0 until 120) {
             val expected = if (i % 2 == 0) 165.0 else 215.0
-            val seen = tone(levelled, 110 + i % 10 * 150, 110 + i / 10 * 170)[0]
+            val seen = tone(page, 110 + i % 10 * 150, 110 + i / 10 * 170)[0]
             assertTrue("box=$i seen=$seen", abs(seen - expected) < 20)
         }
-        listOf(few, many, levelled).forEach { it.release() }
+        listOf(few, many, page).forEach { it.release() }
     }
 
     @Test
