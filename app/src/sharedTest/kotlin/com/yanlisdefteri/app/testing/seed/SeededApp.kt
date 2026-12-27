@@ -91,13 +91,5 @@ class SeededApp : TestRule {
     }
 
     // Üretim kodu değişmeden geçmiş tarihli kayıt yazmak için kap, kaydırılabilir saatle kurulur.
-    private fun install(application: YanlisDefteriApplication): AppContainer {
-        val field = YanlisDefteriApplication::class.java.getDeclaredField("container\$delegate")
-        field.isAccessible = true
-        val current = field.get(application) as Lazy<*>
-        check(!current.isInitialized()) { "Uygulama kabı zaten kurulmuş; her test ayrı süreçte (Test Orchestrator) koşmalı" }
-        val container = AppContainer(application, clock)
-        field.set(application, lazyOf(container))
-        return container
-    }
+    private fun install(application: YanlisDefteriApplication) = application.replaceContainer { AppContainer(application, clock) }
 }
