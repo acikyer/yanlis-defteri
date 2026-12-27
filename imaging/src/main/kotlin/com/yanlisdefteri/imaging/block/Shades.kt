@@ -22,6 +22,7 @@ private const val DEPTH = 0.3
 private const val FOLD_LENGTH = 14
 private const val SAMPLES = 24
 private const val SOFT = 0.15
+private const val UNEVEN = 0.05
 
 /** The edge of a shadow or of the lit part of the page: it leaves the hint and cuts through the text or lies under it. */
 internal fun isShade(
@@ -99,7 +100,7 @@ internal fun foldsOf(
             }.filter { it.h >= FOLD_LENGTH * em && it.h > 5 * it.w && isSoft(gray, it, em) }
     }
 
-/** Paper bends into a fold and darkens little by little; a printed rule or bar has sharp sides. */
+/** Paper bends into a fold and darkens little by little, more here and less there; print is sharp or keeps its tone. */
 private fun isSoft(
     gray: Mat,
     valley: Blob,
@@ -109,14 +110,20 @@ private fun isSoft(
     val left = maxOf(0, valley.x - reach)
     val right = minOf(gray.cols(), valley.x + valley.w + reach)
     val row = ByteArray(right - left)
-    val slopes =
+    val across =
         (1 until SAMPLES).map { step ->
             gray.get((valley.y + valley.h * step / SAMPLES).coerceAtMost(gray.rows() - 1), left, row)
-            val tones = IntArray(row.size) { row[it].toInt() and 0xff }
+            List(row.size) { row[it].toInt() and 0xff }
+        }
+    val slopes =
+        across.map { tones ->
             val deepest = tones.indices.minBy { tones[it] }
             maxOf(slopeOf(tones.take(deepest + 1).reversed()), slopeOf(tones.drop(deepest)))
         }
-    return slopes.sorted()[slopes.size / 2] >= SOFT * em
+    val floor = across.map { it.min() }.sorted()
+    val depth = across.maxOf { it.max() } - floor.first()
+    val uneven = floor[floor.size * 4 / 5] - floor[floor.size / 5] >= UNEVEN * depth
+    return uneven && slopes.sorted()[slopes.size / 2] >= SOFT * em
 }
 
 /** The shorter half of the way up from the dark: a rule with a tinted strip beside it is wide, but one half is a jump. */

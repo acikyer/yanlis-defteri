@@ -44,13 +44,15 @@ private fun Graphics2D.lines(
     texts: List<String>,
 ) = texts.forEachIndexed { i, text -> drawString(text, x, y + 50 * i) }
 
-/** A dark upright valley, soft on both sides, such as the one between two pages. */
+/** A dark upright valley, soft on both sides and lighter further down, such as the one between two pages. */
 private fun Graphics2D.fold(x: Int) {
-    val dark = Color(50, 50, 50)
-    paint = GradientPaint(x - 50f, 0f, Color.WHITE, x.toFloat(), 0f, dark)
-    fillRect(x - 50, 0, 50, 900)
-    paint = GradientPaint(x.toFloat(), 0f, dark, x + 50f, 0f, Color.WHITE)
-    fillRect(x, 0, 50, 900)
+    for (y in 0 until 900) {
+        val dark = Color(20 + y / 15, 20 + y / 15, 20 + y / 15)
+        paint = GradientPaint(x - 50f, 0f, Color.WHITE, x.toFloat(), 0f, dark)
+        fillRect(x - 50, y, 50, 1)
+        paint = GradientPaint(x.toFloat(), 0f, dark, x + 50f, 0f, Color.WHITE)
+        fillRect(x, y, 50, 1)
+    }
     color = Color.BLACK
 }
 
@@ -149,6 +151,23 @@ class OpenBookTest {
                     for (i in 0..4) drawString("${40 - 10 * i} derece", 800, 250 + 105 * i)
                 }
             assertTrue("$tint $box", box.x <= 100 && box.x + box.width > 900 && box.y + box.height > 660)
+        }
+    }
+
+    @Test
+    fun aRuleInThreeTonesIsNoFold() {
+        for (width in listOf(4, 8)) {
+            val box =
+                boxOn(Rect(90, 200, 1010, 520)) {
+                    lines(100, 330, QUESTION.take(3).map { it.take(24) })
+                    listOf(60, 140, 200).forEachIndexed { i, tone ->
+                        color = Color(tone, tone, tone)
+                        fillRect(700 + width * i, 215, width, 490)
+                    }
+                    color = Color.BLACK
+                    for (i in 0..4) drawString("${40 - 10 * i} derece", 800, 250 + 105 * i)
+                }
+            assertTrue("$width $box", box.x <= 100 && box.x + box.width > 900 && box.y + box.height > 660)
         }
     }
 
