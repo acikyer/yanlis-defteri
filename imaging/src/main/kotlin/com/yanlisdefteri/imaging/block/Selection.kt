@@ -10,6 +10,7 @@ private const val ROW_GAP = 2.0
 private const val STRAY_ROWS = 1
 private const val HELD = 0.7
 private const val HELD_ROWS = 3
+private const val LABEL_GAP = 1.5
 private const val FEWEST_LETTERS = 8
 private const val SIDE = 0.08
 private const val CHOICE_SPACE = 2.5
@@ -122,6 +123,27 @@ private fun startsQuestion(
     return starts.any { number -> first.any { it.y < number.y + number.h && number.y < it.y + it.h } }
 }
 
+/** A figure alone is no question, so the text the hint holds under it comes along, unless that is the next question. */
+private fun lacksText(
+    sheet: Sheet,
+    main: List<Blob>,
+    under: List<Blob>,
+    figures: Set<Blob>,
+    starts: List<Blob>,
+): Boolean {
+    fun isLetter(mark: Blob) = mark !in figures && mark.h >= 0.5 * sheet.em
+    val rows = rowsOf(main).filter { row -> row.none { it in figures } }.flatten()
+    if (rows.count(::isLetter) >= FEWEST_LETTERS) return false
+    val near = LABEL_GAP * sheet.em
+
+    // the names of the corners and sides
+    fun isLabel(mark: Blob) =
+        figures.any { mark.cx in it.x - near..it.x + it.w + near && mark.cy in it.y - near..it.y + it.h + near }
+    val letters = main.filter(::isLetter)
+    val alone = letters.size < FEWEST_LETTERS && letters.all(::isLabel) && starts.none { it in main }
+    return alone || !startsQuestion(under, starts)
+}
+
 /** Keeps the blocks that lie mostly inside the hint. */
 internal fun chosen(
     sheet: Sheet,
@@ -156,9 +178,6 @@ internal fun chosen(
             .filter { block -> block.any { it in figures } }
             .flatMap { block -> block.filter { sheet.deep(it, sheet.em) } }
     val main = kept.ifEmpty { listOfNotNull(blocks.maxByOrNull { block -> block.count { sheet.inside(it) } }) }.flatten()
-    // a figure alone is no question, so the text the hint holds under it comes along
-    val bare =
-        rowsOf(main).filter { row -> row.none { it in figures } }.flatten().count { it.h >= 0.5 * sheet.em } < FEWEST_LETTERS
-    val text = dropped.filter { bare || runsUp(sheet, it) }.flatMap { heldRows(sheet, it) }
+    val text = dropped.filter { runsUp(sheet, it) || lacksText(sheet, main, it, figures, starts) }.flatMap { heldRows(sheet, it) }
     return (main + pointed + text).distinct()
 }

@@ -149,6 +149,21 @@ class NeighbourTest {
     }
 
     @Test
+    fun heldLinesOfTheQuestionUnderAFigureDoNotJoinAShortQuestion() {
+        val below = listOf("Bir torbada beş kırmızı ve üç mavi top", "vardır. Rastgele çekilen bir topun mavi")
+        val beside = listOf(240 to "Yandaki üçgenin", 286 to "alanı kaç", 332 to "birimkaredir?")
+        for (text in listOf(beside, listOf(240 to "x = ?"), listOf(240 to ""))) {
+            val box =
+                boxOn(Rect(100, 180, 1100, 448), 0.0) {
+                    question("1.", *text.toTypedArray())
+                    drawPolygon(intArrayOf(700, 1100, 900), intArrayOf(500, 500, 200), 3)
+                    question("2.", *(0..5).map { 590 + it * 46 to below[it % 2] }.toTypedArray())
+                }
+            assertTrue("$text $box", box.y + box.height < 560)
+        }
+    }
+
+    @Test
     fun lastLineOfTheQuestionAboveDoesNotBringItIn() {
         val endings =
             listOf(

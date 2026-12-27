@@ -48,7 +48,7 @@ internal fun erasesPrint(
     m: Mats,
 ): Boolean {
     val print = printedArea(letters, Rect(0, 0, gray.cols(), gray.rows()))
-    val covered = overlap(print, spot.box)?.takeIf { isRounded(spot, m) } ?: return false
+    val covered = overlap(print, spot.box)?.takeIf { mayHidePrint(spot, gray, m) } ?: return false
     val lit = Core.countNonZero(m.track(hot.submat(covered)))
     val bare = print.area() - Core.countNonZero(m.track(hot.submat(print)))
     val (inside, outside) = letters.partition { Imgproc.pointPolygonTest(spot.hull, it.centre, false) >= 0 }
@@ -67,12 +67,16 @@ private fun overlap(
     return if (right > left && bottom > top) Rect(left, top, right - left, bottom - top) else null
 }
 
-private fun isRounded(
+private fun mayHidePrint(
     spot: Spot,
+    gray: Mat,
     m: Mats,
 ): Boolean {
     val tight = tightSize(spot, m)
-    return tight.lengthwise() <= STRIP && Imgproc.contourArea(spot.outline) <= FULL * tight.area()
+    val box = spot.box
+    // the frame cuts a round spot straight
+    val cut = box.x <= 1 || box.y <= 1 || box.x + box.width >= gray.cols() - 1 || box.y + box.height >= gray.rows() - 1
+    return tight.lengthwise() <= STRIP && (cut || Imgproc.contourArea(spot.outline) <= FULL * tight.area())
 }
 
 private fun isSharp(

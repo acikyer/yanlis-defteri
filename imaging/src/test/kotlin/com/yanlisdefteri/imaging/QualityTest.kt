@@ -89,6 +89,7 @@ class QualityTest {
                 Point(900.0, 700.0) to Size(600.0, 150.0),
                 Point(1800.0, 700.0) to Size(900.0, 400.0),
                 Point(0.0, 700.0) to Size(600.0, 150.0),
+                Point(900.0, 650.0) to Size(1400.0, 300.0),
             )
         for ((centre, size) in spots) {
             val photo = shoot(textPage())
