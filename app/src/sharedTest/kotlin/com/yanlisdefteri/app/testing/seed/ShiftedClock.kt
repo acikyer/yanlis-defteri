@@ -24,12 +24,16 @@ class ShiftedClock : Clock() {
 
     override fun instant(): Instant = Instant.now().plus(shift)
 
+    fun moveTo(day: LocalDate) {
+        shift = Duration.between(Instant.now(), day.atTime(LocalTime.NOON).atZone(zone).toInstant())
+    }
+
     /** [block] süresince saat [day] gününün öğlesini gösterir. */
     suspend fun <T> on(
         day: LocalDate,
         block: suspend () -> T,
     ): T {
-        shift = Duration.between(Instant.now(), day.atTime(LocalTime.NOON).atZone(zone).toInstant())
+        moveTo(day)
         return try {
             block()
         } finally {
