@@ -1,10 +1,16 @@
 package com.yanlisdefteri.app.ui.paper
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -13,6 +19,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -22,11 +29,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeQuestions
 import com.yanlisdefteri.app.testing.Landscape
 import com.yanlisdefteri.app.testing.LargeFont
+import com.yanlisdefteri.app.testing.Narrow
 import com.yanlisdefteri.app.testing.PaperFixture
 import com.yanlisdefteri.app.testing.captureScreen
 import com.yanlisdefteri.app.testing.paperQuestion
@@ -197,6 +211,32 @@ class A4ScreenTest {
     }
 
     @Test
+    fun rowsOfDifferentHeightsKeepTheirOwnDragDistance() {
+        val names = listOf("Olasılık", "Sürdürülebilir Kalkınma", "Üçgenler")
+        val questions = names.mapIndexed { index, name -> paperQuestion("${index + 1}", name) }
+        val fixture = PaperFixture(questions = FakeQuestions(questions))
+        show(fixture)
+
+        dragBy("Olasılık", 80.dp)
+        assertEquals(listOf("2", "1", "3"), fixture.queuedIds())
+        dragBy("Sürdürülebilir Kalkınma", 48.dp)
+        assertEquals(listOf("1", "2", "3"), fixture.queuedIds())
+    }
+
+    private fun dragBy(
+        name: String,
+        distance: Dp,
+    ) {
+        node("$name, sürükle").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, viewConfiguration.touchSlop + 1f))
+            repeat(8) { moveBy(Offset(0f, distance.toPx() / 8)) }
+            up()
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
     fun dragNearTheEdgeScrollsThroughALongList() {
         val questions = FakeQuestions((1..12).map { paperQuestion("$it", "Konu $it") })
         val fixture = PaperFixture(queued = (1..12).map { "$it" }, questions = questions)
@@ -321,6 +361,80 @@ class A4ScreenTest {
         node("Özdeşlikler, boyutu değiştir").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Karekod ekle").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Önizle").assertIsDisplayed()
+    }
+
+    @Test
+    fun narrowScreenKeepsNamesReadableAndControlsLargeEnough() {
+        show(PaperFixture(), "a4-narrow") { Narrow(it) }
+
+        assertRowsFit()
+    }
+
+    @Test
+    fun narrowScreenWithLargeFontKeepsControlsLargeEnough() {
+        show(PaperFixture(), "a4-narrow-large-font") { Narrow { LargeFont(it) } }
+
+        assertRowsFit()
+    }
+
+    @Test
+    fun slightlyLargerFontKeepsNamesOnOneLine() {
+        show(PaperFixture()) { DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.3f), it) }
+
+        assertRowsFit()
+    }
+
+    @Test
+    fun ordinaryScreenKeepsControlsLargeEnough() {
+        show(PaperFixture())
+
+        assertRowsFit()
+    }
+
+    @Test
+    fun longTopicNamesBreakOnlyBetweenWords() {
+        val names = listOf("Sürdürülebilir Kalkınma", "Modifikasyon ve Adaptasyon", "Biyoteknoloji", "Özdeşlikler")
+        val ids = names.indices.map { "${it + 1}" }
+        var width by mutableIntStateOf(360)
+        val fixture = PaperFixture(ids, FakeQuestions(ids.zip(names) { id, name -> paperQuestion(id, name) }))
+        show(fixture, "a4-long-names") {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(width.dp, 800.dp)), it)
+        }
+
+        listOf(360, 372, 384, 390, 393, 411).forEach { next ->
+            compose.runOnUiThread { width = next }
+            names.forEach { name ->
+                val layout = nameLayout(name)
+                for (line in 0 until layout.lineCount - 1) {
+                    assertEquals("$name, $next dp", ' ', name[layout.getLineEnd(line) - 1])
+                }
+            }
+        }
+    }
+
+    private fun nameLayout(name: String): TextLayoutResult {
+        val lines = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(name).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(lines)
+        return lines.single()
+    }
+
+    private fun assertRowsFit() {
+        listOf("Olasılık", "Üçgenler", "Özdeşlikler").forEach { name ->
+            listOf("boyutu değiştir", "sürükle", "çıkar").forEach { control ->
+                node("$name, $control")
+                    .performScrollTo()
+                    .assertIsDisplayed()
+                    .assertAtLeast48Dp()
+            }
+            assertEquals(name, 1, nameLayout(name).lineCount)
+        }
+    }
+
+    private fun SemanticsNodeInteraction.assertAtLeast48Dp() {
+        val bounds = getUnclippedBoundsInRoot()
+        // Pikselden dp'ye dönüş 47,99998 verebilir.
+        val minimum = 47.99.dp
+        assertTrue("$bounds", bounds.width >= minimum && bounds.height >= minimum)
     }
 
     @Test
