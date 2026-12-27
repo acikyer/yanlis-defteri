@@ -56,20 +56,6 @@ class BlockCropTest {
         return maxOf(inkCount(alone(question)), inkCount(output))
     }
 
-    // at output size the smallest dots count too; on the page itself they touch letters or fall under the area limit
-    private fun mostMarks(question: Question): Int {
-        val a = question.area
-        val box =
-            NormRect(
-                a.x.toDouble() / BOOK_WIDTH,
-                a.y.toDouble() / BOOK_HEIGHT,
-                (a.x + a.width).toDouble() / BOOK_WIDTH,
-                (a.y + a.height).toDouble() / BOOK_HEIGHT,
-            )
-        val output = engine.process(PhotoInput(alone(question), null), EditRecipe(crop = box)).image
-        return maxOf(inkCount(alone(question)), inkCount(output))
-    }
-
     /** Letters of the question, no more and no fewer, and nothing of the page around it. */
     private fun check(
         question: Question,
