@@ -15,11 +15,13 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import com.yanlisdefteri.app.e2e.DatePickerDriver
 import com.yanlisdefteri.app.e2e.SEARCH_HINT
 import com.yanlisdefteri.app.e2e.paper.PaperE2eTest
 import com.yanlisdefteri.app.integration.FakeAndroidKeyStore
 import com.yanlisdefteri.app.testing.samples.SampleReview
 import com.yanlisdefteri.app.testing.seed.Seed
+import com.yanlisdefteri.app.ui.notebook.formatDay
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -255,6 +257,23 @@ abstract class InputSurvivalCases : PaperE2eTest() {
             waitText("2 soru seçili")
             waitUntil { rowNames() == order }
         }
+    }
+
+    @Test
+    fun dateRangeChoice() {
+        launchNotebook()
+        tap("Süz")
+        scrollClick("Tarih seç")
+        waitText("Eklenme tarihi")
+        val days = DatePickerDriver(compose)
+        days.click(app.today.minusDays(1))
+        days.click(app.today)
+        click("Uygula")
+        waitGone("Eklenme tarihi")
+        val range = "${formatDay(app.today.minusDays(1), app.today)} ile ${formatDay(app.today, app.today)} arası"
+        waitText(range)
+
+        survives { waitText(range) }
     }
 
     @Test

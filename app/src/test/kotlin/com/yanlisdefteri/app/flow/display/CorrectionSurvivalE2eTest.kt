@@ -1,6 +1,9 @@
 package com.yanlisdefteri.app.flow.display
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.flow.correction.CorrectionFlow
@@ -10,6 +13,7 @@ import com.yanlisdefteri.app.flow.tapDescription
 import com.yanlisdefteri.app.flow.waitFor
 import com.yanlisdefteri.app.testing.samples.SamplePage
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -17,7 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** AKIS-29: kırpma çerçeveleri gerçek işlenmiş fotoğrafta korunur. */
+/** AKIS-29: döndürme açısı ve kırpma çerçeveleri gerçek işlenmiş fotoğrafta korunur. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w360dp-h640dp-port-notnight-xhdpi")
 class CorrectionSurvivalE2eTest {
@@ -65,6 +69,30 @@ class CorrectionSurvivalE2eTest {
             RuntimeEnvironment.setFontScale(it)
             recreate()
             assertKept()
+        }
+    }
+
+    // Açı, "Döndür" aracının durum yazısındadır.
+    private val turnedTool = hasText("Döndür") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
+
+    private fun turnedState() =
+        compose
+            .onNode(turnedTool)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.StateDescription]
+
+    @Test
+    fun rotationValue() {
+        openFirstQuestion()
+        robot.tap("Döndür")
+        robot.tap("90° döndür")
+        compose.waitForIdle()
+        val turned = turnedState()
+
+        // Yeniden kurulan ekranda araçlar önizlemeyle birlikte gelir.
+        survives {
+            robot.waitFor(turnedTool)
+            assertEquals(turned, turnedState())
         }
     }
 

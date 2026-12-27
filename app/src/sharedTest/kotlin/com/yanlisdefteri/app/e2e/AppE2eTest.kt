@@ -39,6 +39,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import kotlin.math.abs
 
 private const val WAIT_MS = 10_000L
 private const val REACTION_MILLIS = 300L
@@ -171,18 +172,25 @@ abstract class AppE2eTest {
     // Geç gelen görsel altındaki düğmeleri basış sırasında kaydırır; listedeki her geniş kart beklenir.
     private fun waitCards() {
         val boxes = isToggleable() and hasContentDescription(" seç", substring = true)
-        waitUntil { compose.onAllNodes(boxes).fetchSemanticsNodes().all { isSettled(checkNotNull(it.parent)) } }
+        waitUntil { compose.onAllNodes(boxes).fetchSemanticsNodes().all { isSettled(it) } }
         compose.waitForIdle()
     }
 
     /** Sık liste satırı yer tutucudan bile kısadır; geniş kart görseli ya da hatası gelene kadar oturmamıştır. */
-    private fun isSettled(card: SemanticsNode): Boolean {
+    private fun isSettled(box: SemanticsNode): Boolean {
+        val card = checkNotNull(box.parent)
+        // Sık satırda onay kutusu dikeyde ortadadır; büyük yazıda satır yer tutucu oranını aşar.
+        val compact = abs(box.middle() - card.middle()) <= 1f
         val descriptions = card.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
         // Tembel liste yerleştirmediği öğeleri de ağaçta tutar.
         return !card.layoutInfo.isPlaced ||
+            compact ||
             card.size.height < card.size.width * PLACEHOLDER_RATIO ||
             descriptions.any { it == IMAGE || it == "Görsel açılamadı" }
     }
+
+    // Sınırlar görünür alana kırpılır; yarım satırda ortası kayar.
+    private fun SemanticsNode.middle() = positionInRoot.y + size.height / 2f
 
     /** Ekran geçişinde aynı yazı iki ekranda birden durabilir; teke inmesi beklenir. */
     protected fun shown(text: String) {

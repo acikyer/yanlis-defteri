@@ -50,7 +50,7 @@ open class ReviewAuditE2eTest : ReviewE2eTest() {
     @Test
     fun examSetup() {
         launchHome()
-        click("Süreli deneme")
+        scrollClick("Süreli deneme")
         waitText("Defterde 3 var")
 
         audit("Süreli deneme kurma", codes("DEK", 5), mapOf("ders" to Subject.entries.map { it.shortName }.toSet()))
@@ -59,7 +59,7 @@ open class ReviewAuditE2eTest : ReviewE2eTest() {
     @Test
     fun examSolving() {
         launchHome()
-        click("Süreli deneme")
+        scrollClick("Süreli deneme")
         click("Denemeyi başlat")
         waitDescription("1. sorunun fotoğrafı")
 
@@ -69,7 +69,7 @@ open class ReviewAuditE2eTest : ReviewE2eTest() {
     @Test
     fun examMarking() {
         launchHome()
-        click("Süreli deneme")
+        scrollClick("Süreli deneme")
         click("Denemeyi başlat")
         click("Bitir")
         click("Denemeyi bitir")
