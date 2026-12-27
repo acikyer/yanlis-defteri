@@ -44,6 +44,25 @@ class QuestionImageLoaderTest {
     }
 
     @Test
+    fun ratioComesFromTheFileAndFollowsARewrite() {
+        val path = drawnQuestion("ratio", 360)
+        assertEquals(0.5f, QuestionImageLoader.ratio(path))
+        val before = File(path).lastModified()
+
+        drawnQuestion("ratio", 1440)
+        File(path).setLastModified(before + 5_000)
+
+        assertEquals(2f, QuestionImageLoader.ratio(path))
+    }
+
+    @Test
+    fun ratioOfAMissingOrBrokenFileIsNull() {
+        assertNull(QuestionImageLoader.ratio("/yok/dosya.png"))
+        val broken = File(drawnQuestion("broken-ratio")).apply { writeText("görsel değil") }
+        assertNull(QuestionImageLoader.ratio(broken.path))
+    }
+
+    @Test
     fun sampleSizeAlsoLimitsVeryTallImages() {
         assertEquals(1, QuestionImageLoader.sampleSize(1000, 1000, 800))
         assertEquals(4, QuestionImageLoader.sampleSize(4000, 3000, 1000))
