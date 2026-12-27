@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.e2e.display
 
+import com.yanlisdefteri.app.e2e.CorruptNoticeE2eTest
 import com.yanlisdefteri.app.e2e.HomeAuditTest
 import com.yanlisdefteri.app.e2e.OverlayAuditE2eTest
 import com.yanlisdefteri.app.e2e.OverlayAuditTest
@@ -19,6 +20,7 @@ import com.yanlisdefteri.app.testing.seed.Seeded
 import com.yanlisdefteri.app.ui.camera.CameraAuditTest
 import com.yanlisdefteri.app.ui.pdf.PdfAuditTest
 import com.yanlisdefteri.app.ui.queue.OfflineQueueAuditTest
+import com.yanlisdefteri.app.ui.settings.BackupDialogAuditTest
 import com.yanlisdefteri.app.ui.share.SharedPhotosAuditTest
 import org.robolectric.annotation.Config
 
@@ -80,3 +82,9 @@ class LandscapeOverlayAuditE2eTest : OverlayAuditE2eTest()
 
 @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
 class LandscapePaperAuditE2eTest : PaperAuditE2eTest()
+
+@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+class LandscapeCorruptNoticeE2eTest : CorruptNoticeE2eTest()
+
+@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+class LandscapeBackupDialogAuditTest : BackupDialogAuditTest()

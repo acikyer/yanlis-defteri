@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.e2e.display
 
+import com.yanlisdefteri.app.e2e.CorruptNoticeE2eTest
 import com.yanlisdefteri.app.e2e.HomeAuditTest
 import com.yanlisdefteri.app.e2e.OverlayAuditE2eTest
 import com.yanlisdefteri.app.e2e.OverlayAuditTest
@@ -21,6 +22,7 @@ import com.yanlisdefteri.app.ui.gallery.GalleryAuditTest
 import com.yanlisdefteri.app.ui.pdf.PdfAuditTest
 import com.yanlisdefteri.app.ui.queue.OfflineQueueAuditTest
 import com.yanlisdefteri.app.ui.queue.QueueAuditTest
+import com.yanlisdefteri.app.ui.settings.BackupDialogAuditTest
 import com.yanlisdefteri.app.ui.share.SharedPhotosAuditTest
 import org.robolectric.annotation.Config
 
@@ -90,3 +92,9 @@ class LargeTextScreenAuditE2eTest : ScreenAuditE2eTest()
     shadows = [ShadowOpenCvLoader::class, ShadowOpenCvUtils::class],
 )
 class LargeTextResultsAuditTest : ResultsAuditTest()
+
+@Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2.0f)
+class LargeTextCorruptNoticeE2eTest : CorruptNoticeE2eTest()
+
+@Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2.0f)
+class LargeTextBackupDialogAuditTest : BackupDialogAuditTest()

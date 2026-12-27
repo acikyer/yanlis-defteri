@@ -77,4 +77,41 @@ open class ReviewAuditE2eTest : ReviewE2eTest() {
 
         audit("Deneme sonrası işaretleme", codes("ISR", 3))
     }
+
+    @Test
+    fun examFinishConfirmation() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        click("Denemeyi başlat")
+        click("Bitir")
+        waitText("Denemeyi bitir")
+
+        audit("Süreli deneme", listOf("DEN-05", "DEN-06"))
+    }
+
+    @Test
+    fun examLeaveConfirmation() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        click("Denemeyi başlat")
+        waitDescription("1. sorunun fotoğrafı")
+        systemBack()
+        waitText("Kaydetmeden çık")
+
+        audit("Süreli deneme", listOf("DEN-06", "DEN-07"))
+    }
+
+    @Test
+    fun examMarkingLeaveConfirmation() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        click("Denemeyi başlat")
+        click("Bitir")
+        click("Denemeyi bitir")
+        waitText("Sonucu kaydet")
+        systemBack()
+        waitText("Denemeden çıkılsın mı?")
+
+        audit("Deneme sonrası işaretleme", listOf("ISR-04", "ISR-05"))
+    }
 }

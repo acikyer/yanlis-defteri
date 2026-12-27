@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +65,7 @@ jobs:
           yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0"
       - name: Uygulamanın birim testleri
-        run: ./gradlew :app:testDebugUnitTest -PtestShard=${{ matrix.shard }}/4
+        run: ./gradlew :app:testDebugUnitTest -PtestShard=${{ matrix.shard }}/6
       - name: Kapsam özeti
         if: always()
         run: |

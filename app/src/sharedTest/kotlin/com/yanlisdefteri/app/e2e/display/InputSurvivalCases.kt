@@ -201,9 +201,11 @@ abstract class InputSurvivalCases : PaperE2eTest() {
         survives { waitUntil { goalTexts() == chosen } }
     }
 
-    private fun goalTexts(): List<String> =
+    private fun goalTexts(): List<String> = texts(" soru")
+
+    private fun texts(part: String): List<String> =
         compose
-            .onAllNodes(hasText(" soru", substring = true))
+            .onAllNodes(hasText(part, substring = true))
             .fetchSemanticsNodes()
             .map { it.config.toString().substringAfter("Text : ").substringBefore(']') }
 
@@ -290,6 +292,55 @@ abstract class InputSurvivalCases : PaperE2eTest() {
             waitText("Tarih")
             assertTyped("Hafta sonu tekrarı")
             compose.onNode(option).performScrollTo().assert(if (wasOn) isOn() else isOff())
+        }
+    }
+
+    @Test
+    fun lessonPageChoice() {
+        openQuestion()
+        scrollClick("Ders")
+        waitText("Tamam")
+        choose("Fen Bilimleri")
+
+        survives { assertChosen("Fen Bilimleri") }
+    }
+
+    @Test
+    fun newBookDialogTypedName() {
+        openQuestion()
+        scrollClick("Kitap")
+        waitText("Kitap ve test")
+        scrollClick("Yeni kitap ekle")
+        type(hasSetTextAction() and hasText("Kitap adı"), TYPED)
+
+        survives { assertTyped(TYPED) }
+    }
+
+    @Test
+    fun examSetupDuration() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        waitText("Defterde 3 var")
+        val before = texts(" dk")
+        compose.onAllNodes(hasContentDescription("Artır"))[1].performScrollTo().performClick()
+        waitUntil { texts(" dk") != before }
+        val chosen = texts(" dk")
+
+        survives { waitUntil { texts(" dk") == chosen } }
+    }
+
+    @Test
+    fun previewGreyChoice() {
+        openPaper()
+        click("Önizle")
+        waitText("Gri baskı")
+        val grey = hasText("Gri baskı") and isToggleable()
+        compose.onNode(grey).performClick()
+        compose.waitForIdle()
+
+        survives {
+            waitUntil { exists(grey) }
+            compose.onNode(grey).assertIsOn()
         }
     }
 

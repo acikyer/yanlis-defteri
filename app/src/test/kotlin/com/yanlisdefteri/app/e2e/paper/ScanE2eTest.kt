@@ -25,6 +25,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.lang.reflect.Modifier
 import java.util.concurrent.Executor
 
@@ -279,6 +280,15 @@ class ScanE2eTest : PaperE2eTest() {
         open()
         probe(emptyMap(), open)
     }
+
+    // Yatay hal ScanLandscapeTest içindedir.
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2.0f)
+    fun auditWithLargeText() = audit()
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun auditInDarkTheme() = audit()
 
     @Test
     fun audit() {
