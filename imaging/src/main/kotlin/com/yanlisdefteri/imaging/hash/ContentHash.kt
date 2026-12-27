@@ -62,9 +62,15 @@ private fun encode(
     descriptors: Mat,
 ): ByteArray {
     val points = keys.toArray()
-    val out = ByteBuffer.allocate(1 + points.size * RECORD).put(VERSION)
+    // ORB'nin nokta sayısı kesin tavan değildir; kareli zeminde binlerce eşit puanlı nokta döner.
+    val strongest =
+        points.indices
+            .sortedWith(compareByDescending<Int> { points[it].response }.thenBy { points[it].pt.y }.thenBy { points[it].pt.x })
+            .take(MAX_POINTS)
+    val out = ByteBuffer.allocate(1 + strongest.size * RECORD).put(VERSION)
     val row = ByteArray(DESCRIPTOR)
-    points.forEachIndexed { i, key ->
+    strongest.forEach { i ->
+        val key = points[i]
         descriptors.get(i, 0, row)
         val (x, y) = listOf(key.pt.x, key.pt.y).map { it.roundToInt().coerceIn(0, MAX_COORDINATE).toShort() }
         out.putShort(x).putShort(y).put(row)

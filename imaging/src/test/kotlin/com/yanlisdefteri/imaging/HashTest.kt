@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.opencv.core.Mat
+import java.awt.Color
 
 /** The score from which the app calls two questions the same; kept equal to its duplicate threshold. */
 private const val SAME_FROM = 0.1
@@ -50,6 +51,24 @@ class HashTest {
     fun hashMatchesItself() {
         val hash = engine.contentHash(textPage())
         assertEquals(1.0, engine.similarity(hash, hash.copyOf()), 0.0)
+    }
+
+    @Test
+    fun aSquaredPageAndItsCutCopyKeepTheStrongestPointsAndStayReadable() {
+        val page =
+            canvas(height = 2000) {
+                for (x in 0 until PAGE_WIDTH step 20) fillRect(x, 0, 3, 2000)
+                for (y in 0 until 2000 step 20) fillRect(0, y, PAGE_WIDTH, 3)
+                color = Color.WHITE
+                fillRect(40, 60, PAGE_WIDTH - 80, 500)
+                color = Color.BLACK
+                paragraph(SENTENCES, 110)
+            }
+        for (copy in listOf(page, page.submat(10, page.rows() - 15, 20, page.cols() - 10))) {
+            val hash = engine.contentHash(copy)
+            assertTrue("${hash.size}", hash.size <= 1 + 400 * 36)
+            assertEquals(1.0, engine.similarity(hash, hash.copyOf()), 0.0)
+        }
     }
 
     @Test
