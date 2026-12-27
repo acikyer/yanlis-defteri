@@ -21,7 +21,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.yanlisdefteri.app.testing.Covers
-import com.yanlisdefteri.app.testing.pdf.PageSize
 import com.yanlisdefteri.app.testing.pdf.PdfInspector
 import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.testing.seed.Seeded
@@ -61,7 +60,8 @@ class PaperOutputDeviceE2eTest : PaperE2eTest() {
             val file = awaitNewPdf { click("Önizle") }
             PdfInspector(file).use { pdf ->
                 val pages = 0 until pdf.pageCount
-                pages.forEach { assertEquals(PageSize(595, 842), pdf.pageSize(it)) }
+                // Sayfa 595,276 x 841,89 puntodur; telefon kesirli ölçüyü tam sayıya indirir.
+                pages.map(pdf::pageSize).forEach { assertTrue("$it", it.width == 595 && it.height in 841..842) }
                 val read = pages.flatMap { pdf.qrCodes(it) }.map { it.substringAfterLast(':') }
                 assertEquals(layout, order.sorted(), read.sorted())
             }
