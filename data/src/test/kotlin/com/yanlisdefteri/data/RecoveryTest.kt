@@ -3,7 +3,9 @@ package com.yanlisdefteri.data
 import android.database.sqlite.SQLiteException
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.yanlisdefteri.data.backup.BackupException
 import com.yanlisdefteri.data.db.AppDatabase
+import com.yanlisdefteri.data.db.CorruptCopyState
 import com.yanlisdefteri.data.files.StoreFolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -15,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -369,5 +372,39 @@ class RecoveryTest : DataTest() {
             assertEquals(1, broken.removeOrphanFiles())
             assertFalse(notebook.exists(photo))
             database.close()
+        }
+
+    @Test
+    fun aRestoreAfterCorruptionIsRememberedAndKeepsTheCopy() =
+        runBlocking {
+            val backup = notebook.backup()
+            val copy = File("${notebook.database.openHelper.writableDatabase.path}.corrupt-1").apply { writeText("x") }
+            assertEquals(CorruptCopyState.KEPT, notebook.data.corruptCopyState.first())
+            assertThrows(BackupException::class.java) { runBlocking { notebook.restore(ByteArray(0)) } }
+            assertEquals(CorruptCopyState.KEPT, notebook.data.corruptCopyState.first())
+
+            notebook.restore(backup)
+
+            val reopened = notebook.reopen()
+            assertEquals(CorruptCopyState.RESTORED, reopened.corruptCopyState.first())
+            assertEquals(0, reopened.removeOrphanFiles())
+            assertTrue(copy.exists())
+
+            reopened.dismissCorruptDatabase()
+
+            assertEquals(CorruptCopyState.NONE, reopened.corruptCopyState.first())
+            assertFalse(File("${copy.path}-restored").exists())
+        }
+
+    @Test
+    fun aNewCorruptionAfterARestoreIsNotReportedAsRestored() =
+        runBlocking {
+            val path = notebook.database.openHelper.writableDatabase.path
+            File("$path.corrupt-1").writeText("x")
+            notebook.restore(notebook.backup())
+
+            File("$path.corrupt-2").writeText("x")
+
+            assertEquals(CorruptCopyState.KEPT, notebook.data.corruptCopyState.first())
         }
 }

@@ -3,9 +3,11 @@ package com.yanlisdefteri.data.backup
 import android.util.Log
 import com.yanlisdefteri.data.NotebookStore
 import com.yanlisdefteri.data.db.corruptCopyOf
+import com.yanlisdefteri.data.db.markCorruptCopyRestored
 import com.yanlisdefteri.data.files.FileStore
 import com.yanlisdefteri.data.settings.ArchivedSettings
 import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -65,6 +67,9 @@ internal class RestoreRecovery(
     suspend fun complete(journal: RestoreJournal) {
         settings.restore(ArchivedSettings(journal.settings.model, journal.settings.preferences))
         store.files.delete(journal.removed)
+        // Günlük silinmeden işaretlenir ki yarıda kesilirse açılışta yeniden denensin.
+        markCorruptCopyRestored(File(checkNotNull(store.db.openHelper.writableDatabase.path)))
+        store.corruptCopyChanges.update { it + 1 }
         store.files.restoreJournal.delete()
     }
 

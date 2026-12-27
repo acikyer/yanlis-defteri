@@ -17,6 +17,7 @@ data class HomeSummary(
     val doneToday: Int,
     val repeatedMistake: RepeatedMistake?,
     val databaseCorrupt: Boolean = false,
+    val restoredAfterCorruption: Boolean = false,
 )
 
 data class ProcessingProgress(

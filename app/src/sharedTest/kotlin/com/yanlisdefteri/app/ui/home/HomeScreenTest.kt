@@ -66,16 +66,32 @@ class HomeScreenTest {
         compose.onNodeWithText("Defter dosyası bozulmuştu. Kopyası saklandı.").assertIsDisplayed()
 
         compose.onNodeWithText("Yedekten geri yükle").performScrollTo().performClick()
-        compose.onNodeWithText("Kapat").performScrollTo().performClick()
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
         compose.onNodeWithText("Kopya silinsin mi?").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "Bozuk defterin kopyası ve o deftere ait fotoğraflar kalıcı olarak silinir. Yedeğin yoksa geri getirilemez.",
+            ).assertIsDisplayed()
         compose.onNodeWithText("Vazgeç").performClick()
         assertEquals(listOf("settings"), events)
 
-        compose.onNodeWithText("Kapat").performScrollTo().performClick()
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
         compose.onNodeWithText("Sil").performClick()
 
         assertEquals(listOf("settings", "dismiss"), events)
         compose.onNodeWithText("Kopya silinsin mi?").assertDoesNotExist()
+    }
+
+    @Test
+    fun afterARestoreTheNoticeOnlyOffersToDeleteTheCopy() {
+        show(HomeUiState.Ready(emptySummary.copy(databaseCorrupt = true, restoredAfterCorruption = true)))
+
+        compose.onNodeWithText("Yedek geri yüklendi. Bozuk defterin kopyası hâlâ saklanıyor.").assertIsDisplayed()
+        compose.onNodeWithText("Yedekten geri yükle").assertDoesNotExist()
+        compose.onNodeWithText("Kopyayı sil").performScrollTo().performClick()
+        compose.onNodeWithText("Sil").performClick()
+
+        assertEquals(listOf("dismiss"), events)
     }
 
     @Test

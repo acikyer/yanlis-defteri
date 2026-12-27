@@ -13,7 +13,9 @@ import com.yanlisdefteri.data.backup.ZipBackupService
 import com.yanlisdefteri.data.book.BookRepository
 import com.yanlisdefteri.data.book.RoomBookRepository
 import com.yanlisdefteri.data.db.AppDatabase
+import com.yanlisdefteri.data.db.CorruptCopyState
 import com.yanlisdefteri.data.db.corruptCopyOf
+import com.yanlisdefteri.data.db.corruptCopyStateOf
 import com.yanlisdefteri.data.db.deleteCorruptCopies
 import com.yanlisdefteri.data.exam.AndroidBootClock
 import com.yanlisdefteri.data.exam.BootClock
@@ -31,7 +33,10 @@ import com.yanlisdefteri.data.settings.AndroidKeystoreKey
 import com.yanlisdefteri.data.settings.DataStoreSettingsRepository
 import com.yanlisdefteri.data.settings.KeyCipher
 import com.yanlisdefteri.data.settings.SettingsRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -82,10 +87,14 @@ class DataContainer internal constructor(
     /** Bozulduğu için kenara alınan veritabanı; boşsa bozulma yaşanmamıştır. */
     suspend fun corruptDatabaseCopy(): File? = withContext(store.io) { corruptCopyOf(databaseFile()) }
 
+    val corruptCopyState: Flow<CorruptCopyState> =
+        store.corruptCopyChanges.map { withContext(store.io) { corruptCopyStateOf(databaseFile()) } }
+
     // Kopya silinince eski defterin dosyaları yetim sayılabilir; yalnız kullanıcı uyarıyı kapatınca çağrılır.
     suspend fun dismissCorruptDatabase() =
         store.fileLock.withLock {
             withContext(store.io) { deleteCorruptCopies(databaseFile()) }
+            store.corruptCopyChanges.update { it + 1 }
         }
 
     // Bozulma ancak veritabanı açılınca anlaşılır.

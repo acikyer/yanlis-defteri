@@ -23,6 +23,7 @@ import com.yanlisdefteri.app.ui.theme.AppTheme
 
 @Composable
 internal fun CorruptDatabaseNotice(
+    restored: Boolean,
     dismissFailed: Boolean,
     actions: HomeActions,
 ) {
@@ -34,7 +35,7 @@ internal fun CorruptDatabaseNotice(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                stringResource(R.string.home_corrupt_message),
+                stringResource(if (restored) R.string.home_corrupt_restored_message else R.string.home_corrupt_message),
                 style = AppTheme.typography.bodyMedium,
                 color = AppTheme.colors.ink,
             )
@@ -45,9 +46,11 @@ internal fun CorruptDatabaseNotice(
                     color = AppTheme.colors.muted,
                 )
             }
-            AppButton(stringResource(R.string.home_corrupt_restore), actions.onOpenSettings, Modifier.fillMaxWidth())
+            if (!restored) {
+                AppButton(stringResource(R.string.home_corrupt_restore), actions.onOpenSettings, Modifier.fillMaxWidth())
+            }
             AppButton(
-                stringResource(R.string.home_corrupt_close),
+                stringResource(R.string.home_corrupt_delete_copy),
                 { confirming = true },
                 Modifier.fillMaxWidth(),
                 ButtonKind.TONAL,
@@ -55,17 +58,28 @@ internal fun CorruptDatabaseNotice(
         }
     }
     if (confirming) {
-        ConfirmDialog(
-            title = stringResource(R.string.home_corrupt_confirm_title),
-            message = stringResource(R.string.home_corrupt_confirm_message),
-            confirmText = stringResource(R.string.home_corrupt_delete),
-            dismissText = stringResource(R.string.home_corrupt_cancel),
+        DeleteCopyDialog(
             onConfirm = {
                 confirming = false
                 actions.onDismissCorrupt()
             },
             onDismiss = { confirming = false },
-            destructive = true,
         )
     }
+}
+
+@Composable
+private fun DeleteCopyDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.home_corrupt_confirm_title),
+        message = stringResource(R.string.home_corrupt_confirm_message),
+        confirmText = stringResource(R.string.home_corrupt_delete),
+        dismissText = stringResource(R.string.home_corrupt_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+    )
 }

@@ -7,6 +7,10 @@ import java.io.File
 import java.nio.file.Files
 
 private const val MARKER = ".corrupt-"
+private const val RESTORED = "-restored"
+
+/** Bozuk defter kopyası: yok, saklanıyor ya da saklanırken yedek geri yüklendi. */
+enum class CorruptCopyState { NONE, KEPT, RESTORED }
 
 /** Varsayılan davranış bozuk dosyayı siler; burada kenara alınır. */
 internal class CorruptionGuardFactory : SupportSQLiteOpenHelper.Factory {
@@ -61,8 +65,17 @@ internal fun corruptCopyOf(database: File): File? {
         ?.maxByOrNull { it.name }
 }
 
+internal fun markCorruptCopyRestored(database: File) {
+    corruptCopyOf(database)?.let { File(it.path + RESTORED).createNewFile() }
+}
+
+internal fun corruptCopyStateOf(database: File): CorruptCopyState {
+    val copy = corruptCopyOf(database) ?: return CorruptCopyState.NONE
+    return if (File(copy.path + RESTORED).exists()) CorruptCopyState.RESTORED else CorruptCopyState.KEPT
+}
+
 internal fun deleteCorruptCopies(database: File) {
-    val name = Regex(Regex.escape(database.name + MARKER) + "[0-9]+(-wal|-shm|-journal)?")
+    val name = Regex(Regex.escape(database.name + MARKER) + "[0-9]+(-wal|-shm|-journal|$RESTORED)?")
     database.parentFile
         ?.listFiles { file -> name.matches(file.name) }
         ?.forEach { Files.delete(it.toPath()) }
