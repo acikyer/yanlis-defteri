@@ -466,7 +466,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | KRN-01 | Geri | Eski karnelere döner |
 | KRN-02 | PDF olarak paylaş | Paylaşma penceresi karne PDF’iyle açılır |
-| KRN-03 | {konu} | O konunun soruları ya da konu haritası açılır |
+| KRN-03 | {konu} | Defter o konuya süzülmüş açılır |
 | KRN-04 | Karneyi PDF yap | PDF kaydedilir, nereye kaydedildiği yazılır |
 | KRN-05 | Yeniden dene | Okuma hatasında görünür, bilgiler yeniden okunur |
 
