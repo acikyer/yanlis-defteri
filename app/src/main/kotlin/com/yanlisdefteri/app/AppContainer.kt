@@ -21,10 +21,13 @@ import com.yanlisdefteri.app.ui.todayFlow
 import com.yanlisdefteri.app.widget.DataWidgetSummarySource
 import com.yanlisdefteri.core.curriculum.Curriculum
 import com.yanlisdefteri.data.DataContainer
+import com.yanlisdefteri.imaging.ImagingEngine
+import com.yanlisdefteri.imaging.OpenCvImagingEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import org.opencv.android.OpenCVLoader
 import java.time.Clock
 import java.time.LocalDate
 
@@ -36,6 +39,10 @@ class AppContainer(
     val appContext: Context = context.applicationContext
 
     val data: DataContainer by lazy { DataContainer.create(appContext, clock) }
+
+    val imaging: ImagingEngine by lazy {
+        OpenCvImagingEngine { check(OpenCVLoader.initLocal()) { "OpenCV yüklenemedi" } }
+    }
 
     val curriculum: Flow<Curriculum> by lazy { CurriculumSource(data.settings.settings, data.files::file).curriculum }
 
