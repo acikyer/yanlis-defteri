@@ -10,21 +10,36 @@ import android.widget.RemoteViews
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "ReviewWidget"
 private const val READ_TIMEOUT_MILLIS = 8_000L
+
+private val requests = AtomicLong()
+private val drawLock = Any()
+private var drawnRequest = 0L
+
+/** İstek sırası; korutin geç başlasa da eski istek eski kalsın diye çağrı anında alınır. */
+internal fun nextWidgetRequest(): Long = requests.incrementAndGet()
 
 /** Kayıtlar değişince çağrılır; ekranda widget yoksa kaynak okunmaz. */
 suspend fun updateReviewWidgets(
     context: Context,
     source: WidgetSummarySource?,
     today: LocalDate,
+    request: Long = nextWidgetRequest(),
 ) {
     val manager = AppWidgetManager.getInstance(context) ?: return
     val ids = manager.getAppWidgetIds(ComponentName(context, ReviewWidgetProvider::class.java))
     if (ids.isEmpty()) return
     val state = readState(source, today)
-    ids.forEach { manager.updateAppWidget(it, sizedViews(context, state, manager, it)) }
+    // Okuma kilit dışında: zaman aşımı kadar bekleyen bir okuma goAsync süresini başkasına yedirmesin.
+    synchronized(drawLock) {
+        if (request > drawnRequest) {
+            ids.forEach { manager.updateAppWidget(it, sizedViews(context, state, manager, it)) }
+            drawnRequest = request
+        }
+    }
 }
 
 // Kaynak hangi hatayı verirse versin widget boş kalmamalı.

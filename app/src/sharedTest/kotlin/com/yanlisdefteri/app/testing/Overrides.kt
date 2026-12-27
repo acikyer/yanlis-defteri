@@ -14,3 +14,7 @@ fun LargeFont(content: @Composable () -> Unit) =
 @Composable
 fun Landscape(content: @Composable () -> Unit) =
     DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(844.dp, 390.dp)), content)
+
+@Composable
+fun Narrow(content: @Composable () -> Unit) =
+    DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(320.dp, 640.dp)), content)
