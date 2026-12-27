@@ -28,10 +28,7 @@ interface TagQueue {
 }
 
 interface Duplicates {
-    /**
-     * Başka fotoğraflardan, [threshold] ve üzeri en benzer soru; [similarity] görüntü motorundan gelir.
-     * Adaylar kayıtlı sorular ve [questionId]'den önce eklenmiş taslaklardır; kayıtlı eş taslaktan önce gelir.
-     */
+    /** Başka fotoğraflardaki en benzer soru; adaylar kayıtlılar (öncelikli) ve [questionId]'den önceki taslaklar. */
     suspend fun findSimilar(
         contentHash: ByteArray,
         questionId: String,
