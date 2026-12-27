@@ -8,8 +8,6 @@ import org.junit.runner.RunWith
 
 private const val STAYS_SELECTED = "Zaten seçili olan seçili kalır"
 
-// Alt menüdeki aynı adlı düğme GalleryRoute kayıtlı olmadığı için uygulamayı kapatır; DeadButtonE2eTest rota gelince düşer.
-private const val NOT_BUILT = "Hedef ekran uygulamada henüz yok; basınca uygulama kapanır"
 private const val SETTLE_STEPS = 10
 private const val SETTLE_STEP_MS = 50L
 
@@ -40,7 +38,6 @@ class PaperDeadButtonTest : PaperE2eTest() {
             mapOf(
                 "İki sütun" to STAYS_SELECTED,
                 "A4" to "Açık sekmeye yeniden basmak bir şey değiştirmez",
-                "Soru ekle" to NOT_BUILT,
             ),
             ::freshPaper,
         )

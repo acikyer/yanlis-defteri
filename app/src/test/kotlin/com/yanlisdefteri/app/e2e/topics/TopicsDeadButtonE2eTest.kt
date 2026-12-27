@@ -9,7 +9,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val SELECTED = "Zaten seçili olan seçili kalır"
-private const val NOT_BUILT = "Hedef ekran uygulamada henüz yok; basınca uygulama kapanır"
 
 @RunWith(AndroidJUnit4::class)
 class TopicsDeadButtonE2eTest : AppE2eTest() {
@@ -20,7 +19,7 @@ class TopicsDeadButtonE2eTest : AppE2eTest() {
     }
 
     @Test
-    fun topicMap() = probe(mapOf("Konular" to SELECTED, "Matematik" to SELECTED, "Soru ekle" to NOT_BUILT), ::openTopics)
+    fun topicMap() = probe(mapOf("Konular" to SELECTED, "Matematik" to SELECTED), ::openTopics)
 
     @Test
     fun ranking() =
@@ -32,7 +31,7 @@ class TopicsDeadButtonE2eTest : AppE2eTest() {
 
     @Test
     fun books() =
-        probe(mapOf("Konular" to SELECTED, "Kitaplar" to SELECTED, "Soru ekle" to NOT_BUILT)) {
+        probe(mapOf("Konular" to SELECTED, "Kitaplar" to SELECTED)) {
             openTopics()
             compose.onNode(hasText("Kitaplar") and isSelectable()).performClick()
             waitText("Deneme Defteri A")

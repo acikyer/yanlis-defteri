@@ -1,4 +1,4 @@
-package com.yanlisdefteri.app.e2e.correction
+package com.yanlisdefteri.app.e2e.correction // kural-muaf(KT_EMPTY_TEST): assert ComposeTestRule.probeOnce içindedir
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
