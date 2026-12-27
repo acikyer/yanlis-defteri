@@ -10,6 +10,16 @@ import kotlin.math.abs
 private const val SHORT_LINE = 2.5
 private const val MIN_DOTS = 10
 
+// an empty frame to write in is lower than a picture and mostly blank inside its outline
+private const val FRAME_HEIGHT = 3
+private const val FRAME_INK = 0.4
+
+private fun isAnswerFrame(
+    mark: Blob,
+    em: Double,
+): Boolean =
+    mark.w >= SHORT_LINE * em && mark.h >= 0.8 * em && mark.h < FRAME_HEIGHT * em && mark.area < FRAME_INK * mark.w * mark.h
+
 /** Specks of paper and binding line up by chance, but not at one size and one pitch. */
 private fun evenlySet(row: List<Blob>): Boolean =
     steady(row.zipWithNext { a, b -> b.cx - a.cx }) && steady(row.map { it.w.toDouble() })
@@ -32,7 +42,7 @@ private fun dotRows(
         .filter { row -> row.size >= MIN_DOTS && row.last().cx - row.first().cx > 6 * em && evenlySet(row) }
 }
 
-/** Lines too short to be page rules. */
+/** Lines too short to be page rules, and low frames. */
 private fun shortRows(
     sheet: Sheet,
     junk: Junk,
@@ -43,9 +53,10 @@ private fun shortRows(
     val long = junk.drawn.flatten().toSet()
     return sheet.marks
         .filter {
-            val line = it.w >= SHORT_LINE * em && isThinLine(it, em) && it !in junk.dashes && it !in long
+            val line = it.w >= SHORT_LINE * em && isThinLine(it, em)
+            val writable = (line || isAnswerFrame(it, em)) && it !in junk.dashes && it !in long
             val here = scope.column.holds(it.cx) || sheet.wellInside(it)
-            line && here && it.cx in walls && !scope.foreign(it)
+            writable && here && it.cx in walls && !scope.foreign(it)
         }.map { listOf(it) }
 }
 
