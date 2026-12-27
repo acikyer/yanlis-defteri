@@ -29,19 +29,26 @@ internal class ScreenWalker(
         )
 
     private var places = WalkPlaces()
+    private var rewound: (Int) -> Unit = {}
 
     /** [walk] gibidir; düğmeleri değişmeyen yerleriyle verir, yeri hiç bulunamayanların adlarını döner. */
     fun walkSpots(visit: (List<Spot>) -> Boolean): List<String> {
         places = WalkPlaces()
-        val seen = linkedMapOf<Int, String>()
+        val seen = linkedMapOf<Int, Seen>()
         val spotted = mutableSetOf<Int>()
+        val lists = mutableSetOf<Int>()
+        // İlk başa sarmada atılan öğeler yeni kimlikle yeniden kurulur; eski kimliğin yeri hiç bulunamaz.
+        rewound = { list ->
+            if (lists.add(list)) seen.entries.removeAll { list in it.value.lists && rule.container(it.key)?.layoutInfo?.isPlaced != true }
+        }
         walk { nodes ->
             val spots = places.spot(nodes)
-            nodes.forEach { seen[it.id] = it.displayName }
+            nodes.forEach { seen[it.id] = Seen(it.displayName, it.scrollingAncestors()) }
             spots.forEach { spotted += it.node.id }
             visit(spots)
         }
-        return seen.filterKeys { it !in spotted }.values.toList()
+        rewound = {}
+        return seen.filterKeys { it !in spotted }.values.map { it.name }
     }
 
     /** [visit] true dönerse gezinti durur ve kaydırma olduğu yerde kalır. */
@@ -73,7 +80,10 @@ internal class ScreenWalker(
         visit: (List<SemanticsNode>) -> Boolean,
     ): Boolean {
         var moved = rule.offset(id, axis.range) != null
-        if (moved) toStart(id, axis)
+        if (moved) {
+            toStart(id, axis)
+            rewound(id)
+        }
         var steps = 0
         var stopped = false
         while (moved && !stopped) {
@@ -146,6 +156,13 @@ internal class ScreenWalker(
         const val MAX_STEPS = 200
     }
 }
+
+private class Seen(
+    val name: String,
+    val lists: Set<Int>,
+)
+
+private fun SemanticsNode.scrollingAncestors(): Set<Int> = generateSequence(scrollParent) { it.scrollParent }.map { it.id }.toSet()
 
 private fun ComposeTestRule.nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
     onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false)
