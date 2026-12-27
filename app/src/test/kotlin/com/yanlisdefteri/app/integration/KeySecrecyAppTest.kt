@@ -59,6 +59,8 @@ class KeySecrecyAppTest {
         label: String,
         value: String,
     ) {
+        // Alan, bağlantı bilgileri okunana kadar yazı kabul etmez.
+        app.await(hasSetTextAction() and hasText(label))
         field(label).performScrollTo().performClick()
         field(label).performTextReplacement(value)
     }

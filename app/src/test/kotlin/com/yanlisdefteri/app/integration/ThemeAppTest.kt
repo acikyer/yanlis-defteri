@@ -2,10 +2,10 @@ package com.yanlisdefteri.app.integration
 
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
@@ -66,7 +66,7 @@ class ThemeAppTest {
 
         open()
 
-        compose.onNodeWithText(option).assertIsSelected()
+        app.await(hasText(option) and isSelected())
         assertEquals(expectDark, dark())
     }
 

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -99,7 +100,8 @@ class RealApp(
     fun tap(description: String) = press(hasContentDescription(description, substring = true))
 
     private fun press(matcher: SemanticsMatcher) {
-        await(matcher)
+        // Ayarlar okunana kadar düğme pasiftir; pasifken basmak sessizce boşa gider.
+        await(matcher and isEnabled())
         val node = compose.onAllNodes(matcher)[0]
         val scrollable = compose.onAllNodes(matcher and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes()
         if (scrollable.isNotEmpty()) node.performScrollTo()

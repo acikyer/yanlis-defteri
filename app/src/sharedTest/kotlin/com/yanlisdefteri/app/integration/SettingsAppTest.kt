@@ -63,6 +63,8 @@ class SettingsAppTest {
         label: String,
         value: String,
     ) {
+        // Alan, bağlantı bilgileri okunana kadar yazı kabul etmez.
+        app.await(hasSetTextAction() and hasText(label))
         field(label).performScrollTo().performClick()
         field(label).performTextReplacement(value)
     }
@@ -213,6 +215,7 @@ class SettingsAppTest {
         runBlocking { data.settings.setApiKey(FakeAiServer.KEY) }
         open()
 
+        app.await(hasSetTextAction() and hasText("API anahtarı"))
         compose.onNodeWithText(FakeAiServer.KEY, substring = true).assertDoesNotExist()
         field("API anahtarı").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
     }
