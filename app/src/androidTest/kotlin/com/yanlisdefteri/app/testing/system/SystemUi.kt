@@ -37,19 +37,22 @@ object ShareSheet {
     // Sistem hata penceresi de "android" paketindendir; öndeki etkinliğin paylaşma ekranı olduğu aranır.
     private val chooserInFront = Regex("ResumedActivity.*ChooserActivity")
 
-    fun isShown(): Boolean {
+    fun isShown(): Boolean = awaitInFront(true)
+
+    fun dismiss() {
+        // pressBack'in dönüşü yalnız erişilebilirlik olayına bakar; yavaş telefonda pencere kapansa da false olabilir.
+        device.pressBack()
+        check(awaitInFront(false)) { "Paylaşma penceresi kapatılamadı" }
+    }
+
+    private fun awaitInFront(expected: Boolean): Boolean {
         val deadline = SystemClock.uptimeMillis() + TIMEOUT
-        while (!chooserInFront.containsMatchIn(shell("dumpsys activity activities"))) {
+        while (chooserInFront.containsMatchIn(shell("dumpsys activity activities")) != expected) {
             if (SystemClock.uptimeMillis() >= deadline) return false
             SystemClock.sleep(POLL)
         }
         device.waitForIdle()
         return true
-    }
-
-    fun dismiss() {
-        check(device.pressBack()) { "Paylaşma penceresi kapatılamadı" }
-        device.waitForIdle()
     }
 }
 

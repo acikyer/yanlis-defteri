@@ -42,6 +42,7 @@ class SettingsDependencies(
     val backupGateway: BackupGateway,
     saveScope: CoroutineScope,
     val clock: Clock = SystemZoneClock(),
+    val localHttpAllowed: Boolean = false,
 ) {
     internal val connectionWrites = WriteQueue(saveScope)
     internal val themeWrites = WriteQueue(saveScope)
@@ -79,6 +80,7 @@ internal fun SettingsDestination(
                             dependencies.connectionStore,
                             dependencies.connectionTester,
                             dependencies.connectionWrites,
+                            dependencies.localHttpAllowed,
                         )
                     }
                 },
