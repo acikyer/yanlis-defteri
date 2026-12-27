@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.camera.FrameHint
 import com.yanlisdefteri.app.testing.FakeIntake
 import com.yanlisdefteri.app.ui.theme.YanlisDefteriTheme
+import com.yanlisdefteri.app.testing.Covers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -105,6 +106,7 @@ class CameraScreenTest {
     }
 
     @Test
+    @Covers("CEK-02")
     fun flashTogglesAndReadsItsState() {
         show(cameraViewModel(intake))
         flash().assertIsOff().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Kapalı"))

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Testteki sahte sunucu için yalnız hata ayıklama sürümünde ve yalnız telefonun kendisine şifresiz bağlantı. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">

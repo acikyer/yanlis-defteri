@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.capture.CaptureOutbox
 import com.yanlisdefteri.app.capture.QueueStatus
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.FakeConnectivity
 import com.yanlisdefteri.app.testing.FakeIntake
 import com.yanlisdefteri.app.testing.FakeNotificationPermission
@@ -22,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.io.IOException
 
 private const val TITLE = "2 fotoğraf eklenemedi"
@@ -57,6 +59,7 @@ class QueueUnsavedTest {
     }
 
     @Test
+    @Covers("ISL-10")
     fun emptyQueueShowsTheStripAndRetryAddsThem() {
         val outbox = failing()
         show(outbox)
@@ -72,25 +75,55 @@ class QueueUnsavedTest {
         compose.onNodeWithText(TITLE).assertDoesNotExist()
     }
 
-    @Test
-    fun deletingAsksFirst() {
+    /** Sırada hazır bir fotoğraf, yanında eklenemeyen iki çekim; onay penceresi açık. */
+    private fun askToDelete(): List<File> {
         queue.items.value = listOf(queueItem("1", QueueStatus.READY))
         val outbox = failing()
         show(outbox)
-        val files = intake.calls.map { it.file }
-
+        val files = intake.calls.map { it.file }.distinct()
         compose.onNodeWithText("Sil").performClick()
-        compose.onNodeWithText("Eklenemeyen 2 fotoğraf telefondan silinecek.").assertIsDisplayed()
-        compose.onNodeWithText("Vazgeç").performClick()
         compose.waitForIdle()
-        assertTrue(files.all { it.exists() })
+        return files
+    }
 
-        compose.onNodeWithText("Sil").performClick()
+    @Test
+    @Covers("ISL-11")
+    fun deletingAsksFirstAndKeepsThePhotos() {
+        val files = askToDelete()
+
+        compose.onNodeWithText("Eklenemeyen 2 fotoğraf telefondan silinecek.").assertIsDisplayed()
+        compose.onNodeWithText("Vazgeç").assertIsDisplayed()
+        assertEquals(2, files.size)
+        assertTrue(files.all { it.exists() })
+    }
+
+    @Test
+    @Covers("ISL-12")
+    fun confirmingDeletesTheUnsavedPhotosOnly() {
+        val files = askToDelete()
+
         compose.onAllNodesWithText("Sil")[1].performClick()
         compose.waitForIdle()
 
         assertFalse(files.any { it.exists() })
         compose.onNodeWithText(TITLE).assertDoesNotExist()
+        compose.onNodeWithText("Vazgeç").assertDoesNotExist()
+        compose.onNodeWithText("Fotoğraf 1").assertIsDisplayed()
+    }
+
+    @Test
+    @Covers("ISL-13")
+    fun cancellingClosesTheQuestionAndKeepsThePhotos() {
+        val files = askToDelete()
+        val adds = intake.calls.size
+
+        compose.onNodeWithText("Vazgeç").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Vazgeç").assertDoesNotExist()
+        compose.onNodeWithText(TITLE).assertIsDisplayed()
+        assertTrue(files.all { it.exists() })
+        assertEquals(adds, intake.calls.size)
     }
 
     @Test

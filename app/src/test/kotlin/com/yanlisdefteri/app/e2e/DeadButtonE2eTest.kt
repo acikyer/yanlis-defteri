@@ -15,18 +15,6 @@ import java.io.File
 private const val NOT_BUILT = "Hedef ekran uygulamada henüz yok; basınca uygulama kapanır"
 private const val STAYS_SELECTED = "Zaten seçili olan seçili kalır"
 private const val QUESTION_ROUTE = "QuestionInfoRoute"
-private const val PHOTO = "Fotoğraf çek"
-private const val GALLERY = "Galeri"
-private const val ADD = "Soru ekle"
-
-/** Düğmenin açacağı rota; muafiyet yalnız o rota kayıtlı değilken geçerlidir. */
-private val missingTargets = mapOf(PHOTO to "CameraRoute", GALLERY to "GalleryRoute", ADD to "GalleryRoute")
-
-private fun exempt(vararg labels: String) =
-    labels.associateWith {
-        check(it in missingTargets) { "Muafiyetin rotası yazılmamış: $it" }
-        NOT_BUILT
-    }
 
 /** Her ekranda basınca hiçbir şey yapmayan düğme aranır. */
 @RunWith(AndroidJUnit4::class)
@@ -46,7 +34,7 @@ class DeadButtonE2eTest : AppE2eTest() {
         assertEquals(
             "Kayıtlı rotanın muafiyeti silinmeli",
             emptySet<String>(),
-            (missingTargets.values + QUESTION_ROUTE).toSet() intersect registered,
+            setOf(QUESTION_ROUTE) intersect registered,
         )
     }
 
@@ -58,7 +46,7 @@ class DeadButtonE2eTest : AppE2eTest() {
 
     @Test
     fun home() {
-        probe(exempt(PHOTO, GALLERY, ADD) + ("Ana ekran" to STAYS_SELECTED), ::launchHome)
+        probe(mapOf("Ana ekran" to STAYS_SELECTED), ::launchHome)
     }
 
     @Test
@@ -74,7 +62,7 @@ class DeadButtonE2eTest : AppE2eTest() {
         }
 
         probe(
-            questionRows(open) + exempt(ADD) +
+            questionRows(open) +
                 mapOf(
                     "Defter" to STAYS_SELECTED,
                     "Matematik 3" to STAYS_SELECTED,

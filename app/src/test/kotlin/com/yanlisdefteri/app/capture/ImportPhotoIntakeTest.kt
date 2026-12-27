@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkManager
 import com.yanlisdefteri.app.processing.ProcessingContainer
 import com.yanlisdefteri.app.processing.work.ProcessingScheduler.Companion.PROCESSING_WORK
+import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.StoredNotebook
 import com.yanlisdefteri.app.testing.await
 import com.yanlisdefteri.app.testing.drawnPhoto
@@ -71,6 +72,16 @@ class ImportPhotoIntakeTest {
             assertEquals(PhotoSource.entries.map { "eski-$it" }, rows.map { it.replacesPhotoId })
             val works = WorkManager.getInstance(application).getWorkInfosForUniqueWork(PROCESSING_WORK).get()
             assertFalse(works.isEmpty())
+        }
+
+    @Test
+    @Covers("ISL-02")
+    fun laterPhotosJoinTheEndOfTheRunningQueue() =
+        runBlocking<Unit> {
+            val first = intake().add(listOf(image(1), image(2)), PhotoSource.CAMERA)
+            val later = intake().add(listOf(image(3)), PhotoSource.GALLERY)
+
+            assertEquals(first.photoIds + later.photoIds, photos().map { it.id })
         }
 
     @Test
