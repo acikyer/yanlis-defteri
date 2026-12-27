@@ -167,6 +167,7 @@ dependencies {
     testImplementation(libs.exifinterface)
     testImplementation(project(":core"))
     testImplementation(libs.work.testing)
+    testImplementation(libs.okhttp.mockwebserver)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.test.junit)

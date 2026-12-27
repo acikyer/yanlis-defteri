@@ -1,0 +1,73 @@
+package com.yanlisdefteri.app.widget
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.ui.navigation.CameraRoute
+import com.yanlisdefteri.app.ui.navigation.HomeRoute
+import com.yanlisdefteri.app.ui.navigation.SettingsRoute
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Kamera grafiği eklendiğinde aynı dokunuş kod değişmeden kamerayı açar. */
+@RunWith(AndroidJUnit4::class)
+class OpenCameraEffectTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private lateinit var navController: NavHostController
+    private var requested by mutableStateOf(false)
+
+    private fun open(coldTap: Boolean) {
+        requested = coldTap
+        compose.setContent {
+            navController = rememberNavController()
+            NavHost(navController, startDestination = HomeRoute) {
+                composable<HomeRoute> { Text("ana") }
+                composable<SettingsRoute> { Text("ayar") }
+                composable<CameraRoute> { Text("kamera") }
+            }
+            OpenCameraEffect(navController, requested) { requested = false }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun tap() {
+        compose.runOnIdle { requested = true }
+        compose.waitForIdle()
+    }
+
+    private fun cameras() =
+        compose.runOnIdle { navController.currentBackStack.value.count { it.destination.hasRoute<CameraRoute>() } }
+
+    @Test
+    fun coldTapOpensTheCameraOnceAndBackReturnsHome() {
+        open(coldTap = true)
+
+        assertEquals(1, cameras())
+        compose.runOnIdle { navController.popBackStack() }
+        assertEquals(0, cameras())
+    }
+
+    @Test
+    fun warmTapsNeverStackASecondCamera() {
+        open(coldTap = false)
+        tap()
+        compose.runOnIdle { navController.navigate(SettingsRoute) }
+
+        tap()
+        tap()
+
+        assertEquals(1, cameras())
+    }
+}
