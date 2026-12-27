@@ -10,6 +10,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.ui.navigation.CameraRoute
 import com.yanlisdefteri.app.ui.navigation.HomeRoute
@@ -49,6 +50,59 @@ class OpenCameraEffectTest {
 
     private fun cameras() =
         compose.runOnIdle { navController.currentBackStack.value.count { it.destination.hasRoute<CameraRoute>() } }
+
+    private fun go(route: Any) {
+        compose.runOnIdle { navController.navigate(route) }
+        compose.waitForIdle()
+    }
+
+    private fun topCamera() = compose.runOnIdle { navController.currentBackStackEntry?.toRoute<CameraRoute>() }
+
+    private fun assertPlainCameraOpensOver(special: CameraRoute) {
+        open(coldTap = false)
+        go(special)
+
+        tap()
+        tap()
+
+        assertEquals(CameraRoute(), topCamera())
+        assertEquals(2, cameras())
+        compose.runOnIdle { navController.popBackStack() }
+        assertEquals(special, topCamera())
+    }
+
+    @Test
+    fun tapKeepsTheSolutionPhotoCameraUnderThePlainOne() = assertPlainCameraOpensOver(CameraRoute(singleShot = true))
+
+    @Test
+    fun tapKeepsTheRetakeCameraUnderThePlainOne() = assertPlainCameraOpensOver(CameraRoute(retakePhotoId = "7"))
+
+    @Test
+    fun tapOverASpecialCameraNeverPopsItForAnOlderPlainSession() {
+        open(coldTap = false)
+        tap()
+        go(SettingsRoute)
+        go(CameraRoute(singleShot = true))
+
+        tap()
+
+        assertEquals(CameraRoute(), topCamera())
+        compose.runOnIdle { navController.popBackStack() }
+        assertEquals(CameraRoute(singleShot = true), topCamera())
+    }
+
+    @Test
+    fun tapReturnsToThePlainSessionBelowTheCurrentScreen() {
+        open(coldTap = false)
+        tap()
+        val session = compose.runOnIdle { navController.currentBackStackEntry?.id }
+        go(SettingsRoute)
+
+        tap()
+
+        assertEquals(session, compose.runOnIdle { navController.currentBackStackEntry?.id })
+        assertEquals(1, cameras())
+    }
 
     @Test
     fun coldTapOpensTheCameraOnceAndBackReturnsHome() {
