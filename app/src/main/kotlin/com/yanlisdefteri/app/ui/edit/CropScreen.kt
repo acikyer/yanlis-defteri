@@ -51,8 +51,8 @@ private val SidePanelWidth = 300.dp
 private val SideLayoutWidth = 560.dp
 private val ButtonGap = 10.dp
 
-// "Çerçeveyi" sözcüğünün 1,0 yazı ölçeğindeki genişliği, düğmenin iç boşluğu ve simgesi.
-private val LongestWord = 79.dp
+// "Çerçeveyi" sözcüğünün 1,0 yazı ölçeğinde kalın metin dahil genişliği, düğmenin iç boşluğu ve simgesi.
+private val LongestWord = 81.dp
 private val ButtonPadding = 32.dp
 private val ButtonIcon = 31.dp
 
