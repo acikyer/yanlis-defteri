@@ -3,6 +3,8 @@
 
 package com.yanlisdefteri.imaging.block
 
+import com.yanlisdefteri.imaging.ops.bytes
+import com.yanlisdefteri.imaging.ops.percentile
 import com.yanlisdefteri.imaging.ops.resized
 import com.yanlisdefteri.imaging.ops.withMats
 import com.yanlisdefteri.imaging.text.Blob
@@ -16,6 +18,7 @@ import org.opencv.imgproc.Imgproc
 private const val SHRINK = 0.5
 private const val SATURATION = 0.22
 private const val BRIGHT = 110.0
+private const val PAPER = 0.75
 
 /** Connected coloured areas of the window (bands, frames, printed rules), kept at half size. */
 class Paint(
@@ -43,6 +46,13 @@ class Paint(
     }
 }
 
+/** Scales the channels so that the paper, the bright bulk of the window, comes out neutral. */
+private fun balance(channels: List<Mat>) {
+    val paper = channels.map { maxOf(percentile(it.bytes(), PAPER).toDouble(), 1.0) }
+    val white = paper.max()
+    channels.forEachIndexed { i, channel -> Core.multiply(channel, Scalar(white / paper[i]), channel) }
+}
+
 fun paintOf(
     bgr: Mat,
     em: Double,
@@ -52,6 +62,8 @@ fun paintOf(
         val channels = ArrayList<Mat>()
         Core.split(small, channels)
         channels.forEach { m.track(it) }
+        // yellow light and cream paper tint everything, so colour is judged against the paper itself
+        balance(channels)
         val top = m.mat()
         val low = m.mat()
         Core.max(channels[0], channels[1], top)

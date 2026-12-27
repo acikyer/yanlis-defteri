@@ -70,7 +70,10 @@ internal fun grouped(
 private fun verticalDashes(sheet: Sheet): List<List<Blob>> {
     val em = sheet.em
     val dashes = sheet.marks.filter { it.h >= 2.5 * it.w && it.h > 0.3 * em && it.h < 3 * em && alone(it, sheet.marks, 0.7 * em) }
-    return grouped(dashes, 0.6 * em) { it.cx }.filter { group -> group.size >= 4 && spread(group) > 6 * em }
+    // a dashed line is mostly line; stray strokes of the print behind the leaf are mostly gap
+    return grouped(dashes, 0.6 * em) { it.cx }.filter { group ->
+        group.size >= 4 && spread(group) > 6 * em && group.sumOf { it.h } > 0.3 * spread(group)
+    }
 }
 
 private fun spread(group: List<Blob>): Int = group.maxOf { it.y + it.h } - group.minOf { it.y }
