@@ -35,7 +35,7 @@ private val filterFragments = setOf("SUZ-04", "SUZ-05", "SUZ-06")
 
 /** Alt sayfa, tarih penceresi ve birleşik kartlar da listeyle denetlenir. */
 @RunWith(AndroidJUnit4::class)
-class OverlayAuditE2eTest : AppE2eTest() {
+open class OverlayAuditE2eTest : AppE2eTest() {
     private val titles get() = app.entries.map(::name).toSet()
 
     private fun openDateDialog() {

@@ -96,6 +96,12 @@ abstract class AppE2eTest {
         compose.waitForIdle()
     }
 
+    /** Yapılandırma değişikliğinde sistemin yaptığı gibi etkinliği yeniden kurar. */
+    protected fun recreate() {
+        checkNotNull(scenario).recreate()
+        compose.waitForIdle()
+    }
+
     /** Basışın kalıcı değiştirdiği veriyi geri getirir. */
     protected fun resetData(samples: List<SampleEntry> = app.entries) {
         scenario?.close()

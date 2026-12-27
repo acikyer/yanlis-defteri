@@ -71,7 +71,7 @@ abstract class ReviewGoalE2eBase : SettingsE2eBase() {
 }
 
 @RunWith(AndroidJUnit4::class)
-class ReviewGoalE2eTest : ReviewGoalE2eBase() {
+open class ReviewGoalE2eTest : ReviewGoalE2eBase() {
     @Test
     @Covers("TEK-01")
     fun backReturnsToSettingsWithoutSaving() {

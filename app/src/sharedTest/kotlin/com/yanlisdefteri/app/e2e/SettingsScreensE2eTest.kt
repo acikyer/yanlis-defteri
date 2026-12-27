@@ -79,7 +79,7 @@ abstract class SettingsScreensBase : SettingsE2eBase() {
 /** Ayarlar ve karne ekranlarında listede olmayan ya da küçük düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
-class SettingsScreensE2eTest : SettingsScreensBase() {
+open class SettingsScreensE2eTest : SettingsScreensBase() {
     private fun code(number: Int) = "AYR-" + number.toString().padStart(2, '0')
 
     @Test

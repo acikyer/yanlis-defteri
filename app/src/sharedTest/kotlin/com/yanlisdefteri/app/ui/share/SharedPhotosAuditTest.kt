@@ -35,7 +35,7 @@ private const val SELECTED = "Seçili derse yeniden dokunmak seçimi değiştirm
 
 /** Paylaşım ekranının durumları: listede olmayan, küçük ya da sessiz düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
-class SharedPhotosAuditTest {
+open class SharedPhotosAuditTest {
     @get:Rule
     val compose = createComposeRule()
 

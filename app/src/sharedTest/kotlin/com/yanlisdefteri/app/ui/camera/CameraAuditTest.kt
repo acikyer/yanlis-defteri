@@ -22,7 +22,7 @@ private const val SHUTTER = "Fotoğraf çek"
 /** Çekim ekranının durumları: listede olmayan, küçük ya da sessiz düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions") // Her liste kodu ve ekran durumu ayrı test ister.
-class CameraAuditTest {
+open class CameraAuditTest {
     @get:Rule
     val compose = createComposeRule()
 

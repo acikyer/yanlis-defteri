@@ -23,7 +23,7 @@ private val SHARED = listOf("Geri", "Orijinale dön", "Önce ve sonra", "Kırp")
 
 @Suppress("TooManyFunctions") // Her ekran durumu ayrı bir test.
 @RunWith(AndroidJUnit4::class)
-class EditAuditTest {
+open class EditAuditTest {
     @get:Rule
     val compose = createComposeRule()
 

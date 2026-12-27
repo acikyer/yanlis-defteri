@@ -59,7 +59,7 @@ private val BEHIND_DELETE = ROWS + FIRST_FAILED + "3 soruyu deftere kaydet" + "G
 /** Sonuçlar ve aynı soru ekranlarında listede olmayan, adsız, küçük ya da sessiz düğme kalmaz. */
 @Suppress("TooManyFunctions") // Her test bir ekran durumudur.
 @RunWith(AndroidJUnit4::class)
-class ResultsAuditTest {
+open class ResultsAuditTest {
     @get:Rule
     val compose = createComposeRule()
 

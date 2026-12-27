@@ -20,7 +20,7 @@ private fun codes(
 ) = (1..last).map { "$prefix-%02d".format(it) }
 
 @RunWith(AndroidJUnit4::class)
-class TopicsAuditE2eTest : AppE2eTest() {
+open class TopicsAuditE2eTest : AppE2eTest() {
     private val topics
         get() =
             CurriculumParser

@@ -1,0 +1,290 @@
+package com.yanlisdefteri.app.e2e.display
+
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import com.yanlisdefteri.app.e2e.SEARCH_HINT
+import com.yanlisdefteri.app.e2e.paper.PaperE2eTest
+import com.yanlisdefteri.app.integration.FakeAndroidKeyStore
+import com.yanlisdefteri.app.testing.samples.SampleReview
+import com.yanlisdefteri.app.testing.seed.Seed
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+
+private const val BOOK_HINT = "Kitap adı yaz"
+private const val TYPED = "Yeni Deneme Kitabı"
+private const val DUE_AGE_DAYS = 10L
+
+/** AKIS-29'un "girilen bilgi kaybolmaz" yarısı; her girdi üç değişikliğin her birinde ve geri alınınca aranır. */
+@Suppress("TooManyFunctions")
+abstract class InputSurvivalCases : PaperE2eTest() {
+    @get:Rule(order = -1)
+    val keyStore = FakeAndroidKeyStore()
+
+    protected abstract val display: DisplayChanger
+
+    private fun survives(assertKept: () -> Unit) {
+        assertKept()
+        DisplayChange.entries.forEach { change ->
+            display.apply(change)
+            recreate()
+            kept("$change uygulanınca", assertKept)
+            display.revert(change)
+            recreate()
+            kept("$change geri alınınca", assertKept)
+        }
+    }
+
+    private fun kept(
+        step: String,
+        assertKept: () -> Unit,
+    ) {
+        runCatching(assertKept).onFailure { throw AssertionError("$step girdi kayboldu: ${it.message}", it) }
+    }
+
+    private fun chip(text: String) = compose.onNode(hasText(text) and isSelectable())
+
+    private fun choose(text: String) {
+        waitText(text)
+        chip(text).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun assertChosen(text: String) {
+        waitText(text)
+        chip(text).performScrollTo().assertIsSelected()
+    }
+
+    private fun type(
+        matcher: SemanticsMatcher,
+        value: String,
+    ) {
+        waitUntil { exists(matcher) }
+        compose.onNode(matcher).performTextReplacement(value)
+        compose.waitForIdle()
+    }
+
+    private fun assertTyped(value: String) {
+        val field = hasSetTextAction() and hasText(value)
+        waitUntil { exists(field) }
+        compose.onNode(field).assertExists()
+    }
+
+    private fun openQuestion() {
+        launchNotebook()
+        click("Sık liste")
+        revealText(name(app.entries.first()))
+        click(name(app.entries.first()))
+    }
+
+    private fun openBulk() {
+        launchNotebook()
+        click("Sık liste")
+        select(app.entries[0])
+        select(app.entries[1])
+    }
+
+    @Test
+    fun searchQuery() {
+        launchNotebook()
+        tap("Ara")
+        waitText(SEARCH_HINT)
+        type(hasSetTextAction(), "üslü")
+
+        survives { assertTyped("üslü") }
+    }
+
+    @Test
+    fun filterChoices() {
+        launchNotebook()
+        tap("Süz")
+        choose("Fen")
+        choose("Dikkatsizlik")
+
+        survives {
+            assertChosen("Fen")
+            assertChosen("Dikkatsizlik")
+        }
+    }
+
+    @Test
+    fun notebookSelection() {
+        openBulk()
+
+        survives { waitText("2 soru seçili") }
+    }
+
+    @Test
+    fun bulkTaggingChoices() {
+        openBulk()
+        click("Etiketle")
+        choose("Fen")
+        choose("Dikkatsizlik")
+
+        survives {
+            waitText("2 soruyu etiketle")
+            assertChosen("Fen")
+            assertChosen("Dikkatsizlik")
+        }
+    }
+
+    @Test
+    fun bulkBookPickerTypedName() {
+        openBulk()
+        click("Etiketle")
+        scrollClick("Kitap")
+        waitText(BOOK_HINT)
+        type(hasSetTextAction(), TYPED)
+
+        survives { assertTyped(TYPED) }
+    }
+
+    @Test
+    fun questionInfoReason() {
+        openQuestion()
+        choose("Süre")
+
+        survives { assertChosen("Süre") }
+    }
+
+    @Test
+    fun questionBookPickerTypedName() {
+        openQuestion()
+        scrollClick("Kitap")
+        waitText("Kitap ve test")
+        waitUntil { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement(TYPED)
+        compose.waitForIdle()
+
+        survives { assertTyped(TYPED) }
+    }
+
+    @Test
+    fun settingsConnection() {
+        launchHome()
+        tap("Ayarlar")
+        type(hasSetTextAction() and hasText("API adresi"), "https://ornek.test/v1")
+        type(hasSetTextAction() and hasText("Model"), "ornek-model")
+
+        survives {
+            assertTyped("https://ornek.test/v1")
+            assertTyped("ornek-model")
+        }
+    }
+
+    @Test
+    fun reviewGoalDraft() {
+        launchHome()
+        tap("Ayarlar")
+        scrollClick("Tekrar hedefi")
+        waitText("Günde")
+        val before = goalTexts()
+        tap("Artır")
+        waitUntil { goalTexts() != before }
+        val chosen = goalTexts()
+
+        survives { waitUntil { goalTexts() == chosen } }
+    }
+
+    private fun goalTexts(): List<String> =
+        compose
+            .onAllNodes(hasText(" soru", substring = true))
+            .fetchSemanticsNodes()
+            .map { it.config.toString().substringAfter("Text : ").substringBefore(']') }
+
+    @Test
+    fun examSetupSubject() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        waitText("Defterde 3 var")
+        choose("Fen")
+
+        survives {
+            assertChosen("Fen")
+            waitText("Defterde 1 var")
+        }
+    }
+
+    @Test
+    fun runningExamPosition() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        click("Denemeyi başlat")
+        waitText("Soru 1")
+        click("Sonraki soru")
+        waitText("Soru 2")
+
+        survives { waitText("Soru 2") }
+    }
+
+    @Test
+    fun examMarks() {
+        launchHome()
+        scrollClick("Süreli deneme")
+        click("Denemeyi başlat")
+        click("Bitir")
+        click("Denemeyi bitir")
+        tap("1. soru çözdüm")
+        val mark = hasContentDescription("1. soru çözdüm") and isSelected()
+        waitUntil { exists(mark) }
+
+        survives { waitUntil { exists(mark) } }
+    }
+
+    @Test
+    fun a4Draft() {
+        openPaper(app.entries.take(3))
+        row("çıkar", app.entries[1]).performScrollTo().performClick()
+        waitText("2 soru seçili")
+        val order = rowNames()
+
+        survives {
+            waitText("2 soru seçili")
+            waitUntil { rowNames() == order }
+        }
+    }
+
+    @Test
+    fun paperSettingsDraft() {
+        openPaper()
+        openSettings()
+        typeTitle("Hafta sonu tekrarı")
+        val option = hasText("Ad soyad alanı") and isToggleable()
+        compose.onNode(option).performScrollTo().performClick()
+        compose.waitForIdle()
+        val wasOn = runCatching { compose.onNode(option).assertIsOn() }.isSuccess
+
+        survives {
+            waitText("Tarih")
+            assertTyped("Hafta sonu tekrarı")
+            compose.onNode(option).performScrollTo().assert(if (wasOn) isOn() else isOff())
+        }
+    }
+
+    @Test
+    fun cardModePosition() {
+        val due = SampleReview(0, 0, app.today.minusDays(1), learned = false)
+        val cards = app.samples(Seed.SMALL).take(2).map { it.copy(addedOn = app.today.minusDays(DUE_AGE_DAYS), review = due) }
+        runBlocking { app.reset(cards) }
+        launchHome()
+        scrollClick("Bugün tekrar edilecek")
+        waitText("1 / 2")
+        click("Çözdüm")
+        waitText("2 / 2")
+
+        survives { waitText("2 / 2") }
+    }
+}

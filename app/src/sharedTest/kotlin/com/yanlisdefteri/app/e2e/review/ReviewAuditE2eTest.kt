@@ -13,7 +13,7 @@ private fun codes(
 ) = (1..last).map { "$prefix-%02d".format(it) }
 
 @RunWith(AndroidJUnit4::class)
-class ReviewAuditE2eTest : ReviewE2eTest() {
+open class ReviewAuditE2eTest : ReviewE2eTest() {
     private fun audit(
         section: String,
         expected: List<String>,
