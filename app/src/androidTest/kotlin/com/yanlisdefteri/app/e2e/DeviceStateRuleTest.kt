@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.e2e
 
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yanlisdefteri.app.testing.system.DeviceStateRule
 import com.yanlisdefteri.app.testing.system.shell
 import org.junit.Assert.assertEquals
@@ -88,9 +89,27 @@ class DeviceStateRuleTest {
             assertBecomes("2.0", FONT)
         }
 
+    @Test
+    fun fontScaleChangedTwiceStaysRestored() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val setting = read(FONT)
+        val applied = context.resources.configuration.fontScale
+
+        assertRestores(listOf(FONT)) {
+            it.fontScale()
+            it.fontScale(1.0f)
+        }
+
+        // Gecikmeli geri yazma eski değeri sonradan ezebilir.
+        SystemClock.sleep(LATE_WRITE_WAIT)
+        assertEquals(setting, read(FONT))
+        assertEquals(applied, context.resources.configuration.fontScale, 0f)
+    }
+
     private companion object {
         const val TIMEOUT = 10_000L
         const val PAUSE = 200L
+        const val LATE_WRITE_WAIT = 1_000L
         const val AIRPLANE = "cmd connectivity airplane-mode"
         const val WIFI = "settings get global wifi_on"
         const val DATA = "settings get global mobile_data"
