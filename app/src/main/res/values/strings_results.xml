@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Türkçede sayıdan sonra gelen ad çoğul eki almaz. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PluralsCandidate">
+    <string name="results_title">Sonuçlar</string>
+    <string name="results_ready_title">%1$d soru hazır</string>
+    <string name="results_subtitle">Dokunup kontrol edebilirsin</string>
+    <string name="results_question_label">Soru %1$d, %2$s</string>
+    <string name="results_label_pending">Etiket bekliyor</string>
+    <string name="results_no_topic">Konu yok</string>
+    <string name="results_low_quality">Düşük kalite</string>
+    <string name="results_duplicate_row">%1$d soru defterde zaten var</string>
+    <string name="results_duplicate_hint">%1$s, %2$s</string>
+    <string name="results_failed_title">%1$d fotoğraf olmadı</string>
+    <string name="results_retake">Yeniden çek</string>
+    <string name="results_keep_anyway">Yine de kaydet</string>
+    <string name="results_delete_photo">Fotoğrafı sil</string>
+    <string name="results_delete_title">Fotoğraf silinsin mi?</string>
+    <string name="results_delete_message">Bu fotoğraf telefondan silinir, geri getirilemez.</string>
+    <string name="results_delete_confirm">Sil</string>
+    <string name="results_split">Soruları elle ayır</string>
+    <string name="results_processing">%1$d fotoğraf daha işleniyor</string>
+    <string name="results_save">%1$d soruyu deftere kaydet</string>
+    <string name="results_confirm_title">Aynı soru var</string>
+    <string name="results_confirm_message">%1$d soru defterde zaten var, yine de eklensin mi?</string>
+    <string name="results_confirm_add">Yine de ekle</string>
+    <string name="results_cancel">Vazgeç</string>
+    <string name="results_empty_title">Sonuç yok</string>
+    <string name="results_empty_message">Fotoğraf eklediğinde hazır sorular burada görünür.</string>
+    <string name="results_loading">Yükleniyor</string>
+    <string name="results_load_error_title">Açılamadı</string>
+    <string name="results_retry">Yeniden dene</string>
+    <string name="results_error_storage">Telefondaki kayıtlara erişilemedi. Boş yer olduğuna bakıp yeniden dene.</string>
+    <string name="results_error_photo">Bu fotoğrafla işlem yapılamadı. Yeniden dene.</string>
+    <string name="results_error_unknown">Beklenmeyen bir hata oldu. Yeniden dene.</string>
+
+    <string name="results_reason_processing">İşlenemedi</string>
+    <string name="results_reason_processing_detail">İşlenirken bir hata oldu</string>
+
+    <string name="results_duplicate_title">Bu soru defterde var</string>
+    <string name="results_duplicate_subtitle">İkisi aynı mı, bak</string>
+    <string name="results_new_photo">Yeni fotoğraf</string>
+    <string name="results_existing_photo">Defterdeki</string>
+    <string name="results_existing_info">%1$s, %2$s</string>
+    <string name="results_discard_new">Yenisini ekleme</string>
+    <string name="results_keep_both">Farklı soru, ikisi de kalsın</string>
+
+    <string name="results_today">Bugün</string>
+    <string name="results_added_today">Bugün eklenmiş</string>
+    <string name="results_added_this_year">%1$d %2$s eklenmiş</string>
+    <string name="results_added_on">%1$s tarihinde eklenmiş</string>
+    <string-array name="results_months_locative">
+        <item>Ocak’ta</item>
+        <item>Şubat’ta</item>
+        <item>Mart’ta</item>
+        <item>Nisan’da</item>
+        <item>Mayıs’ta</item>
+        <item>Haziran’da</item>
+        <item>Temmuz’da</item>
+        <item>Ağustos’ta</item>
+        <item>Eylül’de</item>
+        <item>Ekim’de</item>
+        <item>Kasım’da</item>
+        <item>Aralık’ta</item>
+    </string-array>
+
+    <string name="results_review_never">Defterdeki soru henüz hiç tekrar edilmedi.</string>
+    <string name="results_review_summary">Defterdeki soru %1$d kez tekrar edildi, %2$s.</string>
+    <string name="results_solved_once">onda çözüldü</string>
+    <string name="results_solved_both">ikisinde de çözüldü</string>
+    <string name="results_solved_all">hepsinde çözüldü</string>
+    <string name="results_failed_once">onda çözülemedi</string>
+    <string name="results_failed_both">ikisinde de çözülemedi</string>
+    <string name="results_failed_all">hepsinde çözülemedi</string>
+    <string name="results_failed_some">%1$d tanesinde çözülemedi</string>
+</resources>

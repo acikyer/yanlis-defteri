@@ -105,6 +105,16 @@ class PhotoQueueTest : DataTest() {
         }
 
     @Test
+    fun getReturnsTheStoredPhotoOrNull() =
+        runBlocking {
+            val id = queue.enqueue(listOf(notebook.newPhoto())).single()
+
+            assertEquals(dao.get(id)?.originalFile, queue.get(id)?.originalFile)
+            assertEquals(id, queue.get(id)?.id)
+            assertNull(queue.get("yok"))
+        }
+
+    @Test
     fun concurrentClaimsNeverHandOutAPhotoTwice() =
         runBlocking {
             val ids = queue.enqueue(List(40) { notebook.newPhoto() })
@@ -249,6 +259,20 @@ class PhotoQueueTest : DataTest() {
             val saved = notebook.addQuestions(saved = true).single()
             assertFalse(queue.reprocess(checkNotNull(notebook.data.questions.get(saved)).photoId, null))
             assertEquals(1, notebook.count("questions"))
+        }
+
+    @Test
+    fun theUserDirectionSurvivesEnqueueAndReprocess() =
+        runBlocking {
+            val regions = listOf(NormRect(0.0, 0.0, 1.0, 0.5))
+            val id = queue.enqueue(listOf(notebook.newPhoto().copy(regions = regions, regionTurns = 1))).single()
+            assertEquals(1, queue.get(id)?.regionTurns)
+
+            assertTrue(queue.reprocess(id, regions, 3))
+            assertEquals(3, queue.get(id)?.regionTurns)
+
+            assertTrue(queue.reprocess(id, null))
+            assertNull(queue.get(id)?.regionTurns)
         }
 
     @Test

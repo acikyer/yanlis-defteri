@@ -153,10 +153,12 @@ dependencies {
     implementation(libs.exifinterface)
     implementation(libs.zxing.core)
     implementation(libs.work.runtime)
+    implementation(libs.serialization.json)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.opencv.desktop)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.junit)

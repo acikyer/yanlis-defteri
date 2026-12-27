@@ -22,11 +22,15 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /** Yedekteki tüm kayıtları ve dosya içeriklerini, adlardan bağımsız karşılaştırılabilir metne çevirir. */
 suspend fun TestNotebook.fingerprint(): List<String> {
@@ -167,6 +171,67 @@ class BackupTest : DataTest() {
             val stored = notebook.filesRoot.walk().count { it.isFile }
             assertEquals(entries(bytes).keys.count { it.startsWith("files/") }, stored)
         }
+
+    @Test
+    fun theUserDirectionOfFramesIsRestored() =
+        runBlocking {
+            val id =
+                notebook.data.photoQueue
+                    .enqueue(listOf(notebook.newPhoto().copy(regionTurns = 1)))
+                    .single()
+
+            val target = open()
+            target.restore(notebook.backup())
+
+            assertEquals(
+                1,
+                target.data.photoQueue
+                    .get(id)
+                    ?.regionTurns,
+            )
+        }
+
+    @Test
+    fun aBackupWrittenWithoutTheDirectionReadsItAsNull() =
+        runBlocking {
+            val id =
+                notebook.data.photoQueue
+                    .enqueue(listOf(notebook.newPhoto().copy(regionTurns = 1)))
+                    .single()
+            val old = withoutRegionTurns(entries(notebook.backup()))
+
+            val target = open()
+            target.restore(old)
+
+            val photo = checkNotNull(target.data.photoQueue.get(id))
+            assertNull(photo.regionTurns)
+        }
+
+    /** Alanın henüz olmadığı sürümün yedeği: alan silinir, bildirim özeti yenilenir. */
+    private fun withoutRegionTurns(current: Map<String, String>): ByteArray {
+        val before = current.getValue("data.json")
+        val after = before.replace("\"regionTurns\":1,", "")
+        assertFalse(before == after)
+        val manifest =
+            current
+                .getValue("manifest.json")
+                .replace(listing(before), listing(after))
+        val rewritten = current + mapOf("data.json" to after, "manifest.json" to manifest)
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            rewritten.forEach { (name, text) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(text.encodeToByteArray())
+            }
+        }
+        return output.toByteArray()
+    }
+
+    private fun listing(text: String): String {
+        val bytes = text.encodeToByteArray()
+        val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        return "\"size\":${bytes.size},\"sha256\":\"$sha\""
+    }
 
     @Test
     fun theBackupNeverContainsTheKeyOrAddress() =

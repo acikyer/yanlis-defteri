@@ -16,7 +16,9 @@ import com.yanlisdefteri.app.settings.DataThemePreference
 import com.yanlisdefteri.app.settings.ThemePreference
 import com.yanlisdefteri.app.settings.VisionConnectionTester
 import com.yanlisdefteri.app.ui.navigation.CaptureDependencies
+import com.yanlisdefteri.app.ui.navigation.CorrectionDependencies
 import com.yanlisdefteri.app.ui.navigation.captureDependencies
+import com.yanlisdefteri.app.ui.navigation.correctionDependencies
 import com.yanlisdefteri.app.ui.paper.PaperDependencies
 import com.yanlisdefteri.app.ui.paper.paperDependencies
 import com.yanlisdefteri.app.ui.report.ReportDependencies
@@ -65,6 +67,8 @@ class AppContainer(
             clock = clock,
         )
     }
+
+    val correction: CorrectionDependencies by lazy { correctionDependencies(this) }
 
     val themePreference: ThemePreference by lazy { DataThemePreference(data.settings) }
 
