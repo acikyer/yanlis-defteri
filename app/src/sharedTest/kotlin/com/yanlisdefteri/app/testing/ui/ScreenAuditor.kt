@@ -115,9 +115,14 @@ class ScreenAuditor(
 
     // Öğeyi görünür yere getirmek listeyi atlatır; büyük öğenin parçaları atlamasız bir gezintiyle toplanır.
     private fun unreached(offScreen: List<Seen>): List<Seen> {
-        if (offScreen.none { it.isOversized }) return offScreen
-        val swept = collect(fromStart = true, bring = false).filter { it.shown }.map { it.labels }.toSet()
-        return offScreen.filterNot { it.isOversized && it.labels in swept }
+        val (large, small) = offScreen.partition { it.isOversized }
+        if (large.isEmpty()) return offScreen
+        val swept = collect(fromStart = true, bring = false)
+        val seen = swept.map { it.labels }.toSet()
+        val names = large.map { it.labels }.toSet()
+        // Adaşlar ada göre değil gezintideki kendi kimliğiyle yargılanır; görünen biri diğerini örtmez.
+        val missed = swept.filter { !it.shown && it.isOversized && it.labels in names }
+        return small + large.filterNot { it.labels in seen } + missed
     }
 
     private fun sectionRows(): List<CatalogRow> {

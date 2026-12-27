@@ -14,20 +14,21 @@ import org.robolectric.annotation.Config
     shadows = [ShadowOpenCvLoader::class, ShadowOpenCvUtils::class],
 )
 class InputSurvivalE2eTest : InputSurvivalCases() {
-    override val display =
-        object : DisplayChanger {
-            override fun apply(change: DisplayChange) =
-                when (change) {
-                    DisplayChange.LANDSCAPE -> RuntimeEnvironment.setQualifiers("+w640dp-h360dp-land")
-                    DisplayChange.DARK_THEME -> RuntimeEnvironment.setQualifiers("+night")
-                    DisplayChange.LARGE_FONT -> RuntimeEnvironment.setFontScale(2.0f)
-                }
+    override val display: DisplayChanger = RobolectricDisplayChanger
+}
 
-            override fun revert(change: DisplayChange) =
-                when (change) {
-                    DisplayChange.LANDSCAPE -> RuntimeEnvironment.setQualifiers("+w360dp-h640dp-port")
-                    DisplayChange.DARK_THEME -> RuntimeEnvironment.setQualifiers("+notnight")
-                    DisplayChange.LARGE_FONT -> RuntimeEnvironment.setFontScale(1.0f)
-                }
+internal object RobolectricDisplayChanger : DisplayChanger {
+    override fun apply(change: DisplayChange) =
+        when (change) {
+            DisplayChange.LANDSCAPE -> RuntimeEnvironment.setQualifiers("+w640dp-h360dp-land")
+            DisplayChange.DARK_THEME -> RuntimeEnvironment.setQualifiers("+night")
+            DisplayChange.LARGE_FONT -> RuntimeEnvironment.setFontScale(2.0f)
+        }
+
+    override fun revert(change: DisplayChange) =
+        when (change) {
+            DisplayChange.LANDSCAPE -> RuntimeEnvironment.setQualifiers("+w360dp-h640dp-port")
+            DisplayChange.DARK_THEME -> RuntimeEnvironment.setQualifiers("+notnight")
+            DisplayChange.LARGE_FONT -> RuntimeEnvironment.setFontScale(1.0f)
         }
 }

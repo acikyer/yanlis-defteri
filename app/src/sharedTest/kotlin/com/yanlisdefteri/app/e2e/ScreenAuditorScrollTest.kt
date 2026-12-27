@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.ui.ScreenAuditor
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -89,6 +90,21 @@ class ScreenAuditorScrollTest {
             }
 
         assertTrue(message, message.contains(OFF_SCREEN))
+    }
+
+    @Test
+    fun reachableTallItemDoesNotMaskItsUnreachableNamesake() {
+        val message =
+            failureOf {
+                Viewport(100) {
+                    Tall()
+                    Box(Modifier.height(200.dp).clipToBounds()) {
+                        Box(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)) { Tall() }
+                    }
+                }
+            }
+
+        assertEquals(message, 1, message.lines().count { it.startsWith("- $OFF_SCREEN") })
     }
 
     @Test

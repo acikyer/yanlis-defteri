@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -97,23 +98,37 @@ class CaptureGraphHarness(
         )
 
     fun show(padded: Boolean = false) {
-        compose.setContent {
-            system.Provide {
-                YanlisDefteriTheme {
-                    navController = rememberNavController()
-                    val insets = if (padded) Modifier.padding(start = 24.dp, end = 24.dp, bottom = 48.dp) else Modifier
-                    Box(Modifier.fillMaxSize().background(Color.White).then(insets)) {
-                        NavHost(navController, startDestination = HomeRoute) {
-                            composable<HomeRoute> { Text("ana ekran") }
-                            composable<ResultsRoute> { Text("sonuçlar") }
-                            captureGraph(navController, dependencies, { resultsOpened++ }, { labelled += it })
-                        }
-                        SharedContentNavigator(inbox, navController)
+        setContent(padded)
+    }
+
+    /** Ekran döndürmede sistemin yaptığı gibi etkinliği yeniden kurar; gezinme ve ekran durumu geri gelir. */
+    fun recreate() {
+        compose.activityRule.scenario.recreate()
+        setContent(padded = false)
+    }
+
+    // İki kurulum aynı yoldan yapılır; yoksa saklanan durumun anahtarları tutmaz.
+    private fun setContent(padded: Boolean) {
+        compose.activityRule.scenario.onActivity { activity -> activity.setContent { Content(padded) } }
+        compose.waitForIdle()
+    }
+
+    @Composable
+    private fun Content(padded: Boolean) {
+        system.Provide {
+            YanlisDefteriTheme {
+                navController = rememberNavController()
+                val insets = if (padded) Modifier.padding(start = 24.dp, end = 24.dp, bottom = 48.dp) else Modifier
+                Box(Modifier.fillMaxSize().background(Color.White).then(insets)) {
+                    NavHost(navController, startDestination = HomeRoute) {
+                        composable<HomeRoute> { Text("ana ekran") }
+                        composable<ResultsRoute> { Text("sonuçlar") }
+                        captureGraph(navController, dependencies, { resultsOpened++ }, { labelled += it })
                     }
+                    SharedContentNavigator(inbox, navController)
                 }
             }
         }
-        compose.waitForIdle()
     }
 
     fun go(route: Any) {

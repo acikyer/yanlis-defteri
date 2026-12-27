@@ -11,6 +11,14 @@ import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.isDialog
@@ -83,6 +91,30 @@ open class OverlayAuditE2eTest : AppE2eTest() {
             ),
             filterFragments,
         ).audit()
+    }
+
+    /** Gezintiden bağımsız kanıt: açılmış sayfanın içinde kaydırılır, gerçek dokunuşla seçilip kapatılır. */
+    @Test
+    fun selectionSheetIsScrolledAndAppliesTheChoice() {
+        val topic = "Üçgenler"
+        launchNotebook()
+        tap("Süz")
+        scrollClick("Konu")
+        compose.waitForIdle()
+        val sheet = compose.onNode(hasScrollToNodeAction() and hasAnyAncestor(isDialog()))
+
+        sheet.performScrollToNode(hasText(topic))
+        val choice = compose.onNode(hasText(topic) and isToggleable() and hasAnyAncestor(isDialog()))
+        choice.assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+        choice.assertIsOn()
+        sheet.performScrollToNode(hasText("Tamam"))
+        val done = compose.onNode(hasText("Tamam") and hasClickAction())
+        done.assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+
+        waitGone("Tamam")
+        val chosen = app.entries.filter { name(it) == topic }
+        click("${chosen.size} soruyu göster")
+        assertListed(chosen)
     }
 
     @Test
