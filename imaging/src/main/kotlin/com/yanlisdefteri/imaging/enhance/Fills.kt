@@ -73,21 +73,23 @@ class Fills(
 fun fillMask(
     bgr: Mat,
     textHeight: Double,
+    steps: SharpSteps = SharpSteps(bgr),
 ): Fills {
     val owner = Mat.zeros(bgr.size(), CvType.CV_16U)
     return owner.releaseOnFailure {
         val core = Mat.zeros(bgr.size(), CvType.CV_16U)
-        core.releaseOnFailure { Fills(owner, core, markFills(bgr, textHeight, owner, core)) }
+        core.releaseOnFailure { Fills(owner, core, markFills(steps, textHeight, owner, core)) }
     }
 }
 
 private fun markFills(
-    bgr: Mat,
+    steps: SharpSteps,
     textHeight: Double,
     owner: Mat,
     core: Mat,
 ): List<Rect> =
     withMats { m ->
+        val bgr = steps.photo
         val tone = m.track(blurred(darkestChannel(m.track(resized(bgr, SHRINK)), m), 0.7))
         val labels = m.mat()
         val stats = m.mat()
@@ -98,7 +100,7 @@ private fun markFills(
         val printed by lazy {
             val ids = IntArray(tone.rows() * tone.cols())
             labels.get(0, 0, ids)
-            printedAreas(ids, count, tone.cols(), sharpSteps(bgr, tone.size(), m))
+            printedAreas(ids, count, tone.cols(), steps.at(tone.size()))
         }
         val table = IntArray(count * 5)
         stats.get(0, 0, table)

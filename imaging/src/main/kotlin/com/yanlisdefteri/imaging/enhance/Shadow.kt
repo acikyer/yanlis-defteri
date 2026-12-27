@@ -83,7 +83,7 @@ private fun dimmed(
 
 /** The picture at full size and its small copy with print closed away. */
 internal class Sheet(
-    val photo: Mat,
+    val steps: SharpSteps,
     val closed: ByteArray,
     val rows: Int,
     val cols: Int,
@@ -116,7 +116,7 @@ internal fun shadowOn(
     val dim = BooleanArray(level.size) { dimmed(level[it].toInt() and 0xff, bright) }
     val grey = ByteArray(level.size) { if (dim[it] && neutral(closed, it)) -1 else 0 }
     if (!broadEnough(grey)) return null
-    val sharp = sharpSteps(sheet.photo, Size(sheet.cols.toDouble(), sheet.rows.toDouble()), m)
+    val sharp = sheet.steps.at(Size(sheet.cols.toDouble(), sheet.rows.toDouble()))
     val shade = shadeMask(grey, sheet.rows, sheet.cols, sharp, m, printed)
     return if (broadEnough(shade)) {
         val dimmedArea = ByteArray(level.size) { if (dim[it]) -1 else 0 }
@@ -133,11 +133,12 @@ private fun broadEnough(mask: ByteArray): Boolean = mask.count { it.toInt() != 0
 internal fun borderPictures(
     bgr: Mat,
     factor: Double,
+    steps: SharpSteps = SharpSteps(bgr),
 ): Mat =
     withMats { m ->
         val small = m.track(resized(bgr, factor))
         val printed = ByteArray(small.rows() * small.cols())
-        shadowOn(Sheet(bgr, closedPaper(small, m).bytes(), small.rows(), small.cols()), null, m, printed)
+        shadowOn(Sheet(steps, closedPaper(small, m).bytes(), small.rows(), small.cols()), null, m, printed)
         val mask = m.track(matOfBytes(small.rows(), small.cols(), 1, printed))
         val out = Mat()
         Imgproc.resize(mask, out, bgr.size(), 0.0, 0.0, Imgproc.INTER_NEAREST)
