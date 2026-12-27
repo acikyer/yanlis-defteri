@@ -5,8 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.yanlisdefteri.data.db.AppDatabase
 import com.yanlisdefteri.data.files.StoreFolder
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,6 +20,8 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Yazma izni kapatılınca sürecin ayar yazarken ölmesini taklit eder. */
 internal class BreakableStore(
@@ -208,6 +213,34 @@ class RecoveryTest : DataTest() {
             notebook.data.removeOrphanFiles()
 
             assertFalse(notebook.filesRoot.resolve("staging").exists())
+        }
+
+    @Test
+    fun cleanupDoesNotWaitForARunningBackup() =
+        runBlocking<Unit> {
+            notebook.addQuestions()
+            val orphan = notebook.oldFile()
+            val writing = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val export =
+                launch(Dispatchers.IO) {
+                    notebook.data.backup.export(ByteArrayOutputStream()) { _, _ ->
+                        writing.countDown()
+                        release.await()
+                    }
+                }
+            try {
+                assertTrue(writing.await(10, TimeUnit.SECONDS))
+
+                assertEquals(0, withTimeout(10_000) { notebook.data.removeOrphanFiles() })
+                assertTrue(notebook.exists(orphan))
+            } finally {
+                release.countDown()
+            }
+            export.join()
+
+            assertEquals(1, notebook.data.removeOrphanFiles())
+            assertFalse(notebook.exists(orphan))
         }
 
     private fun TestNotebook.age(path: String) {

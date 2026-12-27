@@ -21,9 +21,26 @@ data class NewPhoto(
     val replacesPhotoId: String? = null,
 )
 
+/** [added], kimliklerin bu çağrıda yazılan kayıtlara ait olduğunu söyler. */
+data class Enqueued(
+    val ids: List<String>,
+    val added: Boolean,
+)
+
 interface PhotoIntake {
-    /** İş sürüyorsa fotoğraflar süren partinin sonuna eklenir. Yeni kimlikleri döner. */
-    suspend fun enqueue(photos: List<NewPhoto>): List<String>
+    /** Süren partiye ekler; kayıtlı [requestKey] yazmadan o kayıtların kimliklerini döner, hepsi silindiyse yeniden ekler. */
+    suspend fun enqueueRequest(
+        photos: List<NewPhoto>,
+        requestKey: String?,
+    ): Enqueued
+
+    suspend fun enqueue(
+        photos: List<NewPhoto>,
+        requestKey: String? = null,
+    ): List<String> = enqueueRequest(photos, requestKey).ids
+
+    /** Verilen dosyalardan hiçbir kaydın göstermediklerini siler. */
+    suspend fun deleteUnreferenced(files: List<String>)
 
     /** Başarısız fotoğrafı deneme sayacını sıfırlayıp sıranın sonuna alır. */
     suspend fun retry(photoId: String): Boolean

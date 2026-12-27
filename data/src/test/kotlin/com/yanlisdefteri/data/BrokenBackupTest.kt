@@ -253,6 +253,24 @@ class BrokenBackupTest : DataTest() {
         }
 
     @Test
+    fun aBackupWithoutRequestKeysRestoresThemAsNull() =
+        runBlocking {
+            val source = open()
+            source.data.photoQueue.enqueue(listOf(source.newPhoto()), "istek")
+            val old = edited { rewrite("data.json") { it.replace(",\"requestKey\":\"istek\"", "") } }(source.backup())
+            val target = open()
+
+            target.restore(old)
+
+            val photo =
+                target.database
+                    .archive()
+                    .photos()
+                    .single()
+            assertNull(photo.requestKey)
+        }
+
+    @Test
     fun sizeAndCountLimitsAreEnforced() =
         runBlocking {
             notebook.fill()

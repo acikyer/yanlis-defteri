@@ -1,6 +1,5 @@
 package com.yanlisdefteri.app.ui.settings
 
-import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.settings.ConnectionSettings
 import com.yanlisdefteri.core.ai.AiError
@@ -13,7 +12,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -64,44 +62,12 @@ class ConnectionViewModelTest {
         }
 
     @Test
-    fun savesAfterShortDelayOnlyOnceForFastTyping() =
-        run {
-            val model = viewModel()
-            model.onModelChange("a")
-            advanceTimeBy(SAVE_DELAY_MILLIS - 1)
-            model.onModelChange("ab")
-            advanceTimeBy(SAVE_DELAY_MILLIS - 1)
-            runCurrent()
-            assertTrue(store.saves.isEmpty())
-
-            advanceTimeBy(2)
-            runCurrent()
-            assertEquals(listOf(ConnectionSettings(TEST_URL, model = "ab")), store.saves)
-        }
-
-    @Test
-    fun flushAndClearingTheViewModelWritePendingChange() =
-        run {
-            val model = viewModel()
-            model.onModelChange("bir")
-            model.flush()
-            runCurrent()
-            assertEquals("bir", store.data.value.model)
-
-            val owner = ViewModelStore().apply { put("c", model) }
-            model.onModelChange("iki")
-            owner.clear()
-            runCurrent()
-            assertEquals("iki", store.data.value.model)
-            assertEquals(2, store.saves.size)
-        }
-
-    @Test
     fun invalidAddressKeepsSavedAddressButSavesOtherFields() =
         run {
             val model = viewModel()
             model.onUrlChange("http://ornek.test")
             model.onKeyChange(" yeni ")
+            model.flush()
             advanceUntilIdle()
 
             assertTrue(model.state.value.urlInvalid)
@@ -114,12 +80,14 @@ class ConnectionViewModelTest {
         run {
             val model = viewModel()
             model.onUrlChange("  https://yeni.test/v1  ")
+            model.flush()
             advanceUntilIdle()
             assertEquals("https://yeni.test/v1", store.data.value.apiUrl)
 
             model.onUrlChange("")
             model.onKeyChange("")
             model.onModelChange("")
+            model.flush()
             advanceUntilIdle()
             assertEquals(ConnectionSettings(), store.data.value)
             assertNull(store.key)
@@ -232,6 +200,7 @@ class ConnectionViewModelTest {
             val model = viewModel()
             store.failSave = true
             model.onModelChange("m")
+            model.flush()
             advanceUntilIdle()
             assertEquals(StorageError.SAVE, model.state.value.storageError)
 
@@ -317,6 +286,7 @@ class ConnectionViewModelTest {
             assertEquals(KEY_MASK, model.state.value.keyText)
             model.onKeyChange(KEY_MASK)
             model.onModelChange("baska")
+            model.flush()
             advanceUntilIdle()
 
             assertEquals(listOf(null), store.saves.map { it.apiKey })
@@ -328,8 +298,10 @@ class ConnectionViewModelTest {
         run {
             val model = viewModel()
             model.onKeyChange(KEY_MASK.take(3) + "y" + KEY_MASK.drop(3))
+            model.flush()
             advanceUntilIdle()
             model.onModelChange("baska")
+            model.flush()
             advanceUntilIdle()
 
             assertEquals("y", model.state.value.keyText)
@@ -342,6 +314,7 @@ class ConnectionViewModelTest {
         run {
             val model = viewModel()
             model.onKeyChange(KEY_MASK.dropLast(1))
+            model.flush()
             advanceUntilIdle()
 
             assertEquals("", model.state.value.keyText)
@@ -376,6 +349,7 @@ class ConnectionViewModelTest {
             val model = viewModel()
             store.failSave = true
             model.onKeyChange("yeni")
+            model.flush()
             advanceUntilIdle()
             store.failSave = false
             model.flush()

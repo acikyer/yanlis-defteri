@@ -6,11 +6,11 @@ import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.yanlisdefteri.app.processing.work.ProcessingGate
 import com.yanlisdefteri.app.report.DeletingProvider
 import com.yanlisdefteri.app.settings.BackupError
 import com.yanlisdefteri.app.settings.BackupResult
 import com.yanlisdefteri.app.settings.DataBackupGateway
-import com.yanlisdefteri.app.settings.ProcessingGate
 import com.yanlisdefteri.app.settings.clearBackupLeftovers
 import com.yanlisdefteri.data.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
