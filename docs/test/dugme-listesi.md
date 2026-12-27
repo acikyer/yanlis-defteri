@@ -112,7 +112,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 |---|---|---|
 | BIL-01 | {n} soru hazır | Bildirime dokununca Sonuçlar açılır |
 | BIL-02 | Bugün {n} soru tekrar bekliyor | Bildirime dokununca kart modu açılır |
-| BIL-03 | {n} fotoğraf işleniyor | Süren işlem bildirimine dokununca İşleniyor ekranı açılır |
+| BIL-03 | Fotoğraflar işleniyor | Süren işlem bildirimine dokununca İşleniyor ekranı açılır |
 
 ## Widget
 

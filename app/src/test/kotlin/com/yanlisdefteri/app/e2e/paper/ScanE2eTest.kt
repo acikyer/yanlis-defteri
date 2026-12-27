@@ -8,7 +8,6 @@ import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.CameraXConfig
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.yanlisdefteri.app.e2e.clickableNamesStartingWith
 import com.yanlisdefteri.app.scan.DetectedCode
 import com.yanlisdefteri.app.scan.FramePoint
 import com.yanlisdefteri.app.scan.ScanViewModel
@@ -265,12 +264,7 @@ class ScanE2eTest : PaperE2eTest() {
             waitText("Çözüldü")
         }
         open()
-        val rows =
-            compose
-                .clickableNamesStartingWith(setOf(name(entry())))
-                .associateWith { "Soru bilgisi ekranı uygulamada henüz yok; basınca uygulama kapanır" }
-
-        probe(rows, open)
+        probe(emptyMap(), open)
     }
 
     @Test

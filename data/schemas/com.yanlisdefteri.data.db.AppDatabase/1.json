@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "1af6c202b37368fd99f025ac8d2f3d34",
+    "identityHash": "12ad4a9854dae23d53eb65828482de6b",
     "entities": [
       {
         "tableName": "batches",
@@ -40,7 +40,7 @@
       },
       {
         "tableName": "photos",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `batchId` TEXT NOT NULL, `position` INTEGER NOT NULL, `source` TEXT NOT NULL, `originalFile` TEXT NOT NULL, `importedAt` INTEGER NOT NULL, `subjectHint` TEXT, `state` TEXT NOT NULL, `step` TEXT NOT NULL, `retakeCode` TEXT, `retakeEdge` TEXT, `regions` TEXT, `forceKeep` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, `replacesPhotoId` TEXT, `requestKey` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`batchId`) REFERENCES `batches`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `batchId` TEXT NOT NULL, `position` INTEGER NOT NULL, `source` TEXT NOT NULL, `originalFile` TEXT NOT NULL, `importedAt` INTEGER NOT NULL, `subjectHint` TEXT, `state` TEXT NOT NULL, `step` TEXT NOT NULL, `retakeCode` TEXT, `retakeEdge` TEXT, `regions` TEXT, `regionTurns` INTEGER, `forceKeep` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, `replacesPhotoId` TEXT, `requestKey` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`batchId`) REFERENCES `batches`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
         "fields": [
           {
             "fieldPath": "id",
@@ -109,6 +109,11 @@
             "fieldPath": "regions",
             "columnName": "regions",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "regionTurns",
+            "columnName": "regionTurns",
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "forceKeep",
@@ -798,7 +803,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1af6c202b37368fd99f025ac8d2f3d34')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '12ad4a9854dae23d53eb65828482de6b')"
     ]
   }
 }

@@ -1,5 +1,6 @@
 package com.yanlisdefteri.app.e2e
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.seed.SampleTags
@@ -40,6 +43,7 @@ import org.junit.Rule
 private const val WAIT_MS = 10_000L
 private const val REACTION_MILLIS = 300L
 private const val PLACEHOLDER_RATIO = 0.6f
+private const val IMAGE = "Soru görseli"
 
 /** Gerçek etkinlik, gerçek veritabanı ve gerçek gezinme. */
 @Suppress("TooManyFunctions")
@@ -61,15 +65,34 @@ abstract class AppE2eTest {
         allowed: Map<String, String>,
         open: () -> Unit,
     ) {
+        pressAll(allowed, open)
+    }
+
+    protected fun pressAll(
+        allowed: Map<String, String>,
+        open: () -> Unit,
+    ): List<String> {
         val pressed = DeadButtonProbe(compose, open, allowed, waitMillis = reactionWindow(REACTION_MILLIS)).probe()
 
         assertTrue("Hiçbir düğmeye basılmadı", pressed.isNotEmpty())
+        return pressed
     }
 
-    /** Açık etkinlik varsa kapatır; yeni etkinlik ana ekrandan başlar. */
+    /** Açık etkinlik varsa kapatır; yeni etkinlik [intent] yoksa ana ekrandan başlar. */
     protected fun launch(intent: Intent? = null) {
         scenario?.close()
-        scenario = if (intent == null) ActivityScenario.launch(MainActivity::class.java) else ActivityScenario.launch(intent)
+        scenario =
+            if (intent == null) {
+                ActivityScenario.launch(MainActivity::class.java)
+            } else {
+                val context = ApplicationProvider.getApplicationContext<Context>()
+                ActivityScenario.launch(Intent(intent).setClass(context, MainActivity::class.java))
+            }
+        compose.waitForIdle()
+    }
+
+    protected fun onActivity(block: (MainActivity) -> Unit) {
+        checkNotNull(scenario).onActivity(block)
         compose.waitForIdle()
     }
 
@@ -105,7 +128,12 @@ abstract class AppE2eTest {
         return finishing
     }
 
-    protected fun waitUntil(condition: () -> Boolean) = compose.waitUntil(WAIT_MS, condition)
+    // Robolectric'te compose.waitUntil ana kuyruğu işletmez; yalnız veriye bakan koşul arka plan işinin dönüşünü bekletir.
+    protected fun waitUntil(condition: () -> Boolean) =
+        compose.waitUntil(WAIT_MS) {
+            compose.waitForIdle()
+            condition()
+        }
 
     private fun texts(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes()
 
@@ -117,9 +145,20 @@ abstract class AppE2eTest {
 
     protected fun waitGone(text: String) = waitUntil { texts(text).isEmpty() }
 
-    /** Geniş kartlarda görseller arka planda çözülür; yerleşim onlar gelince durur. */
+    /** Geniş kartlar görseli gelince uzar; tek kartınki yetmez, yoksa alttaki düğmeler dokunurken kayar. */
     protected fun waitImages() {
-        if (app.entries.isNotEmpty()) waitDescription("Soru görseli")
+        if (app.entries.isNotEmpty()) {
+            val names = app.entries.map(::name)
+            val card =
+                SemanticsMatcher("soru kartı") { node ->
+                    node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in names }
+                }
+            waitUntil {
+                // Önden hazırlanıp yerleştirilmeyen kart görselini hiç çözmez.
+                val cards = compose.onAllNodes(card and hasClickAction()).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }
+                cards.isNotEmpty() && cards.all { IMAGE in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+            }
+        }
         waitCards()
     }
 
@@ -136,7 +175,7 @@ abstract class AppE2eTest {
         // Tembel liste yerleştirmediği öğeleri de ağaçta tutar.
         return !card.layoutInfo.isPlaced ||
             card.size.height < card.size.width * PLACEHOLDER_RATIO ||
-            descriptions.any { it == "Soru görseli" || it == "Görsel açılamadı" }
+            descriptions.any { it == IMAGE || it == "Görsel açılamadı" }
     }
 
     /** Ekran geçişinde aynı yazı iki ekranda birden durabilir; teke inmesi beklenir. */

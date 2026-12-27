@@ -105,7 +105,7 @@ private class LegacyEntry(
     private fun reserve(name: String): File {
         @Suppress("DEPRECATION")
         val folder = File(Environment.getExternalStoragePublicDirectory(kind.directory), SAVE_FOLDER)
-        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Klasör oluşturulamadı")
+        if (!folder.mkdirs() && !folder.isDirectory) throw IOException("Klasör oluşturulamadı")
         val base = name.substringBeforeLast('.')
         val extension = name.substringAfterLast('.')
         var candidate = File(folder, name)

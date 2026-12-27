@@ -1,7 +1,10 @@
 package com.yanlisdefteri.app.e2e
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -134,14 +137,23 @@ class ReportsE2eTest : SettingsE2eBase() {
 
     @Test
     @Covers("KRN-03")
-    fun weakTopicOpensTheTopicMap() {
+    fun weakTopicOpensTheNotebookFilteredToThatTopic() {
         seedTwoWeeks()
         openThisWeek()
 
         pressDescription("Üçgenler, 3 yanlış")
 
-        waitText("3 ve üstü")
+        waitText("2 soru gösteriliyor, toplam 8")
         compose.onNodeWithText(DETAIL).assertDoesNotExist()
+        pressText("Sık liste")
+        await(hasContentDescription("Üçgenler seç"))
+        compose.onAllNodesWithContentDescription("Üçgenler seç").assertCountEquals(2)
+        listOf("Üslü İfadeler", "Kareköklü İfadeler", "Veri Analizi").forEach {
+            compose.onNodeWithContentDescription("$it seç").assertDoesNotExist()
+        }
+        pressDescription("Süz")
+        waitText("2 soruyu göster")
+        compose.onNode(hasText("Konu") and hasText("Üçgenler") and hasClickAction()).assertExists()
     }
 
     private var failing = false

@@ -1,5 +1,7 @@
 package com.yanlisdefteri.app.ui.home
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.StoredNotebook
 import com.yanlisdefteri.app.testing.await
@@ -8,15 +10,23 @@ import com.yanlisdefteri.core.model.RetakeReason
 import com.yanlisdefteri.core.model.Subject
 import com.yanlisdefteri.data.db.ReviewSource
 import com.yanlisdefteri.data.question.AiTags
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.Instant
 
 @RunWith(AndroidJUnit4::class)
@@ -38,6 +48,31 @@ class DataHomeSourceTest {
     fun emptyStoreGivesAnEmptySummary() {
         assertEquals(HomeSummary(0, 0, null, 0, 10, 0, null), summary { true })
     }
+
+    @Test
+    fun aRestoreUpdatesTheCorruptNoticeWhileSubscribed() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val backup = ByteArrayOutputStream().also { stored.data.backup.export(it) }.toByteArray()
+            val database = context.databaseList().single { it.endsWith(".db") }
+            File("${context.getDatabasePath(database).path}.corrupt-1").writeText("x")
+            val seen = Channel<HomeSummary>(Channel.UNLIMITED)
+            val collecting = launch(Dispatchers.Default) { source.summary.collect { seen.send(it) } }
+            val before = withTimeout(10_000) { seen.receive() }
+            assertEquals("$database.corrupt-1", before.corruptCopy)
+            assertFalse(before.restoredAfterCorruption)
+
+            stored.data.backup.restore(ByteArrayInputStream(backup))
+
+            val after =
+                withTimeout(10_000) {
+                    var next = seen.receive()
+                    while (!next.restoredAfterCorruption) next = seen.receive()
+                    next
+                }
+            assertEquals(before.corruptCopy, after.corruptCopy)
+            collecting.cancel()
+        }
 
     @Test
     fun countsSavedAndDraftQuestions() =

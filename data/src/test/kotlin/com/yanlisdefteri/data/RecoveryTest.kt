@@ -243,12 +243,6 @@ class RecoveryTest : DataTest() {
             assertFalse(notebook.exists(orphan))
         }
 
-    private fun TestNotebook.age(path: String) {
-        assertTrue(files.file(path).setLastModified(clock.millis() - 2 * 60 * 60 * 1000))
-    }
-
-    private fun TestNotebook.oldFile(): String = file(StoreFolder.ORIGINALS).also { age(it) }
-
     private suspend fun TestNotebook.setLogo(): String =
         file(StoreFolder.LOGO).also { logo ->
             data.settings.updatePreferences { it.copy(sheet = it.sheet.copy(logoFile = logo)) }
@@ -327,36 +321,5 @@ class RecoveryTest : DataTest() {
             assertEquals(0, notebook.data.removeOrphanFiles())
             assertTrue(notebook.exists(photo))
             assertNull(notebook.data.corruptDatabaseCopy())
-        }
-
-    @Test
-    fun aCorruptDatabaseIsSetAsideAndPhotosAreKept() =
-        runBlocking {
-            val context = notebook.context
-            val name = "broken.db"
-            val garbage = ByteArray(8192) { (it % 7 + 1).toByte() }
-            val path = context.getDatabasePath(name)
-            path.parentFile?.mkdirs()
-            path.writeBytes(garbage)
-            val database = AppDatabase.open(context, name)
-            val broken =
-                DataContainer(database, notebook.files, notebook.preferences, ReversingCipher, notebook.clock, notebook.boot)
-            val photo = notebook.oldFile()
-
-            val copy = broken.corruptDatabaseCopy()
-
-            assertNotNull(copy)
-            assertArrayEquals(garbage, checkNotNull(copy).readBytes())
-            assertTrue(
-                broken.books
-                    .observe()
-                    .first()
-                    .isEmpty(),
-            )
-            broken.books.add("Kitap", null)
-            assertEquals(0, broken.removeOrphanFiles())
-            assertTrue(notebook.exists(photo))
-            assertTrue(copy.exists())
-            database.close()
         }
 }
