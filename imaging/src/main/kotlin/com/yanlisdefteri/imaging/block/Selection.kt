@@ -11,6 +11,7 @@ private const val FIGURE_WEIGHT = 12
 private const val ROW_GAP = 2.0
 private const val STRAY_ROWS = 1
 private const val HELD = 0.7
+private const val HELD_ROWS = 3
 private const val CHOICE_SPACE = 2.5
 
 private class Band(
@@ -105,7 +106,7 @@ private fun separated(
 ): List<List<Blob>> {
     val (loose, solid) = block.partition { it in figures && sheet.held(it) <= HELD }
     if (solid.isEmpty() || !reachOf(sheet, solid).overrun) return listOf(block)
-    val pieces = blocksOf(solid, ROW_GAP * sheet.em, emptyList()).map { it.toMutableList() }
+    val pieces = blocksOf(solid, ROW_GAP * sheet.em, emptyList()).flatMap { cutAtHint(sheet, it) }.map { it.toMutableList() }
 
     fun away(
         piece: List<Blob>,
@@ -114,6 +115,17 @@ private fun separated(
     // it stays with whatever it lies beside, so nothing is lost here
     loose.forEach { mark -> pieces.minBy { away(it, mark) }.add(mark) }
     return pieces
+}
+
+/** Parts the rows above the hint from a piece that still runs well past it, when the hint holds several of its rows. */
+private fun cutAtHint(
+    sheet: Sheet,
+    piece: List<Blob>,
+): List<List<Blob>> {
+    val reach = reachOf(sheet, piece)
+    if (reach.above <= reach.held || reach.held < HELD_ROWS) return listOf(piece)
+    val (above, rest) = rowsOf(piece).partition { row -> row.none { sheet.inside(it) } && row.first().cy < sheet.hintBox.y }
+    return listOf(above.flatten(), rest.flatten()).filter { it.isNotEmpty() }
 }
 
 private fun startsQuestion(
