@@ -30,16 +30,16 @@ private const val RETRY = "Yeniden dene"
 /** İşleniyor ekranının durumları: listede olmayan, küçük ya da sessiz düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions") // Her liste kodu ve ekran durumu ayrı test ister.
-abstract class QueueAuditBase {
+open class QueueAuditTest {
     @get:Rule
     val compose = createComposeRule()
 
     private val connectivity = FakeConnectivity()
-    protected val intake = FakeIntake()
+    private val intake = FakeIntake()
 
     /** Her kurulumda yeni kuyruk: yeniden denenen satır sürerken düğmesi kapalı kalır. */
     private var queue: () -> PhotoQueue = { FakeQueue() }
-    protected var unsaved = false
+    private var unsaved = false
 
     /** Sıraya yazılamayan bir çekimi olan bekleme alanı. */
     private fun outbox(): CaptureOutbox =
@@ -64,9 +64,9 @@ abstract class QueueAuditBase {
         QueueScreen(model, { log("geri") }, { log("ekle") }, { log("sonuç") }, { log("çevrimdışı") })
     }
 
-    protected fun stage(): () -> Unit = compose.setStage { log -> Stage(log) }
+    private fun stage(): () -> Unit = compose.setStage { log -> Stage(log) }
 
-    protected fun audit(vararg expected: String) {
+    private fun audit(vararg expected: String) {
         val auditor = ScreenAuditor(compose, listOf("İşleniyor"), expected.toList(), fragmentCodes = setOf("ISL-03"))
 
         val result = auditor.audit()
@@ -74,7 +74,7 @@ abstract class QueueAuditBase {
         assertEquals(expected.sorted(), result.matched.map { it.code }.distinct().sorted())
     }
 
-    protected fun probe(open: () -> Unit): Set<String> = DeadButtonProbe(compose, open).probe().toSet()
+    private fun probe(open: () -> Unit): Set<String> = DeadButtonProbe(compose, open).probe().toSet()
 
     @Test
     fun loadingListsOnlyBack() {
@@ -118,17 +118,6 @@ abstract class QueueAuditBase {
     }
 
     @Test
-    fun deleteQuestionListsOnlyKnownButtonsAndNoneIsSilent() {
-        val reset = compose.setStage { log -> UnsavedDeleteDialog(2, { log("silindi") }, { log("vazgeçildi") }) }
-        // "Sil" etiketi ISL-11 ile ortak olduğundan denetleyici onu ilk satıra yazar.
-        audit("ISL-11", "ISL-13")
-
-        assertEquals(setOf("Sil", "Vazgeç"), probe(reset))
-    }
-}
-
-open class QueueAuditTest : QueueAuditBase() {
-    @Test
     fun unsavedStripListsOnlyKnownButtonsAndNoneIsSilent() {
         unsaved = true
         val reset = stage()
@@ -143,5 +132,14 @@ open class QueueAuditTest : QueueAuditBase() {
         audit("ISL-01", "ISL-02", "ISL-05", "ISL-11")
 
         assertEquals(setOf("Geri", ADD, RETRY, "Sil"), probe(open))
+    }
+
+    @Test
+    fun deleteQuestionListsOnlyKnownButtonsAndNoneIsSilent() {
+        val reset = compose.setStage { log -> UnsavedDeleteDialog(2, { log("silindi") }, { log("vazgeçildi") }) }
+        // "Sil" etiketi ISL-11 ile ortak olduğundan denetleyici onu ilk satıra yazar.
+        audit("ISL-11", "ISL-13")
+
+        assertEquals(setOf("Sil", "Vazgeç"), probe(reset))
     }
 }
