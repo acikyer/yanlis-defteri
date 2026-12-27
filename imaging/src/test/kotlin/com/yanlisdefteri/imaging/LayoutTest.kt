@@ -1,9 +1,12 @@
 package com.yanlisdefteri.imaging
 
 import com.yanlisdefteri.core.edit.NormRect
+import com.yanlisdefteri.imaging.ops.rotateQuarter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.opencv.core.Mat
+import java.awt.Graphics2D
 
 class LayoutTest {
     private val engine = Engines.engine
@@ -27,10 +30,82 @@ class LayoutTest {
     fun orientationIsFoundInAllFourDirections() {
         val upright = shoot(textPage(), Shot(angle = 1.0))
         for (turns in 0..3) {
-            val turned =
-                com.yanlisdefteri.imaging.ops
-                    .rotateQuarter(upright, turns)
+            val turned = rotateQuarter(upright, turns)
             assertEquals("turned=$turns", (4 - turns) % 4, engine.detectQuarterTurns(PhotoInput(turned, 26.0)))
+        }
+    }
+
+    @Test
+    fun smallPrintSeenFromAfarIsTurnedTheRightWay() {
+        val upright =
+            canvas(4000, 3000) {
+                textFont(20)
+                repeat(24) { drawString(SENTENCES[it % SENTENCES.size], 1200, 700 + it * 65) }
+            }
+        for (turns in 0..3) {
+            val turned = rotateQuarter(upright, turns)
+            assertEquals("turned=$turns", (4 - turns) % 4, engine.detectQuarterTurns(PhotoInput(turned, 26.0)))
+        }
+    }
+
+    private fun assertTurnedBack(upright: Mat) {
+        for (turns in 0..3) {
+            val turned = rotateQuarter(upright, turns)
+            assertEquals("turned=$turns", (4 - turns) % 4, engine.detectQuarterTurns(PhotoInput(turned, 26.0)))
+        }
+    }
+
+    private fun ruledPage(rule: Graphics2D.(String, Int) -> Unit) =
+        shoot(
+            canvas {
+                textFont()
+                SENTENCES.forEachIndexed { i, sentence ->
+                    val y = 180 + i * 80
+                    drawString(sentence, LEFT + 100, y)
+                    rule(sentence, y)
+                }
+            },
+            Shot(angle = 0.3, pitch = 0.0, curl = 0.0),
+        )
+
+    @Test
+    fun underlinedLinesDoNotTurnThePageAround() {
+        assertTurnedBack(ruledPage { sentence, y -> fillRect(LEFT + 100, y + 6, fontMetrics.stringWidth(sentence), 3) })
+    }
+
+    @Test
+    fun linedPaperDoesNotTurnThePageAround() {
+        assertTurnedBack(ruledPage { _, y -> fillRect(0, y + 8, PAGE_WIDTH, 2) })
+    }
+
+    @Test
+    fun sidewaysCapitalsAreAtLeastLaidFlat() {
+        val capitals =
+            listOf("SONUÇ KAÇTIR ŞEKLİ ÇİZİNİZ", "MARMARA BÖLGESİ HARİTADA", "ÇOCUKLAR OKULA GİTTİLER")
+        val page = canvas { repeat(6) { paragraph(listOf(capitals[it % 3]), 180 + it * 80) } }
+        for (turns in listOf(1, 3)) {
+            val got = engine.detectQuarterTurns(PhotoInput(rotateQuarter(page, turns), 26.0))
+            assertEquals("turned=$turns got=$got", 1, got % 2)
+        }
+    }
+
+    @Test
+    fun uprightNumbersAndCapitalsAreNotTurnedAround() {
+        val rows =
+            listOf("12,5   3,75   0,25   7,125   9,5   14,75", "1,2,3,4,5,6,7,8,9,10,11,12,13", "SONUÇ KAÇTIR ŞEKLİ ÇİZİNİZ")
+        for (text in rows) {
+            for (size in listOf(30, 36, 42)) {
+                val page =
+                    canvas(1800, 1400) {
+                        color = java.awt.Color.BLACK
+                        textFont(size)
+                        repeat(8) { drawString(text, 170, 200 + it * 90) }
+                    }
+                listOf(
+                    page,
+                    shoot(page),
+                ).forEach { assertEquals("$text $size", 0, engine.detectQuarterTurns(PhotoInput(it, 26.0))) }
+            }
         }
     }
 

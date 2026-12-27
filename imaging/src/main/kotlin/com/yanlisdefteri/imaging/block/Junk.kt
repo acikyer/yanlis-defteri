@@ -114,7 +114,8 @@ fun junkOf(sheet: Sheet): Junk {
             .filter { it.h > 6 * sheet.em && it.w < it.h / 6 }
             .map { listOf(it) }
             .filter { isColumnRule(sheet, it) }
-    val barriers = (upright + solid).map { group -> group.map { it.cx }.sorted()[group.size / 2] }
+    val folds = sheet.folds.filter { partsPages(sheet, it) }.map { it.cx }
+    val barriers = (upright + solid).map { group -> group.map { it.cx }.sorted()[group.size / 2] } + folds
     val rules = horizontalRules(sheet)
     val (heads, below) = rules.partition { isHead(sheet, it) }
     val (level, drawn) = below.partition { isFurniture(sheet, it) }
