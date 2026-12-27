@@ -8,7 +8,6 @@ import com.yanlisdefteri.app.settings.ConnectionStore
 import com.yanlisdefteri.app.settings.ConnectionTester
 import com.yanlisdefteri.core.ai.AiResult
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +17,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-internal const val SAVE_DELAY_MILLIS = 600L
 private const val TAG = "ConnectionSettings"
 
 /** [writes] ekrandan uzun yaşar; böylece son yazma ekran kapanınca yarıda kalmaz. */
@@ -44,7 +42,6 @@ class ConnectionViewModel(
     // Yeniden okumadan önceki bir yazmanın sonucu yeni alanlara uygulanmasın.
     private var generation = 0
     private var loadJob: Job? = null
-    private var delayJob: Job? = null
     private var saveJob: Job? = null
     private var testJob: Job? = null
 
@@ -55,7 +52,6 @@ class ConnectionViewModel(
     /** Depo dışarıdan değiştiğinde (geri yükleme) alanları yeniden okur. */
     fun reload() {
         loadJob?.cancel()
-        delayJob?.cancel()
         testJob?.cancel()
         dirty = false
         keyDirty = false
@@ -104,17 +100,10 @@ class ConnectionViewModel(
         mutableState.value = next.copy(check = ConnectionCheck.Idle)
         dirty = true
         if (next.apiKey != current.apiKey) keyDirty = true
-        delayJob?.cancel()
-        delayJob =
-            viewModelScope.launch {
-                delay(SAVE_DELAY_MILLIS)
-                flush()
-            }
     }
 
-    /** Bekleyen değişikliği hemen yazar. */
+    /** Yazarken çağrılmaz: yarım adres kaydedilirse anahtar yanlış sunucuya gidebilir. */
     fun flush(): Job? {
-        delayJob?.cancel()
         val current = mutableState.value
         if (!dirty || !current.loaded) return saveJob
         dirty = false

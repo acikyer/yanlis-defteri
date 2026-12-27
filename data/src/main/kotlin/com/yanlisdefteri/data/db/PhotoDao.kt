@@ -20,6 +20,9 @@ internal interface PhotoDao {
     @Query("SELECT * FROM photos WHERE id = :id")
     suspend fun get(id: String): PhotoEntity?
 
+    @Query("SELECT id FROM photos WHERE requestKey = :key ORDER BY rowid")
+    suspend fun idsOfRequest(key: String): List<String>
+
     @Query("SELECT * FROM photos WHERE state = :state ORDER BY position")
     suspend fun inState(state: PhotoState): List<PhotoEntity>
 

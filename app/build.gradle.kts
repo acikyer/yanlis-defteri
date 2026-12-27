@@ -134,6 +134,8 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation(project(":data"))
+    implementation(project(":imaging"))
+    implementation(libs.opencv.android)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
@@ -143,6 +145,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.coroutines.android)
+    implementation(libs.coroutines.core)
     implementation(libs.serialization.core)
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
@@ -150,7 +153,6 @@ dependencies {
     implementation(libs.exifinterface)
     implementation(libs.zxing.core)
     implementation(libs.work.runtime)
-    implementation(libs.coroutines.core)
 
     debugImplementation(libs.compose.ui.test.manifest)
 
@@ -172,13 +174,14 @@ dependencies {
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.coroutines.test)
+    androidTestImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.uiautomator)
     androidTestImplementation(libs.espresso.intents)
-    androidTestImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.zxing.core)
     androidTestImplementation(libs.exifinterface)
     androidTestImplementation(project(":core"))
+    androidTestImplementation(libs.work.testing)
     androidTestUtil(libs.androidx.test.orchestrator)
     androidTestUtil(libs.androidx.test.services)
-    androidTestImplementation(libs.coroutines.test)
 }

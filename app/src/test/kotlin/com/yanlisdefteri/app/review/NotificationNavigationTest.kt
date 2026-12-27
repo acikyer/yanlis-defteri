@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.review
 
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -24,8 +26,10 @@ import com.yanlisdefteri.app.testing.InlineImages
 import com.yanlisdefteri.app.ui.exam.appExamGraph
 import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppNavHost
+import com.yanlisdefteri.app.ui.navigation.CameraRoute
 import com.yanlisdefteri.app.ui.navigation.CardReviewRoute
 import com.yanlisdefteri.app.ui.navigation.ExamRoute
+import com.yanlisdefteri.app.ui.navigation.GalleryRoute
 import com.yanlisdefteri.app.ui.navigation.HomeRoute
 import com.yanlisdefteri.app.ui.navigation.ReviewSettingsRoute
 import com.yanlisdefteri.app.ui.notebook.DataNotebookSource
@@ -75,6 +79,8 @@ class NotificationNavigationTest {
                             { controller.popBackStack<HomeRoute>(inclusive = false) },
                         ) { controller.popBackStack() }
                         appExamGraph(controller, scenario.source)
+                        composable<GalleryRoute> { Text("Seçim sürüyor") }
+                        composable<CameraRoute> { Text("Kamera açık") }
                     }
                     OpenReviewEffect(navController, requested) { requested = false }
                 }
@@ -162,5 +168,37 @@ class NotificationNavigationTest {
         close()
         await("Tekrar hedefi")
         assertTrue(compose.runOnIdle { navController.currentDestination?.hasRoute<ReviewSettingsRoute>() == true })
+    }
+
+    @Test
+    fun unsavedPhotoSelectionOverACardSessionIsKept() {
+        open()
+        await("Süreli deneme")
+        tapNotification()
+        compose.runOnIdle { navController.navigate(GalleryRoute) }
+        await("Seçim sürüyor")
+
+        tapNotification()
+
+        assertEquals(1, destinations<GalleryRoute>())
+        close()
+        await("Seçim sürüyor")
+    }
+
+    @Test
+    fun unsavedPhotoSelectionCoveredByTheCameraIsKept() {
+        open()
+        await("Süreli deneme")
+        tapNotification()
+        compose.runOnIdle { navController.navigate(GalleryRoute) }
+        await("Seçim sürüyor")
+        compose.runOnIdle { navController.navigate(CameraRoute()) }
+        await("Kamera açık")
+
+        tapNotification()
+
+        assertEquals(1, destinations<GalleryRoute>())
+        close()
+        await("Kamera açık")
     }
 }

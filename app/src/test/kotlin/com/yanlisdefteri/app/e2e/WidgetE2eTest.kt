@@ -23,8 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
-private const val HOME = "İlk yanlışını ekle"
-
 /** Ana ekrandaki widget'a gerçekten basılır; çıkan niyetle uygulama açılır. */
 @RunWith(AndroidJUnit4::class)
 @Seeded(Seed.EMPTY)
@@ -67,7 +65,7 @@ class WidgetE2eTest : SettingsE2eBase() {
         val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         assertEquals(flags, intent.flags and flags)
         val activity = application.packageManager.getActivityInfo(ComponentName(application, MainActivity::class.java), 0)
-        assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, activity.launchMode)
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, activity.launchMode)
     }
 
     private fun seedDueQuestion() {
@@ -101,20 +99,25 @@ class WidgetE2eTest : SettingsE2eBase() {
         openSettings()
         assertReusesOpenActivity(intent)
 
-        checkNotNull(opened).onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent) }
+        checkNotNull(opened).onActivity {
+            val launched = it.intent
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent)
+            // ActivityScenario etkinliği açılış niyetiyle tanır; değişirse kapanışı göremeyip takılır.
+            it.intent = launched
+        }
         compose.waitForIdle()
 
         assertCardMode()
     }
 
-    // Çekim ekranı henüz kayıtlı olmadığından kamera düğmesi ana ekranı açar; WID-02 karşılanmış sayılmaz.
     @Test
-    fun cameraButtonOpensHomeUntilTheCameraScreenExists() {
+    @Covers("WID-02")
+    fun cameraButtonOpensTheCameraScreen() {
         val intent = tapWidget(R.id.widget_camera, "Defterin boş")
         assertEquals("com.yanlisdefteri.app.action.OPEN_CAMERA", intent.action)
 
         open(intent)
 
-        waitText(HOME)
+        waitText("Sorularının fotoğrafını çekmek için kamera izni gerekiyor.")
     }
 }

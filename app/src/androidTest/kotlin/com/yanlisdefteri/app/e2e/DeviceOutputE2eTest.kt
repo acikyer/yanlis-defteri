@@ -2,10 +2,12 @@ package com.yanlisdefteri.app.e2e
 
 import android.app.ActivityOptions
 import android.app.PendingIntent
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.rule.IntentsRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -60,7 +62,8 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
 
         pressDescription("PDF olarak paylaş")
 
-        waitUntil { pdf.exists() }
+        // Pencereyi Compose etkisi açar; istek gönderilene kadar Compose ilerletilmeli.
+        waitUntil { Intents.getIntents().any { it.action == Intent.ACTION_CHOOSER } }
         assertTrue(ShareSheet.isShown())
         assertEquals("%PDF", header(pdf))
         ShareSheet.dismiss()
@@ -84,11 +87,17 @@ class DeviceOutputE2eTest : SettingsE2eBase() {
         app.seedNotebook(reviewedOn = app.today.minusDays(1))
         launchSettings()
         val open = mainActivities().single()
+        val launchIntent = open.intent
 
         sendFromBackground(widgetPendingIntent(application, WidgetDestination.REVIEW))
 
-        waitText("1 / 2")
-        assertSame(open, mainActivities().single())
+        try {
+            waitText("1 / 2")
+            assertSame(open, mainActivities().single())
+        } finally {
+            // ActivityScenario, niyeti değişen etkinliğin kapandığını görmez.
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { open.intent = launchIntent }
+        }
     }
 
     /** Soğuk açılışta Compose kökü yokken arama hata verir; önce etkinlik, sonra içerik beklenir. */

@@ -6,6 +6,31 @@
     <string name="action_increase">Artır</string>
     <string name="bottom_nav_label">Ana menü</string>
     <string name="bottom_nav_add">Soru ekle</string>
+    <string name="channel_processing">Fotoğraf işleme</string>
+    <string name="channel_results">Sonuçlar</string>
+    <string name="processing_title">Fotoğraflar işleniyor</string>
+    <string name="result_retake_title">Fotoğrafları yeniden çekmen gerekiyor</string>
+    <string name="result_failed_title">Fotoğraflar işlenemedi</string>
+    <plurals name="processing_progress">
+        <item quantity="one">%1$d / %2$d bitti</item>
+        <item quantity="other">%1$d / %2$d bitti</item>
+    </plurals>
+    <plurals name="result_ready">
+        <item quantity="one">%d soru hazır</item>
+        <item quantity="other">%d soru hazır</item>
+    </plurals>
+    <plurals name="result_retake">
+        <item quantity="one">%d fotoğrafı yeniden çekmen gerekiyor.</item>
+        <item quantity="other">%d fotoğrafı yeniden çekmen gerekiyor.</item>
+    </plurals>
+    <plurals name="result_labels_later">
+        <item quantity="one">%d soru doğrudan deftere eklendi; ders ve konusu internet gelince dolar.</item>
+        <item quantity="other">%d soru doğrudan deftere eklendi; ders ve konuları internet gelince dolar.</item>
+    </plurals>
+    <plurals name="result_failed">
+        <item quantity="one">%d fotoğraf işlenemedi.</item>
+        <item quantity="other">%d fotoğraf işlenemedi.</item>
+    </plurals>
     <!-- Alt menü ve ana ekran -->
     <string name="nav_home">Ana ekran</string>
     <string name="nav_notebook">Defter</string>
