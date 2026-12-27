@@ -43,10 +43,7 @@ fun unzip(bytes: ByteArray): Map<String, ByteArray> =
         generateSequence { zip.nextEntry }.associate { it.name to zip.readBytes() }
     }
 
-/**
- * Defterin bütün tabloları, ayarları ve dosyaları. [ignoreNames] geri yüklemede değişen dosya adlarını
- * içerik özetiyle değiştirir.
- */
+/** Bütün tablolar, ayarlar, dosyalar. [ignoreNames]: geri yüklemede değişen adlar yerine içerik özeti. */
 fun AppContainer.dump(ignoreNames: Boolean = false): String {
     val output = ByteArrayOutputStream()
     runBlocking { data.backup.export(output) }

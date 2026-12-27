@@ -36,10 +36,7 @@ import java.util.concurrent.TimeUnit
 
 private const val AUTHORITY = "secici.test"
 
-/**
- * Seçilen belgeye yazan düğmeler. Robolectric PdfDocument çalıştıramadığı için PDF baytları sahtedir;
- * gerçek çizim cihaz testindedir.
- */
+// Robolectric PdfDocument çalıştıramaz: PDF baytları sahtedir, gerçek çizim cihaz testindedir.
 @RunWith(AndroidJUnit4::class)
 class OutputAppTest {
     @get:Rule(order = 0)

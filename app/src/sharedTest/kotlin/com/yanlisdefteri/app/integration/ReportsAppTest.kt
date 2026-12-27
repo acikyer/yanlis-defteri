@@ -39,10 +39,7 @@ class ReportsAppTest {
     @After
     fun tearDown() = app.close()
 
-    /**
-     * Geçen hafta: 4 yeni yanlış, 1 çözüm. Bu hafta: 3 yeni yanlış, 3 farklı çözüm.
-     * Bu haftanın zayıfları: Üslü 4 (2 yeni + 2 hata), Üçgenler 3 (1 + 2), Kareköklü 2 (2 hata), Veri 1 (1 hata).
-     */
+    // Geçen hafta 4 yanlış 1 çözüm; bu hafta 3 yanlış 3 çözüm; zayıflar Üslü 4, Üçgenler 3, Kareköklü 2, Veri 1.
     private fun seedTwoWeeks() =
         runBlocking {
             val container = app.container
