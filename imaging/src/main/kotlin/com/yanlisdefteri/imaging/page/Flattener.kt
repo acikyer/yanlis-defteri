@@ -180,10 +180,10 @@ fun solvePage(
     val model = PageModel(gray.cols(), gray.rows(), focal35mm)
     val plain = photoRows(gray, region, 1.0)
     val zoom = minOf(SMALL_PRINT_ZOOM, sqrt(MAX_ZOOMED_PIXELS / region.area()))
-    // letters of a page photographed from afar are too small for the text finder until magnified
-    val small = plain.height < SMALL_PRINT && zoom > 1.2
+    // letters of a page photographed from afar are too small for the text finder until magnified, and a few lines need them all
+    val unclear = plain.height < SMALL_PRINT || plain.rows.size in 2 until MIN_ROWS
     return solveFrom(gray, region, model, plain.rows, 1.0)
-        ?: if (small) solveFrom(gray, region, model, photoRows(gray, region, zoom).rows, zoom) else null
+        ?: if (unclear && zoom > 1.2) solveFrom(gray, region, model, photoRows(gray, region, zoom).rows, zoom) else null
 }
 
 private fun solveFrom(
