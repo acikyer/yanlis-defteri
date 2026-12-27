@@ -4,8 +4,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +24,7 @@ import org.junit.runner.RunWith
 import java.time.YearMonth
 
 private val dateChips = listOf("Bu hafta", "Bu ay", "Hepsi")
+private const val RANGE_START_BACK = 3L
 
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")
@@ -47,28 +50,54 @@ class FilterE2eTest : AppE2eTest() {
 
     @Test
     @Covers("SUZ-01")
-    fun backLeavesTheFilterUnchanged() {
+    fun backLeavesTheAppliedFilterUnchanged() {
+        val math = app.entries.filter { it.subject == Subject.MATH }
         openFilter()
+        scrollClick("Matematik")
+        click(showButton(math))
+        assertListed(math)
+        tap("Süz")
         scrollClick("Fen")
 
         tap("Geri")
 
-        assertListed(app.entries)
+        assertListed(math)
+        tap("Süz")
+        chip("Matematik").assertIsSelected()
+        chip("Fen").assertIsNotSelected()
     }
+
+    private fun row(
+        label: String,
+        value: String,
+    ) = compose.onNode(hasText(label) and hasText(value, substring = true) and hasClickAction())
 
     @Test
     @Covers("SUZ-02")
     fun clearRemovesEverySelection() {
         openFilter()
-        scrollClick("Matematik")
+        val entry = app.entries.first()
+        scrollClick(entry.subject.shortName)
+        click("Konu")
+        click(name(entry))
+        click("Tamam")
+        click("Kitap")
+        click(entry.book)
+        click("Test")
+        click("Test ${entry.test}")
+        scrollClick("Bu hafta")
         scrollClick("İşlem hatası")
-        waitGone(showButton(app.entries))
+        row("Konu", name(entry)).assertExists()
+        row("Kitap", entry.book).assertExists()
+        row("Test", "Test ${entry.test}").assertExists()
 
         click("Temizle")
 
         shown(showButton(app.entries))
-        chip("Matematik").assertIsNotSelected()
+        chip(entry.subject.shortName).assertIsNotSelected()
         chip("İşlem hatası").assertIsNotSelected()
+        listOf("Konu", "Kitap", "Test").forEach { row(it, "Hepsi").assertExists() }
+        assertOnlyDateChip("Hepsi")
     }
 
     @Test
@@ -86,16 +115,19 @@ class FilterE2eTest : AppE2eTest() {
     @Covers("SUZ-04", "SEC-01", "SEC-02")
     fun topicSheetSelectionShowsOnTheRow() {
         openFilter()
-        val entry = app.entries.first()
+        val chosen = app.entries.distinctBy { it.topic }.take(2)
+        val topics = chosen.map { it.topic }.toSet()
 
         click("Konu")
-        click(name(entry))
-        compose.onNode(hasText(name(entry)) and androidx.compose.ui.test.isToggleable()).assertIsOn()
+        chosen.forEach {
+            click(name(it))
+            compose.onNode(hasText(name(it)) and isToggleable()).assertIsOn()
+        }
         click("Tamam")
 
         waitGone("Tamam")
-        shown(name(entry))
-        shown(showButton(listOf(entry)))
+        chosen.forEach { row("Konu", name(it)).assertExists() }
+        shown(showButton(app.entries.filter { it.topic in topics }))
     }
 
     @Test
@@ -148,34 +180,41 @@ class FilterE2eTest : AppE2eTest() {
         assertOnlyDateChip("Hepsi")
     }
 
-    private fun pickToday() {
+    // Bitiş bugünden önce olduğu için aralığın iki yanında da dışarıda kalan soru vardır.
+    private fun from() = app.today.minusDays(RANGE_START_BACK)
+
+    private fun to() = app.today.minusDays(1)
+
+    private fun pickRange() {
         openFilter()
         scrollClick("Tarih seç")
         shown("Eklenme tarihi")
-        DatePickerDriver(compose).click(app.today)
+        DatePickerDriver(compose).click(from())
+        DatePickerDriver(compose).click(to())
     }
 
-    private fun rangeText(): String {
-        val day = formatDay(app.today, app.today)
-        return "$day ile $day arası"
-    }
+    private fun rangeText() = "${formatDay(from(), app.today)} ile ${formatDay(to(), app.today)} arası"
 
     @Test
+    @Seeded(Seed.FULL)
     @Covers("SUZ-08", "TAR-01")
     fun pickedRangeIsAppliedAndTheDialogCloses() {
-        pickToday()
+        pickRange()
 
         click("Uygula")
 
         waitGone("Eklenme tarihi")
         shown(rangeText())
-        shown(showButton(app.entries.filter { it.addedOn == app.today }))
+        val inside = app.entries.filter { it.addedOn in from()..to() }
+        assertTrue(inside.size < app.entries.size)
+        shown(showButton(inside))
     }
 
     @Test
+    @Seeded(Seed.FULL)
     @Covers("TAR-02")
     fun cancellingTheDateDialogKeepsTheRange() {
-        pickToday()
+        pickRange()
 
         click("Vazgeç")
 

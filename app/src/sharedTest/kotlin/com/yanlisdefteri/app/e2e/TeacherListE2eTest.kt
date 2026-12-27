@@ -10,6 +10,7 @@ import com.yanlisdefteri.app.YanlisDefteriApplication
 import com.yanlisdefteri.app.paper.PdfReading
 import com.yanlisdefteri.app.testing.Covers
 import com.yanlisdefteri.app.testing.samples.SampleEntry
+import com.yanlisdefteri.app.testing.system.onRobolectric
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -82,6 +83,12 @@ class TeacherListE2eTest : AppE2eTest() {
     fun sendOpensThePreviewWithExactlyTheWaitingQuestions() {
         openList()
 
+        if (!onRobolectric) {
+            click("2 soruyu PDF yapıp gönder")
+            shown("Önizleme")
+            waitDescription("Sayfa 1 / 1")
+            return
+        }
         // Robolectric PdfRenderer çalıştıramaz; PDF hazırlanırken kare ilerletilmez, sayfa çizilmeden dosya okunur.
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("2 soruyu PDF yapıp gönder").performClick()

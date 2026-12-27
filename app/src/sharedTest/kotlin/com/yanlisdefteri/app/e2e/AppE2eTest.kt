@@ -1,6 +1,7 @@
 package com.yanlisdefteri.app.e2e
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -17,19 +18,23 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.testing.samples.SampleEntry
 import com.yanlisdefteri.app.testing.seed.SampleTags
 import com.yanlisdefteri.app.testing.seed.SeededApp
+import com.yanlisdefteri.app.testing.ui.DeadButtonProbe
 import com.yanlisdefteri.core.curriculum.CurriculumParser
 import com.yanlisdefteri.data.db.QuestionEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 
 private const val WAIT_MS = 10_000L
+private const val REACTION_MILLIS = 300L
 
 /** Gerçek etkinlik, gerçek veritabanı ve gerçek gezinme. */
 @Suppress("TooManyFunctions")
@@ -45,6 +50,15 @@ abstract class AppE2eTest {
     @After
     fun closeApp() {
         scenario?.close()
+    }
+
+    protected fun probe(
+        allowed: Map<String, String>,
+        open: () -> Unit,
+    ) {
+        val pressed = DeadButtonProbe(compose, open, allowed, waitMillis = REACTION_MILLIS).probe()
+
+        assertTrue("Hiçbir düğmeye basılmadı", pressed.isNotEmpty())
     }
 
     /** Açık etkinlik varsa kapatır; yeni etkinlik ana ekrandan başlar. */
@@ -77,9 +91,12 @@ abstract class AppE2eTest {
         compose.waitForIdle()
     }
 
-    protected fun isFinishing(): Boolean {
+    /** Android 12'den beri kökteki geri, etkinliği bitirmeden arkaya atabilir. */
+    protected fun hasLeftApp(): Boolean {
+        val current = checkNotNull(scenario)
+        if (current.state != Lifecycle.State.RESUMED) return true
         var finishing = false
-        checkNotNull(scenario).onActivity { finishing = it.isFinishing }
+        current.onActivity { finishing = it.isFinishing }
         return finishing
     }
 
@@ -135,6 +152,11 @@ abstract class AppE2eTest {
         )
 
     protected fun tab(name: String) {
+        // Tema tercihi okunana kadar içerik çizilmez.
+        waitUntil {
+            val node = hasText(name) and isSelectable()
+            compose.onAllNodes(node).fetchSemanticsNodes().isNotEmpty()
+        }
         bottomTab(name).performClick()
         compose.waitForIdle()
         bottomTab(name).assertIsSelected()
@@ -169,10 +191,18 @@ abstract class AppE2eTest {
         (app.entries - expected.toSet()).forEach { compose.onNodeWithContentDescription("${name(it)} seç").assertDoesNotExist() }
     }
 
+    /** Seçim arka planda hesaplanır; alt çubuk yerleşimi kaydırmadan sonraki dokunuşa geçilmez. */
     protected fun select(entry: SampleEntry) {
-        reveal("${name(entry)} seç")
-        tap("${name(entry)} seç")
+        val description = "${name(entry)} seç"
+        reveal(description)
+        val before = toggleState(description)
+        tap(description)
+        waitUntil { toggleState(description) != before }
+        compose.waitForIdle()
     }
+
+    private fun toggleState(description: String) =
+        descriptions(description).singleOrNull()?.config?.getOrNull(SemanticsProperties.ToggleableState)
 
     protected fun stored(entry: SampleEntry): QuestionEntity =
         runBlocking { checkNotNull(app.data.questions.get(app.ids.getValue(entry.id))) }
