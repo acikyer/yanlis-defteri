@@ -116,24 +116,38 @@ private fun separated(
     return pieces
 }
 
+private fun startsQuestion(
+    block: List<Blob>,
+    starts: List<Blob>,
+): Boolean {
+    val first = rowsOf(block).first()
+    return starts.any { number -> first.any { it.y < number.y + number.h && number.y < it.y + it.h } }
+}
+
 /** Keeps the blocks that lie mostly inside the hint. */
 internal fun chosen(
     sheet: Sheet,
     blocks: List<List<Blob>>,
     figures: Set<Blob>,
+    starts: List<Blob>,
 ): List<Blob> {
     // a rough box misses a row at each end; more than that outside it belongs to a close neighbour
     val parts = blocks.flatMap { block -> separated(sheet, block, figures) }
 
     fun weigh(block: List<Blob>) = block.sumOf { if (it in figures) FIGURE_WEIGHT else 1 }
 
-    // choices end a question, so a block closed by them with more text below is the neighbour above
-    fun closed(block: List<Blob>) =
-        spread(rowsOf(block).last(), sheet.em) && parts.any { other -> other.minOf { it.y } > block.maxOf { it.y + it.h } }
+    // rows missed only above belong to the neighbour above when another question starts inside the hint
+    fun neighbours(block: List<Blob>): Boolean {
+        val end = block.maxOf { it.y + it.h }
+        val next = parts.filter { other -> other.minOf { it.y } >= end && other.count { sheet.inside(it) } * 2 >= other.size }
+        val asked = next.any { other -> startsQuestion(other, starts) }
+        val closed = next.isNotEmpty() && spread(rowsOf(block).last(), sheet.em)
+        return reachOf(sheet, block).below == 0 && (asked || closed)
+    }
 
     fun mostlyInside(block: List<Blob>): Boolean {
         val inside = weigh(block.filter { sheet.inside(it) })
-        return inside * 2 >= weigh(block) || (reachOf(sheet, block).cutShort && !closed(block))
+        return inside * 2 >= weigh(block) || (reachOf(sheet, block).cutShort && !neighbours(block))
     }
     val (kept, dropped) = parts.partition(::mostlyInside)
     // a picture or shadow can run a neighbour's lines into a block; what is clearly pointed at stays

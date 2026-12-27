@@ -40,7 +40,7 @@ private fun ownMarks(
         }
     val items = letters + figures
     if (items.isEmpty()) return emptyList()
-    return withoutStrays(sheet, chosen(sheet, blocksOf(items, BLOCK_GAP * em, starts), figures), figures)
+    return withoutStrays(sheet, chosen(sheet, blocksOf(items, BLOCK_GAP * em, starts), figures, starts), figures)
 }
 
 /** Long thin lines (axes, segments) join only the already chosen block, so they cannot bridge to a neighbour. */
@@ -107,7 +107,7 @@ private fun blockOn(sheet: Sheet): Found? {
     val em = sheet.em
     val numbers = numbersOf(sheet, junk, scope.column)
     val lines = ownLineNumbers(sheet, junk, scope)
-    val own = ownMarks(sheet, scope, numbers + lines, junk)
+    val own = ownMarks(sheet, scope, numbers + lines + outdentedNumbers(sheet, scope), junk)
     if (own.isEmpty()) return null
     val box = boxOf(own)
     val hanging = numbers.filter { it.cy > box.top - 3 * em && it.cy < box.bottom }
