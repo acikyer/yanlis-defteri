@@ -138,7 +138,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | Kod | Etiket | Beklenen sonuç |
 |---|---|---|
 | DUZ-01 | Geri | Sonuçlara ya da soruya döner |
-| DUZ-02 | Orijinale dön | Bütün düzeltmeler kalkar, orijinal görünür |
+| DUZ-02 | Orijinale dön | Gölge, netlik ve kalem ayarları kalkar; çerçeve ve 90° dönüş kalır |
 | DUZ-03 | Önce ve sonra | Çizgi sürüklenince önceki ve sonraki hal açılıp kapanır |
 | DUZ-04 | Kırp | Soruları ayır ekranı açılır |
 | DUZ-05 | Döndür | Görüntü döner ve ayarı görünür |
@@ -209,6 +209,7 @@ Uygulamadaki dokunulabilen her öğe ve dokununca görülmesi gereken sonuç. Li
 | SOR-22 | Kaydetmeden çık | Değişiklikler atılır, geldiği ekrana döner |
 | SOR-23 | Yeniden dene | Okuma hatasında bilgiler yeniden okunur; eklenemeyen çözüm yeniden eklenir |
 | SOR-24 | Görseli düzelt | Soru görseline dokununca düzeltme ekranı açılır |
+| SOR-25 | Bu soru defterde zaten var | İnternetsiz kaydedilen soru sonradan defterdekine benzerse görünür, Aynı soru ekranı açılır |
 
 ## Ders ve konu seçme
 
