@@ -31,6 +31,9 @@ private const val FAINT_COUNT = 3
 private const val FAINT_SHARE = 0.12
 private const val INK_STEP = 15.0
 
+// light fades print more towards its centre; a row this even is just printed in a pale colour
+private const val EVEN_ROW = 0.15
+
 // a reflection is a round spot inside the frame; lit paper follows the sheet and reaches its edges
 private const val SOLID = 0.93
 private const val LONGEST = 2.5
@@ -44,6 +47,7 @@ internal class Glare(
 
 private class Letter(
     val centre: Point,
+    val height: Int,
     val darkness: Double,
 )
 
@@ -83,7 +87,7 @@ private fun lettersOf(
     }
     return (1 until count)
         .filter { table[it * 5 + 4] > 12 && table[it * 5 + 3] in 6..59 && table[it * 5 + 2] < 150 }
-        .map { Letter(Point(middle[it * 2], middle[it * 2 + 1]), darkest[it]) }
+        .map { Letter(Point(middle[it * 2], middle[it * 2 + 1]), table[it * 5 + 3], darkest[it]) }
 }
 
 private fun spotsOf(
@@ -111,6 +115,26 @@ private fun spotsOf(
     }
 }
 
+/** The letters of each text row, top row first. */
+private fun rowsOf(letters: List<Letter>): List<List<Letter>> {
+    val rows = ArrayList<MutableList<Letter>>()
+    var last = 0.0
+    for (letter in letters.sortedBy { it.centre.y }) {
+        if (rows.isEmpty() || letter.centre.y - last > letter.height / 2.0) rows.add(ArrayList())
+        rows.last().add(letter)
+        last = letter.centre.y
+    }
+    return rows
+}
+
+/** How many of the faint letters sit in rows whose paleness changes along the way. */
+private fun unevenlyFaint(faint: List<Letter>): Int =
+    rowsOf(faint)
+        .filter { row ->
+            val values = row.map { it.darkness }.sorted()
+            values[values.size * 9 / 10] - values[values.size / 10] > EVEN_ROW
+        }.sumOf { it.size }
+
 /** Print inside the spot has turned grey, so light is swallowing it. */
 private fun washesPrint(
     spot: Spot,
@@ -118,7 +142,7 @@ private fun washesPrint(
     usual: Double,
 ): Boolean {
     val inside = letters.filter { Imgproc.pointPolygonTest(spot.hull, it.centre, false) >= 0 }
-    val faint = inside.count { it.darkness > usual + FAINT_STEP }
+    val faint = unevenlyFaint(inside.filter { it.darkness > usual + FAINT_STEP })
     return faint >= FAINT_COUNT && faint >= FAINT_SHARE * inside.size
 }
 

@@ -81,6 +81,23 @@ class QualityTest {
     }
 
     @Test
+    fun readablePageWithColouredLinesIsNotGlare() {
+        for (ink in listOf(java.awt.Color(255, 140, 40), java.awt.Color(150, 150, 150))) {
+            val photo =
+                canvas(2000, 1600, java.awt.Color(45, 55, 70)) {
+                    color = java.awt.Color.WHITE
+                    fillRect(150, 740, 1700, 860)
+                    color = ink
+                    paragraph(SENTENCES.take(3), 810)
+                    color = java.awt.Color.BLACK
+                    paragraph(SENTENCES + SENTENCES.take(3), 996)
+                }
+            val quality = measure(photo)
+            assertTrue("$ink $quality", QualityIssue.GLARE !in quality.issues)
+        }
+    }
+
+    @Test
     fun slightlyBlurredButReadablePhotoIsNotRejected() {
         val photo = shoot(textPage())
         Imgproc.GaussianBlur(photo, photo, Size(0.0, 0.0), 3.0)
