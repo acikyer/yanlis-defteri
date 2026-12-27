@@ -23,6 +23,10 @@ private const val STRONG = 0.14 * NORM
 // share of a mark that must be clearly inked: in company, and on its own
 private const val INKED = 0.3
 private const val FIRM = 0.5
+
+// a lone mark this tall, in text heights, is a capital or a digit
+private const val LETTER = 0.95
+private const val SMALL_LETTER = 0.65
 internal const val INK = 0.62 * NORM
 
 private fun square(
@@ -69,28 +73,37 @@ fun strokeMask(
         out
     }
 
-/** For each box, whether two others stand level with it no further than [gap] apart, like the letters of a word. */
-private fun inLine(
+/** For each box, which others stand no further than [gap] from it, like letters of a word or dashes of a line. */
+private fun companyOf(
     boxes: List<Rect>,
     gap: Double,
-): BooleanArray {
-    val found = BooleanArray(boxes.size)
+): List<List<Int>> {
+    val found = boxes.map { ArrayList<Int>() }
     val order = boxes.indices.sortedBy { boxes[it].x }
-    var from = 0
-    val widest = boxes.maxOfOrNull { it.width } ?: 0
-    for (i in order) {
+    for ((at, i) in order.withIndex()) {
         val box = boxes[i]
-        while (boxes[order[from]].x + widest + gap < box.x) from++
-        found[i] = (from until order.size)
-            .asSequence()
-            .map { boxes[order[it]] }
-            .takeWhile { it.x <= box.x + box.width + gap }
-            .count { other ->
-                val apart = maxOf(other.x - box.x - box.width, box.x - other.x - other.width)
-                other !== box && apart <= gap && other.y < box.y + box.height && box.y < other.y + other.height
-            } >= 2
+        for (next in at + 1 until order.size) {
+            val other = boxes[order[next]]
+            if (other.x - box.x - box.width > gap) break
+            if (maxOf(other.y - box.y - box.height, box.y - other.y - other.height) <= gap) {
+                found[i].add(order[next])
+                found[order[next]].add(i)
+            }
+        }
     }
     return found
+}
+
+/** Which boxes are print by the look of their company: letters of a word, or three dashes and more in a line. */
+private fun inCompany(
+    boxes: List<Rect>,
+    textHeight: Double,
+): BooleanArray {
+    val beside = companyOf(boxes, 0.35 * textHeight)
+    return BooleanArray(boxes.size) { i ->
+        val letter = maxOf(boxes[i].width, boxes[i].height) >= SMALL_LETTER * textHeight
+        (letter && beside[i].isNotEmpty()) || beside[i].size >= 2 || beside[i].any { beside[it].size >= 2 }
+    }
 }
 
 /** A faint mark counts when it is clearly inked, or runs much further than a letter does. */
@@ -115,11 +128,11 @@ private fun keptStrokes(
             maxOf(table[5 * it + 2], table[5 * it + 3]) >= 0.4 * textHeight && strong[it] >= INKED * table[5 * it + 4]
         }
     val boxes = inked.map { Rect(table[5 * it], table[5 * it + 1], table[5 * it + 2], table[5 * it + 3]) }
-    val lined = inLine(boxes, 0.8 * textHeight)
+    val lined = inCompany(boxes, textHeight)
     val keep = BooleanArray(count) { it > 0 && maxOf(table[5 * it + 2], table[5 * it + 3]) >= 6 * textHeight }
     // print showing through from the other side comes in soft, scattered bits
     inked.forEachIndexed { i, id ->
-        val large = maxOf(boxes[i].width, boxes[i].height) >= 2 * textHeight
+        val large = maxOf(boxes[i].width, boxes[i].height) >= LETTER * textHeight
         keep[id] = keep[id] || large || lined[i] || strong[id] >= FIRM * table[5 * id + 4]
     }
     val out = m.track(matOfBytes(weak.rows(), weak.cols(), 1, ByteArray(labels.size) { if (keep[labels[it]]) -1 else 0 }))
