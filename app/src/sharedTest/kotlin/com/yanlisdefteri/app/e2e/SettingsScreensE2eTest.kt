@@ -1,11 +1,12 @@
-package com.yanlisdefteri.app.integration
+package com.yanlisdefteri.app.e2e
 
+import com.yanlisdefteri.app.testing.seed.Seeded
+import com.yanlisdefteri.app.testing.seed.Seed
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
@@ -18,24 +19,16 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val LAST_WEEK_ROW = "14–20 Aralık, Geçen hafta: 3 yanlış, 0 çözülen"
-private const val THIS_WEEK_ROW = "21–27 Aralık, Bu hafta: 0 yanlış, 1 çözülen"
-
 /** Ayarlar ve karne ekranlarında listede olmayan, küçük ya da hiçbir şey yapmayan düğme kalmaz. */
 @RunWith(AndroidJUnit4::class)
-class ScreensAuditTest {
-    @get:Rule(order = 0)
-    val keyStore = FakeAndroidKeyStore()
-
-    @get:Rule(order = 1)
-    val compose = createEmptyComposeRule()
-
-    private val app by lazy { RealApp(compose) }
-    private val server = FakeAiServer()
+@Seeded(Seed.EMPTY)
+class SettingsScreensE2eTest : SettingsE2eBase() {    private val server = FakeAiServer()
+    private val weeks get() = Weeks(app.today)
+    private val lastWeekRow get() = "${rangeText(weeks.lastMonday)}, Geçen hafta: 3 yanlış, 0 çözülen"
+    private val thisWeekRow get() = "${rangeText(weeks.thisMonday)}, Bu hafta: 0 yanlış, 1 çözülen"
 
     @Before
     fun setUp() {
@@ -46,7 +39,7 @@ class ScreensAuditTest {
         }
         app.seedNotebook()
         runBlocking {
-            app.container.data.settings
+            app.data.settings
                 .setConnection(server.baseUrl, FakeAiServer.MODEL)
         }
     }
@@ -54,36 +47,34 @@ class ScreensAuditTest {
     @After
     fun tearDown() {
         Intents.release()
-        app.close()
         server.close()
     }
 
-    private fun openSettings() {
+    private fun openFullSettings() {
         runBlocking { app.container.themePreference.setMode(ThemeMode.SYSTEM) }
-        app.launch()
-        app.openSettings()
-        listOf("İki sütun, karekod açık", "Günde 10 soru, bildirim 18.00", "Son karne 20 Aralık").forEach(app::waitFor)
-        app.await(hasText(FakeAiServer.MODEL))
+        launchSettings()
+        val report = "Son karne ${dayText(weeks.lastSunday)}"
+        listOf("İki sütun, karekod açık", "Günde 10 soru, bildirim 18.00", report).forEach(::waitText)
+        await(hasText(FakeAiServer.MODEL))
     }
 
     private fun openReports() {
-        app.launch()
-        app.openSettings()
-        app.click("Haftalık karneler")
-        app.await(hasContentDescription(LAST_WEEK_ROW))
+        launchSettings()
+        pressText("Haftalık karneler")
+        await(hasContentDescription(lastWeekRow))
     }
 
     private fun openReport() {
         openReports()
-        app.tap(THIS_WEEK_ROW)
-        app.waitFor("Karneyi PDF yap")
+        pressDescription(thisWeekRow)
+        waitText("Karneyi PDF yap")
     }
 
     private fun code(number: Int) = "AYR-" + number.toString().padStart(2, '0')
 
     @Test
     fun settingsHasOnlyListedReachableElements() {
-        openSettings()
+        openFullSettings()
         val expected = (1..13).map(::code)
 
         val result =
@@ -101,7 +92,7 @@ class ScreensAuditTest {
     fun everySettingsButtonDoesSomething() {
         DeadButtonProbe(
             compose,
-            open = ::openSettings,
+            open = ::openFullSettings,
             allowed = mapOf("Telefona uy" to "Seçili seçeneğe yeniden basmak bir şey değiştirmez"),
         ).probe()
     }
@@ -109,9 +100,9 @@ class ScreensAuditTest {
     @Test
     fun reportListHasOnlyListedElementsThatWork() {
         openReports()
-        val weeks = mapOf("hafta" to setOf(THIS_WEEK_ROW, LAST_WEEK_ROW))
+        val rows = mapOf("hafta" to setOf(thisWeekRow, lastWeekRow))
 
-        ScreenAuditor(compose, listOf("Eski karneler"), listOf("KRL-01", "KRL-02"), weeks).audit()
+        ScreenAuditor(compose, listOf("Eski karneler"), listOf("KRL-01", "KRL-02"), rows).audit()
 
         DeadButtonProbe(compose, open = ::openReports).probe()
     }

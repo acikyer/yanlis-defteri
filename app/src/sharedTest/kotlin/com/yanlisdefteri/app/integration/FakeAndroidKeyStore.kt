@@ -8,27 +8,9 @@ import java.security.KeyStoreSpi
 import java.security.Provider
 import java.security.Security
 import java.security.cert.Certificate
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.Collections
 import java.util.Date
 import javax.crypto.spec.SecretKeySpec
-
-class MovableClock(
-    var instant: Instant = Instant.parse("2026-12-23T09:00:00Z"),
-) : Clock() {
-    override fun getZone(): ZoneId = ZoneOffset.UTC
-
-    override fun withZone(zone: ZoneId): Clock = this
-
-    override fun instant(): Instant = instant
-
-    fun moveTo(day: String) {
-        instant = Instant.parse("${day}T09:00:00Z")
-    }
-}
 
 /** Robolectric'te Keystore yok; gerçek DataContainer anahtarı şifreleyebilsin diye sabit anahtarlı sağlayıcı. */
 class FakeAndroidKeyStore : ExternalResource() {

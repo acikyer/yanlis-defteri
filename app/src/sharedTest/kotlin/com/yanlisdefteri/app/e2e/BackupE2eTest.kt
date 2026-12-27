@@ -1,10 +1,11 @@
-package com.yanlisdefteri.app.integration
+package com.yanlisdefteri.app.e2e
 
+import com.yanlisdefteri.app.testing.seed.Seeded
+import com.yanlisdefteri.app.testing.seed.Seed
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
@@ -23,7 +24,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
@@ -34,21 +34,14 @@ import java.util.zip.ZipOutputStream
 private const val CONFIRM = "Yedekten geri yüklensin mi?"
 private const val RESTORED = "Geri yüklendi"
 private const val FAILED = "Geri yüklenemedi"
-private const val BACKUP_NAME = "yanlis-defteri-2026-12-23.zip"
 
 /** Yedek al ve geri yükle düğmeleri; yalnız sistemin dosya seçicisi sahtedir. */
 @Suppress("TooManyFunctions") // Her test bir düğme ya da akıştır.
 @RunWith(AndroidJUnit4::class)
-class BackupAppTest {
-    @get:Rule(order = 0)
-    val keyStore = FakeAndroidKeyStore()
-
-    @get:Rule(order = 1)
-    val compose = createEmptyComposeRule()
-
-    private val app by lazy { RealApp(compose) }
-    private val container get() = app.container
-    private val file by lazy { File(app.application.cacheDir, "secici/$BACKUP_NAME").also { it.parentFile?.mkdirs() } }
+@Seeded(Seed.EMPTY)
+class BackupE2eTest : SettingsE2eBase() {    private val container get() = app.container
+    private val backupName get() = "yanlis-defteri-${app.today}.zip"
+    private val file by lazy { File(application.cacheDir, "secici/$backupName").also { it.parentFile?.mkdirs() } }
 
     @Before
     fun setUp() = Intents.init()
@@ -56,7 +49,6 @@ class BackupAppTest {
     @After
     fun tearDown() {
         Intents.release()
-        app.close()
     }
 
     private fun picked(uri: Uri) = Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(uri))
@@ -64,14 +56,13 @@ class BackupAppTest {
     private fun open() {
         intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(picked(Uri.fromFile(file)))
         intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(picked(Uri.fromFile(file)))
-        app.launch()
-        app.openSettings()
+        launchSettings()
     }
 
     private fun backUp() {
-        app.click("Yedek al")
-        app.waitFor("Yedek alındı")
-        app.click("Tamam")
+        pressText("Yedek al")
+        waitText("Yedek alındı")
+        pressText("Tamam")
     }
 
     private fun ids() = runBlocking { container.data.questions.observeEntries().first() }.map { it.id }.toSet()
@@ -79,9 +70,9 @@ class BackupAppTest {
     private fun deleteAll() = runBlocking { container.data.questions.delete(ids().toList()) }
 
     private fun restore() {
-        app.click("Yedekten geri yükle")
-        app.waitFor(CONFIRM)
-        app.click("Geri yükle")
+        pressText("Yedekten geri yükle")
+        waitText(CONFIRM)
+        pressText("Geri yükle")
     }
 
     @Test
@@ -89,20 +80,20 @@ class BackupAppTest {
     fun backupCreatesTheFileDatesItAndOkClosesTheResult() {
         app.seedNotebook()
         open()
-        app.waitFor("Henüz yedek alınmadı")
+        waitText("Henüz yedek alınmadı")
 
-        app.click("Yedek al")
+        pressText("Yedek al")
 
-        app.waitFor("Yedek alındı")
-        intended(allOf(hasAction(Intent.ACTION_CREATE_DOCUMENT), hasExtra(Intent.EXTRA_TITLE, BACKUP_NAME)))
+        waitText("Yedek alındı")
+        intended(allOf(hasAction(Intent.ACTION_CREATE_DOCUMENT), hasExtra(Intent.EXTRA_TITLE, backupName)))
         val entries = unzip(file.readBytes())
         assertTrue(entries.keys.containsAll(listOf("header.json", "data.json", "settings.json", "manifest.json")))
         assertEquals(9, entries.keys.count { it.startsWith("files/") })
 
-        app.click("Tamam")
+        pressText("Tamam")
 
         compose.onNodeWithText("Yedek alındı").assertDoesNotExist()
-        app.waitFor("Son yedek 23 Aralık")
+        waitText("Son yedek ${dayText(app.today)}")
     }
 
     @Test
@@ -114,11 +105,11 @@ class BackupAppTest {
         deleteAll()
         val before = container.dump()
 
-        app.click("Yedekten geri yükle")
-        app.waitFor(CONFIRM)
-        app.click("Vazgeç")
+        pressText("Yedekten geri yükle")
+        waitText(CONFIRM)
+        pressText("Vazgeç")
 
-        app.waitUntil { compose.onAllNodes(androidx.compose.ui.test.hasText(CONFIRM)).fetchSemanticsNodes().isEmpty() }
+        waitGone(CONFIRM)
         assertEquals(before, container.dump())
         assertTrue(ids().isEmpty())
     }
@@ -140,14 +131,14 @@ class BackupAppTest {
         deleteAll()
         assertNotEquals(before, container.dump(ignoreNames = true))
 
-        app.click("Yedekten geri yükle")
-        app.waitFor(CONFIRM)
+        pressText("Yedekten geri yükle")
+        waitText(CONFIRM)
         compose.onNodeWithText("Şu anki defterin silinir, yerine yedektekiler gelir.").assertExists()
         intended(hasAction(Intent.ACTION_OPEN_DOCUMENT))
         assertTrue(ids().isEmpty())
-        app.click("Geri yükle")
+        pressText("Geri yükle")
 
-        app.waitFor(RESTORED)
+        waitText(RESTORED)
         assertEquals(before, container.dump(ignoreNames = true))
         assertEquals(seeded.toSet(), ids())
         val first = runBlocking { checkNotNull(container.data.questions.get(seeded.first())) }
@@ -166,9 +157,9 @@ class BackupAppTest {
 
         restore()
 
-        app.waitFor(FAILED)
-        app.waitFor(message)
-        app.click("Tamam")
+        waitText(FAILED)
+        waitText(message)
+        pressText("Tamam")
         compose.onNodeWithText(FAILED).assertDoesNotExist()
         assertEquals(before, container.dump())
     }

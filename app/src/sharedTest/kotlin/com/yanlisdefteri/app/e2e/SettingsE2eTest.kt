@@ -1,16 +1,26 @@
-package com.yanlisdefteri.app.integration
+package com.yanlisdefteri.app.e2e
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import com.yanlisdefteri.app.testing.ui.ScreenAuditor
+import com.yanlisdefteri.data.settings.ThemeMode
+import org.junit.Assert.assertFalse
+import com.yanlisdefteri.app.testing.seed.Seeded
+import com.yanlisdefteri.app.testing.seed.Seed
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.settings.ConnectionStore
 import com.yanlisdefteri.app.testing.Covers
@@ -26,91 +36,61 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
 
+private const val DARK_LUMINANCE = 0.5f
 private const val HOME = "İlk yanlışını ekle"
 private const val SETTINGS = "Yapay zekâ bağlantısı"
 
 /** Ayarlar ekranı gerçek gezinme, DataStore ve sahte yapay zekâ sunucusuyla. */
 @Suppress("TooManyFunctions") // Her test bir düğme ya da akıştır.
 @RunWith(AndroidJUnit4::class)
-class SettingsAppTest {
-    @get:Rule(order = 0)
-    val keyStore = FakeAndroidKeyStore()
-
-    @get:Rule(order = 1)
-    val compose = createEmptyComposeRule()
-
-    private val app by lazy { RealApp(compose) }
-    private val data get() = app.container.data
-
-    @After
-    fun tearDown() = app.close()
-
-    private fun open() {
-        app.launch()
-        app.openSettings()
-    }
-
-    private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))
-
-    private fun type(
-        label: String,
-        value: String,
-    ) {
-        // Alan, bağlantı bilgileri okunana kadar yazı kabul etmez.
-        app.await(hasSetTextAction() and hasText(label))
-        field(label).performScrollTo().performClick()
-        field(label).performTextReplacement(value)
-    }
-
-    private fun settings() = runBlocking { data.settings.settings.first() }
+@Seeded(Seed.EMPTY)
+class SettingsE2eTest : SettingsE2eBase() {    private fun settings() = runBlocking { app.data.settings.settings.first() }
 
     @Test
     @Covers("AYR-01")
     fun backReturnsHome() {
-        open()
+        launchSettings()
 
-        app.tap("Geri")
+        pressDescription("Geri")
 
-        app.waitFor(HOME)
+        waitText(HOME)
         compose.onNodeWithText(SETTINGS).assertDoesNotExist()
     }
 
     @Test
     @Covers("AYR-02", "AYR-04")
     fun typedAddressAndModelSurviveLeavingAndRestartingTheScreen() {
-        open()
+        launchSettings()
 
         type("API adresi", "https://ornek.test/v1")
         type("Model", "ornek-model")
-        app.tap("Geri")
-        app.waitFor(HOME)
-        app.waitUntil { settings().model == "ornek-model" }
+        pressDescription("Geri")
+        waitText(HOME)
+        waitUntil { settings().model == "ornek-model" }
 
         assertEquals("https://ornek.test/v1", settings().apiUrl)
-        open()
-        app.await(hasSetTextAction() and hasText("https://ornek.test/v1"))
-        app.await(hasSetTextAction() and hasText("ornek-model"))
+        launchSettings()
+        await(hasSetTextAction() and hasText("https://ornek.test/v1"))
+        await(hasSetTextAction() and hasText("ornek-model"))
     }
 
     @Test
     @Covers("AKIS-02")
     fun typedConnectionIsTestedAgainstTheServerWithTheSameKeyAndModel() {
         FakeAiServer().use { server ->
-            open()
+            launchSettings()
 
             type("API adresi", server.baseUrl)
             type("API anahtarı", FakeAiServer.KEY)
             type("Model", FakeAiServer.MODEL)
-            app.click("Dene")
+            pressText("Dene")
 
-            app.waitFor("Bağlantı çalışıyor")
+            waitText("Bağlantı çalışıyor")
             val request = server.requests.single()
             assertEquals(AiRequestKind.CONNECTION_TEST, request.kind)
             assertEquals("Bearer ${FakeAiServer.KEY}", request.authorization)
@@ -123,20 +103,20 @@ class SettingsAppTest {
     fun testShowsTheReasonAndSendsNothingTwiceWhileRunning() {
         FakeAiServer().use { server ->
             runBlocking {
-                data.settings.setConnection(server.baseUrl, FakeAiServer.MODEL)
-                data.settings.setApiKey(FakeAiServer.KEY)
+                app.data.settings.setConnection(server.baseUrl, FakeAiServer.MODEL)
+                app.data.settings.setApiKey(FakeAiServer.KEY)
             }
             server.enqueue(AiReply(AiMode.DELAYED, delayMillis = 2_000), AiReply(AiMode.UNAUTHORIZED))
-            open()
+            launchSettings()
 
-            app.click("Dene")
-            app.waitFor("Deneniyor")
+            pressText("Dene")
+            waitText("Deneniyor")
             compose.onNodeWithText("Deneniyor").assertIsNotEnabled().performClick()
-            app.waitFor("Bağlantı çalışıyor")
+            waitText("Bağlantı çalışıyor")
             assertEquals(1, server.requests.size)
 
-            app.click("Dene")
-            app.waitFor(AiError.Unauthorized.userMessage)
+            pressText("Dene")
+            waitText(AiError.Unauthorized.userMessage)
             assertEquals(2, server.requests.size)
         }
     }
@@ -144,38 +124,38 @@ class SettingsAppTest {
     @Test
     @Covers("AYR-06")
     fun layoutRowOpensPaperSettings() {
-        open()
+        launchSettings()
 
-        app.click("A4 düzeni")
+        pressText("A4 düzeni")
 
-        app.waitFor("Kâğıt ayarları")
+        waitText("Kâğıt ayarları")
     }
 
     @Test
     @Covers("AYR-07")
     fun goalRowOpensTheGoalSetting() {
-        open()
+        launchSettings()
 
-        app.click("Tekrar hedefi")
+        pressText("Tekrar hedefi")
 
-        app.waitFor("Günde")
+        waitText("Günde")
         compose.onNodeWithText(SETTINGS).assertDoesNotExist()
     }
 
     @Test
     @Covers("AYR-08")
     fun reportsRowOpensPastReports() {
-        open()
+        launchSettings()
 
-        app.click("Haftalık karneler")
+        pressText("Haftalık karneler")
 
-        app.waitFor("Henüz karne yok")
+        waitText("Henüz karne yok")
     }
 
     @Test
     @Covers("AYR-14")
     fun retryReadsTheSavedConnectionAgain() {
-        runBlocking { data.settings.setConnection("https://ornek.test/v1", "ornek-model") }
+        runBlocking { app.data.settings.setConnection("https://ornek.test/v1", "ornek-model") }
         val real = app.container.settingsDependencies
         var reads = 0
         val store =
@@ -189,7 +169,7 @@ class SettingsAppTest {
                         )
                     }
             }
-        app.override(
+        override(
             "settingsDependencies",
             SettingsDependencies(
                 store,
@@ -197,26 +177,60 @@ class SettingsAppTest {
                 real.themePreference,
                 real.backupGateway,
                 CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-                app.clock,
+                app.container.clock,
             ),
         )
-        open()
-        app.waitFor("Kayıtlı bağlantı bilgileri okunamadı.")
+        launchSettings()
+        waitText("Kayıtlı bağlantı bilgileri okunamadı.")
 
-        app.click("Yeniden dene")
+        pressText("Yeniden dene")
 
-        app.await(hasSetTextAction() and hasText("https://ornek.test/v1"))
-        app.await(hasSetTextAction() and hasText("ornek-model"))
+        await(hasSetTextAction() and hasText("https://ornek.test/v1"))
+        await(hasSetTextAction() and hasText("ornek-model"))
         compose.onNodeWithText("Kayıtlı bağlantı bilgileri okunamadı.").assertDoesNotExist()
     }
 
     @Test
     fun savedKeyIsNeverLoadedIntoTheField() {
-        runBlocking { data.settings.setApiKey(FakeAiServer.KEY) }
-        open()
+        runBlocking { app.data.settings.setApiKey(FakeAiServer.KEY) }
+        launchSettings()
 
-        app.await(hasSetTextAction() and hasText("API anahtarı"))
+        await(hasSetTextAction() and hasText("API anahtarı"))
         compose.onNodeWithText(FakeAiServer.KEY, substring = true).assertDoesNotExist()
         field("API anahtarı").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+    }
+
+    /** AKIS-29'un yalnız koyu tema kısmıdır; döndürme ve büyük yazı burada denenmez. */
+    @Test
+    fun switchingToDarkKeepsTheTypedConnectionAndTheButtonsUsable() {
+        runBlocking { app.container.themePreference.setMode(ThemeMode.LIGHT) }
+        launchSettings()
+        type("API adresi", "https://ornek.test/v1")
+        type("Model", "ornek-model")
+        assertFalse(dark())
+
+        pressText("Koyu")
+        waitUntil { dark() }
+
+        field("API adresi").performScrollTo().assert(hasText("https://ornek.test/v1")).assertIsDisplayed()
+        field("Model").performScrollTo().assert(hasText("ornek-model")).assertIsDisplayed()
+        listOf("Dene", "A4 düzeni", "Tekrar hedefi", "Haftalık karneler", "Yedek al", "Yedekten geri yükle", "Koyu").forEach {
+            compose
+                .onNode(hasText(it) and hasClickAction())
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertIsEnabled()
+        }
+        // Görünürlük ve 48 dp dokunma alanı bütün öğeler için koyu temada da aranır.
+        val expected = (1..13).map { "AYR-%02d".format(it) }
+        val fragments = (listOf(2, 3, 4) + (6..10)).map { "AYR-%02d".format(it) }.toSet()
+        ScreenAuditor(compose, listOf("Ayarlar"), expected, fragmentCodes = fragments).audit()
+    }
+
+    // Sol kenar her zaman ekran zeminidir.
+    private fun dark(): Boolean {
+        compose.waitForIdle()
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        return pixels[2, pixels.height / 2].luminance() < DARK_LUMINANCE
     }
 }

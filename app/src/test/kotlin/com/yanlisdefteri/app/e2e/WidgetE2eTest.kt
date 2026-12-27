@@ -1,18 +1,22 @@
-package com.yanlisdefteri.app.integration
+package com.yanlisdefteri.app.e2e
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.os.Looper
 import android.view.View
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.yanlisdefteri.app.MainActivity
 import com.yanlisdefteri.app.R
 import com.yanlisdefteri.app.testing.Covers
+import com.yanlisdefteri.app.testing.seed.Seed
+import com.yanlisdefteri.app.testing.seed.Seeded
 import com.yanlisdefteri.app.widget.ReviewWidgetProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -21,42 +25,46 @@ private const val HOME = "İlk yanlışını ekle"
 
 /** Ana ekrandaki widget'a gerçekten basılır; çıkan niyetle uygulama açılır. */
 @RunWith(AndroidJUnit4::class)
-class WidgetAppTest {
-    @get:Rule(order = 0)
-    val keyStore = FakeAndroidKeyStore()
-
-    @get:Rule(order = 1)
-    val compose = createEmptyComposeRule()
-
-    private val app by lazy { RealApp(compose) }
+@Seeded(Seed.EMPTY)
+class WidgetE2eTest : SettingsE2eBase() {
+    private var opened: ActivityScenario<MainActivity>? = null
 
     @After
-    fun tearDown() = app.close()
+    fun closeOpened() {
+        opened?.close()
+    }
+
+    private fun open(intent: Intent) {
+        opened = ActivityScenario.launch(intent)
+    }
 
     /** Widget'ı ekrana koyar, sayılar gelince [viewId] öğesine basar. */
     private fun tapWidget(
         viewId: Int,
         shows: String,
     ): Intent {
-        val manager = shadowOf(AppWidgetManager.getInstance(app.application))
+        val manager = shadowOf(AppWidgetManager.getInstance(application))
         val id = manager.createWidget(ReviewWidgetProvider::class.java, R.layout.widget_review)
-        ReviewWidgetProvider.requestUpdate(app.application)
+        ReviewWidgetProvider.requestUpdate(application)
 
         fun area() = manager.getViewFor(id).findViewById<View>(R.id.widget_review_area)
-        awaitTrue { area().contentDescription?.contains(shows) == true }
-        while (shadowOf(app.application).nextStartedActivity != null) Unit
+        waitUntil {
+            shadowOf(Looper.getMainLooper()).idle()
+            area().contentDescription?.contains(shows) == true
+        }
+        while (shadowOf(application).nextStartedActivity != null) Unit
         check(manager.getViewFor(id).findViewById<View>(viewId).performClick())
-        shadowOf(android.os.Looper.getMainLooper()).idle()
-        return checkNotNull(shadowOf(app.application).nextStartedActivity)
+        shadowOf(Looper.getMainLooper()).idle()
+        return checkNotNull(shadowOf(application).nextStartedActivity)
     }
 
     private fun seedDueQuestion() {
-        app.seedNotebook()
-        app.clock.moveTo("2026-12-24")
+        // Tekrar dün yapılmış olsun ki bugün iki soru beklesin.
+        app.seedNotebook(reviewedOn = app.today.minusDays(1))
     }
 
     private fun assertCardMode() {
-        app.waitFor("1 / 2")
+        waitText("1 / 2")
         compose.onNodeWithText("Çözdüm").assertExists()
     }
 
@@ -66,7 +74,7 @@ class WidgetAppTest {
         seedDueQuestion()
         val intent = tapWidget(R.id.widget_review_area, "Bugünkü tekrar")
 
-        app.open(intent)
+        open(intent)
 
         assertCardMode()
     }
@@ -76,10 +84,12 @@ class WidgetAppTest {
     fun todaysReviewOpensCardModeOverAnOpenScreen() {
         seedDueQuestion()
         val intent = tapWidget(R.id.widget_review_area, "Bugünkü tekrar")
-        app.launch()
-        app.openSettings()
+        open(Intent(application, MainActivity::class.java))
+        await(hasContentDescription("Ayarlar"))
+        openSettings()
 
-        app.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent) }
+        checkNotNull(opened).onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent) }
+        compose.waitForIdle()
 
         assertCardMode()
     }
@@ -90,8 +100,8 @@ class WidgetAppTest {
         val intent = tapWidget(R.id.widget_camera, "Defterin boş")
         assertEquals("com.yanlisdefteri.app.action.OPEN_CAMERA", intent.action)
 
-        app.open(intent)
+        open(intent)
 
-        app.waitFor(HOME)
+        waitText(HOME)
     }
 }

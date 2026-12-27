@@ -1,21 +1,20 @@
-package com.yanlisdefteri.app.integration
+package com.yanlisdefteri.app.e2e
 
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.Covers
+import com.yanlisdefteri.app.testing.seed.Seed
+import com.yanlisdefteri.app.testing.seed.Seeded
 import com.yanlisdefteri.data.settings.ThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -23,25 +22,10 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Telefon koyu temadayken ekranın gerçekten çizilen zemin rengi. */
 @RunWith(AndroidJUnit4::class)
+@Seeded(Seed.EMPTY)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "+night")
-class ThemeAppTest {
-    @get:Rule(order = 0)
-    val keyStore = FakeAndroidKeyStore()
-
-    @get:Rule(order = 1)
-    val compose = createEmptyComposeRule()
-
-    private val app by lazy { RealApp(compose) }
-
-    @After
-    fun tearDown() = app.close()
-
-    private fun open() {
-        app.launch()
-        app.openSettings()
-    }
-
+class ThemeE2eTest : SettingsE2eBase() {
     // Sol kenar her zaman ekran zeminidir.
     private fun dark(): Boolean {
         compose.waitForIdle()
@@ -60,20 +44,20 @@ class ThemeAppTest {
         mode: ThemeMode,
         expectDark: Boolean,
     ) {
-        app.click(option)
-        app.waitUntil { dark() == expectDark }
-        app.waitUntil { stored() == mode }
+        pressText(option)
+        waitUntil { dark() == expectDark }
+        waitUntil { stored() == mode }
 
-        open()
+        launchSettings()
 
-        app.await(hasText(option) and isSelected())
+        await(hasText(option) and isSelected())
         assertEquals(expectDark, dark())
     }
 
     @Test
     @Covers("AYR-12")
     fun lightAppliesAtOnceAndStays() {
-        open()
+        launchSettings()
         assertTrue(dark())
 
         choose("Açık", ThemeMode.LIGHT, expectDark = false)
@@ -83,7 +67,7 @@ class ThemeAppTest {
     @Covers("AYR-13")
     @Config(qualifiers = "+notnight")
     fun darkAppliesAtOnceAndStays() {
-        open()
+        launchSettings()
         assertTrue(!dark())
 
         choose("Koyu", ThemeMode.DARK, expectDark = true)
@@ -93,7 +77,7 @@ class ThemeAppTest {
     @Covers("AYR-11")
     fun followingThePhoneAppliesAtOnceAndStays() {
         runBlocking { app.container.themePreference.setMode(ThemeMode.LIGHT) }
-        open()
+        launchSettings()
         assertTrue(!dark())
 
         choose("Telefona uy", ThemeMode.SYSTEM, expectDark = true)
