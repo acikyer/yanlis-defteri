@@ -50,7 +50,7 @@ fun HomeScreen(
             when (state) {
                 HomeUiState.Loading -> HomeLoading()
                 HomeUiState.Error -> HomeError(actions.onRetry)
-                is HomeUiState.Ready -> HomeContent(state.summary, actions)
+                is HomeUiState.Ready -> HomeContent(state.summary, state.dismissFailed, actions)
             }
         }
     }

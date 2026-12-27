@@ -23,6 +23,7 @@ import com.yanlisdefteri.app.ui.exam.appExamGraph
 import com.yanlisdefteri.app.ui.home.DataHomeSource
 import com.yanlisdefteri.app.ui.navigation.AppRoot
 import com.yanlisdefteri.app.ui.navigation.HomeRoute
+import com.yanlisdefteri.app.ui.navigation.OpenQueueEffect
 import com.yanlisdefteri.app.ui.navigation.ReleaseCorrectionCaches
 import com.yanlisdefteri.app.ui.navigation.TopicsSources
 import com.yanlisdefteri.app.ui.navigation.correctionGraph
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private val app get() = application as YanlisDefteriApplication
     private val container get() = app.container
     private var resultsRequested by mutableStateOf(false)
+    private var queueRequested by mutableStateOf(false)
     private var reviewRequested by mutableStateOf(false)
     private var cameraRequested by mutableStateOf(false)
 
@@ -74,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     settingsDestinations(controller, app)
                     outputGraph(controller, container.paper, container.scannedQuestions) { printPaper(this@MainActivity, it) }
                 }
+                OpenQueueEffect(navController, queueRequested) { queueRequested = false }
                 OpenReviewEffect(navController, reviewRequested) { reviewRequested = false }
                 OpenCameraEffect(navController, cameraRequested) { cameraRequested = false }
             }
@@ -95,13 +98,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openRequested(intent: Intent) {
-        if (opensResults(intent)) resultsRequested = true
+        when (notificationDestination(intent)) {
+            ProcessingNotifications.DESTINATION_RESULTS -> resultsRequested = true
+            ProcessingNotifications.DESTINATION_QUEUE -> queueRequested = true
+        }
         if (intent.asksForReview()) reviewRequested = true
         if (intent.asksForCamera()) cameraRequested = true
     }
 
     // Son uygulamalardan dönüşte eski bildirim isteği yeniden teslim edilir.
-    private fun opensResults(intent: Intent): Boolean =
-        intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 &&
-            intent.getStringExtra(ProcessingNotifications.EXTRA_DESTINATION) == ProcessingNotifications.DESTINATION_RESULTS
+    private fun notificationDestination(intent: Intent): String? =
+        intent
+            .takeIf { it.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }
+            ?.getStringExtra(ProcessingNotifications.EXTRA_DESTINATION)
 }

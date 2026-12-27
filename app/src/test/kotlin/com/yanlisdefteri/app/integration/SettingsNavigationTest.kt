@@ -2,6 +2,7 @@ package com.yanlisdefteri.app.integration
 
 import android.Manifest
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -126,8 +127,32 @@ class SettingsNavigationTest {
             waitFor(HOME)
         }
 
+    private fun doubleTapBack() {
+        val node = compose.onNodeWithContentDescription("Geri").fetchSemanticsNode()
+        val back = checkNotNull(node.config[SemanticsActions.OnClick].action)
+        compose.runOnUiThread {
+            back()
+            back()
+        }
+        compose.waitForIdle()
+    }
+
     @Test
-    fun weakTopicOfAReportOpensTheTopicMap() {
+    fun doubleTappedBackClosesOnlyOneScreen() =
+        launch {
+            openSettings()
+            click("Haftalık karneler")
+            waitFor("Henüz karne yok")
+
+            doubleTapBack()
+            waitFor("Yapay zekâ bağlantısı")
+
+            doubleTapBack()
+            waitFor(HOME)
+        }
+
+    @Test
+    fun weakTopicOfAReportOpensItsNotebook() {
         runBlocking { application.container.data.addQuestion("mat.uslu-ifadeler") }
         launch {
             await(hasContentDescription("Ayarlar"))
@@ -139,7 +164,8 @@ class SettingsNavigationTest {
 
             compose.onNodeWithContentDescription("Üslü", substring = true).performScrollTo().performClick()
 
-            waitFor("3 ve üstü")
+            // Süzülmüş alt başlık defterin konu ile açıldığını gösterir.
+            waitFor("1 soru gösteriliyor, toplam 1")
         }
     }
 

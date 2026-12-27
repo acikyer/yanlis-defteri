@@ -4,6 +4,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import java.io.File
+import java.nio.file.Files
 
 private const val MARKER = ".corrupt-"
 
@@ -58,4 +59,11 @@ internal fun corruptCopyOf(database: File): File? {
     return database.parentFile
         ?.listFiles { file -> name.matches(file.name) }
         ?.maxByOrNull { it.name }
+}
+
+internal fun deleteCorruptCopies(database: File) {
+    val name = Regex(Regex.escape(database.name + MARKER) + "[0-9]+(-wal|-shm|-journal)?")
+    database.parentFile
+        ?.listFiles { file -> name.matches(file.name) }
+        ?.forEach { Files.delete(it.toPath()) }
 }

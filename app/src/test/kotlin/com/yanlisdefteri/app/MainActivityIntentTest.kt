@@ -159,6 +159,22 @@ class MainActivityIntentTest {
     }
 
     @Test
+    fun progressNotificationIntentOpensTheQueue() {
+        val queue = base().putExtra(ProcessingNotifications.EXTRA_DESTINATION, ProcessingNotifications.DESTINATION_QUEUE)
+        open(base()) { controller ->
+            waitFor("İlk yanlışını ekle")
+
+            controller.newIntent(queue)
+
+            compose.waitUntil(WAIT_MS) {
+                compose.onAllNodesWithText("İlk yanlışını ekle").fetchSemanticsNodes().isEmpty()
+            }
+            compose.onNodeWithText("Sonuç yok").assertDoesNotExist()
+            waitFor(application.getString(R.string.queue_empty_title))
+        }
+    }
+
+    @Test
     fun notificationIntentFromHistoryIsIgnored() {
         open(results().addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)) {
             assertHome()

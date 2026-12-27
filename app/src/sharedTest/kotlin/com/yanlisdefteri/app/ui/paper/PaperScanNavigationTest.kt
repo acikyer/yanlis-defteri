@@ -73,7 +73,7 @@ class PaperScanNavigationTest {
                         state = state.value,
                         markers = null,
                         torchOn = null,
-                        actions = ScanActions(close, {}, model::answer, model::dismiss, {}, {}, {}),
+                        actions = ScanActions(close, {}, model::answer, model::dismiss, {}, {}, {}, {}),
                         preview = {
                             Button(onClick = { model.onCodes(listOf(DetectedCode(QrPayload.encode(ids[0]), emptyList()))) }) {
                                 Text("kod göster")

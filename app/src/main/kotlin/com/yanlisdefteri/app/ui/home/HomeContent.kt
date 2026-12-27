@@ -19,10 +19,12 @@ import com.yanlisdefteri.app.ui.theme.AppTheme
 @Composable
 internal fun HomeContent(
     summary: HomeSummary,
+    dismissFailed: Boolean,
     actions: HomeActions,
 ) {
     val hasQuestions = summary.savedCount > 0
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp)) {
+        if (summary.databaseCorrupt) CorruptDatabaseNotice(dismissFailed, actions)
         summary.processing
             ?.takeIf { it.done < it.total }
             ?.let { ProcessingRow(it, actions.onOpenQueue) }

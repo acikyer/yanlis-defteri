@@ -5,6 +5,7 @@ import com.yanlisdefteri.app.ui.home.HomeSummary
 import com.yanlisdefteri.app.ui.home.ProcessingProgress
 import com.yanlisdefteri.app.ui.home.RepeatedMistake
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.IOException
 
 val fullSummary =
     HomeSummary(
@@ -23,4 +24,12 @@ class FakeHomeSource(
     initial: HomeSummary,
 ) : HomeSource {
     override val summary = MutableStateFlow(initial)
+    var dismissals = 0
+    var dismissError: IOException? = null
+
+    override suspend fun dismissCorruptDatabase() {
+        dismissError?.let { throw it }
+        dismissals++
+        summary.value = summary.value.copy(databaseCorrupt = false)
+    }
 }

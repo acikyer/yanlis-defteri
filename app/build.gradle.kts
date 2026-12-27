@@ -8,6 +8,7 @@ plugins {
 
 val keystorePath = providers.environmentVariable("KEYSTORE_FILE").orNull
 val keystorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull
+val releaseSigned = !keystorePath.isNullOrEmpty() && !keystorePassword.isNullOrEmpty()
 val extraAbis =
     providers
         .gradleProperty("extraAbi")
@@ -69,9 +70,9 @@ android {
     }
 
     signingConfigs {
-        if (!keystorePath.isNullOrEmpty() && !keystorePassword.isNullOrEmpty()) {
+        if (releaseSigned) {
             create("release") {
-                storeFile = file(keystorePath)
+                storeFile = file(checkNotNull(keystorePath))
                 storePassword = keystorePassword
                 keyAlias = "yanlisdefteri"
                 keyPassword = keystorePassword
@@ -126,6 +127,18 @@ android {
         }
     }
 }
+
+val checkReleaseSigning =
+    tasks.register("checkReleaseSigning") {
+        val signed = releaseSigned
+        doLast {
+            if (!signed) {
+                throw GradleException("Release imzası yok: KEYSTORE_FILE ve KEYSTORE_PASSWORD ortam değişkenlerini ayarla.")
+            }
+        }
+    }
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
 
 kotlin {
     compilerOptions.jvmTarget.set(JvmTarget.JVM_17)

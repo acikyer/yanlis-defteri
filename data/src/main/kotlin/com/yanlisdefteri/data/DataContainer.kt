@@ -14,6 +14,7 @@ import com.yanlisdefteri.data.book.BookRepository
 import com.yanlisdefteri.data.book.RoomBookRepository
 import com.yanlisdefteri.data.db.AppDatabase
 import com.yanlisdefteri.data.db.corruptCopyOf
+import com.yanlisdefteri.data.db.deleteCorruptCopies
 import com.yanlisdefteri.data.exam.AndroidBootClock
 import com.yanlisdefteri.data.exam.BootClock
 import com.yanlisdefteri.data.exam.ExamRepository
@@ -32,6 +33,7 @@ import com.yanlisdefteri.data.settings.KeyCipher
 import com.yanlisdefteri.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -78,11 +80,16 @@ class DataContainer internal constructor(
     }
 
     /** Bozulduğu için kenara alınan veritabanı; boşsa bozulma yaşanmamıştır. */
-    suspend fun corruptDatabaseCopy(): File? =
-        withContext(store.io) {
-            // Bozulma ancak veritabanı açılınca anlaşılır.
-            corruptCopyOf(File(checkNotNull(store.db.openHelper.writableDatabase.path)))
+    suspend fun corruptDatabaseCopy(): File? = withContext(store.io) { corruptCopyOf(databaseFile()) }
+
+    // Kopya silinince eski defterin dosyaları yetim sayılabilir; yalnız kullanıcı uyarıyı kapatınca çağrılır.
+    suspend fun dismissCorruptDatabase() =
+        store.fileLock.withLock {
+            withContext(store.io) { deleteCorruptCopies(databaseFile()) }
         }
+
+    // Bozulma ancak veritabanı açılınca anlaşılır.
+    private fun databaseFile(): File = File(checkNotNull(store.db.openHelper.writableDatabase.path))
 
     /** Kaydı olmayan eski dosyaları siler; silinen sayısını döner. */
     suspend fun removeOrphanFiles(): Int {

@@ -53,7 +53,12 @@ internal fun CameraMessage(
             }
 
             CameraStatus.FAILED -> {
-                Explanation(R.string.scan_camera_failed_title, R.string.scan_camera_failed_message)
+                Explanation(
+                    R.string.scan_camera_failed_title,
+                    R.string.scan_camera_failed_message,
+                    R.string.scan_camera_retry,
+                    actions.onRetryCamera,
+                )
             }
 
             CameraStatus.REQUESTING, CameraStatus.READY -> {

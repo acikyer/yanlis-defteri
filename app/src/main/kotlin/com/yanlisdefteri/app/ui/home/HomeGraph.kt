@@ -27,13 +27,14 @@ fun NavGraphBuilder.homeGraph(
     composable<HomeRoute> {
         val viewModel = viewModel { HomeViewModel(source) }
         val state by viewModel.state.collectAsStateWithLifecycle()
-        HomeScreen(state, homeActions(navController, viewModel::retry))
+        HomeScreen(state, homeActions(navController, viewModel::retry, viewModel::dismissCorruptDatabase))
     }
 }
 
 private fun homeActions(
     navController: NavHostController,
     onRetry: () -> Unit,
+    onDismissCorrupt: () -> Unit,
 ) = HomeActions(
     onTakePhoto = { navController.openScreen(CameraRoute()) },
     onOpenGallery = { navController.openScreen(GalleryRoute) },
@@ -46,4 +47,5 @@ private fun homeActions(
     onOpenTopic = { navController.openScreen(NotebookRoute(topicId = it)) },
     onStartExam = { navController.openScreen(ExamSetupRoute) },
     onRetry = onRetry,
+    onDismissCorrupt = onDismissCorrupt,
 )

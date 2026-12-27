@@ -233,6 +233,7 @@ internal fun DetectedCode.mirrored(): DetectedCode = copy(corners = corners.map 
 
 @Composable
 internal fun rememberCameraSession(
+    attempt: Int,
     onCodes: (List<DetectedCode>) -> Unit,
     onFailure: () -> Unit,
 ): CameraSession {
@@ -240,7 +241,7 @@ internal fun rememberCameraSession(
     val owner = LocalLifecycleOwner.current
     val codes by rememberUpdatedState(onCodes)
     val failure by rememberUpdatedState(onFailure)
-    val session = remember(context, owner) { CameraSession(context, owner, { codes(it) }, { failure() }) }
+    val session = remember(context, owner, attempt) { CameraSession(context, owner, { codes(it) }, { failure() }) }
     DisposableEffect(session) { onDispose { session.close() } }
     return session
 }

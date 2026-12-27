@@ -63,6 +63,7 @@ internal class RecordedActions {
             onOpenQuestion = { events += "open $it" },
             onRequestPermission = { events += "permission" },
             onOpenSettings = { events += "settings" },
+            onRetryCamera = { events += "retry" },
         )
 }
 

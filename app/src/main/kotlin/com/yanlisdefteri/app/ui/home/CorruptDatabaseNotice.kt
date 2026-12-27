@@ -1,0 +1,71 @@
+package com.yanlisdefteri.app.ui.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.yanlisdefteri.app.R
+import com.yanlisdefteri.app.ui.components.AppButton
+import com.yanlisdefteri.app.ui.components.ButtonKind
+import com.yanlisdefteri.app.ui.components.ConfirmDialog
+import com.yanlisdefteri.app.ui.theme.AppTheme
+
+@Composable
+internal fun CorruptDatabaseNotice(
+    dismissFailed: Boolean,
+    actions: HomeActions,
+) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = AppTheme.colors.surface,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.home_corrupt_message),
+                style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colors.ink,
+            )
+            if (dismissFailed) {
+                Text(
+                    stringResource(R.string.home_corrupt_delete_failed),
+                    style = AppTheme.typography.bodyMedium,
+                    color = AppTheme.colors.muted,
+                )
+            }
+            AppButton(stringResource(R.string.home_corrupt_restore), actions.onOpenSettings, Modifier.fillMaxWidth())
+            AppButton(
+                stringResource(R.string.home_corrupt_close),
+                { confirming = true },
+                Modifier.fillMaxWidth(),
+                ButtonKind.TONAL,
+            )
+        }
+    }
+    if (confirming) {
+        ConfirmDialog(
+            title = stringResource(R.string.home_corrupt_confirm_title),
+            message = stringResource(R.string.home_corrupt_confirm_message),
+            confirmText = stringResource(R.string.home_corrupt_delete),
+            dismissText = stringResource(R.string.home_corrupt_cancel),
+            onConfirm = {
+                confirming = false
+                actions.onDismissCorrupt()
+            },
+            onDismiss = { confirming = false },
+            destructive = true,
+        )
+    }
+}

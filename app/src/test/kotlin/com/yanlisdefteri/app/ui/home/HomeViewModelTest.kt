@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +45,8 @@ class HomeViewModelTest {
         runTest(dispatcher) {
             val silent =
                 object : HomeSource {
+                    override suspend fun dismissCorruptDatabase() = fail("beklenmeyen çağrı")
+
                     override val summary: Flow<HomeSummary> = flow {}
                 }
             val viewModel = HomeViewModel(silent)
@@ -71,6 +74,8 @@ class HomeViewModelTest {
             var reads = 0
             val flaky =
                 object : HomeSource {
+                    override suspend fun dismissCorruptDatabase() = fail("beklenmeyen çağrı")
+
                     override val summary =
                         flow {
                             if (reads++ == 0) throw IOException("okunamadı")
@@ -93,6 +98,8 @@ class HomeViewModelTest {
         runTest {
             val slow =
                 object : HomeSource {
+                    override suspend fun dismissCorruptDatabase() = fail("beklenmeyen çağrı")
+
                     override val summary =
                         flow {
                             delay(1_000)
@@ -110,5 +117,23 @@ class HomeViewModelTest {
             advanceTimeBy(2_000)
 
             assertEquals(listOf<HomeUiState>(HomeUiState.Ready(fullSummary)), seen)
+        }
+
+    @Test
+    fun dismissingTheCorruptCopyClearsTheNoticeAndFailureIsShown() =
+        runTest(dispatcher) {
+            val corrupt = emptySummary.copy(databaseCorrupt = true)
+            val source = FakeHomeSource(corrupt)
+            val viewModel = HomeViewModel(source)
+            collect(viewModel)
+
+            source.dismissError = IOException("silinemedi")
+            viewModel.dismissCorruptDatabase()
+            assertEquals(HomeUiState.Ready(corrupt, dismissFailed = true), viewModel.state.value)
+
+            source.dismissError = null
+            viewModel.dismissCorruptDatabase()
+            assertEquals(HomeUiState.Ready(emptySummary), viewModel.state.value)
+            assertEquals(1, source.dismissals)
         }
 }

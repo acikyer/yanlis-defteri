@@ -36,6 +36,14 @@
     <string name="nav_notebook">Defter</string>
     <string name="nav_topics">Konular</string>
     <string name="nav_a4">A4</string>
+    <string name="home_corrupt_message">Defter dosyası bozulmuştu. Kopyası saklandı.</string>
+    <string name="home_corrupt_restore">Yedekten geri yükle</string>
+    <string name="home_corrupt_close">Kapat</string>
+    <string name="home_corrupt_confirm_title">Kopya silinsin mi?</string>
+    <string name="home_corrupt_confirm_message">Bozuk defterin saklanan kopyası kalıcı olarak silinir.</string>
+    <string name="home_corrupt_delete">Sil</string>
+    <string name="home_corrupt_cancel">Vazgeç</string>
+    <string name="home_corrupt_delete_failed">Kopya silinemedi. Yeniden dene.</string>
     <string name="home_scan_qr">Karekod oku</string>
     <string name="home_settings">Ayarlar</string>
     <string name="home_take_photo">Fotoğraf çek</string>

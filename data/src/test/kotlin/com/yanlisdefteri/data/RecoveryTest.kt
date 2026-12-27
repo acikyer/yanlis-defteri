@@ -19,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -357,6 +358,16 @@ class RecoveryTest : DataTest() {
             assertEquals(0, broken.removeOrphanFiles())
             assertTrue(notebook.exists(photo))
             assertTrue(copy.exists())
+            val sidecars = listOf("-wal", "-shm", "-journal").map { File(copy.path + it).apply { writeText("x") } }
+
+            broken.photoQueue.enqueue(listOf(notebook.newPhoto()))
+            broken.dismissCorruptDatabase()
+
+            assertNull(broken.corruptDatabaseCopy())
+            assertFalse(copy.exists())
+            assertTrue(sidecars.none { it.exists() })
+            assertEquals(1, broken.removeOrphanFiles())
+            assertFalse(notebook.exists(photo))
             database.close()
         }
 }

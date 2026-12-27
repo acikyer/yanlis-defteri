@@ -58,7 +58,7 @@ class ProcessingNotifications(
             .setContentTitle(context.getString(R.string.processing_title))
             .setContentText(text)
             .setProgress(progress.total, done, false)
-            .setContentIntent(openResults())
+            .setContentIntent(openApp(DESTINATION_QUEUE, QUEUE_REQUEST))
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
@@ -77,7 +77,7 @@ class ProcessingNotifications(
                 .Builder(context, RESULT_CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
-                .setContentIntent(openResults())
+                .setContentIntent(openApp(DESTINATION_RESULTS, RESULTS_REQUEST))
                 .setAutoCancel(true)
         if (text.isNotEmpty()) {
             builder.setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -105,12 +105,21 @@ class ProcessingNotifications(
         count: Int,
     ): String = context.resources.getQuantityString(id, count, count)
 
-    private fun openResults(): PendingIntent {
+    // Ekler niyetleri ayırmaz; ayrı istek kodu olmazsa biri öbürünün hedefini ezer.
+    private fun openApp(
+        destination: String,
+        requestCode: Int,
+    ): PendingIntent {
         val intent =
             Intent(context, MainActivity::class.java)
-                .putExtra(EXTRA_DESTINATION, DESTINATION_RESULTS)
+                .putExtra(EXTRA_DESTINATION, destination)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 
     // İzin canPost içinde denetlenir; lint bunu göremiyor.
@@ -136,6 +145,9 @@ class ProcessingNotifications(
     companion object {
         const val EXTRA_DESTINATION = "destination"
         const val DESTINATION_RESULTS = "results"
+        const val DESTINATION_QUEUE = "queue"
+        private const val RESULTS_REQUEST = 0
+        private const val QUEUE_REQUEST = 1
         const val PROGRESS_CHANNEL = "photo-processing"
         const val RESULT_CHANNEL = "results"
         const val PROGRESS_ID = 1

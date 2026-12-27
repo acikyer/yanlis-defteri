@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -57,15 +56,15 @@ internal fun ScanRoute(
 ) {
     val context = LocalContext.current
     val permission = rememberCameraPermission()
-    var failed by remember { mutableStateOf(false) }
-    val camera = rememberCameraSession(viewModel::onCodes) { failed = true }
+    val retry = rememberCameraRetry()
+    val camera = rememberCameraSession(retry.attempt, viewModel::onCodes, retry::fail)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val markers by viewModel.markers.collectAsStateWithLifecycle()
     BackHandler(enabled = state is ScanState.Found, onBack = viewModel::dismiss)
     val status =
         when {
             !context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) -> CameraStatus.NO_CAMERA
-            failed && permission.status == CameraStatus.READY -> CameraStatus.FAILED
+            retry.failed && permission.status == CameraStatus.READY -> CameraStatus.FAILED
             else -> permission.status
         }
     ScanScreen(
@@ -82,6 +81,7 @@ internal fun ScanRoute(
                 onOpenQuestion = onOpenQuestion,
                 onRequestPermission = permission.request,
                 onOpenSettings = { openAppSettings(context) },
+                onRetryCamera = retry::retry,
             ),
         preview = { modifier -> CameraPreview(camera, modifier) },
     )

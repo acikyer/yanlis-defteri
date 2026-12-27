@@ -55,9 +55,35 @@ class HomeScreenTest {
             onOpenTopic = { events += "topic:$it" },
             onStartExam = { events += "exam" },
             onRetry = { events += "retry" },
+            onDismissCorrupt = { events += "dismiss" },
         )
 
     private fun show(state: HomeUiState) = compose.setContent { YanlisDefteriTheme { HomeScreen(state, actions) } }
+
+    @Test
+    fun corruptNoticeOpensSettingsAndAsksBeforeDeleting() {
+        show(HomeUiState.Ready(emptySummary.copy(databaseCorrupt = true)))
+        compose.onNodeWithText("Defter dosyası bozulmuştu. Kopyası saklandı.").assertIsDisplayed()
+
+        compose.onNodeWithText("Yedekten geri yükle").performScrollTo().performClick()
+        compose.onNodeWithText("Kapat").performScrollTo().performClick()
+        compose.onNodeWithText("Kopya silinsin mi?").assertIsDisplayed()
+        compose.onNodeWithText("Vazgeç").performClick()
+        assertEquals(listOf("settings"), events)
+
+        compose.onNodeWithText("Kapat").performScrollTo().performClick()
+        compose.onNodeWithText("Sil").performClick()
+
+        assertEquals(listOf("settings", "dismiss"), events)
+        compose.onNodeWithText("Kopya silinsin mi?").assertDoesNotExist()
+    }
+
+    @Test
+    fun healthyNotebookShowsNoCorruptNotice() {
+        show(HomeUiState.Ready(fullSummary))
+
+        compose.onNodeWithText("Defter dosyası bozulmuştu. Kopyası saklandı.").assertDoesNotExist()
+    }
 
     @Test
     fun everyButtonReportsItsOwnEvent() {

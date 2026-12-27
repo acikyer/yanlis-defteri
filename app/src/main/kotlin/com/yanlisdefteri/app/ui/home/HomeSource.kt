@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.Flow
 
 interface HomeSource {
     val summary: Flow<HomeSummary>
+
+    suspend fun dismissCorruptDatabase()
 }
 
 data class HomeSummary(
@@ -14,6 +16,7 @@ data class HomeSummary(
     val dailyGoal: Int,
     val doneToday: Int,
     val repeatedMistake: RepeatedMistake?,
+    val databaseCorrupt: Boolean = false,
 )
 
 data class ProcessingProgress(

@@ -114,6 +114,16 @@ class ProcessingNotificationsTest {
     }
 
     @Test
+    fun runningProgressOpensTheQueueWithoutOverwritingTheResultTarget() {
+        notifications.showResult(BatchSummary(1, 0, 0, 0))
+        val running = shadowOf(notifications.progressNotification(progress(0, 2)).contentIntent)
+
+        assertEquals("queue", running.savedIntent.getStringExtra(ProcessingNotifications.EXTRA_DESTINATION))
+        val finished = shadowOf(result()?.contentIntent as PendingIntent)
+        assertEquals("results", finished.savedIntent.getStringExtra(ProcessingNotifications.EXTRA_DESTINATION))
+    }
+
+    @Test
     fun missingPermissionSkipsQuietly() {
         shadowOf(application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
