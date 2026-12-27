@@ -130,6 +130,58 @@ class QualityTest {
         assertTrue(quality.toString(), QualityIssue.LOW_RESOLUTION in quality.issues)
     }
 
+    private fun shortQuestion(
+        lines: Int,
+        size: Int = 34,
+        ink: java.awt.Color = java.awt.Color.BLACK,
+        paper: java.awt.Color = java.awt.Color.WHITE,
+    ): Mat =
+        canvas(1200, 1600, paper) {
+            color = ink
+            textFont(size)
+            repeat(lines) { drawString(SENTENCES[it % SENTENCES.size].take(2200 / size), 60, 80 + it * size * 3 / 2) }
+        }
+
+    @Test
+    fun sharpShortQuestionIsNotBlurred() {
+        val pages =
+            listOf(
+                shortQuestion(6),
+                shortQuestion(1),
+                shortQuestion(4, ink = java.awt.Color(150, 150, 150)),
+                shortQuestion(4, paper = java.awt.Color(250, 220, 120)),
+            )
+        for (page in pages) {
+            val quality = measure(page)
+            assertEquals(quality.toString(), QualityVerdict.GOOD, quality.verdict)
+        }
+    }
+
+    @Test
+    fun heavilyResampledPhotoIsNotGood() {
+        val page = shortQuestion(20, 48)
+        val small = Mat()
+        Imgproc.resize(page, small, Size(150.0, 200.0), 0.0, 0.0, Imgproc.INTER_AREA)
+        Imgproc.resize(small, page, Size(1200.0, 1600.0), 0.0, 0.0, Imgproc.INTER_CUBIC)
+        val quality = measure(page)
+        assertTrue(quality.toString(), quality.verdict != QualityVerdict.GOOD && QualityIssue.BLURRY in quality.issues)
+    }
+
+    @Test
+    fun slightlyBlurredShortQuestionIsSoft() {
+        val page = shortQuestion(3)
+        Imgproc.GaussianBlur(page, page, Size(0.0, 0.0), 2.5)
+        val quality = measure(page)
+        assertTrue(quality.toString(), QualityIssue.BLURRY in quality.issues)
+        assertEquals(quality.toString(), QualityVerdict.SOFT, quality.verdict)
+    }
+
+    @Test
+    fun pageWithoutPrintIsNotCalledBlurred() {
+        val quality = measure(canvas { })
+        assertEquals(quality.toString(), setOf(QualityIssue.NO_TEXT), quality.issues)
+    }
+
     @Test
     fun emptyAndTooSmallInputsAskForARetake() {
         val blank = measure(canvas { })
