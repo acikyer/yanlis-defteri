@@ -5,8 +5,6 @@ package com.yanlisdefteri.imaging.enhance
 
 import com.yanlisdefteri.imaging.ops.Mats
 import com.yanlisdefteri.imaging.ops.blurred
-import com.yanlisdefteri.imaging.ops.bytes
-import com.yanlisdefteri.imaging.ops.percentile
 import com.yanlisdefteri.imaging.ops.releaseOnFailure
 import com.yanlisdefteri.imaging.ops.resized
 import com.yanlisdefteri.imaging.ops.withMats
@@ -22,8 +20,6 @@ import kotlin.math.floor
 
 private const val SHRINK = 0.25
 private const val STEP = 0.045
-private const val FILL_DEPTH = 0.94
-private const val FILL_FLOOR = 0.5
 private const val RING = 8
 
 private fun square(
@@ -43,32 +39,6 @@ private fun levelMask(
     val out = m.mat()
     Core.compare(step, limit, out, Core.CMP_LE)
     return out
-}
-
-/** Darker than what surrounds most of it, unlike paper seen between lines. */
-private fun isFill(
-    region: Mat,
-    tone: Mat,
-    m: Mats,
-): Boolean {
-    val outer = m.mat()
-    Imgproc.dilate(region, outer, square(m, 17))
-    val inner = m.mat()
-    Imgproc.dilate(region, inner, square(m, 7))
-    Core.subtract(outer, inner, outer)
-    val ring = outer.bytes()
-    val inside = region.bytes()
-    val values = tone.bytes()
-
-    fun median(mask: ByteArray): Int {
-        val chosen = ByteArray(mask.count { it.toInt() != 0 })
-        var at = 0
-        for (i in mask.indices) if (mask[i].toInt() != 0) chosen[at++] = values[i]
-        return if (at == 0) 0 else percentile(chosen, 0.5)
-    }
-    val own = median(inside)
-    val around = median(ring)
-    return own < FILL_DEPTH * around && own > FILL_FLOOR * around
 }
 
 /** The printed fills of a page, each under its own id from 1. */
@@ -133,7 +103,7 @@ private fun markFills(
                 boxes.add(grown(scaled(around, tone.size(), bgr.size()), 0, bgr.size()))
             }
         }
-        spread(kept, owner, core, m)
+        spread(kept, owner, core, 3 * textHeight * SHRINK, m)
         boxes
     }
 
@@ -161,16 +131,20 @@ private fun spread(
     kept: Mat,
     owner: Mat,
     core: Mat,
+    letter: Double,
     m: Mats,
 ) {
+    val filled = m.mat()
+    kept.copyTo(filled)
+    closeLetterGaps(kept, filled, letter, m)
     // the step around a fill belongs to it, or print inside it gets a white halo
     val wide = m.mat()
-    Imgproc.dilate(kept, wide, square(m, 5))
-    val free = m.mat()
-    Core.compare(kept, Scalar(0.0), free, Core.CMP_EQ)
+    Imgproc.dilate(filled, wide, square(m, 5))
     val all = m.mat()
-    kept.copyTo(all)
-    wide.copyTo(all, free)
+    filled.copyTo(all)
+    val bare = m.mat()
+    Core.compare(all, Scalar(0.0), bare, Core.CMP_EQ)
+    wide.copyTo(all, bare)
     Imgproc.resize(all, owner, owner.size(), 0.0, 0.0, Imgproc.INTER_NEAREST)
     Imgproc.resize(kept, core, core.size(), 0.0, 0.0, Imgproc.INTER_NEAREST)
 }
@@ -217,10 +191,32 @@ internal fun levelFill(
     // white print on a dark band leaves no tone to level with
     if (Core.countNonZero(paint) >= Core.countNonZero(own) / 2) {
         val target = m.track(toned.submat(box))
-        val flat = m.track(Mat(target.size(), target.type(), Core.mean(source, paint)))
+        val tone = Core.mean(source, paint)
+        val flat = m.track(Mat(target.size(), target.type(), tone))
         Core.min(flat, target, flat)
+        keepLighter(flat, source, target, tone, m)
         val region = m.mat()
         Core.compare(m.track(fills.owner.submat(box)), Scalar(id.toDouble()), region, Core.CMP_EQ)
         flat.copyTo(target, region)
     }
+}
+
+/** White and pale print on a fill keeps its own tone, or levelling would paint over it. */
+private fun keepLighter(
+    flat: Mat,
+    source: Mat,
+    target: Mat,
+    tone: Scalar,
+    m: Mats,
+) {
+    val limit = tone.`val`.take(source.channels()).min() + WEAK * 255.0 / NORM
+    val lighter = m.mat()
+    Imgproc.threshold(m.track(darkestChannel(source, m)), lighter, limit, 255.0, Imgproc.THRESH_BINARY)
+    // the soft rim of a letter is part of it
+    Imgproc.dilate(lighter, lighter, square(m, 3))
+    // the tones were read through a blur, which greys thin white strokes
+    val crisp = m.mat()
+    Core.addWeighted(source, 2.0, m.track(blurred(source, 0.8)), -1.0, 0.0, crisp)
+    Core.min(crisp, target, crisp)
+    crisp.copyTo(flat, lighter)
 }

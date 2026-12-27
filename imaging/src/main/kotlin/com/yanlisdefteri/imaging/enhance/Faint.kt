@@ -16,7 +16,7 @@ import org.opencv.core.Scalar
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 
-private const val WEAK = 0.08 * NORM
+internal const val WEAK = 0.08 * NORM
 private const val STRONG = 0.14 * NORM
 internal const val INK = 0.62 * NORM
 
