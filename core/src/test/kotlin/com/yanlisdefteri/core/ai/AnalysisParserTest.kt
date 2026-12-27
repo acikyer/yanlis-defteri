@@ -96,6 +96,15 @@ class AnalysisParserTest {
     }
 
     @Test
+    fun numberNeedsMoreCertaintyThanOtherFields() {
+        val low = question(""""no":3,"ders":"Matematik","emin":{"no":89,"ders":70}""")
+        assertNull(low.number)
+        assertFalse(low.isCertain(TagField.NUMBER))
+        assertTrue(low.isCertain(TagField.SUBJECT))
+        assertEquals(3, question(""""no":3,"emin":{"no":90}""").number)
+    }
+
+    @Test
     fun mapsRetakeClasses() {
         fun retake(fields: String) = analysis("""{"sorular":[{}],"tekrar_cek":true,$fields}""").retake
         assertEquals(

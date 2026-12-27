@@ -51,7 +51,7 @@ class AnalysisParser(
                 .asNumber()
                 ?.takeIf { it % 1 == 0.0 && it in 1.0..MAX_NUMBER }
                 ?.toInt()
-                ?.takeIf { (confidence[TagField.NUMBER] ?: 0) >= AiQuestion.CERTAIN_FROM }
+                ?.takeIf { AiQuestion.isCertain(TagField.NUMBER, confidence[TagField.NUMBER]) }
         val values =
             mapOf(
                 TagField.SUBJECT to subject,
