@@ -18,6 +18,9 @@ import org.opencv.core.Point
 import org.opencv.imgproc.Imgproc
 import kotlin.math.hypot
 
+// share of merged marks against single letters; sharp pages stay near 0.1, soft ones run past 0.4
+private const val MERGED = 0.35
+
 /** The window size and the rough question outline inside it. */
 class Hint(
     val polygon: List<Point>,
@@ -135,11 +138,15 @@ private fun wordsOf(
     em: Double,
 ): List<Blob> {
     val taken = single.toHashSet()
-    return marks.filter {
-        val fill = it.area.toDouble() / (it.w * it.h)
-        val sized = it.h > 0.6 * em && it.h < 2 * em && it.w > 2 * it.h && it.w < 16 * em
-        sized && it !in taken && fill > 0.18 && fill < 0.95
-    }
+    val wide =
+        marks.filter {
+            val fill = it.area.toDouble() / (it.w * it.h)
+            val sized = it.h > 0.6 * em && it.h < 2 * em && it.w > 2 * it.h && it.w < 16 * em
+            sized && it !in taken && fill > 0.18 && fill < 0.95
+        }
+    // in a sharp photo the letters stand apart, so the few wide marks are shadow and pen, not words
+    val soft = wide.sumOf { it.w } > MERGED * single.sumOf { it.w }
+    return if (soft) wide else emptyList()
 }
 
 /** Boxes of coloured or dark pictures. */

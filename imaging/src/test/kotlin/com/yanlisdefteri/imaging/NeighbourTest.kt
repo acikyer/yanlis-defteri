@@ -1,6 +1,7 @@
 package com.yanlisdefteri.imaging
 
 import com.yanlisdefteri.imaging.block.questionBlock
+import com.yanlisdefteri.imaging.block.readSheet
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -112,5 +113,36 @@ class NeighbourTest {
                 assertTrue("tilt=$tilt short=$short $box", box.y in 215..295 && box.y + box.height > 635)
             }
         }
+    }
+
+    @Test
+    fun dashedPageFrameAboveTheQuestionStaysOut() {
+        val box =
+            boxOn(Rect(100, 150, 1100, 430), 0.0) {
+                for (i in 0..8) fillRect(760 + i * 48, 190, 30, 4)
+                fillRect(738, 160, 14, 26)
+                fillRect(738, 176, 4, 22)
+                question("5.", 280 to "Bir kırtasiyede satılan ürünlerin fiyatları verilmiştir.", 326 to "Kalem kaç liradır?")
+                drawString("A) 140      B) 150      C) 160", TEXT_LEFT, 420)
+            }
+        assertTrue("$box", box.y > 215)
+    }
+
+    @Test
+    fun gutterShadowBesideASharpQuestionIsNotAWord() {
+        val page =
+            canvas {
+                color = Color.BLACK
+                textFont(30)
+                question("4.", 240 to "Bir kırtasiyede satılan ürünlerin fiyatları verilmiştir.", 286 to "Kalem kaç liradır?")
+                for (y in listOf(240, 286)) {
+                    fillRect(6, y - 20, 96, 3)
+                    for (i in 0..9) fillRect(6 + i * 10, y - 20, 3, 20)
+                }
+            }
+        val outline = listOf(Point(5.0, 180.0), Point(1190.0, 180.0), Point(1190.0, 400.0), Point(5.0, 400.0))
+        val letters = readSheet(page, outline).letters
+        page.release()
+        assertTrue("$letters", letters.size > 50 && letters.none { it.x < 100 })
     }
 }
