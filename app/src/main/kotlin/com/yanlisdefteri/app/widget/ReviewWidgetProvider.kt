@@ -30,10 +30,11 @@ class ReviewWidgetProvider : AppWidgetProvider() {
         owner?.followWidgetChanges()
         scheduleNextDayRefresh(context, ZonedDateTime.now(clock))
         val source = owner?.widgetSummarySource
+        val request = nextWidgetRequest()
         val pending = goAsync()
         val handler = CoroutineExceptionHandler { _, error -> Log.e("ReviewWidget", "Widget güncellenemedi", error) }
         CoroutineScope(Dispatchers.Default + handler)
-            .launch { updateReviewWidgets(application, source, LocalDate.now(clock)) }
+            .launch { updateReviewWidgets(application, source, LocalDate.now(clock), request) }
             .invokeOnCompletion { pending?.finish() }
     }
 
