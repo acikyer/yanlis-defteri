@@ -1,8 +1,10 @@
 package com.yanlisdefteri.app.e2e // kural-muaf(KT_EMPTY_TEST): assert AppE2eTest.probe içindedir
 
+import android.Manifest
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yanlisdefteri.app.testing.seed.Seed
 import com.yanlisdefteri.app.testing.seed.Seeded
+import com.yanlisdefteri.app.testing.system.grantOnDevice
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -21,6 +23,7 @@ class DeadButtonSmokeE2eTest : AppE2eTest() {
                 "Ana ekran" to "Zaten seçili olan seçili kalır",
             )
 
+        grantOnDevice(Manifest.permission.CAMERA)
         probe(allowed, ::launchHome)
     }
 }

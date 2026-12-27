@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performSemanticsAction
 internal class ScreenWalker(
     private val rule: ComposeTestRule,
     private val unwalked: SemanticsMatcher? = null,
+    private val fromStart: Boolean = false,
 ) {
     private class Axis(
         val range: SemanticsPropertyKey<ScrollAxisRange>,
@@ -29,10 +30,18 @@ internal class ScreenWalker(
 
     private var places = WalkPlaces()
 
-    /** [walk] gibidir; düğmeleri yeniden kurulsalar da değişmeyen yerleriyle verir. */
-    fun walkSpots(visit: (List<Spot>) -> Boolean) {
+    /** [walk] gibidir; düğmeleri değişmeyen yerleriyle verir, yeri hiç bulunamayanların adlarını döner. */
+    fun walkSpots(visit: (List<Spot>) -> Boolean): List<String> {
         places = WalkPlaces()
-        walk { visit(places.spot(it)) }
+        val seen = linkedMapOf<Int, String>()
+        val spotted = mutableSetOf<Int>()
+        walk { nodes ->
+            val spots = places.spot(nodes)
+            nodes.forEach { seen[it.id] = it.displayName }
+            spots.forEach { spotted += it.node.id }
+            visit(spots)
+        }
+        return seen.filterKeys { it !in spotted }.values.toList()
     }
 
     /** [visit] true dönerse gezinti durur ve kaydırma olduğu yerde kalır. */
@@ -108,7 +117,7 @@ internal class ScreenWalker(
         id: Int,
         axis: Axis,
     ) {
-        if (reports(id, axis)) scroll(id, axis, -FAR) else places.atStart(id)
+        if (fromStart || reports(id, axis)) scroll(id, axis, -FAR) else places.atStart(id)
     }
 
     private fun reports(
